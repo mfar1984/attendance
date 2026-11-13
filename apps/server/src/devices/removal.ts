@@ -42,6 +42,8 @@ import { conflict } from '../http.js';
  * | `device_commands` | deleted | A work queue and its receipts. Every row is either a command nothing will ever collect or the acknowledgement of one already applied to hardware being taken off the register. Nothing derives from it, and a write can be queued again. |
  * | `device_snapshots` | deleted | Declared a cache in the schema: what a connector last read, kept only because the cloud cannot open a socket to a hospital LAN. Re-readable by definition. |
  * | `unmapped_device_users` | deleted | A review queue of identifiers on the terminal's own user list. `scanCount` is a counter, not a record — the scans it counted are raw events, and those block while they exist. The queue points at a terminal that will not exist. |
+ * | `device_roster_readings` | deleted | A dated reading of what the terminal said its user list was. A cache, re-readable by definition, and explicitly not attendance evidence: nothing is derived from it and no scan is resolved through it. It holds nothing a human wrote — the decision lands in `device_enrolments`, which blocks, and accepting a person consumes their row here. Each reading is already superseded whole by the next pull, so deleting the last one with the terminal is what the table does to itself anyway. |
+ * | `device_roster_people` | deleted | The identifiers in one reading. Same argument, one level down, and they cannot outlive their reading: the queue points at a terminal that will not exist, and an identifier is local to the terminal that reported it — 1001 on a deleted unit resolves to nobody and means nothing beside 1001 on another. |
  * | `device_sync_state` | deleted | The pull cursor and the single-flight flag, one row per device, recreated on demand. Verified in production: the stale row removed by hand had seven zero counts and exactly one of these. |
  *
  * **A new relation to `Device` has to be decided here.** Adding one with `onDelete: Cascade` and
@@ -74,6 +76,9 @@ export interface RemovalSweep {
   commands: number;
   snapshots: number;
   unmapped: number;
+  /** Dated readings of the terminal's own user list, and the identifiers in them. */
+  rosterReadings: number;
+  rosterPeople: number;
 }
 
 interface Candidate {
@@ -228,6 +233,17 @@ export async function removeDevice(id: number): Promise<RemovalSweep> {
     const commands = await tx.deviceCommand.deleteMany({ where: { deviceId: id } });
     const snapshots = await tx.deviceSnapshot.deleteMany({ where: { deviceId: id } });
     const unmapped = await tx.unmappedDeviceUser.deleteMany({ where: { deviceId: id } });
+
+    /*
+     * People before readings. The reverse order works only because the people rows cascade from
+     * the reading, and this module deliberately leaves nothing to the cascade — the set that goes
+     * has to be written down here, where somebody adding a table will read it.
+     */
+    const rosterPeople = await tx.deviceRosterPerson.deleteMany({
+      where: { reading: { deviceId: id } },
+    });
+    const rosterReadings = await tx.deviceRosterReading.deleteMany({ where: { deviceId: id } });
+
     const syncState = await tx.deviceSyncState.deleteMany({ where: { deviceId: id } });
 
     await tx.device.delete({ where: { id } });
@@ -236,6 +252,8 @@ export async function removeDevice(id: number): Promise<RemovalSweep> {
       commands: commands.count,
       snapshots: snapshots.count,
       unmapped: unmapped.count,
+      rosterReadings: rosterReadings.count,
+      rosterPeople: rosterPeople.count,
       syncState: syncState.count,
     };
   });

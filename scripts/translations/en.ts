@@ -1499,6 +1499,22 @@ export const EN_LABELS_ENROLMENT: Partial<Record<LabelKey, string>> = {
     'Import finished. Next step: enrol faces on the Biometric Enrolment screen — the staff created cannot scan until then.',
 };
 
+/**
+ * Batch 3c: reading a terminal's own user list.
+ *
+ * Its own export rather than part of the mapping batch above, so whoever translates the terminal
+ * tab is not reading past the bulk-import wording to find it.
+ */
+export const EN_LABELS_TERMINAL_ROSTER: Partial<Record<LabelKey, string>> = {
+  'terminalRoster.unavailable.protocol':
+    'The {protocol} protocol cannot be asked for its user list. That terminal reports to us and we cannot ask it anything, so there is no list to read — not an empty one.',
+  'terminalRoster.unavailable.connector':
+    'This terminal is reached through a site connector, which carries commands and does not answer reads. Its user list cannot be read from here.',
+  'terminalRoster.unavailable.noDriver':
+    'There is no driver for this terminal’s protocol, so its user list cannot be read.',
+  'terminalRoster.pull.busy': 'A read of this terminal is already running.',
+};
+
 /** Batch 4a: shifts and working-hour patterns, leave applications and leave types. */
 export const EN_LABELS_SCHEDULE: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------

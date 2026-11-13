@@ -526,6 +526,8 @@ model Device {
   enrolments DeviceEnrolment[]
   unmapped   UnmappedDeviceUser[]
   commands   DeviceCommand[]
+  /// Dated readings of the terminal's own user list. A cache, not staff data — see the model.
+  rosterReadings DeviceRosterReading[]
 
   @@index([locationId])
   @@index([status])
@@ -757,6 +759,103 @@ model UnmappedDeviceUser {
 
   @@unique([deviceId, deviceEmployeeNo])
   @@map("unmapped_device_users")
+}
+
+/// One attempt to read a terminal's own user list, and when it was read.
+///
+/// ## This is not staff data
+///
+/// A terminal holds whoever somebody put on it — by another tool, by hand at the keypad, years
+/// before we arrived. Reading that list says what the unit believes; it does not say who works
+/// here. So nothing read into this table becomes a staff record, and nothing here is consulted
+/// when a scan is resolved: `device_enrolments` remains the only link between an identifier and a
+/// person, and a row lands there only when somebody accepts one.
+///
+/// The header is a separate table from the people rows because the **attempt** has to be durable.
+/// A pull takes longer than any browser request can wait, so its status lives here rather than in
+/// a variable — an in-memory flag shows a dead pull as running forever, which is the lesson
+/// `device_sync_state.syncingSince` was added for. `status = 'pending'` is also the single-flight
+/// guard: one reading per terminal at a time, with the same five-minute stale takeover.
+///
+/// ## Superseded whole, not merged
+///
+/// A successful pull deletes the previous reading for that device, so there is exactly one. Merging
+/// would be wrong rather than merely harder: somebody deleted at the keypad would stay in a merged
+/// list forever, and "who is on this unit now" is the only question this table answers. Keeping
+/// both would also mean 1500 rows per pull per device with no reader for the older set.
+///
+/// Nothing a human wrote is lost to that delete. The decision lands in `device_enrolments`, and
+/// accepting a person consumes their row here.
+model DeviceRosterReading {
+  id       Int @id @default(autoincrement())
+  deviceId Int
+
+  /// `pending`, `succeeded` or `failed`.
+  status String @default("pending") @db.VarChar(16)
+
+  /// How many people the terminal reported. Written on success, with `readAt`.
+  peopleRead Int @default(0)
+
+  startedAt DateTime @default(now())
+
+  /// When the read finished, set only on success — the date in "a dated reading".
+  ///
+  /// Null while pending and null on failure, so no screen can present a half-written list as a
+  /// reading of the terminal. `startedAt` is separate because a pending row that has been running
+  /// for an hour is the thing an operator needs to see.
+  readAt DateTime?
+
+  /// Why the attempt failed, in the driver's own words. Null unless `status` is `failed`.
+  error String? @db.VarChar(500)
+
+  /// Who asked for the read.
+  ///
+  /// A bare `Int` with no relation, following `DeviceEnrolment.confirmedBy`. The row is disposable
+  /// and superseded by the next pull, so a dangling account id costs nothing here — and it saves a
+  /// guarded foreign-key block in the hand-written migration.
+  requestedBy Int?
+
+  device Device               @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  people DeviceRosterPerson[]
+
+  /// Both halves of every query here: the current reading for a device, and the pending guard.
+  @@index([deviceId, status])
+  @@map("device_roster_readings")
+}
+
+/// One person as a terminal reported them, during one reading.
+///
+/// Hangs off the reading rather than off the device, and that is the reason the pair of tables
+/// exists. "This unit held 1001 at 14:30 today" is a fact about a moment; a row keyed to the device
+/// would have to be reconciled on every pull — updated, inserted, and deleted for whoever has gone
+/// — which is the merge the reading-level supersede exists to avoid. Hung off the reading, the
+/// whole set goes with it and these rows need no status columns at all.
+///
+/// `deviceName` is whatever the terminal has in its name field. It is editable at the keypad and is
+/// neither unique nor trustworthy, so it is a search hint for whoever reviews the list and never a
+/// basis for matching.
+model DeviceRosterPerson {
+  id        Int @id @default(autoincrement())
+  readingId Int
+
+  deviceEmployeeNo String  @db.VarChar(32)
+  deviceName       String? @db.VarChar(128)
+
+  numOfFace Int @default(0)
+  numOfFp   Int @default(0)
+  numOfCard Int @default(0)
+
+  reading DeviceRosterReading @relation(fields: [readingId], references: [id], onDelete: Cascade)
+
+  /// The batched write uses `skipDuplicates` against this: a protocol iterator that repeats a
+  /// record must not turn one person into two rows in the list somebody is reviewing.
+  ///
+  /// No separate `@@index([readingId])` beside it. `readingId` is the leading column here, so it
+  /// is already served — the same reason `DeviceEnrolment` declares an index on `staffId` but not
+  /// on `deviceId`, which its own unique keys lead with. A second index would be written to on
+  /// every one of 1500 inserts per pull and read by nothing.
+  @@unique([readingId, deviceEmployeeNo])
+  @@map("device_roster_people")
 }
 
 // ---------------------------------------------------------------------------

@@ -1,12 +1,21 @@
-import type { LabelKey } from '@attendance/shared';
+import { LABELS, type LabelKey } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { requirePermission } from '../auth/plugin.js';
 import type { AuthenticatedUser } from '../auth/service.js';
 import { db, jsonSafe } from '../db.js';
-import { notFound, parseBody, unauthorized } from '../http.js';
+import { capabilitiesFor } from '../devices/registry.js';
+import { conflict, notFound, parseBody, unauthorized } from '../http.js';
 import { importDeviceUsers, mapDeviceUser } from './resolve.js';
+import {
+  RosterReadingStatus,
+  beginRosterReading,
+  rosterReadable,
+  rosterRefusalMessage,
+  rosterVerdict,
+  runRosterPull,
+} from './roster.js';
 
 export async function identityRoutes(app: FastifyInstance): Promise<void> {
   /**
@@ -135,62 +144,7 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
         request.body,
       );
 
-      const prisma = db();
-      const [device, previous] = await Promise.all([
-        prisma.device.findUnique({ where: { id: body.deviceId }, select: { name: true } }),
-        prisma.deviceEnrolment.findUnique({
-          where: {
-            deviceId_deviceEmployeeNo: {
-              deviceId: body.deviceId,
-              deviceEmployeeNo: body.deviceEmployeeNo,
-            },
-          },
-          select: { staffId: true, confirmed: true },
-        }),
-      ]);
-      if (!device) throw notFound('Peranti tidak dijumpai');
-
-      const result = await mapDeviceUser({
-        ...body,
-        confirmedBy: request.user.accountId,
-      });
-
-      /*
-       * Audited on the person, so it shows in their own history beside the face enrolment.
-       *
-       * A mapping decides whose attendance a terminal's scans become, and confirming one rewrites
-       * past scans into punches. The enrolment row keeps only the latest `confirmedBy`, so a
-       * remapping overwrote the one record of who had paired it before.
-       */
-      const identity = `${device.name} #${body.deviceEmployeeNo}`;
-      if (previous === null || previous.staffId !== body.staffId) {
-        await auditMapping(request.user, body.staffId, 'create', {
-          [identity]: { before: null, after: 'dipetakan' },
-        });
-      } else if (!previous.confirmed) {
-        await auditMapping(request.user, body.staffId, 'update', {
-          [identity]: { before: 'belum disahkan', after: 'disahkan' },
-        });
-      }
-      if (previous !== null && previous.staffId !== body.staffId) {
-        await auditMapping(request.user, previous.staffId, 'delete', {
-          [identity]: { before: 'dipetakan', after: null },
-        });
-      }
-
-      /**
-       * A key and its count, not a finished sentence.
-       *
-       * The screen renders this beside the staff name, so it has to resolve in the reader's
-       * language. The count travels separately because the sentence puts it in a different
-       * place in different languages.
-       */
-      return jsonSafe({
-        ...result,
-        noteKey: (result.backfilled > 0
-          ? 'mapping.confirmed.backfilled'
-          : 'mapping.confirmed.nothingToBackfill') satisfies LabelKey,
-      });
+      return jsonSafe(await acceptMapping(request.user, body));
     },
   );
 
@@ -362,12 +316,460 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
       });
     },
   );
+
+  // -------------------------------------------------------------------------
+  // Reading a terminal's own user list
+  //
+  // Gated on `staff.mapping` throughout, not on `staff.directory`. Accepting a person here writes
+  // `device_enrolments`, which is that screen's table, and its existing custom `import` action
+  // already means "read a terminal's roster" — so the grant somebody already holds for the mapping
+  // screen is the grant this needs, and no new permission key is invented for the same decision.
+  // -------------------------------------------------------------------------
+
+  /**
+   * Terminals, each with whether its user list can be read and what the last read found.
+   *
+   * Its own endpoint rather than extra fields on `/api/identity/devices`. That one answers "how
+   * much of this terminal's roster is paired" for the mapping screen, and it reads a narrow
+   * `select` of six columns — which is exactly what `capabilitiesFor` cannot work from.
+   */
+  app.get(
+    '/api/identity/roster/devices',
+    { preHandler: requirePermission('staff.mapping', 'view') },
+    async () => {
+      const prisma = db();
+
+      /*
+       * Read without a `select`, the way `GET /api/devices` does, and stripped on the way out.
+       *
+       * `capabilitiesFor` calls `driverFor`, which reads protocol, agentId, host, port, useHttps,
+       * verifyTls, username, passwordEncrypted, firmware and serialNumber. A `select` that misses
+       * one of those compiles, and then the driver is built from a row with holes in it — the
+       * failure `tsc` does not catch. The password is removed below because nothing in the UI needs
+       * it and an endpoint that emits it becomes the weak point.
+       */
+      const devices = await prisma.device.findMany({
+        where: { active: true },
+        orderBy: { name: 'asc' },
+        include: { location: { select: { id: true, name: true } } },
+      });
+
+      const readings = await prisma.deviceRosterReading.findMany({
+        where: { deviceId: { in: devices.map((device) => device.id) } },
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      });
+
+      const rows = await Promise.all(
+        devices.map(async (device) => {
+          const { passwordEncrypted: _omitted, location, ...row } = device;
+
+          const mine = readings.filter((reading) => reading.deviceId === device.id);
+          /*
+           * Two rows, reported as two things, and that is deliberate.
+           *
+           * A failed re-read leaves the previous reading in place — losing a list somebody is
+           * halfway through accepting would make a flaky link erase work — so a device can hold a
+           * succeeded reading and a newer failed or pending attempt at the same time. Collapsing
+           * them into one "current reading" would make the list row read "never read, 0 people"
+           * while the detail view still serves fifteen hundred, which is the screen disagreeing
+           * with itself.
+           */
+          const read = mine.find((reading) => reading.status === RosterReadingStatus.succeeded);
+          const attempt = mine[0];
+
+          return {
+            ...row,
+            location: location?.name ?? null,
+            viaConnector: row.agentId !== null,
+            /** What this unit's driver says it can do, derived per row — see `capabilitiesFor`. */
+            capabilities: capabilitiesFor(device),
+            /**
+             * Null when the list can be read, and `{ key, vars }` when it cannot.
+             *
+             * A key rather than a sentence: this is served to a list and rendered twice, as the
+             * label of the disabled read action and as the table's own empty state.
+             */
+            readable: rosterVerdict(device),
+            reading:
+              read === undefined
+                ? null
+                : {
+                    id: read.id,
+                    readAt: read.readAt,
+                    peopleRead: read.peopleRead,
+                    unmatched: await unmatchedInReading(device.id, read.id),
+                  },
+            attempt:
+              attempt === undefined
+                ? null
+                : {
+                    id: attempt.id,
+                    status: attempt.status,
+                    startedAt: attempt.startedAt,
+                    error: attempt.error,
+                  },
+          };
+        }),
+      );
+
+      return jsonSafe({ generatedAt: new Date().toISOString(), devices: rows });
+    },
+  );
+
+  /**
+   * Starts a read of one terminal's user list.
+   *
+   * Answers **200** with `pending: true` rather than 202. That is the vocabulary the rest of this
+   * system already uses for a write that is recorded but not confirmed — `DeviceSyncOutcome.pending`,
+   * `FaceEnrolOutcome.pending`, both rendered as `app.status.pendingTerminal` — and a status code
+   * saying the same thing would be a third way to say "not yet".
+   */
+  app.post(
+    '/api/identity/roster/:deviceId/pull',
+    { preHandler: requirePermission('staff.mapping', 'import') },
+    async (request) => {
+      if (!request.user) throw unauthorized();
+
+      const deviceId = deviceIdParam(request.params);
+      const device = await db().device.findUnique({ where: { id: deviceId } });
+      if (!device) throw notFound('Peranti tidak dijumpai');
+
+      /*
+       * Refused with a reason rather than started and left to fail.
+       *
+       * The label key travels in `code` and the source wording in the message, which is the
+       * exception `screenLabel()` in `auth/permissions.ts` already makes: prose needs words, and a
+       * screen resolves the key into the reader's own language. No reading row is created, because
+       * a refusal is not an attempt and a `failed` row here would put a fault on the terminal.
+       */
+      const verdict = rosterReadable(device);
+      if (!verdict.ok) throw conflict(rosterRefusalMessage(verdict), verdict.key);
+
+      const claim = await beginRosterReading(device.id, request.user.accountId);
+      if (!claim.ok) {
+        throw conflict(
+          LABELS['terminalRoster.pull.busy'],
+          'terminalRoster.pull.busy' satisfies LabelKey,
+        );
+      }
+
+      /*
+       * Started and not awaited. The read is slower than any browser request can wait for, and
+       * `runRosterPull` records its own failure rather than throwing — see its docblock for why a
+       * throw here would be an unhandled rejection with nothing to catch it.
+       */
+      void runRosterPull(device, claim.readingId);
+
+      return { readingId: claim.readingId, status: RosterReadingStatus.pending, pending: true };
+    },
+  );
+
+  /**
+   * One terminal's last read list, and whether each identifier is already somebody's.
+   *
+   * The dated reading, not a live view: nothing here is re-read on request. `matched` counts are
+   * over the whole reading and ignore the filter, so choosing "not yet mapped" does not make the
+   * other chip read as though there were none.
+   */
+  app.get(
+    '/api/identity/roster/:deviceId',
+    { preHandler: requirePermission('staff.mapping', 'view') },
+    async (request) => {
+      const prisma = db();
+      const deviceId = deviceIdParam(request.params);
+
+      const query = z
+        .object({
+          q: z.string().trim().max(128).default(''),
+          /** `unmatched` is the working set: identifiers nobody has claimed yet. */
+          filter: z.enum(['all', 'matched', 'unmatched']).default('all'),
+          page: z.coerce.number().int().min(1).default(1),
+          pageSize: z.coerce.number().int().min(1).max(200).default(25),
+        })
+        .parse(request.query);
+
+      const device = await prisma.device.findUnique({
+        where: { id: deviceId },
+        select: { id: true, name: true, protocol: true, agentId: true },
+      });
+      if (!device) throw notFound('Peranti tidak dijumpai');
+
+      const [read, attempt] = await Promise.all([
+        prisma.deviceRosterReading.findFirst({
+          where: { deviceId, status: RosterReadingStatus.succeeded },
+          orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        }),
+        prisma.deviceRosterReading.findFirst({
+          where: { deviceId },
+          orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        }),
+      ]);
+
+      const attemptSummary =
+        attempt === null
+          ? null
+          : {
+              id: attempt.id,
+              status: attempt.status,
+              startedAt: attempt.startedAt,
+              error: attempt.error,
+            };
+
+      if (read === null) {
+        return jsonSafe({
+          device,
+          reading: null,
+          attempt: attemptSummary,
+          rows: [],
+          total: 0,
+          counts: { matched: 0, unmatched: 0 },
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      /*
+       * Every mapping on this terminal, fetched once.
+       *
+       * At most one row per person on the unit — fifteen hundred on a full one — and it answers
+       * both the chip counts and the per-row annotation. Scoped to this device because an
+       * identifier is local to a terminal: 1001 on one unit and 1001 on another are different
+       * people, and matching across devices would annotate a row with a stranger's name.
+       */
+      const enrolments = await prisma.deviceEnrolment.findMany({
+        where: { deviceId },
+        select: {
+          deviceEmployeeNo: true,
+          confirmed: true,
+          staff: { select: { id: true, employeeNo: true, fullName: true } },
+        },
+      });
+      const byIdentifier = new Map(enrolments.map((row) => [row.deviceEmployeeNo, row]));
+      const claimed = [...byIdentifier.keys()];
+
+      const where = {
+        readingId: read.id,
+        ...(query.q.length > 0
+          ? {
+              OR: [
+                { deviceEmployeeNo: { contains: query.q } },
+                { deviceName: { contains: query.q } },
+              ],
+            }
+          : {}),
+        ...(query.filter === 'matched' ? { deviceEmployeeNo: { in: claimed } } : {}),
+        ...(query.filter === 'unmatched' ? { deviceEmployeeNo: { notIn: claimed } } : {}),
+      };
+
+      const [people, total, matched] = await Promise.all([
+        prisma.deviceRosterPerson.findMany({
+          where,
+          orderBy: [{ deviceEmployeeNo: 'asc' }, { id: 'asc' }],
+          skip: (query.page - 1) * query.pageSize,
+          take: query.pageSize,
+        }),
+        prisma.deviceRosterPerson.count({ where }),
+        claimed.length === 0
+          ? Promise.resolve(0)
+          : prisma.deviceRosterPerson.count({
+              where: { readingId: read.id, deviceEmployeeNo: { in: claimed } },
+            }),
+      ]);
+
+      return jsonSafe({
+        device,
+        reading: {
+          id: read.id,
+          readAt: read.readAt,
+          peopleRead: read.peopleRead,
+          unmatched: read.peopleRead - matched,
+        },
+        attempt: attemptSummary,
+        rows: people.map((person) => {
+          const mapping = byIdentifier.get(person.deviceEmployeeNo);
+          return {
+            id: person.id,
+            deviceEmployeeNo: person.deviceEmployeeNo,
+            /** As held on the terminal. Editable at the keypad — a hint, never a match. */
+            deviceName: person.deviceName,
+            numOfFace: person.numOfFace,
+            numOfFp: person.numOfFp,
+            numOfCard: person.numOfCard,
+            /** Null when nobody has claimed this identifier on this terminal yet. */
+            matched:
+              mapping === undefined
+                ? null
+                : {
+                    staffId: mapping.staff.id,
+                    employeeNo: mapping.staff.employeeNo,
+                    fullName: mapping.staff.fullName,
+                    confirmed: mapping.confirmed,
+                  },
+          };
+        }),
+        total,
+        counts: { matched, unmatched: read.peopleRead - matched },
+        generatedAt: new Date().toISOString(),
+      });
+    },
+  );
+
+  /**
+   * Accepts one identifier from a reading as belonging to a staff record that already exists.
+   *
+   * Delegates to the same `acceptMapping` as `POST /api/identity/map`, so the clash refusal, the
+   * punch backfill and the audit lines are the existing ones rather than a second copy that can
+   * disagree with them.
+   *
+   * It **cannot** create a staff record. `mapDeviceUser` answers 404 for a `staffId` that does not
+   * exist, and that is the whole safety property of this screen: a terminal's user list is whoever
+   * somebody put on it, and turning it into staff rows unattended would invent employees out of a
+   * cache. Creating somebody is the staff form's job, with a person filling it in.
+   */
+  app.post(
+    '/api/identity/roster/:deviceId/accept',
+    { preHandler: requirePermission('staff.mapping', 'create') },
+    async (request) => {
+      if (!request.user) throw unauthorized();
+
+      const deviceId = deviceIdParam(request.params);
+      const body = parseBody(
+        z.object({
+          deviceEmployeeNo: z.string().trim().min(1).max(32),
+          staffId: z.coerce.number().int().positive(),
+        }),
+        request.body,
+      );
+
+      const result = await acceptMapping(request.user, { deviceId, ...body });
+
+      /*
+       * The accepted identifier leaves the reading, after the mapping is written.
+       *
+       * A reading is the list of identifiers still to be decided, so a row that has been decided
+       * does not belong in it — and leaving it would invite somebody to accept it again for a
+       * different person. Deleted after `acceptMapping` rather than before, so a refusal leaves the
+       * row where the operator can see it.
+       */
+      await db().deviceRosterPerson.deleteMany({
+        where: { deviceEmployeeNo: body.deviceEmployeeNo, reading: { deviceId } },
+      });
+
+      return jsonSafe(result);
+    },
+  );
 }
 
 function idParam(params: unknown): number {
   const parsed = z.object({ id: z.coerce.number().int().positive() }).safeParse(params);
   if (!parsed.success) throw notFound('Rekod tidak dijumpai');
   return parsed.data.id;
+}
+
+function deviceIdParam(params: unknown): number {
+  const parsed = z.object({ deviceId: z.coerce.number().int().positive() }).safeParse(params);
+  if (!parsed.success) throw notFound('Peranti tidak dijumpai');
+  return parsed.data.deviceId;
+}
+
+/**
+ * How many identifiers in a reading nobody has claimed on that terminal.
+ *
+ * Asked per reading rather than once for every device at a time, because an identifier is local to
+ * a terminal: 1001 on one unit and 1001 on another are different people, and a single `in` over
+ * every device's identifiers would count one as matched because the other was.
+ *
+ * A count against the reading's own total rather than a scan of its rows — a full unit holds
+ * fifteen hundred, and a list screen must not read them to draw a chip.
+ */
+async function unmatchedInReading(deviceId: number, readingId: number): Promise<number> {
+  const prisma = db();
+
+  const claimed = await prisma.deviceEnrolment.findMany({
+    where: { deviceId },
+    select: { deviceEmployeeNo: true },
+  });
+
+  const [total, matched] = await Promise.all([
+    prisma.deviceRosterPerson.count({ where: { readingId } }),
+    claimed.length === 0
+      ? Promise.resolve(0)
+      : prisma.deviceRosterPerson.count({
+          where: {
+            readingId,
+            deviceEmployeeNo: { in: claimed.map((row) => row.deviceEmployeeNo) },
+          },
+        }),
+  ]);
+
+  return total - matched;
+}
+
+/**
+ * Pairs one terminal identifier with a staff record, and writes the trail.
+ *
+ * Shared by `POST /api/identity/map` and the roster tab's accept, which are the same decision
+ * reached from two screens. A second copy would be a second set of audit lines free to drift from
+ * this one — and the trail is the only place a remapping can be found afterwards, because the
+ * enrolment row keeps nothing but the latest `confirmedBy`.
+ */
+async function acceptMapping(
+  user: AuthenticatedUser,
+  input: { deviceId: number; deviceEmployeeNo: string; staffId: number },
+): Promise<{ enrolmentId: number; backfilled: number; noteKey: LabelKey }> {
+  const prisma = db();
+
+  const [device, previous] = await Promise.all([
+    prisma.device.findUnique({ where: { id: input.deviceId }, select: { name: true } }),
+    prisma.deviceEnrolment.findUnique({
+      where: {
+        deviceId_deviceEmployeeNo: {
+          deviceId: input.deviceId,
+          deviceEmployeeNo: input.deviceEmployeeNo,
+        },
+      },
+      select: { staffId: true, confirmed: true },
+    }),
+  ]);
+  if (!device) throw notFound('Peranti tidak dijumpai');
+
+  const result = await mapDeviceUser({ ...input, confirmedBy: user.accountId });
+
+  /*
+   * Audited on the person, so it shows in their own history beside the face enrolment.
+   *
+   * A mapping decides whose attendance a terminal's scans become, and confirming one rewrites
+   * past scans into punches. The enrolment row keeps only the latest `confirmedBy`, so a
+   * remapping overwrote the one record of who had paired it before.
+   */
+  const identity = `${device.name} #${input.deviceEmployeeNo}`;
+  if (previous === null || previous.staffId !== input.staffId) {
+    await auditMapping(user, input.staffId, 'create', {
+      [identity]: { before: null, after: 'dipetakan' },
+    });
+  } else if (!previous.confirmed) {
+    await auditMapping(user, input.staffId, 'update', {
+      [identity]: { before: 'belum disahkan', after: 'disahkan' },
+    });
+  }
+  if (previous !== null && previous.staffId !== input.staffId) {
+    await auditMapping(user, previous.staffId, 'delete', {
+      [identity]: { before: 'dipetakan', after: null },
+    });
+  }
+
+  /**
+   * A key and its count, not a finished sentence.
+   *
+   * The screen renders this beside the staff name, so it has to resolve in the reader's
+   * language. The count travels separately because the sentence puts it in a different
+   * place in different languages.
+   */
+  return {
+    ...result,
+    noteKey: result.backfilled > 0
+      ? 'mapping.confirmed.backfilled'
+      : 'mapping.confirmed.nothingToBackfill',
+  };
 }
 
 /**

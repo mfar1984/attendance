@@ -40,6 +40,9 @@ export const LABEL_GROUPS: Record<string, string> = {
   biometrics: 'Pendaftaran Biometrik',
   import: 'Import Pukal',
   mapping: 'Pemetaan ID Terminal',
+  // Not `roster` — that is the work calendar, and a translator opening one expecting the other is
+  // exactly what the per-subject groups exist to prevent.
+  terminalRoster: 'Senarai Pengguna Terminal',
   org: 'Jabatan & Lokasi',
   weekday: 'Hari Dalam Minggu',
   holidays: 'Cuti Umum',
@@ -1694,6 +1697,43 @@ export const LABELS = {
     '{count} scan lampau telah dijana semula. Jalankan kira semula kehadiran untuk julat tarikh berkenaan.',
   'mapping.confirmed.nothingToBackfill': 'Tiada scan lampau untuk dijana semula.',
   'mapping.unconfirmed.done': 'Pemetaan ID {employeeNo} kepada {name} disahkan. {note}',
+
+  // -------------------------------------------------------------------------
+  // Staf › Direktori Staf › Dari Terminal
+  //
+  // Reading a terminal's own user list and holding it as a dated reading. These four are the
+  // refusals the SERVER sends — `/api/identity/roster/*` answers with the key in `code` and the
+  // source wording in the message, the same exception `screenLabel()` makes for a refused
+  // permission. They are registered here rather than written inline in the route for the usual
+  // reason: a route runs with no reader whose language could be consulted, and these sentences end
+  // up on the screen beside the control they grey out.
+  //
+  // A sentence rather than an empty table, deliberately. A terminal that cannot be asked for its
+  // user list has no list — which is a different fact from having an empty one, and the second is
+  // what an operator would otherwise conclude while deciding the unit was broken.
+  // -------------------------------------------------------------------------
+  /**
+   * A protocol that cannot be asked.
+   *
+   * ZKTeco TA Push is dial-out: the terminal reports to us and we cannot ask it anything, so there
+   * is nothing to call. `{protocol}` rather than a protocol-specific sentence, because the same
+   * fact holds for every callback protocol added later.
+   */
+  'terminalRoster.unavailable.protocol':
+    'Protokol {protocol} tidak boleh ditanya senarai penggunanya. Terminal itu yang menghantar kepada kami dan kami tidak boleh bertanya kepadanya, jadi tiada senarai untuk dibaca — bukan senarai yang kosong.',
+  /**
+   * Behind a connector, which is a fact about the route and not about the unit.
+   *
+   * Decided before the protocol for that reason: a Hikvision terminal behind a connector could
+   * answer this perfectly well if the cloud could reach it, so telling somebody its protocol cannot
+   * be asked would be false and would send them looking at the wrong thing.
+   */
+  'terminalRoster.unavailable.connector':
+    'Terminal ini dicapai melalui connector tapak, yang menghantar arahan dan tidak menjawab bacaan. Senarai penggunanya tidak boleh dibaca dari sini.',
+  'terminalRoster.unavailable.noDriver':
+    'Tiada pemandu untuk protokol terminal ini, jadi senarai penggunanya tidak boleh dibaca.',
+  /** The single-flight guard refusing a second read of the same terminal. */
+  'terminalRoster.pull.busy': 'Bacaan bagi terminal ini sedang berjalan.',
 
   // -------------------------------------------------------------------------
   // Staf › Jabatan & Lokasi
