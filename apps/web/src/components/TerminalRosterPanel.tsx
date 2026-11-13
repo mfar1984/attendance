@@ -296,8 +296,15 @@ function DeviceRow({
           formatDateTime(reading.readAt)
         )}
       </td>
+      {/*
+        What the reading still holds, not what the terminal reported.
+
+        The unmapped figure beside this one is computed from held rows, so rendering `peopleRead`
+        here put two bases on one row: one accept and the two columns disagreed by one, with the
+        row itself offering no way to tell which number had moved.
+      */}
       <td className="px-2 py-2.5 text-right font-mono text-xs text-slate-700">
-        {reading === null ? '—' : reading.peopleRead}
+        {reading === null ? '—' : reading.held}
       </td>
       <td
         className={cn(
@@ -442,13 +449,21 @@ function PeoplePanel({
   return (
     <>
       <PanelSection
+        /*
+          The heading counts the rows the reading holds, which is what everything under it counts.
+
+          `PanelFooter.total` is the filtered count of held rows and both chips sum to the held
+          total, so a heading over `peopleRead` — frozen at what the terminal said — read 201 above
+          a footer reading 200 after a single accept, with nothing on the view accounting for the
+          row that had gone.
+        */
         title={
           reading === null ? (
             device.name
           ) : (
             <T
               k="terminalRoster.people.count"
-              vars={{ count: reading.peopleRead, device: device.name }}
+              vars={{ count: reading.held, device: device.name }}
             />
           )
         }

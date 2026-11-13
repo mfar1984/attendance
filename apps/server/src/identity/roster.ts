@@ -69,6 +69,19 @@ export type RosterReadingStatus =
 const STALE_PENDING_MS = 5 * 60_000;
 
 /**
+ * What is recorded against a reading nobody finished.
+ *
+ * Source words in a database column, for the reason `decisionNote` and `resolutionNote` are: this
+ * is the history of one attempt, and translating it afterwards is not possible. The screen renders
+ * it through `terminalRoster.failed.reason`, which is where the driver's own prose lands too.
+ *
+ * One constant rather than a string per writer, because two writers of the same fact drift and the
+ * reader cannot tell which code path produced the row in front of them.
+ */
+export const ABANDONED_READING_ERROR =
+  'Bacaan ditinggalkan — proses berhenti sebelum ia selesai.';
+
+/**
  * People written per round trip.
  *
  * The memory ceiling is this batch and not the roster, which is the whole point of the streaming
@@ -145,14 +158,25 @@ export function rosterRefusalMessage(reason: UnavailableReason): string {
 /**
  * Claims the right to read one terminal, or reports that a read is already running.
  *
- * The claim is the `pending` row, so it survives a restart — and so a second browser tab cannot
- * start a parallel pull that writes the same people into two readings.
+ * The claim is the `pending` row rather than a flag in memory, and what that buys is recovery: the
+ * row is still there after the restart that killed the pull, where a variable would be gone and
+ * the next request would cheerfully start a second read of the same terminal.
  *
  * A pending row older than the stale window is taken over rather than obeyed, for the reason
  * `syncDevice` takes over its flag: the row is only trustworthy while the process that wrote it is
  * alive, and the failure is recorded in a catch block that never runs when the process is killed.
  * Without the takeover one crash makes a terminal permanently unreadable, and "a read is already
  * running" reads as transient when it is permanent.
+ *
+ * **What it does not buy is mutual exclusion.** The pair below is a read and then a write with
+ * nothing serialising them, so two requests that interleave there both obtain a claim: the first
+ * to finish deletes the loser's rows in its supersede transaction, and the loser then either fails
+ * on the foreign key — logged by `runRosterPull`, harmless — or records a succeeded reading whose
+ * people are already gone, which reads as fifteen hundred people above an empty table until the
+ * next read. The window is the few milliseconds between the two statements, `syncDevice` has the
+ * same shape, and the screen disables the control while an attempt is pending, so the only way in
+ * is two clients racing. Stated rather than closed, because a claim documented as exclusive is one
+ * somebody will rely on being exclusive.
  */
 export async function beginRosterReading(
   deviceId: number,
@@ -175,10 +199,7 @@ export async function beginRosterReading(
     );
     await prisma.deviceRosterReading.update({
       where: { id: pending.id },
-      data: {
-        status: RosterReadingStatus.failed,
-        error: 'Bacaan ditinggalkan — proses berhenti sebelum ia selesai.',
-      },
+      data: { status: RosterReadingStatus.failed, error: ABANDONED_READING_ERROR },
     });
   }
 
@@ -188,6 +209,52 @@ export async function beginRosterReading(
   });
 
   return { ok: true, readingId: reading.id };
+}
+
+/**
+ * Settles readings left `pending` by a pull that never finished, and reports them as settled.
+ *
+ * Called where a reading is **read**, not only where one is started. `beginRosterReading` takes
+ * over a stale claim, but the only way to reach that takeover is to press read — and the screen
+ * disables exactly that control while an attempt is pending, because a pending attempt is what it
+ * draws as "Sedang membaca". So a reading abandoned by a restart left its terminal amber with its
+ * one recovery greyed out, and the list polled every six seconds for a write nothing was
+ * performing. The durable row is only worth more than an in-memory flag if the recovery is
+ * reachable from the screen, and the screen is a read.
+ *
+ * Takes the rows the caller has already fetched and hands back the same rows with the abandoned
+ * ones carrying their failure, so a reply is never a poll behind the write it just made.
+ *
+ * `status` is re-checked in the `where`, so a pull that settles itself between the caller's read
+ * and this write keeps its own outcome instead of having a failure written over it. In that case
+ * the row returned here is one poll out of date, which the next six seconds correct.
+ */
+export async function settleAbandonedReadings<
+  T extends { id: number; status: string; startedAt: Date; error: string | null },
+>(readings: T[]): Promise<T[]> {
+  const cutoff = Date.now() - STALE_PENDING_MS;
+  const abandoned = readings.filter(
+    (reading) =>
+      reading.status === RosterReadingStatus.pending && reading.startedAt.getTime() <= cutoff,
+  );
+  if (abandoned.length === 0) return readings;
+
+  const ids = abandoned.map((reading) => reading.id);
+  logger().warn(
+    { readingIds: ids },
+    'Settling roster readings left pending by a pull that never finished',
+  );
+
+  await db().deviceRosterReading.updateMany({
+    where: { id: { in: ids }, status: RosterReadingStatus.pending },
+    data: { status: RosterReadingStatus.failed, error: ABANDONED_READING_ERROR },
+  });
+
+  return readings.map((reading) =>
+    ids.includes(reading.id)
+      ? { ...reading, status: RosterReadingStatus.failed, error: ABANDONED_READING_ERROR }
+      : reading,
+  );
 }
 
 /**

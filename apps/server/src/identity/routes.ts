@@ -1,4 +1,5 @@
 import { LABELS, type LabelKey } from '@attendance/shared';
+import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -15,6 +16,7 @@ import {
   rosterRefusalMessage,
   rosterVerdict,
   runRosterPull,
+  settleAbandonedReadings,
 } from './roster.js';
 
 export async function identityRoutes(app: FastifyInstance): Promise<void> {
@@ -354,63 +356,101 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
         include: { location: { select: { id: true, name: true } } },
       });
 
-      const readings = await prisma.deviceRosterReading.findMany({
-        where: { deviceId: { in: devices.map((device) => device.id) } },
-        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-      });
-
-      const rows = await Promise.all(
-        devices.map(async (device) => {
-          const { passwordEncrypted: _omitted, location, ...row } = device;
-
-          const mine = readings.filter((reading) => reading.deviceId === device.id);
-          /*
-           * Two rows, reported as two things, and that is deliberate.
-           *
-           * A failed re-read leaves the previous reading in place — losing a list somebody is
-           * halfway through accepting would make a flaky link erase work — so a device can hold a
-           * succeeded reading and a newer failed or pending attempt at the same time. Collapsing
-           * them into one "current reading" would make the list row read "never read, 0 people"
-           * while the detail view still serves fifteen hundred, which is the screen disagreeing
-           * with itself.
-           */
-          const read = mine.find((reading) => reading.status === RosterReadingStatus.succeeded);
-          const attempt = mine[0];
-
-          return {
-            ...row,
-            location: location?.name ?? null,
-            viaConnector: row.agentId !== null,
-            /** What this unit's driver says it can do, derived per row — see `capabilitiesFor`. */
-            capabilities: capabilitiesFor(device),
-            /**
-             * Null when the list can be read, and `{ key, vars }` when it cannot.
-             *
-             * A key rather than a sentence: this is served to a list and rendered twice, as the
-             * label of the disabled read action and as the table's own empty state.
-             */
-            readable: rosterVerdict(device),
-            reading:
-              read === undefined
-                ? null
-                : {
-                    id: read.id,
-                    readAt: read.readAt,
-                    peopleRead: read.peopleRead,
-                    unmatched: await unmatchedInReading(device.id, read.id),
-                  },
-            attempt:
-              attempt === undefined
-                ? null
-                : {
-                    id: attempt.id,
-                    status: attempt.status,
-                    startedAt: attempt.startedAt,
-                    error: attempt.error,
-                  },
-          };
+      /*
+       * Abandoned attempts are settled as the list is read.
+       *
+       * The stale takeover inside `beginRosterReading` is reachable only by pressing read, and the
+       * screen greys that control out while an attempt is pending — so a reading left behind by a
+       * restart stayed "Sedang membaca" with its own recovery disabled. Settling here is what makes
+       * the badge say "Bacaan gagal" with a reason and the control live again, and it repairs the
+       * row for somebody who never presses read at all.
+       */
+      const readings = await settleAbandonedReadings(
+        await prisma.deviceRosterReading.findMany({
+          where: { deviceId: { in: devices.map((device) => device.id) } },
+          orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
         }),
       );
+
+      /*
+       * Two rows per device, reported as two things, and that is deliberate.
+       *
+       * A failed re-read leaves the previous reading in place — losing a list somebody is halfway
+       * through accepting would make a flaky link erase work — so a device can hold a succeeded
+       * reading and a newer failed or pending attempt at the same time. Collapsing them into one
+       * "current reading" would make the list row read "never read, 0 people" while the detail view
+       * still serves fifteen hundred, which is the screen disagreeing with itself.
+       */
+      const perDevice = devices.map((device) => {
+        const mine = readings.filter((reading) => reading.deviceId === device.id);
+        return {
+          device,
+          read: mine.find((reading) => reading.status === RosterReadingStatus.succeeded),
+          attempt: mine[0],
+        };
+      });
+
+      /*
+       * One query for the whole page, before the rows are built.
+       *
+       * This was a count per device inside a `Promise.all`, each one preceded by a read of every
+       * `device_enrolments` identifier on that terminal to build an `IN` list — about 22,500
+       * identifiers and thirty counts on a fully mapped fifteen-terminal site, on a route the panel
+       * polls every six seconds for as long as a read is running.
+       */
+      const tallies = await rosterTallies(
+        perDevice.flatMap(({ read }) => (read === undefined ? [] : [read.id])),
+      );
+
+      const rows = perDevice.map(({ device, read, attempt }) => {
+        const { passwordEncrypted: _omitted, location, ...row } = device;
+        /** A reading every row of which has been accepted has no tally row, which is zero held. */
+        const tally = read === undefined ? EMPTY_TALLY : (tallies.get(read.id) ?? EMPTY_TALLY);
+
+        return {
+          ...row,
+          location: location?.name ?? null,
+          viaConnector: row.agentId !== null,
+          /** What this unit's driver says it can do, derived per row — see `capabilitiesFor`. */
+          capabilities: capabilitiesFor(device),
+          /**
+           * Null when the list can be read, and `{ key, vars }` when it cannot.
+           *
+           * A key rather than a sentence: this is served to a list and rendered twice, as the
+           * label of the disabled read action and as the table's own empty state.
+           */
+          readable: rosterVerdict(device),
+          reading:
+            read === undefined
+              ? null
+              : {
+                  id: read.id,
+                  readAt: read.readAt,
+                  /** What the terminal reported, frozen. The screen renders `held`; see below. */
+                  peopleRead: read.peopleRead,
+                  /**
+                   * What the reading still holds, which is the figure the column "Dalam senarai"
+                   * shows.
+                   *
+                   * An accepted identifier is deleted from the reading while `peopleRead` stays at
+                   * what the terminal said, so the two part company by one on every accept — and
+                   * the unmapped count beside this one is derived from held rows. One row cannot
+                   * carry both bases under two labels without disagreeing with itself.
+                   */
+                  held: tally.held,
+                  unmatched: tally.held - tally.matched,
+                },
+          attempt:
+            attempt === undefined
+              ? null
+              : {
+                  id: attempt.id,
+                  status: attempt.status,
+                  startedAt: attempt.startedAt,
+                  error: attempt.error,
+                },
+        };
+      });
 
       return jsonSafe({ generatedAt: new Date().toISOString(), devices: rows });
     },
@@ -494,7 +534,7 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
       });
       if (!device) throw notFound('Peranti tidak dijumpai');
 
-      const [read, attempt] = await Promise.all([
+      const [read, newest] = await Promise.all([
         prisma.deviceRosterReading.findFirst({
           where: { deviceId, status: RosterReadingStatus.succeeded },
           orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
@@ -505,8 +545,17 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
         }),
       ]);
 
+      /*
+       * Settled here as well as on the terminal list, because this view polls on the same field.
+       *
+       * Somebody who opens a terminal while its read is running would otherwise sit on a six-second
+       * poll for a pull that died, with nothing on the screen ever changing. `read` is the succeeded
+       * reading and cannot be pending, so only the newest attempt is offered.
+       */
+      const [attempt] = await settleAbandonedReadings(newest === null ? [] : [newest]);
+
       const attemptSummary =
-        attempt === null
+        attempt === undefined
           ? null
           : {
               id: attempt.id,
@@ -588,7 +637,7 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
         prisma.deviceRosterPerson.count({ where: { readingId: read.id } }),
       ]);
 
-      /** The reading's own rows minus the claimed ones — the same base `unmatchedInReading` uses. */
+      /** The reading's own rows minus the claimed ones — the same base `rosterTallies` uses. */
       const unmatched = held - matched;
 
       return jsonSafe({
@@ -598,6 +647,14 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
           readAt: read.readAt,
           /** What the terminal reported, which does not move as rows are decided. */
           peopleRead: read.peopleRead,
+          /**
+           * What the reading still holds, and the figure this view's heading renders.
+           *
+           * The chips, the table and the footer are all over held rows, so a heading over
+           * `peopleRead` disagreed with everything beneath it by one for every accepted
+           * identifier — the title reading 201 people above a footer reading 200.
+           */
+          held,
           unmatched,
         },
         attempt: attemptSummary,
@@ -688,37 +745,67 @@ function deviceIdParam(params: unknown): number {
   return parsed.data.deviceId;
 }
 
+/** How much of one reading is held and how much of it is already somebody's. */
+interface RosterTally {
+  held: number;
+  matched: number;
+}
+
+/** A reading whose rows are all gone — accepted or deleted — rather than a missing figure. */
+const EMPTY_TALLY: RosterTally = { held: 0, matched: 0 };
+
 /**
- * How many identifiers in a reading nobody has claimed on that terminal.
+ * How many of each reading's identifiers are held, and how many are already somebody's.
  *
- * Asked per reading rather than once for every device at a time, because an identifier is local to
- * a terminal: 1001 on one unit and 1001 on another are different people, and a single `in` over
- * every device's identifiers would count one as matched because the other was.
+ * One query for every reading on the page. It was a count per device, each preceded by a read of
+ * every `device_enrolments` identifier on that terminal to build an `IN` list — which on a fully
+ * mapped fifteen-terminal site is roughly 22,500 identifiers and thirty counts, on a route the
+ * panel polls every six seconds for as long as a read is running. A list screen must not read
+ * fifteen hundred rows to draw a chip, and reading them from the other table is the same cost.
  *
- * A count against the reading's own total rather than a scan of its rows — a full unit holds
- * fifteen hundred, and a list screen must not read them to draw a chip.
+ * Raw SQL because the intersection is between two tables Prisma holds no relation between: an
+ * enrolment is keyed by `(deviceId, deviceEmployeeNo)` and a roster row by `(readingId,
+ * deviceEmployeeNo)`, so there is nothing to `include` and no `groupBy` that spans them. Declaring
+ * a relation would mean a schema change for a figure, and the identifier is deliberately not a
+ * foreign key — a terminal reports whatever is on it, including ids nobody has claimed.
+ *
+ * The join goes through `device_roster_readings` for the device, because an identifier is local to
+ * a terminal: 1001 on one unit and 1001 on another are different people, and matching an id
+ * against every device's enrolments would count one as claimed because the other was.
+ *
+ * Table and column names are literal here, so `tsc` cannot catch a rename of either model. What
+ * catches it is `scripts/test-terminal-roster.mts`, which asserts this figure through the route
+ * against a reading it accepted an identifier from.
  */
-async function unmatchedInReading(deviceId: number, readingId: number): Promise<number> {
-  const prisma = db();
+async function rosterTallies(readingIds: number[]): Promise<Map<number, RosterTally>> {
+  if (readingIds.length === 0) return new Map();
 
-  const claimed = await prisma.deviceEnrolment.findMany({
-    where: { deviceId },
-    select: { deviceEmployeeNo: true },
-  });
+  /*
+   * `COUNT(e.id)` rather than `COUNT(*)` on the outer join: it counts the rows that found a
+   * mapping, which is what makes one pass answer both figures.
+   */
+  const rows = await db().$queryRaw<
+    Array<{ readingId: number; held: bigint | number; matched: bigint | number }>
+  >`
+    SELECT p.readingId AS readingId,
+           COUNT(*) AS held,
+           COUNT(e.id) AS matched
+      FROM device_roster_people p
+      JOIN device_roster_readings r ON r.id = p.readingId
+      LEFT JOIN device_enrolments e
+             ON e.deviceId = r.deviceId
+            AND e.deviceEmployeeNo = p.deviceEmployeeNo
+     WHERE p.readingId IN (${Prisma.join(readingIds)})
+     GROUP BY p.readingId
+  `;
 
-  const [total, matched] = await Promise.all([
-    prisma.deviceRosterPerson.count({ where: { readingId } }),
-    claimed.length === 0
-      ? Promise.resolve(0)
-      : prisma.deviceRosterPerson.count({
-          where: {
-            readingId,
-            deviceEmployeeNo: { in: claimed.map((row) => row.deviceEmployeeNo) },
-          },
-        }),
-  ]);
-
-  return total - matched;
+  // MySQL answers `COUNT` as BIGINT, which the driver hands over as a BigInt.
+  return new Map(
+    rows.map((row) => [
+      Number(row.readingId),
+      { held: Number(row.held), matched: Number(row.matched) },
+    ]),
+  );
 }
 
 /**

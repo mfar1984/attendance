@@ -570,7 +570,22 @@ export interface RosterReading {
   id: number;
   /** Set only on success, which is what makes it the date in "dated reading". */
   readAt: string | null;
+  /**
+   * What the terminal reported, frozen at the moment of the read.
+   *
+   * Not what the screen shows under "Dalam senarai" — see `held`. Kept because it is the reading's
+   * own recorded figure, and the only one that says how big the unit's list was.
+   */
   peopleRead: number;
+  /**
+   * How many identifiers the reading still holds.
+   *
+   * This is what the heading and the terminal list render, because the chips, the table and the
+   * footer are all over held rows: an accepted identifier leaves the reading while `peopleRead`
+   * stays where it was, so a heading over the other figure reads one higher than the footer
+   * beneath it for every accept.
+   */
+  held: number;
   /** How many identifiers in this reading nobody has claimed on this terminal. */
   unmatched: number;
 }

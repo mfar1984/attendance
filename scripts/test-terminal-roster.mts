@@ -525,7 +525,7 @@ try {
     headers: { cookie },
   });
   const matchedPage = afterAccept.json() as {
-    reading: { peopleRead: number; unmatched: number } | null;
+    reading: { peopleRead: number; held: number; unmatched: number } | null;
     counts: { matched: number; unmatched: number };
     total: number;
   };
@@ -558,12 +558,119 @@ try {
   });
   const streamRow = (
     listAfterAccept.json() as {
-      devices: Array<{ id: number; reading: { unmatched: number } | null }>;
+      devices: Array<{
+        id: number;
+        reading: { peopleRead: number; held: number; unmatched: number } | null;
+      }>;
     }
   ).devices.find((row) => row.id === stream);
   check(
     'and the device list reports the same figure for that terminal',
     streamRow?.reading?.unmatched === matchedPage.counts.unmatched,
+  );
+  /*
+    Both bases, named separately, because the screen renders one of them under a label that says
+    "in the list" and the other is what the terminal said. Collapsing them would put the heading
+    one ahead of the footer under it on every accept.
+  */
+  check(
+    'the held count is the rows the reading still has',
+    streamRow?.reading?.held === TOTAL - 1,
+  );
+  check(
+    'while the reported total stays at what the terminal said',
+    streamRow?.reading?.peopleRead === TOTAL,
+  );
+  check(
+    'and the people view agrees with the row beside it',
+    matchedPage.reading?.held === streamRow?.reading?.held,
+  );
+
+  // -------------------------------------------------------------------------
+  section('a reading abandoned by a dead process is settled when the list is read');
+
+  /*
+    The state this exists for: a pull interrupted by a restart — `systemctl restart attendance` on
+    a deploy, or `tsx watch` in development — leaves a `pending` row that no catch block will ever
+    settle. The screen draws that as "Sedang membaca" and greys out the read action, which is the
+    only control that reaches the takeover inside `beginRosterReading`. So the recovery has to
+    happen where the row is READ, or the terminal stays unreadable while the list polls for a write
+    nothing is performing.
+  */
+  const abandoned = await isapiDevice('terbiar');
+  const staleReading = await db().deviceRosterReading.create({
+    data: {
+      deviceId: abandoned,
+      status: 'pending',
+      // Past the five-minute window `beginRosterReading` treats as abandoned.
+      startedAt: new Date(Date.now() - 6 * 60_000),
+    },
+  });
+
+  /** A claim made just now, to prove the sweep settles the stale one and not every pending row. */
+  const live = await isapiDevice('segar');
+  const liveReading = await db().deviceRosterReading.create({
+    data: { deviceId: live, status: 'pending' },
+  });
+
+  const afterSweep = await app.inject({
+    method: 'GET',
+    url: '/api/identity/roster/devices',
+    headers: { cookie },
+  });
+  const sweptRows = (
+    afterSweep.json() as {
+      devices: Array<{ id: number; attempt: { status: string; error: string | null } | null }>;
+    }
+  ).devices;
+
+  const abandonedRow = sweptRows.find((row) => row.id === abandoned);
+  check('the list reports the abandoned attempt as failed', abandonedRow?.attempt?.status === 'failed');
+  check(
+    'with a reason, so the badge is not a bare failure',
+    typeof abandonedRow?.attempt?.error === 'string' && abandonedRow.attempt.error.length > 0,
+  );
+  /*
+    Written, not merely reported. A reply that says `failed` over a row still `pending` would leave
+    the read action live for one poll and disabled again on the next.
+  */
+  check(
+    'and the row itself is settled, not just the reply',
+    (await db().deviceRosterReading.findUnique({ where: { id: staleReading.id } }))?.status ===
+      'failed',
+  );
+
+  const liveRow = sweptRows.find((row) => row.id === live);
+  check('a claim inside the window is left alone', liveRow?.attempt?.status === 'pending');
+  check(
+    'and stays pending in the table',
+    (await db().deviceRosterReading.findUnique({ where: { id: liveReading.id } }))?.status ===
+      'pending',
+  );
+
+  /*
+    The point of settling it: the terminal can be read again. Before this, the stale row refused
+    every pull with the busy guard while the screen disabled the control that would have sent one.
+  */
+  const retried = await app.inject({
+    method: 'POST',
+    url: `/api/identity/roster/${String(abandoned)}/pull`,
+    headers: { cookie },
+  });
+  check('the terminal accepts a read again', retried.statusCode === 200);
+
+  const retryBody = retried.json() as { readingId?: number };
+  await settled(retryBody.readingId ?? 0);
+
+  const openedWhileStale = await app.inject({
+    method: 'GET',
+    url: `/api/identity/roster/${String(live)}`,
+    headers: { cookie },
+  });
+  check(
+    'and the people view reports the live attempt the same way',
+    (openedWhileStale.json() as { attempt: { status: string } | null }).attempt?.status ===
+      'pending',
   );
 
   // -------------------------------------------------------------------------
