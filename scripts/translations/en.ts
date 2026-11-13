@@ -6064,6 +6064,9 @@ export const EN_LABELS_DEVICE_DIAG: Partial<Record<LabelKey, string>> = {
   // Names the probe button, so it matches `device.editor.recheck`.
   'device.editor.reboot.sent':
     '{name} is restarting. It will not answer for one to two minutes — press Probe after that to confirm it is back.',
+  // The queued case, where the connector has not collected the command yet and the unit is still up.
+  'device.editor.reboot.queued':
+    '{name} is reached through a connector, so the restart command is queued and has not been sent. The terminal restarts once the connector collects it — usually within a minute. Press Probe after that to confirm it is back.',
   'device.editor.reboot.error': 'Could not send the restart command',
   'device.editor.reboot.confirm.title': 'Restart {name}?',
   'device.editor.reboot.confirm.description':

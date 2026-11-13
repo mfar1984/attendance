@@ -5763,6 +5763,22 @@ export const LABELS = {
   'device.editor.reboot': 'Restart terminal',
   'device.editor.reboot.sent':
     '{name} sedang restart. Ia tidak akan menjawab selama satu hingga dua minit — tekan Periksa selepas itu untuk mengesahkan ia kembali.',
+  /**
+   * The same press, on a terminal reached through a connector, where nothing has been sent yet.
+   *
+   * `lifecycle.reboot()` on `AgentProxyDriver` only enqueues: the connector collects the command on
+   * its next poll, so the reply carries `pending: true` and the unit is still running. Reporting
+   * `reboot.sent` there told an operator the door was out of service while it was still verifying
+   * people — and the next thing they do is press Periksa, get an answer, and read it as the restart
+   * having failed.
+   *
+   * A second full sentence rather than a swappable verb in the one above, for the reason
+   * `device.saved.*` is four whole labels: "dibariskan" and "sedang restart" are not words that
+   * exchange inside one frame in every language, and the queued case has a consequence the other
+   * does not — wait, then probe.
+   */
+  'device.editor.reboot.queued':
+    '{name} dicapai melalui connector, jadi arahan restart dibariskan dan belum dihantar. Terminal restart selepas connector mengutipnya — biasanya dalam satu minit. Tekan Periksa selepas itu untuk mengesahkan ia kembali.',
   'device.editor.reboot.error': 'Gagal menghantar arahan restart',
   'device.editor.reboot.confirm.title': 'Restart {name}?',
   'device.editor.reboot.confirm.description':

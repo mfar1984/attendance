@@ -3126,12 +3126,25 @@ function DiagnosticsTab({ device }: { device: DeviceRecord }): ReactNode {
     setWriteError(null);
     setNotice(null);
     try {
-      await api.post<{ ok: boolean; connectionDropped: boolean }>(
-        `/api/devices/${String(device.id)}/terminal/reboot`,
+      const result = await api.post<{
+        ok: boolean;
+        connectionDropped: boolean;
+        pending: boolean;
+      }>(`/api/devices/${String(device.id)}/terminal/reboot`);
+      /*
+        `connectionDropped` is still not reported, and for the original reason: whether the socket
+        dropped is an implementation detail of how the firmware answers a reboot, and surfacing it
+        would read as a partial failure.
+
+        `pending` is a different fact and was never covered by that argument. A terminal behind a
+        connector only gets the command enqueued, so the unit is still running — saying it is
+        restarting is the screen asserting something that has not happened.
+      */
+      setNotice(
+        t(result.pending ? 'device.editor.reboot.queued' : 'device.editor.reboot.sent', {
+          name: device.name,
+        }),
       );
-      // One message either way. Whether the socket dropped is an implementation detail of
-      // how the firmware answers, and reporting it would read as a partial failure.
-      setNotice(t('device.editor.reboot.sent', { name: device.name }));
       setConfirmReboot(false);
     } catch (cause) {
       setWriteError(cause instanceof Error ? cause.message : t('device.editor.reboot.error'));
