@@ -524,10 +524,46 @@ try {
     url: `/api/identity/roster/${String(stream)}?filter=matched`,
     headers: { cookie },
   });
-  const matchedPage = afterAccept.json() as { counts: { matched: number }; total: number };
+  const matchedPage = afterAccept.json() as {
+    reading: { peopleRead: number; unmatched: number } | null;
+    counts: { matched: number; unmatched: number };
+    total: number;
+  };
   check(
     'and the list no longer offers it, because it is decided',
     matchedPage.counts.matched === 0 && matchedPage.total === 0,
+  );
+
+  /*
+    The chip has to agree with the table under it, and with the device list beside it.
+
+    An accepted identifier is deleted from the reading, while `peopleRead` stays at what the
+    terminal reported — so counting `peopleRead - matched` leaves a decided row counted as
+    undecided, and the chip reads one higher than the rows that exist. Asserted after the accept
+    because before one there is nothing to tell the two formulas apart.
+  */
+  check(
+    'the unmatched chip counts the rows the reading still holds',
+    matchedPage.counts.unmatched === TOTAL - 1,
+  );
+  check(
+    'while the reported total stays at what the terminal said',
+    matchedPage.reading?.peopleRead === TOTAL,
+  );
+
+  const listAfterAccept = await app.inject({
+    method: 'GET',
+    url: '/api/identity/roster/devices',
+    headers: { cookie },
+  });
+  const streamRow = (
+    listAfterAccept.json() as {
+      devices: Array<{ id: number; reading: { unmatched: number } | null }>;
+    }
+  ).devices.find((row) => row.id === stream);
+  check(
+    'and the device list reports the same figure for that terminal',
+    streamRow?.reading?.unmatched === matchedPage.counts.unmatched,
   );
 
   // -------------------------------------------------------------------------

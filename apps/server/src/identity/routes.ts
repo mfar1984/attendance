@@ -560,7 +560,7 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
         ...(query.filter === 'unmatched' ? { deviceEmployeeNo: { notIn: claimed } } : {}),
       };
 
-      const [people, total, matched] = await Promise.all([
+      const [people, total, matched, held] = await Promise.all([
         prisma.deviceRosterPerson.findMany({
           where,
           orderBy: [{ deviceEmployeeNo: 'asc' }, { id: 'asc' }],
@@ -573,15 +573,32 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
           : prisma.deviceRosterPerson.count({
               where: { readingId: read.id, deviceEmployeeNo: { in: claimed } },
             }),
+        /*
+         * What the reading still holds, which is not `peopleRead` once anything has been accepted.
+         *
+         * `peopleRead` is frozen at what the terminal reported, and an accepted identifier is
+         * deleted from the reading — so `peopleRead - matched` counts a decided row as still
+         * undecided, because the row it would have been matched against is gone. One accept and
+         * the chip reads one higher than the table underneath it, and higher than the same
+         * terminal's row on the device list, which computes this from the rows it holds.
+         *
+         * Unfiltered by `q` and `filter` on purpose; `total` above is the filtered count, and a
+         * chip derived from it would read zero whenever the other chip was selected.
+         */
+        prisma.deviceRosterPerson.count({ where: { readingId: read.id } }),
       ]);
+
+      /** The reading's own rows minus the claimed ones — the same base `unmatchedInReading` uses. */
+      const unmatched = held - matched;
 
       return jsonSafe({
         device,
         reading: {
           id: read.id,
           readAt: read.readAt,
+          /** What the terminal reported, which does not move as rows are decided. */
           peopleRead: read.peopleRead,
-          unmatched: read.peopleRead - matched,
+          unmatched,
         },
         attempt: attemptSummary,
         rows: people.map((person) => {
@@ -607,7 +624,7 @@ export async function identityRoutes(app: FastifyInstance): Promise<void> {
           };
         }),
         total,
-        counts: { matched, unmatched: read.peopleRead - matched },
+        counts: { matched, unmatched },
         generatedAt: new Date().toISOString(),
       });
     },

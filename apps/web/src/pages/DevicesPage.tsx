@@ -998,8 +998,24 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
           submitLabel={<T k="device.remove.submit" />}
           onConfirm={async () => {
             const target = removing;
+            /*
+              Every field of `RemovalSweep` is declared, and every one is summed.
+
+              The two halves have to be kept in step by hand: the shape is a type argument on
+              `api.delete`, so a server reply that grows a field leaves `tsc` silent and the notice
+              quietly under-reporting — the same web-type-disagrees-with-server-reply class as
+              `DeviceSyncOutcome.pending`. `rosterReadings` and `rosterPeople` arrived with the
+              terminal roster reading and were missed here exactly that way.
+            */
             const outcome = await api.delete<{
-              swept: { syncState: number; commands: number; snapshots: number; unmapped: number };
+              swept: {
+                syncState: number;
+                commands: number;
+                snapshots: number;
+                unmapped: number;
+                rosterReadings: number;
+                rosterPeople: number;
+              };
             }>(`/api/devices/${String(target.id)}`);
             const swept = outcome.swept;
             setRemoving(null);
@@ -1007,7 +1023,13 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
             setNotice(
               t('device.removed', {
                 name: target.name,
-                rows: swept.syncState + swept.commands + swept.snapshots + swept.unmapped,
+                rows:
+                  swept.syncState +
+                  swept.commands +
+                  swept.snapshots +
+                  swept.unmapped +
+                  swept.rosterReadings +
+                  swept.rosterPeople,
               }),
             );
             await load();
