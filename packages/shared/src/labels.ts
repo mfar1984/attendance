@@ -971,6 +971,21 @@ export const LABELS = {
   'staff.title': 'Direktori Staf',
   'staff.subtitle':
     'Rekod staf dan keupayaan mereka untuk scan. Menyahaktifkan seseorang membuangnya dari terminal tetapi mengekalkan rekod kehadirannya.',
+
+  /**
+   * The directory's own tab strip.
+   *
+   * `staff.*` and not `terminalRoster.*`, because the strip names both halves of this screen and
+   * only one of them is the terminal reading. A translator who opens the roster group to work on
+   * the reading should not have to decide what the tab holding the staff list is called.
+   *
+   * Separate from `staff.view.tab.*`, which is the bar on one person's detail page. Same screen
+   * family, different bar — one key for both would mean renaming a tab here renames one there.
+   */
+  'staff.tabs.aria': 'Bahagian direktori staf',
+  'staff.tab.directory': 'Direktori',
+  'staff.tab.terminal': 'Dari Terminal',
+
   'staff.count': '{count} staf',
   'staff.section.subtitle':
     'Staf boleh wujud pada terminal tanpa muka, cap jari atau kad — dalam keadaan itu mereka tidak boleh scan sama sekali dan tiada apa yang melaporkan ralat.',
@@ -1701,12 +1716,14 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Staf › Direktori Staf › Dari Terminal
   //
-  // Reading a terminal's own user list and holding it as a dated reading. These four are the
-  // refusals the SERVER sends — `/api/identity/roster/*` answers with the key in `code` and the
-  // source wording in the message, the same exception `screenLabel()` makes for a refused
-  // permission. They are registered here rather than written inline in the route for the usual
-  // reason: a route runs with no reader whose language could be consulted, and these sentences end
-  // up on the screen beside the control they grey out.
+  // Reading a terminal's own user list and holding it as a dated reading.
+  //
+  // The first four are the refusals the SERVER sends — `/api/identity/roster/*` answers with the
+  // key in `code` and the source wording in the message, the same exception `screenLabel()` makes
+  // for a refused permission. They are registered here rather than written inline in the route for
+  // the usual reason: a route runs with no reader whose language could be consulted, and these
+  // sentences end up on the screen beside the control they grey out. Everything after them is the
+  // screen's own wording, in the same group because a translator opening it is working on one tab.
   //
   // A sentence rather than an empty table, deliberately. A terminal that cannot be asked for its
   // user list has no list — which is a different fact from having an empty one, and the second is
@@ -1734,6 +1751,90 @@ export const LABELS = {
     'Tiada pemandu untuk protokol terminal ini, jadi senarai penggunanya tidak boleh dibaca.',
   /** The single-flight guard refusing a second read of the same terminal. */
   'terminalRoster.pull.busy': 'Bacaan bagi terminal ini sedang berjalan.',
+
+  /**
+   * What the tab itself says, in the two views it has: the terminals, then one terminal's people.
+   *
+   * The subtitle carries the whole safety property of the screen, which is why it is a sentence on
+   * the panel and not a tooltip: a terminal's user list is whoever somebody put on the unit —
+   * another tool, by hand at the keypad, years before this system arrived — so reading it says what
+   * the unit believes and not who works here. Nothing in it becomes a staff record until a person
+   * accepts it, and the wording says so where the list is read rather than where it is accepted.
+   */
+  'terminalRoster.subtitle':
+    'Siapa yang terminal simpan dalam senarai penggunanya sendiri, dibaca pada satu masa tertentu. Ini bacaan terminal, bukan rekod staf — ia diganti sepenuhnya oleh bacaan berikutnya, dan tiada apa di sini menjadi staf sampai seseorang menerimanya.',
+
+  'terminalRoster.device.count': '{count} terminal',
+  'terminalRoster.device.subtitle':
+    'Baca satu terminal, kemudian semak senarainya. Membaca tidak menulis apa-apa kepada terminal dan tidak mencipta sesiapa.',
+  'terminalRoster.device.search': 'Cari terminal, alamat atau lokasi…',
+  'terminalRoster.device.empty': 'Tiada terminal aktif berdaftar.',
+
+  'terminalRoster.column.readAt': 'Dibaca pada',
+  'terminalRoster.column.people': 'Dalam senarai',
+  /** Both the empty date cell and the status badge for a terminal nothing has read yet. */
+  'terminalRoster.never': 'Belum dibaca',
+
+  'terminalRoster.row.pull': 'Baca senarai pengguna terminal',
+  'terminalRoster.row.open': 'Buka senarai yang dibaca',
+
+  /**
+   * The state of the last read attempt, as a badge.
+   *
+   * Three states and not two, because a read runs in the background: without `pending` on the
+   * screen there is nothing between pressing the action and the list appearing, and a terminal
+   * being read looks identical to one nobody has touched.
+   */
+  'terminalRoster.status.pending': 'Sedang membaca',
+  'terminalRoster.status.succeeded': 'Siap dibaca',
+  'terminalRoster.status.failed': 'Bacaan gagal',
+  /**
+   * Why the last attempt failed, in the driver's own words.
+   *
+   * On the row rather than in a panel-wide note: it is true of one terminal, and a strip above the
+   * table would make a single flaky unit read as the screen being broken. A failed re-read leaves
+   * the previous reading in place, so this sits beside a people count that is still correct.
+   */
+  'terminalRoster.failed.reason': 'Bacaan terakhir gagal: {error}',
+
+  'terminalRoster.people.count': '{count} orang dalam senarai {device}',
+  'terminalRoster.people.subtitle':
+    'Dibaca {when}. Nama datang dari terminal dan boleh disunting pada papan kekunci — ia petunjuk carian, bukan padanan.',
+  'terminalRoster.people.empty': 'Terminal ini melaporkan senarai pengguna yang kosong.',
+  /**
+   * The table's own empty state for a readable terminal with no reading yet.
+   *
+   * Distinct from `terminalRoster.people.empty` on purpose: "nothing has been read" and "the
+   * terminal said there is nobody" are different facts, and only one of them is answered by
+   * pressing read. An unreadable terminal shows its refusal sentence here instead — an empty table
+   * would read as "nobody is in there".
+   */
+  'terminalRoster.empty': 'Terminal ini belum pernah dibaca.',
+  'terminalRoster.back': 'Kembali ke senarai terminal',
+
+  'terminalRoster.chip.unmatched': 'Belum dipetakan',
+  'terminalRoster.chip.matched': 'Sudah dipetakan',
+
+  'terminalRoster.row.accept': 'Petakan kepada staf yang sudah ada',
+  /**
+   * Opening the staff form with the terminal's own identifier filled in.
+   *
+   * The wording says what pressing it does and does not do, because the row it sits on came from a
+   * terminal and the thing somebody fears here is that the screen invents employees. It opens a
+   * form; the save is the existing `POST /api/staff`, with a person filling it in.
+   */
+  'terminalRoster.row.createStaff': 'Buka borang staf baharu — tiada apa disimpan sampai anda hantar',
+  /** On the greyed accept action, so the reason is read where somebody reaches for it. */
+  'terminalRoster.row.alreadyMapped': 'Sudah dipetakan kepada {name}',
+
+  'terminalRoster.pull.title': 'Baca senarai pengguna {device}',
+  'terminalRoster.pull.note':
+    'Bacaan berjalan di latar belakang: unit penuh memegang sampai 1500 orang, dan membacanya atas pautan hospital mengambil masa lebih lama daripada mana-mana permintaan pelayar boleh tunggu. Anda boleh menutup halaman ini — bacaan diteruskan.',
+  'terminalRoster.pull.supersedes':
+    'Bacaan ini {emphasis} bacaan sebelumnya bagi terminal ini. Pemetaan yang sudah diterima tidak terjejas — ia tinggal dalam Pemetaan ID Terminal.',
+  'terminalRoster.pull.supersedes.emphasis': 'menggantikan sepenuhnya',
+  'terminalRoster.pull.started': 'Bacaan {device} sedang berjalan. Ia muncul di sini bila siap.',
+  'terminalRoster.pull.error': 'Bacaan tidak dapat dimulakan',
 
   // -------------------------------------------------------------------------
   // Staf › Jabatan & Lokasi

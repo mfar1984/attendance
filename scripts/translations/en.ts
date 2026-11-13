@@ -1513,6 +1513,61 @@ export const EN_LABELS_TERMINAL_ROSTER: Partial<Record<LabelKey, string>> = {
   'terminalRoster.unavailable.noDriver':
     'There is no driver for this terminal’s protocol, so its user list cannot be read.',
   'terminalRoster.pull.busy': 'A read of this terminal is already running.',
+
+  /*
+   * The directory's tab strip, which is `staff.*` in the registry and sits here anyway.
+   *
+   * The strip exists because of this tab, so whoever translates the tab should read its name in the
+   * same place. Which export a key sits in is a convenience for the translator; the registry key is
+   * what binds it.
+   */
+  'staff.tabs.aria': 'Staff directory sections',
+  'staff.tab.directory': 'Directory',
+  'staff.tab.terminal': 'From Terminal',
+
+  'terminalRoster.subtitle':
+    'Who the terminal holds in its own user list, read at one moment in time. This is a terminal reading, not a staff record — it is replaced whole by the next read, and nothing here becomes staff until somebody accepts it.',
+
+  'terminalRoster.device.count': '{count} terminals',
+  'terminalRoster.device.subtitle':
+    'Read one terminal, then review its list. Reading writes nothing to the terminal and creates nobody.',
+  'terminalRoster.device.search': 'Search terminal, address or location…',
+  'terminalRoster.device.empty': 'No active terminals registered.',
+
+  'terminalRoster.column.readAt': 'Read at',
+  'terminalRoster.column.people': 'In the list',
+  'terminalRoster.never': 'Not read yet',
+
+  'terminalRoster.row.pull': 'Read the terminal’s user list',
+  'terminalRoster.row.open': 'Open the list that was read',
+
+  'terminalRoster.status.pending': 'Reading',
+  'terminalRoster.status.succeeded': 'Read',
+  'terminalRoster.status.failed': 'Read failed',
+  'terminalRoster.failed.reason': 'The last read failed: {error}',
+
+  'terminalRoster.people.count': '{count} people in the {device} list',
+  'terminalRoster.people.subtitle':
+    'Read {when}. Names come from the terminal and can be edited at the keypad — they are a search hint, not a match.',
+  'terminalRoster.people.empty': 'This terminal reported an empty user list.',
+  'terminalRoster.empty': 'This terminal has never been read.',
+  'terminalRoster.back': 'Back to the terminal list',
+
+  'terminalRoster.chip.unmatched': 'Not yet mapped',
+  'terminalRoster.chip.matched': 'Already mapped',
+
+  'terminalRoster.row.accept': 'Map to a staff record that already exists',
+  'terminalRoster.row.createStaff': 'Open a new staff form — nothing is saved until you submit',
+  'terminalRoster.row.alreadyMapped': 'Already mapped to {name}',
+
+  'terminalRoster.pull.title': 'Read the {device} user list',
+  'terminalRoster.pull.note':
+    'The read runs in the background: a full unit holds up to 1500 people, and reading it over the hospital link takes longer than any browser request can wait for. You can close this page — the read carries on.',
+  'terminalRoster.pull.supersedes':
+    'This read {emphasis} the previous reading for this terminal. Mappings already accepted are unaffected — they stay in Terminal ID Mapping.',
+  'terminalRoster.pull.supersedes.emphasis': 'replaces entirely',
+  'terminalRoster.pull.started': 'The {device} read is running. It appears here once it finishes.',
+  'terminalRoster.pull.error': 'The read could not be started',
 };
 
 /** Batch 4a: shifts and working-hour patterns, leave applications and leave types. */

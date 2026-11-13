@@ -106,6 +106,7 @@ export function StaffFormDialog({
   staffId,
   lookups,
   reactivate = false,
+  prefill,
   onClose,
   onSaved,
 }: {
@@ -117,6 +118,19 @@ export function StaffFormDialog({
    * so the one thing that action is for is not left for somebody to find in the form.
    */
   reactivate?: boolean;
+  /**
+   * What a new record starts with, for a caller that already knows some of it.
+   *
+   * The terminal reading is the case: a row there is an identifier a unit holds, so the form opens
+   * with that identifier as the staff number and that terminal already ticked. It is a starting
+   * point and not a decision — the save is the same `POST /api/staff` with somebody filling the
+   * rest of the form in, which is why nothing writes a staff row from a reading unattended.
+   *
+   * Applied only in the initial state and only when `staffId === null`. A record being edited takes
+   * its values from the server, and letting a prefill reach that path would overwrite a real row
+   * with a terminal's idea of it.
+   */
+  prefill?: { employeeNo?: string; fullName?: string; deviceIds?: number[] };
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
 }): ReactNode {
@@ -124,10 +138,10 @@ export function StaffFormDialog({
 
   const [loading, setLoading] = useState(editing);
   const [values, setValues] = useState<StaffFormValues>({
-    employeeNo: '',
-    fullName: '',
+    employeeNo: editing ? '' : (prefill?.employeeNo ?? ''),
+    fullName: editing ? '' : (prefill?.fullName ?? ''),
     active: true,
-    deviceIds: [],
+    deviceIds: editing ? [] : (prefill?.deviceIds ?? []),
   });
   // What the record was when it loaded, so the form can say what unticking "active" will do.
   const [wasActive, setWasActive] = useState(true);

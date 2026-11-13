@@ -1,4 +1,5 @@
 import {
+  Download,
   Eye,
   Fingerprint,
   IdCard,
@@ -8,6 +9,7 @@ import {
   ScanFace,
   TriangleAlert,
   UserCheck,
+  Users,
   UserX,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -22,12 +24,14 @@ import {
   PanelCard,
   PanelFooter,
   PanelSection,
+  PanelTabs,
   RecordTable,
   RowAction,
   RowActions,
 } from '../components/RecordPanel';
 import { StaffDeactivateDialog } from '../components/StaffDeactivateDialog';
 import { StaffFormDialog } from '../components/StaffFormDialog';
+import { TerminalRosterPanel } from '../components/TerminalRosterPanel';
 import { Badge, Button } from '../components/ui';
 import { staffApi, type StaffPage, type StaffRow } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -45,6 +49,7 @@ const SCREEN = 'staff.directory';
  * thing that behaves during a demo and falls over on the first real month-end.
  */
 export function StaffDirectoryPage(): ReactNode {
+  const [tab, setTab] = useState('directory');
   const [rows, setRows] = useState<StaffRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -66,6 +71,14 @@ export function StaffDirectoryPage(): ReactNode {
   const { t } = useLabels();
   const { can } = useAuth();
   const navigate = useNavigate();
+  /**
+   * The terminal reading is `staff.mapping`, not `staff.directory`.
+   *
+   * Accepting an identifier from a reading writes `device_enrolments`, which is the mapping screen's
+   * table, and that screen's existing `import` action already means "read a terminal's roster". So
+   * the grant somebody already holds is the grant this needs.
+   */
+  const mayReadTerminals = can('staff.mapping', 'view');
 
   useEffect(() => {
     void lookupsApi
@@ -105,175 +118,212 @@ export function StaffDirectoryPage(): ReactNode {
 
   return (
     <PanelCard title={<T k="staff.title" />} subtitle={<T k="staff.subtitle" />}>
-      <PanelSection
-        title={
-          <T k="staff.count" vars={{ count: new Intl.NumberFormat('ms-MY').format(total) }} />
-        }
-        subtitle={<T k="staff.section.subtitle" />}
-        action={
-          can(SCREEN, 'create') ? (
-            <Button onClick={() => setEditing({ id: null })}>
-              <Plus className="size-4" aria-hidden />
-              <T k="staff.add" />
-            </Button>
-          ) : undefined
-        }
-      />
-
       {/*
-        The most useful filter during rollout, promoted from a dropdown to a chip. Being
-        unable to scan is a silent fault: the person is enrolled, nothing errors, and
-        their attendance simply never arrives.
+        The strip appears only for somebody who holds both halves.
+
+        A tab that answers 403 teaches the operator the screen is broken rather than that they lack
+        a grant — and a one-tab tab bar is a control that cannot do anything, which is why the strip
+        is absent rather than showing a single option. The terminal reading is gated on
+        `staff.mapping` because accepting an identifier writes `device_enrolments`, that screen's
+        own table.
       */}
-      <ChipBar
-        active={scanState}
-        onChange={(id) => {
-          setScanState(id);
-          setPage(1);
-        }}
-        /*
-          From the server, and independent of which chip is selected. These were counted from
-          the rows in hand, so with thirty per page the directory reported 28 staff without
-          biometrics while the real figure was five thousand.
-        */
-        chips={[
-          {
-            id: 'missing',
-            label: <T k="staff.chip.noBiometrics" />,
-            count: counts?.missingBiometrics ?? 0,
-            dot: 'bg-rose-500',
-          },
-          {
-            id: 'inactive',
-            label: <T k="app.status.inactive" />,
-            count: counts?.inactive ?? 0,
-            dot: 'bg-slate-400',
-          },
-        ]}
-      />
-
-      <FilterRow
-        search={search}
-        onSearch={(value) => {
-          setSearch(value);
-          setPage(1);
-        }}
-        placeholder={t('staff.search')}
-        dirty={
-          search.length > 0 ||
-          departmentId.length > 0 ||
-          locationId.length > 0 ||
-          scanState !== undefined
-        }
-        onReset={() => {
-          setSearch('');
-          setDepartmentId('');
-          setLocationId('');
-          setScanState(undefined);
-          setPage(1);
-        }}
-      >
-        <FacetSelect
-          label={t('staff.filter.allDepartments')}
-          value={departmentId}
-          onChange={(value) => {
-            setDepartmentId(value);
-            setPage(1);
-          }}
-          options={(lookups?.departments ?? []).map((row) => ({
-            value: String(row.id),
-            label: row.name,
-          }))}
+      {mayReadTerminals && (
+        <PanelTabs
+          label={t('staff.tabs.aria')}
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              id: 'directory',
+              label: <T k="staff.tab.directory" />,
+              labelText: t('staff.tab.directory'),
+              icon: <Users className="size-4" aria-hidden />,
+            },
+            {
+              id: 'terminal',
+              label: <T k="staff.tab.terminal" />,
+              labelText: t('staff.tab.terminal'),
+              icon: <Download className="size-4" aria-hidden />,
+            },
+          ]}
         />
-        <FacetSelect
-          label={t('staff.filter.allLocations')}
-          value={locationId}
-          onChange={(value) => {
-            setLocationId(value);
-            setPage(1);
-          }}
-          options={(lookups?.locations ?? []).map((row) => ({
-            value: String(row.id),
-            label: row.name,
-          }))}
-        />
-      </FilterRow>
-
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
       )}
 
-      <RecordTable
-        framed
-        loading={loading}
-        rowCount={rows.length}
-        empty={<T k="staff.empty" />}
-        columns={[
-          { header: <T k="staff.column.employeeNo" />, width: 'w-28' },
-          { header: <T k="staff.column.name" /> },
-          { header: <T k="staff.column.department" />, width: 'w-40' },
-          { header: <T k="staff.column.location" />, width: 'w-32' },
-          { header: <T k="staff.column.biometrics" />, width: 'w-28' },
-          { header: <T k="staff.column.account" />, width: 'w-44' },
-          { header: <T k="panel.column.status" />, width: 'w-36' },
-          { header: <T k="panel.column.actions" />, width: 'w-28', align: 'right' },
-        ]}
-      >
-        {rows.map((row) => (
-          <StaffRowView
-            key={row.id}
-            row={row}
-            mayEdit={can(SCREEN, 'edit')}
-            mayDeactivate={can(SCREEN, 'delete')}
-            onOpen={() => void navigate(`/staf/${String(row.id)}`)}
-            onEdit={() => setEditing({ id: row.id })}
-            onReactivate={() => setEditing({ id: row.id, reactivate: true })}
-            onDeactivate={() => setDeactivating(row)}
+      {tab === 'terminal' && mayReadTerminals && <TerminalRosterPanel lookups={lookups} />}
+
+      {tab === 'directory' && (
+        <>
+          <PanelSection
+            title={
+              <T k="staff.count" vars={{ count: new Intl.NumberFormat('ms-MY').format(total) }} />
+            }
+            subtitle={<T k="staff.section.subtitle" />}
+            action={
+              can(SCREEN, 'create') ? (
+                <Button onClick={() => setEditing({ id: null })}>
+                  <Plus className="size-4" aria-hidden />
+                  <T k="staff.add" />
+                </Button>
+              ) : undefined
+            }
           />
-        ))}
-      </RecordTable>
 
-      <PanelFooter
-        shown={rows.length}
-        total={total}
-        page={page}
-        pageSize={pageSize}
-        generatedAt={generatedAt}
-        loading={loading}
-        onPage={setPage}
-        onPageSize={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-        onRefresh={() => void load()}
-      />
+          {/*
+            The most useful filter during rollout, promoted from a dropdown to a chip. Being
+            unable to scan is a silent fault: the person is enrolled, nothing errors, and
+            their attendance simply never arrives.
+          */}
+          <ChipBar
+            active={scanState}
+            onChange={(id) => {
+              setScanState(id);
+              setPage(1);
+            }}
+            /*
+              From the server, and independent of which chip is selected. These were counted from
+              the rows in hand, so with thirty per page the directory reported 28 staff without
+              biometrics while the real figure was five thousand.
+            */
+            chips={[
+              {
+                id: 'missing',
+                label: <T k="staff.chip.noBiometrics" />,
+                count: counts?.missingBiometrics ?? 0,
+                dot: 'bg-rose-500',
+              },
+              {
+                id: 'inactive',
+                label: <T k="app.status.inactive" />,
+                count: counts?.inactive ?? 0,
+                dot: 'bg-slate-400',
+              },
+            ]}
+          />
 
-      {editing !== null && (
-        <StaffFormDialog
-          staffId={editing.id}
-          lookups={lookups}
-          reactivate={editing.reactivate === true}
-          onClose={() => setEditing(null)}
-          onSaved={async (message) => {
-            setEditing(null);
-            setNotice(message);
-            await load();
-          }}
-        />
-      )}
+          <FilterRow
+            search={search}
+            onSearch={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            placeholder={t('staff.search')}
+            dirty={
+              search.length > 0 ||
+              departmentId.length > 0 ||
+              locationId.length > 0 ||
+              scanState !== undefined
+            }
+            onReset={() => {
+              setSearch('');
+              setDepartmentId('');
+              setLocationId('');
+              setScanState(undefined);
+              setPage(1);
+            }}
+          >
+            <FacetSelect
+              label={t('staff.filter.allDepartments')}
+              value={departmentId}
+              onChange={(value) => {
+                setDepartmentId(value);
+                setPage(1);
+              }}
+              options={(lookups?.departments ?? []).map((row) => ({
+                value: String(row.id),
+                label: row.name,
+              }))}
+            />
+            <FacetSelect
+              label={t('staff.filter.allLocations')}
+              value={locationId}
+              onChange={(value) => {
+                setLocationId(value);
+                setPage(1);
+              }}
+              options={(lookups?.locations ?? []).map((row) => ({
+                value: String(row.id),
+                label: row.name,
+              }))}
+            />
+          </FilterRow>
 
-      {deactivating !== null && (
-        <StaffDeactivateDialog
-          target={deactivating}
-          onClose={() => setDeactivating(null)}
-          onDone={async (message) => {
-            setDeactivating(null);
-            setNotice(message);
-            await load();
-          }}
-        />
+          {(error !== null || notice !== null) && (
+            <PanelBody className="pb-0">
+              <Feedback error={error} notice={notice} />
+            </PanelBody>
+          )}
+
+          <RecordTable
+            framed
+            loading={loading}
+            rowCount={rows.length}
+            empty={<T k="staff.empty" />}
+            columns={[
+              { header: <T k="staff.column.employeeNo" />, width: 'w-28' },
+              { header: <T k="staff.column.name" /> },
+              { header: <T k="staff.column.department" />, width: 'w-40' },
+              { header: <T k="staff.column.location" />, width: 'w-32' },
+              { header: <T k="staff.column.biometrics" />, width: 'w-28' },
+              { header: <T k="staff.column.account" />, width: 'w-44' },
+              { header: <T k="panel.column.status" />, width: 'w-36' },
+              { header: <T k="panel.column.actions" />, width: 'w-28', align: 'right' },
+            ]}
+          >
+            {rows.map((row) => (
+              <StaffRowView
+                key={row.id}
+                row={row}
+                mayEdit={can(SCREEN, 'edit')}
+                mayDeactivate={can(SCREEN, 'delete')}
+                onOpen={() => void navigate(`/staf/${String(row.id)}`)}
+                onEdit={() => setEditing({ id: row.id })}
+                onReactivate={() => setEditing({ id: row.id, reactivate: true })}
+                onDeactivate={() => setDeactivating(row)}
+              />
+            ))}
+          </RecordTable>
+
+          <PanelFooter
+            shown={rows.length}
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            generatedAt={generatedAt}
+            loading={loading}
+            onPage={setPage}
+            onPageSize={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            onRefresh={() => void load()}
+          />
+
+          {editing !== null && (
+            <StaffFormDialog
+              staffId={editing.id}
+              lookups={lookups}
+              reactivate={editing.reactivate === true}
+              onClose={() => setEditing(null)}
+              onSaved={async (message) => {
+                setEditing(null);
+                setNotice(message);
+                await load();
+              }}
+            />
+          )}
+
+          {deactivating !== null && (
+            <StaffDeactivateDialog
+              target={deactivating}
+              onClose={() => setDeactivating(null)}
+              onDone={async (message) => {
+                setDeactivating(null);
+                setNotice(message);
+                await load();
+              }}
+            />
+          )}
+        </>
       )}
     </PanelCard>
   );

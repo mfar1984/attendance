@@ -7,7 +7,7 @@
  * server also serves this bundle.
  */
 
-import type { LabelKey } from '@attendance/shared';
+import type { DriverCapabilities, LabelKey } from '@attendance/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -544,6 +544,138 @@ export const identityApi = {
       alreadyMapped: number;
       needsReview: number;
     }>(`/api/devices/${deviceId}/import-users`),
+};
+
+// ---------------------------------------------------------------------------
+// Reading a terminal's own user list
+// ---------------------------------------------------------------------------
+
+/**
+ * Why a terminal's user list cannot be read, as the server reports it.
+ *
+ * A key and its variables rather than a sentence, because the route has no reader whose language
+ * it could consult. The same `{ key, vars }` shape `DeviceWarning` and `DriverCapabilities.unavailable`
+ * already use, so the screen renders it the way it renders every other refusal.
+ */
+export interface RosterVerdict {
+  key: LabelKey;
+  vars?: Record<string, string | number>;
+}
+
+/** `device_roster_readings.status`. */
+export type RosterReadingStatus = 'pending' | 'succeeded' | 'failed';
+
+/** The last read that succeeded: the dated reading the people view serves from. */
+export interface RosterReading {
+  id: number;
+  /** Set only on success, which is what makes it the date in "dated reading". */
+  readAt: string | null;
+  peopleRead: number;
+  /** How many identifiers in this reading nobody has claimed on this terminal. */
+  unmatched: number;
+}
+
+/**
+ * The newest attempt, whatever became of it.
+ *
+ * Reported separately from `reading` because a failed re-read leaves the previous reading in place
+ * — losing a list somebody is halfway through accepting would let a flaky link erase work. So a
+ * terminal can hold a succeeded reading and a newer failed or pending attempt at once, and one
+ * collapsed summary would make the row read "never read, 0 people" while the list still serves
+ * fifteen hundred.
+ */
+export interface RosterAttempt {
+  id: number;
+  status: RosterReadingStatus;
+  startedAt: string;
+  error: string | null;
+}
+
+/** One terminal on the roster tab, with whether it can be asked and what the last read found. */
+export interface RosterDevice {
+  id: number;
+  name: string;
+  host: string;
+  protocol: string;
+  /** Null means the server reaches this terminal itself. */
+  agentId: number | null;
+  active: boolean;
+  location: string | null;
+  viaConnector: boolean;
+  /** What this unit's driver says it can do, derived per row by `capabilitiesFor`. */
+  capabilities: DriverCapabilities | null;
+  /** **Null means readable.** A verdict is only sent when the list cannot be read. */
+  readable: RosterVerdict | null;
+  reading: RosterReading | null;
+  attempt: RosterAttempt | null;
+}
+
+/** One identifier a terminal reported, and whether it is already somebody's. */
+export interface RosterPerson {
+  id: number;
+  deviceEmployeeNo: string;
+  /** As held on the terminal. Editable at the keypad — a search hint, never a match. */
+  deviceName: string | null;
+  numOfFace: number;
+  numOfFp: number;
+  numOfCard: number;
+  /** Null when nobody has claimed this identifier on this terminal yet. */
+  matched: {
+    staffId: number;
+    employeeNo: string;
+    fullName: string;
+    confirmed: boolean;
+  } | null;
+}
+
+export interface RosterPeoplePage {
+  device: { id: number; name: string; protocol: string; agentId: number | null };
+  reading: RosterReading | null;
+  attempt: RosterAttempt | null;
+  rows: RosterPerson[];
+  total: number;
+  /** Over the whole reading, ignoring `q` and `filter`, so a chip never reads as zero. */
+  counts: { matched: number; unmatched: number };
+  generatedAt: string;
+}
+
+export const terminalRosterApi = {
+  devices: () =>
+    api.get<{ generatedAt: string; devices: RosterDevice[] }>('/api/identity/roster/devices'),
+  /**
+   * Starts a read. Answers at once with `pending: true` — the read itself runs in the background,
+   * because a full unit holds 1500 people and no browser request can wait for that.
+   */
+  pull: (deviceId: number) =>
+    api.post<{ readingId: number; status: RosterReadingStatus; pending: boolean }>(
+      `/api/identity/roster/${deviceId}/pull`,
+    ),
+  reading: (
+    deviceId: number,
+    params: { q?: string; filter?: 'all' | 'matched' | 'unmatched'; page: number; pageSize: number },
+  ) => {
+    const query = new URLSearchParams({
+      page: String(params.page),
+      pageSize: String(params.pageSize),
+    });
+    if (params.q !== undefined && params.q.length > 0) query.set('q', params.q);
+    if (params.filter !== undefined) query.set('filter', params.filter);
+    return api.get<RosterPeoplePage>(
+      `/api/identity/roster/${deviceId}?${query.toString()}`,
+    );
+  },
+  /**
+   * Accepts one identifier as belonging to a staff record that already exists.
+   *
+   * The same reply as `POST /api/identity/map`, because it is the same decision behind both: the
+   * route delegates to the one `acceptMapping`, so the clash refusal, the punch backfill and the
+   * audit lines are shared rather than copied. It cannot create a staff record.
+   */
+  accept: (input: { deviceId: number; deviceEmployeeNo: string; staffId: number }) =>
+    api.post<{ enrolmentId: number; backfilled: number; noteKey: LabelKey }>(
+      `/api/identity/roster/${input.deviceId}/accept`,
+      { deviceEmployeeNo: input.deviceEmployeeNo, staffId: input.staffId },
+    ),
 };
 
 function safeParse(text: string): unknown {
