@@ -1,5 +1,9 @@
-﻿import { CircleCheck } from 'lucide-react';
+import { CircleCheck, Wrench } from 'lucide-react';
+import type { LabelKey } from '@attendance/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+
+import { CorrectionDialog } from '../components/CorrectionDialog';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
 import {
@@ -92,6 +96,8 @@ export function ExceptionsPage(): ReactNode {
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [active, setActive] = useState<ExceptionRow | null>(null);
+  const [correcting, setCorrecting] = useState<{ staffId: number; date: string } | null>(null);
+  const navigate = useNavigate();
 
   const mayResolve = can(SCREEN, 'approve');
 
@@ -252,7 +258,7 @@ export function ExceptionsPage(): ReactNode {
           { header: <T k="exceptions.column.occurred" />, width: 'w-40' },
           { header: <T k="exceptions.column.detail" /> },
           { header: <T k="panel.column.status" />, width: 'w-28' },
-          { header: <T k="panel.column.actions" />, width: 'w-24', align: 'right' },
+          { header: <T k="panel.column.actions" />, width: 'w-28', align: 'right' },
         ]}
       >
         {rows.map((row) => (
@@ -263,6 +269,12 @@ export function ExceptionsPage(): ReactNode {
             expanded={open === row.id}
             onToggle={() => setOpen(open === row.id ? null : row.id)}
             onResolve={() => setActive(row)}
+            onFix={(fix) => {
+              if (fix.to !== undefined) void navigate(fix.to);
+              else if (row.staff !== null && row.workDate !== null) {
+                setCorrecting({ staffId: row.staff.id, date: row.workDate.slice(0, 10) });
+              }
+            }}
           />
         ))}
       </RecordTable>
@@ -282,6 +294,17 @@ export function ExceptionsPage(): ReactNode {
         onRefresh={() => void load()}
       />
 
+      {correcting !== null && (
+        <CorrectionDialog
+          staffId={correcting.staffId}
+          date={correcting.date}
+          canEdit={can('attendance.records', 'edit')}
+          onClose={() => setCorrecting(null)}
+          // Adding the missing scan recomputes the day, which withdraws the exception itself.
+          onChanged={() => void load()}
+        />
+      )}
+
       {active !== null && (
         <ResolveDialog
           target={active}
@@ -297,21 +320,50 @@ export function ExceptionsPage(): ReactNode {
   );
 }
 
+/**
+ * Where each kind of exception is actually put right.
+ *
+ * "Resolve with a reason" closes the row; it does not fix what caused it. A terminal ID nobody
+ * mapped will raise the same exception tomorrow. So each kind points at the screen where the
+ * cause is removed — and for a missing scan, opens the correction for that person's day here.
+ */
+interface Fix {
+  label: LabelKey;
+  /** A screen to go to. Absent means: open the day's correction. */
+  to?: string;
+}
+const FIXES: Record<string, Fix> = {
+  missing_check_out: { label: 'exceptions.fix.addScan' },
+  missing_check_in: { label: 'exceptions.fix.addScan' },
+  unknown_employee: { label: 'exceptions.fix.mapping', to: '/staf/pemetaan' },
+  unrecognised_face: { label: 'exceptions.fix.enrol', to: '/staf/biometrik' },
+  outside_roster: { label: 'exceptions.fix.roster', to: '/jadual/kalendar' },
+  clock_drift: { label: 'exceptions.fix.clock', to: '/tetapan/peranti' },
+};
+
 function ExceptionRowView({
   row,
   mayResolve,
   expanded,
   onToggle,
   onResolve,
+  onFix,
 }: {
   row: ExceptionRow;
   mayResolve: boolean;
   expanded: boolean;
   onToggle: () => void;
   onResolve: () => void;
+  onFix: (fix: Fix) => void;
 }): ReactNode {
   const { t } = useLabels();
   const outstanding = row.resolvedAt === null;
+  const candidate = FIXES[row.kind];
+  // A missing scan can only be added for a known person on a known day.
+  const fix =
+    candidate !== undefined && (candidate.to !== undefined || (row.staff !== null && row.workDate !== null))
+      ? candidate
+      : undefined;
 
   return (
     <>
@@ -362,6 +414,14 @@ function ExceptionRowView({
         </td>
         <td className="px-2 py-2.5 pr-4">
           <RowActions>
+            {outstanding && fix !== undefined && (
+              <RowAction
+                icon={<Wrench className="size-4" aria-hidden />}
+                label={t(fix.label)}
+                tone="edit"
+                onClick={() => onFix(fix)}
+              />
+            )}
             {outstanding && mayResolve && (
               <RowAction
                 icon={<CircleCheck className="size-4" aria-hidden />}

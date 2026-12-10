@@ -25,6 +25,8 @@ import { maintenanceRoutes } from './routes/maintenance.js';
 import { profileRoutes } from './routes/profile.js';
 import { translationRoutes } from './routes/translations.js';
 import { dashboardRoutes } from './routes/dashboard.js';
+import { correctionRoutes } from './attendance/corrections.js';
+import { todayRoutes } from './attendance/today.js';
 import { operationsRoutes } from './routes/operations.js';
 import { orgRoutes } from './routes/org.js';
 import { publicApiRoutes } from './api/public.js';
@@ -155,6 +157,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(deviceTerminalRoutes);
   await app.register(dashboardRoutes);
   await app.register(operationsRoutes);
+  await app.register(correctionRoutes);
+  await app.register(todayRoutes);
   await app.register(orgRoutes);
   await app.register(scheduleRoutes);
   await app.register(leaveRoutes);

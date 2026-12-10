@@ -278,6 +278,44 @@ function RatesTab(): ReactNode {
               </div>
             </SettingsGroup>
 
+            <SettingsGroup
+              title={<T k="pay.settings.group.attendance" />}
+              icon={<CalendarRange className="size-3.5" aria-hidden />}
+              subtitle={<T k="pay.settings.attendance.note" />}
+            >
+              <SettingRow
+                label={<T k="pay.settings.deductAbsent" />}
+                hint={<T k="pay.settings.deductAbsent.hint" />}
+              >
+                <Switch
+                  checked={draft.deductAbsent === '1'}
+                  onChange={(value) => set('deductAbsent', value ? '1' : '0')}
+                  disabled={!mayEdit}
+                  label={t('pay.settings.deductAbsent')}
+                  showLabel={false}
+                />
+              </SettingRow>
+              <SettingRow
+                label={<T k="pay.settings.deductLate" />}
+                hint={<T k="pay.settings.deductLate.hint" />}
+              >
+                <Switch
+                  checked={draft.deductLate === '1'}
+                  onChange={(value) => set('deductLate', value ? '1' : '0')}
+                  disabled={!mayEdit}
+                  label={t('pay.settings.deductLate')}
+                  showLabel={false}
+                />
+              </SettingRow>
+              {numberRow('dayDivisor', 'pay.settings.dayDivisor', 'pay.settings.dayDivisor.hint', '1')}
+              {numberRow('hoursPerDay', 'pay.settings.hoursPerDay', 'pay.settings.hoursPerDay.hint', '0.5')}
+              <div className="pt-2">
+                <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                  <T k="pay.settings.caveat.attendance" />
+                </PanelNote>
+              </div>
+            </SettingsGroup>
+
             {/*
               The review flag, last and on its own.
               It is the one setting that exists to be answered rather than tuned, so it does not

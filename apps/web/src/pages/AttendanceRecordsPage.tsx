@@ -1,7 +1,8 @@
 import type { LabelKey } from '@attendance/shared';
-import { RefreshCw, TriangleAlert } from 'lucide-react';
+import { Pencil, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
+import { CorrectionDialog } from '../components/CorrectionDialog';
 import { Feedback } from '../components/Dialog';
 import {
   ChipBar,
@@ -47,6 +48,7 @@ export function AttendanceRecordsPage(): ReactNode {
   // The default window, kept so Reset can return to it and `dirty` can tell when it has moved.
   const [defaults] = useState(() => ({ from: daysAgoIso(7), to: todayIso() }));
   const [rows, setRows] = useState<AttendanceRecordRow[]>([]);
+  const [correcting, setCorrecting] = useState<{ staffId: number; date: string } | null>(null);
   const [byStatus, setByStatus] = useState<Record<string, number>>({});
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -221,6 +223,7 @@ export function AttendanceRecordsPage(): ReactNode {
             row={row}
             expanded={open === row.id}
             onToggle={() => setOpen(open === row.id ? null : row.id)}
+            onCorrect={() => setCorrecting({ staffId: row.staff.id, date: row.workDate.slice(0, 10) })}
           />
         ))}
       </RecordTable>
@@ -239,6 +242,16 @@ export function AttendanceRecordsPage(): ReactNode {
         }}
         onRefresh={() => void load()}
       />
+
+      {correcting !== null && (
+        <CorrectionDialog
+          staffId={correcting.staffId}
+          date={correcting.date}
+          canEdit={can('attendance.records', 'edit')}
+          onClose={() => setCorrecting(null)}
+          onChanged={() => void load()}
+        />
+      )}
     </PanelCard>
   );
 }
@@ -294,10 +307,12 @@ function RecordRow({
   row,
   expanded,
   onToggle,
+  onCorrect,
 }: {
   row: AttendanceRecordRow;
   expanded: boolean;
   onToggle: () => void;
+  onCorrect: () => void;
 }): ReactNode {
   const { t } = useLabels();
   const problem = row.status === 'absent' || row.status === 'incomplete';
@@ -356,6 +371,12 @@ function RecordRow({
           </Badge>
           {/* A day with more than one worked interval cannot be read from the single
               in/out pair, so it is flagged in the row and detailed in the expansion. */}
+          {/* A person changed what this day is computed from; said here so it is not a surprise later. */}
+          {row.origin === 'adjusted' && (
+            <span className="mt-0.5 block text-[10px] font-medium text-sky-700">
+              <T k="records.row.adjusted" />
+            </span>
+          )}
           {row.blocks.length > 1 && (
             <span className="mt-0.5 block text-[10px] text-slate-500">
               <T k="records.row.blocks" vars={{ count: row.blocks.length }} />
@@ -459,6 +480,13 @@ function RecordRow({
                 </table>
               </div>
             )}
+
+            <div className="mt-3 flex justify-end">
+              <Button variant="ghost" onClick={onCorrect}>
+                <Pencil className="size-4" aria-hidden />
+                <T k="records.action.correct" />
+              </Button>
+            </div>
 
             {row.status === 'incomplete' && (
               <PanelNote

@@ -275,6 +275,7 @@ function RequestsPanel({ onChanged }: { onChanged?: () => void }): ReactNode {
             onApprove={() => setDeciding({ row, approve: true })}
             onReject={() => setDeciding({ row, approve: false })}
             onCancel={() => setCancelling(row)}
+            onChanged={() => void load()}
           />
         ))}
       </RecordTable>
@@ -334,6 +335,77 @@ function RequestsPanel({ onChanged }: { onChanged?: () => void }): ReactNode {
   );
 }
 
+/**
+ * The supporting document for one application: see it, attach it, replace it.
+ *
+ * The server has accepted and required these for a while — a leave type marked "needs a
+ * document" cannot be approved without one — but no screen could attach one, so such an
+ * application could only ever be rejected.
+ */
+function LeaveDocument({
+  row,
+  onChanged,
+}: {
+  row: LeaveRequestRow;
+  onChanged: () => void;
+}): ReactNode {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const attached = row.documentPath !== null && row.documentPath !== undefined;
+  const required = row.leaveType.requiresDocument === true;
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3 text-sm">
+      <span className="font-medium text-slate-700">
+        <T k="leave.document.title" />
+      </span>
+      {attached ? (
+        <a
+          href={leaveApi.documentUrl(row.id)}
+          target="_blank"
+          rel="noreferrer"
+          className="text-brand-700 font-medium underline-offset-2 hover:underline"
+        >
+          <T k="leave.document.view" />
+        </a>
+      ) : (
+        <span className={required ? 'font-medium text-amber-700' : 'text-slate-500'}>
+          <T k={required ? 'leave.document.missing.required' : 'leave.document.missing'} />
+        </span>
+      )}
+      {/* Only while it is undecided: the server refuses a change after the decision. */}
+      {row.status === 'pending' && (
+        <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+          <input
+            type="file"
+            accept="application/pdf,image/png,image/jpeg,image/webp"
+            className="sr-only"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file === undefined) return;
+              setBusy(true);
+              setError(null);
+              leaveApi
+                .uploadDocument(row.id, file)
+                .then(onChanged)
+                .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+                .finally(() => setBusy(false));
+            }}
+          />
+          <T k={busy ? 'leave.document.uploading' : attached ? 'leave.document.replace' : 'leave.document.attach'} />
+        </label>
+      )}
+      {error !== null && (
+        <span role="alert" className="text-xs text-rose-700">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function RequestRow({
   row,
   expanded,
@@ -341,6 +413,7 @@ function RequestRow({
   onApprove,
   onReject,
   onCancel,
+  onChanged,
 }: {
   row: LeaveRequestRow;
   expanded: boolean;
@@ -348,6 +421,7 @@ function RequestRow({
   onApprove: () => void;
   onReject: () => void;
   onCancel: () => void;
+  onChanged: () => void;
 }): ReactNode {
   const { t } = useLabels();
   const pending = row.status === 'pending';
@@ -495,6 +569,8 @@ function RequestRow({
               />
               <Detail label={<T k="leave.detail.requestId" />} value={String(row.id)} mono />
             </DetailGrid>
+
+            <LeaveDocument row={row} onChanged={onChanged} />
 
             {row.remarks !== null && (
               <div className="mt-3 border-t border-slate-200 pt-2">

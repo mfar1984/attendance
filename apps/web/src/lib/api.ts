@@ -147,6 +147,8 @@ export interface DashboardPayload {
   };
   recentScans: DashboardScan[];
   exceptions: DashboardException[];
+  /** Setup steps in order. Absent from a server older than this screen. */
+  setup?: Array<{ id: string; state: 'todo' | 'partial' | 'done'; count: number; total: number }>;
   /** Everything unresolved. `exceptions` is only the ten most recent of these. */
   exceptionsOpen?: number;
   devices: DashboardDevice[];

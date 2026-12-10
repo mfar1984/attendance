@@ -10,6 +10,54 @@ import { loadEnv } from '../env.js';
 import { parseBody } from '../http.js';
 import { asDateOnly, timeOnDateOnly, zonedDateOnly } from '../time.js';
 
+type SetupState = 'todo' | 'partial' | 'done';
+
+/**
+ * How far the system is through being set up, in the order it has to happen.
+ *
+ * Each step is a count the next one depends on. `partial` is for the steps that are done per
+ * person: some staff mapped to a terminal ID is a working system for those staff and a silent
+ * gap for the rest, and "done" would hide the gap.
+ */
+async function setupSteps(
+  staffTotal: number,
+  openExceptions: number,
+): Promise<Array<{ id: string; state: SetupState; count: number; total: number }>> {
+  const prisma = db();
+  const [locations, departments, terminals, mapped, scheduled, scans] = await Promise.all([
+    prisma.location.count(),
+    prisma.department.count(),
+    prisma.device.count({ where: { active: true } }),
+    prisma.staff.count({ where: { active: true, enrolments: { some: {} } } }),
+    prisma.staff.count({ where: { active: true, workPatternId: { not: null } } }),
+    prisma.punch.count(),
+  ]);
+
+  const perPerson = (count: number): SetupState =>
+    count === 0 ? 'todo' : count < staffTotal ? 'partial' : 'done';
+
+  return [
+    {
+      id: 'organisation',
+      state: locations > 0 && departments > 0 ? 'done' : locations + departments > 0 ? 'partial' : 'todo',
+      count: locations,
+      total: departments,
+    },
+    { id: 'staff', state: staffTotal > 0 ? 'done' : 'todo', count: staffTotal, total: staffTotal },
+    { id: 'terminals', state: terminals > 0 ? 'done' : 'todo', count: terminals, total: terminals },
+    { id: 'mapping', state: perPerson(mapped), count: mapped, total: staffTotal },
+    { id: 'schedule', state: perPerson(scheduled), count: scheduled, total: staffTotal },
+    { id: 'scans', state: scans > 0 ? 'done' : 'todo', count: scans, total: scans },
+    {
+      id: 'exceptions',
+      // Nothing to review before the first scan; after it, an empty queue is the goal.
+      state: scans === 0 ? 'todo' : openExceptions === 0 ? 'done' : 'partial',
+      count: openExceptions,
+      total: openExceptions,
+    },
+  ];
+}
+
 export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
   /**
    * Everything the dashboard needs in one round trip.
@@ -138,6 +186,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         lastPushAt: device.syncState?.lastPushAt ?? null,
         lastSeenAt: device.lastSeenAt,
       })),
+      setup: await setupSteps(staffTotal, openExceptionCount),
       driftThresholdSeconds: (await attendanceTuning()).driftWarnSeconds,
       connectorMode: env.CONNECTOR_MODE,
     });

@@ -10,6 +10,7 @@ import {
   PanelSection,
   RecordTable,
 } from '../components/RecordPanel';
+import { SetupChecklist } from '../components/SetupChecklist';
 import { StatTile } from '../components/ui';
 import type { DashboardDevice, DashboardException, DashboardScan } from '../lib/api';
 import { cn } from '../lib/cn';
@@ -49,6 +50,8 @@ export function DashboardPage(): ReactNode {
 
   return (
     <div className="space-y-5">
+      {data.setup !== undefined && <SetupChecklist steps={data.setup} />}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatTile
           label={<T k="dashboard.stat.present" />}

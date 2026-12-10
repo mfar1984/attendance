@@ -253,7 +253,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
         include: {
-          leaveType: { select: { id: true, code: true, name: true, paid: true, colour: true } },
+          leaveType: { select: { id: true, code: true, name: true, paid: true, colour: true, requiresDocument: true } },
           staff: {
             select: {
               id: true,

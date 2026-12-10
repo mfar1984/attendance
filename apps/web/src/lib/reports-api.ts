@@ -67,7 +67,17 @@ export interface LeaveRequestRow {
   /** True when approval replaced shifts that were already on the roster. */
   replacedRoster: boolean;
   createdAt: string;
-  leaveType: { id: number; code: string; name: string; paid: boolean; colour: string | null };
+  /** The stored file's name, or null while nothing is attached. Fetched through `documentUrl`. */
+  documentPath?: string | null;
+  leaveType: {
+    id: number;
+    code: string;
+    name: string;
+    paid: boolean;
+    colour: string | null;
+    /** This type cannot be approved until a supporting document is attached. */
+    requiresDocument?: boolean;
+  };
   staff: StaffRef & { department: { name: string } | null };
 }
 
@@ -240,6 +250,29 @@ export const leaveApi = {
     page: number;
     pageSize: number;
   }) => api.get<LeaveRequestPage>(`/api/leave-requests?${toParams(query)}`),
+
+  /** Where the supporting document is read from. The server checks the permission. */
+  documentUrl: (id: number) => `/api/leave-requests/${id}/document`,
+
+  /**
+   * Attaches the supporting document — a medical certificate, a letter.
+   *
+   * `multipart/form-data`, so it goes around the JSON client: a file is not a body that
+   * helper can serialise.
+   */
+  uploadDocument: async (id: number, file: File): Promise<void> => {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await fetch(`/api/leave-requests/${id}/document`, {
+      method: 'POST',
+      body: form,
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+      throw new Error(payload?.message ?? `(${String(response.status)})`);
+    }
+  },
 
   quote: (query: { staffId: number; leaveTypeId: number; from: string; to: string }) =>
     api.get<LeaveQuote>(`/api/leave-requests/quote?${toParams(query)}`),

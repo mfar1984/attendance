@@ -456,5 +456,31 @@ check("bendera '0' jadi false", parseStatutory({ epfIncludeBonus: '0' }).epfIncl
 check('siling 0 diterima sebagai sengaja', parseStatutory({ socsoWageCeiling: '0' }).socsoWageCeiling, 0);
 
 // ---------------------------------------------------------------------------
+console.log('\nPotongan kehadiran');
+{
+  const { attendanceDeduction, parseAttendancePolicy } = await import('../apps/server/src/hr/payroll.js');
+  const off = parseAttendancePolicy({});
+  check('dimatikan secara lalai', [off.deductAbsent, off.deductLate, off.dayDivisor, off.hoursPerDay], [false, false, 26, 8]);
+  check('tiada potongan bila dimatikan', attendanceDeduction(2600, { absentDays: 3, lateMinutes: 120 }, off).total, 0);
+
+  const on = parseAttendancePolicy({ deductAbsent: '1', deductLate: '1' });
+  const both = attendanceDeduction(2600, { absentDays: 2, lateMinutes: 48 }, on);
+  // RM2600 / 26 = RM100 sehari; RM100 / 480 minit = 20.83 sen seminit; 48 minit = RM10.
+  check('dua hari tidak hadir pada RM100 sehari', both.absent, 200);
+  check('48 minit lewat', both.late, 10);
+  check('jumlah', both.total, 210);
+
+  const absentOnly = parseAttendancePolicy({ deductAbsent: '1' });
+  check('lewat tidak dipotong bila hanya tidak hadir dihidupkan', attendanceDeduction(2600, { absentDays: 1, lateMinutes: 300 }, absentOnly), { absent: 100, late: 0, total: 100 });
+
+  check('tidak melebihi gaji asas', attendanceDeduction(2600, { absentDays: 40, lateMinutes: 9000 }, on).total, 2600);
+  check('gaji sifar tidak menghasilkan potongan', attendanceDeduction(0, { absentDays: 5, lateMinutes: 60 }, on).total, 0);
+  check('pembahagi 30', attendanceDeduction(3000, { absentDays: 1, lateMinutes: 0 }, parseAttendancePolicy({ deductAbsent: '1', dayDivisor: '30' })).absent, 100);
+  check('pembahagi tidak sah kembali kepada 26', parseAttendancePolicy({ dayDivisor: '0' }).dayDivisor, 26);
+  const { checkStatutory } = await import('../apps/server/src/hr/payroll.js');
+  check('pembahagi 0 ditolak semasa simpan', checkStatutory({ dayDivisor: '0' }).dayDivisor, 'pay.settings.fault.dayDivisor');
+}
+
+// ---------------------------------------------------------------------------
 console.log(`\n${String(passed)} lulus, ${String(failed)} gagal\n`);
 if (failed > 0) process.exit(1);

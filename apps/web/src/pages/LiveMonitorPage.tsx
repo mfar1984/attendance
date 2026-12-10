@@ -1,5 +1,14 @@
 import type { LabelKey } from '@attendance/shared';
-import { CircleAlert, Fingerprint, IdCard, KeyRound, Radio, ScanFace, WifiOff } from 'lucide-react';
+import {
+  CircleAlert,
+  Fingerprint,
+  IdCard,
+  KeyRound,
+  Radio,
+  ScanFace,
+  Users,
+  WifiOff,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Feedback } from '../components/Dialog';
@@ -13,8 +22,10 @@ import {
   PanelFooter,
   PanelNote,
   PanelSection,
+  PanelTabs,
   RecordTable,
 } from '../components/RecordPanel';
+import { TodayBoard } from '../components/TodayBoard';
 import { Badge } from '../components/ui';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
@@ -119,6 +130,7 @@ export function LiveMonitorPage(): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<string | undefined>(undefined);
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState('people');
   const { t } = useLabels();
 
   const loadToday = useCallback(async () => {
@@ -184,11 +196,38 @@ export function LiveMonitorPage(): ReactNode {
   });
 
   // Today goes back further than the list, or live scans have pushed the oldest off it.
+  const directions = directionsOf(scans);
   const capped = truncated || scans.length >= MAX_ROWS;
   const newest = scans[0] ?? null;
 
   return (
     <PanelCard title={<T k="monitor.title" />} subtitle={<T k="monitor.subtitle" />}>
+      <PanelTabs
+        label={t('monitor.title')}
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            id: 'people',
+            label: <T k="monitor.tab.people" />,
+            labelText: t('monitor.tab.people'),
+            icon: <Users className="size-4" aria-hidden />,
+          },
+          {
+            id: 'scans',
+            label: <T k="monitor.tab.scans" />,
+            labelText: t('monitor.tab.scans'),
+            icon: <Radio className="size-4" aria-hidden />,
+            count: scans.length,
+          },
+        ]}
+      />
+
+      {/* Reloaded on every scan the stream delivers: the count of scans is the signal. */}
+      {tab === 'people' && <TodayBoard refreshKey={scans.length} />}
+
+      {tab === 'scans' && (
+        <>
       <PanelSection
         title={<T k={capped ? 'monitor.count.recent' : 'monitor.count'} vars={{ count: scans.length }} />}
         subtitle={<T k={connected ? 'monitor.connected.hint' : 'monitor.disconnected.hint'} />}
@@ -287,6 +326,7 @@ export function LiveMonitorPage(): ReactNode {
             <ScanRow
               key={keyOf(scan)}
               scan={scan}
+              direction={directions.get(keyOf(scan))}
               expanded={open === keyOf(scan)}
               onToggle={() => setOpen(open === keyOf(scan) ? null : keyOf(scan))}
             />
@@ -305,22 +345,48 @@ export function LiveMonitorPage(): ReactNode {
         onPageSize={() => undefined}
         onRefresh={() => void loadToday()}
       />
+        </>
+      )}
     </PanelCard>
   );
 }
 
+/**
+ * Which way each counted scan was, worked out from the day rather than read from the terminal.
+ *
+ * A terminal with attendance mode off reports no direction, so every scan used to be labelled
+ * "recorded" — which does not say whether somebody has arrived or gone home. The rule is the
+ * engine's own: a person's first scan of the day is in, and any later one is out.
+ */
+function directionsOf(scans: LiveScan[]): Map<string, 'in' | 'out'> {
+  const result = new Map<string, 'in' | 'out'>();
+  const seen = new Set<number>();
+  const counted = scans
+    .filter((scan) => scan.punchId !== null && !scan.suppressed && scan.staffId !== null)
+    .sort((a, b) => a.at.localeCompare(b.at));
+  for (const scan of counted) {
+    const staffId = scan.staffId as number;
+    result.set(keyOf(scan), seen.has(staffId) ? 'out' : 'in');
+    seen.add(staffId);
+  }
+  return result;
+}
+
 function ScanRow({
   scan,
+  direction,
   expanded,
   onToggle,
 }: {
   scan: LiveScan;
+  direction: 'in' | 'out' | undefined;
   expanded: boolean;
   onToggle: () => void;
 }): ReactNode {
   const { t } = useLabels();
   const Icon = METHOD_ICONS[scan.method] ?? ScanFace;
-  const directionKey = DIRECTION_LABELS[scan.direction];
+  // The terminal's own word when it gave one; otherwise the one worked out from the day.
+  const directionKey = DIRECTION_LABELS[scan.direction] ?? (direction && DIRECTION_LABELS[direction]);
 
   return (
     <>
@@ -372,7 +438,7 @@ function ScanRow({
               <T k="scan.suppressed" />
             </Badge>
           ) : (
-            <Badge tone="success" className="uppercase">
+            <Badge tone={direction === 'out' ? 'info' : 'success'} className="uppercase">
               <T k={directionKey ?? 'monitor.row.recorded'} />
             </Badge>
           )}

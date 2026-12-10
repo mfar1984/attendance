@@ -185,8 +185,25 @@ export async function recomputeDay(
       punchAt: { gte: searchStart, lte: searchEnd },
     },
     orderBy: { punchAt: 'asc' },
-    select: { id: true, punchAt: true },
+    select: { id: true, punchAt: true, source: true },
   });
+
+  /*
+    Whether a person changed what this day is computed from: a punch added by hand, or one
+    taken out (suppressed with a reason — the dedup window suppresses without one). Stored on
+    the record so the list can mark it without counting punches for every row.
+  */
+  const corrected =
+    punches.some((punch) => punch.source === 'manual') ||
+    (await prisma.punch.count({
+      where: {
+        staffId,
+        suppressed: true,
+        punchAt: { gte: searchStart, lte: searchEnd },
+        OR: [{ note: { not: null } }, { source: 'manual' }],
+      },
+    })) > 0;
+  const origin = corrected ? 'adjusted' : 'auto';
 
   if (blocks.length === 0) {
     if (punches.length === 0) return { written: false, exceptions };
@@ -221,7 +238,7 @@ export async function recomputeDay(
         workedMinutes:
           punches.length > 1 ? minutesBetween(firstPunch.punchAt, lastPunch.punchAt) : 0,
       },
-    ]);
+    ], undefined, origin);
     return { written: true, exceptions };
   }
 
@@ -322,7 +339,7 @@ export async function recomputeDay(
     earlyLeaveMinutes: earlyLeave,
     overtimeMinutes: overtime,
     workedMinutes: worked,
-  });
+  }, origin);
 
   return { written: true, exceptions };
 }
@@ -381,6 +398,7 @@ async function writeRecord(
     overtimeMinutes: number;
     workedMinutes: number;
   },
+  origin = 'auto',
 ): Promise<void> {
   const prisma = db();
   const first = blocks[0];
@@ -397,7 +415,7 @@ async function writeRecord(
     earlyLeaveMinutes: totals?.earlyLeaveMinutes ?? 0,
     overtimeMinutes: totals?.overtimeMinutes ?? 0,
     workedMinutes: totals?.workedMinutes ?? 0,
-    origin: 'auto',
+    origin,
     calculatedAt: new Date(),
   };
 

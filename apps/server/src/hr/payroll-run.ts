@@ -30,9 +30,12 @@ import { zonedDateOnly } from '../time.js';
 import { toSen } from './money.js';
 import {
   allowanceValue,
+  attendanceDeduction,
   computePayslip,
   instalmentDue,
+  parseAttendancePolicy,
   parseStatutory,
+  type AttendancePolicy,
   type PayrollSettings,
   type StatutoryRates,
 } from './payroll.js';
@@ -127,7 +130,9 @@ export async function runPeriod(period: {
   range: Period;
 }): Promise<RunResult> {
   const prisma = db();
-  const rates = parseStatutory(await payrollSettings());
+  const settings = await payrollSettings();
+  const rates = parseStatutory(settings);
+  const policy = parseAttendancePolicy(settings);
 
   const staff = await prisma.staff.findMany({
     where: { active: true },
@@ -162,7 +167,7 @@ export async function runPeriod(period: {
       let sequence = 0;
       for (const input of inputs) {
         sequence += 1;
-        const written = await writePayslip(tx, period, input, rates, sequence);
+        const written = await writePayslip(tx, period, input, rates, policy, sequence);
 
         totals.staffCount += 1;
         totals.totalGross = toSen(totals.totalGross + written.gross);
@@ -408,6 +413,7 @@ async function writePayslip(
   period: { id: number; periodYear: number; periodMonth: number },
   input: StaffInput,
   rates: StatutoryRates,
+  policy: AttendancePolicy,
   sequence: number,
 ): Promise<{
   gross: number;
@@ -457,6 +463,8 @@ async function writePayslip(
       ? 0
       : instalmentDue(Number(advanceState.monthlyDeduction), Number(advanceState.remainingBalance));
 
+  const docked = attendanceDeduction(input.basicSalary, input.summary, policy);
+
   const math = computePayslip(
     {
       basicSalary: input.basicSalary,
@@ -473,7 +481,9 @@ async function writePayslip(
       taxDeduction: 0,
       loanDeduction,
       advanceDeduction,
-      otherDeductions: 0,
+      // Starts as what attendance costs under the policy, and stays editable per payslip like
+      // any other deduction: the draft is a proposal for somebody to review, not a verdict.
+      otherDeductions: docked.total,
     },
     rates,
   );
@@ -518,6 +528,13 @@ async function writePayslip(
     add('deduction', 'advance', input.advance.id, input.advance.label, advanceDeduction);
   }
 
+  if (docked.total > 0) {
+    const parts: string[] = [];
+    if (docked.absent > 0) parts.push(`${String(input.summary.absentDays)} hari tidak hadir`);
+    if (docked.late > 0) parts.push(`${String(input.summary.lateMinutes)} minit lewat`);
+    add('deduction', 'other', null, `Potongan kehadiran (${parts.join(', ')})`, docked.total);
+  }
+
   await tx.payslip.create({
     data: {
       payslipNo: payslipNo(period.periodYear, period.periodMonth, sequence),
@@ -537,7 +554,7 @@ async function writePayslip(
       taxDeduction: 0,
       loanDeduction,
       advanceDeduction,
-      otherDeductions: 0,
+      otherDeductions: docked.total,
       totalDeductions: math.totalDeductions,
       netPay: math.netPay,
       epfEmployer: math.epfEmployer,

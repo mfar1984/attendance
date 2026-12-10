@@ -100,6 +100,17 @@ export const PAYROLL_SETTING_DEFAULTS = {
    * checked look identical to rates that finance signed off.
    */
   ratesReviewed: '0',
+  /*
+   * Attendance deductions. Both off until somebody turns them on: whether pay is docked for an
+   * absence or for lateness is the employer's policy, and a default that docked pay would be a
+   * policy nobody chose.
+   */
+  deductAbsent: '0',
+  deductLate: '0',
+  /** Days a month's basic salary is divided by to get a day's pay. 26 is the Employment Act's. */
+  dayDivisor: '26',
+  /** Working hours in a day, for turning a day's pay into a minute's. */
+  hoursPerDay: '8',
 } as const;
 
 export type PayrollSettingKey = keyof typeof PAYROLL_SETTING_DEFAULTS;
@@ -172,6 +183,21 @@ export function checkStatutory(input: Partial<Record<PayrollSettingKey, string>>
   amount('epfWageThreshold');
   amount('socsoWageCeiling');
   amount('eisWageCeiling');
+
+  const divisor = input.dayDivisor;
+  if (divisor !== undefined) {
+    const value = Number(divisor);
+    if (!Number.isFinite(value) || value < 1 || value > 31) {
+      faults.dayDivisor = 'pay.settings.fault.dayDivisor';
+    }
+  }
+  const hours = input.hoursPerDay;
+  if (hours !== undefined) {
+    const value = Number(hours);
+    if (!Number.isFinite(value) || value < 1 || value > 24) {
+      faults.hoursPerDay = 'pay.settings.fault.hoursPerDay';
+    }
+  }
 
   const payDay = input.payDay;
   if (payDay !== undefined) {
@@ -329,6 +355,62 @@ export function computePayslip(
     netPay: toSen(gross - totalDeductions),
     employerCost: toSen(epfEmployer + socsoEmployer + eisEmployer),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Attendance deductions
+// ---------------------------------------------------------------------------
+
+export interface AttendancePolicy {
+  deductAbsent: boolean;
+  deductLate: boolean;
+  dayDivisor: number;
+  hoursPerDay: number;
+}
+
+export function parseAttendancePolicy(settings: Partial<PayrollSettings>): AttendancePolicy {
+  const number = (key: 'dayDivisor' | 'hoursPerDay', low: number, high: number): number => {
+    const value = Number(settings[key] ?? PAYROLL_SETTING_DEFAULTS[key]);
+    return Number.isFinite(value) && value >= low && value <= high
+      ? value
+      : Number(PAYROLL_SETTING_DEFAULTS[key]);
+  };
+  return {
+    deductAbsent: (settings.deductAbsent ?? PAYROLL_SETTING_DEFAULTS.deductAbsent) === '1',
+    deductLate: (settings.deductLate ?? PAYROLL_SETTING_DEFAULTS.deductLate) === '1',
+    dayDivisor: number('dayDivisor', 1, 31),
+    hoursPerDay: number('hoursPerDay', 1, 24),
+  };
+}
+
+/**
+ * What a period's absences and lateness cost, under the employer's own policy.
+ *
+ * A day's pay is the basic salary over `dayDivisor`; a minute's is that over the minutes in a
+ * working day. Absent days and late minutes come from the attendance records, so a day that
+ * was corrected, or covered by approved leave, is not here to be charged.
+ *
+ * Never more than the basic salary: allowances and overtime are not docked for an absence.
+ *
+ * It is carried as an ordinary deduction after the statutory ones. It does NOT reduce the
+ * wages KWSP, PERKESO and SIP are computed on — whether unpaid absence should is a question for
+ * whoever files those returns, and getting it wrong in either direction is a statutory error.
+ */
+export function attendanceDeduction(
+  basicSalary: number,
+  attendance: { absentDays: number; lateMinutes: number },
+  policy: AttendancePolicy,
+): { absent: number; late: number; total: number } {
+  const basic = Number.isFinite(basicSalary) && basicSalary > 0 ? basicSalary : 0;
+  const perDay = basic / policy.dayDivisor;
+  const perMinute = perDay / (policy.hoursPerDay * 60);
+
+  const days = Math.max(0, finite(attendance.absentDays));
+  const minutes = Math.max(0, finite(attendance.lateMinutes));
+
+  const absent = policy.deductAbsent ? toSen(Math.min(basic, days * perDay)) : 0;
+  const late = policy.deductLate ? toSen(Math.min(basic - absent, minutes * perMinute)) : 0;
+  return { absent, late, total: toSen(absent + late) };
 }
 
 /**
