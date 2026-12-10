@@ -6,7 +6,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { dashboardApi, type DashboardPayload } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { navOwner } from '../../lib/nav';
-import { SectionTabs } from './SectionTabs';
+import { SectionTabsProvider } from './SectionTabs';
 import { T, useLabels } from '../../lib/translation';
 import { HeaderMenu } from './HeaderMenu';
 import { Sidebar } from './Sidebar';
@@ -202,8 +202,9 @@ export function AppShell(): ReactNode {
         )}
 
         <main id="kandungan" className="flex-1 overflow-y-auto bg-slate-100 px-3 py-4 md:px-6 md:py-5">
-          <SectionTabs />
-          <Outlet context={context} />
+          <SectionTabsProvider>
+            <Outlet context={context} />
+          </SectionTabsProvider>
         </main>
       </div>
     </div>

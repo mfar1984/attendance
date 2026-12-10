@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Search,
 } from 'lucide-react';
+import { CardSectionTabs } from './layout/SectionTabs';
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
@@ -44,6 +45,8 @@ export function PanelCard({
         <h1 className="text-lg font-semibold text-slate-800">{title}</h1>
         {subtitle !== undefined && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
       </header>
+      {/* The entry's sibling screens, on the first card of a page only. */}
+      <CardSectionTabs />
       {children}
     </section>
   );
