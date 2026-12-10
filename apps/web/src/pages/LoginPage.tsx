@@ -26,6 +26,19 @@ function buildSchema(t: (key: LabelKey) => string) {
   });
 }
 
+/** The rising lights on the sign-in panel: where, how big, how slow, and how far in at load. */
+const DOTS = [
+  { left: 6, size: 6, seconds: 11, delay: 2 },
+  { left: 17, size: 4, seconds: 15, delay: 9 },
+  { left: 28, size: 8, seconds: 13, delay: 5 },
+  { left: 39, size: 5, seconds: 17, delay: 12 },
+  { left: 51, size: 7, seconds: 12, delay: 1 },
+  { left: 62, size: 4, seconds: 16, delay: 7 },
+  { left: 73, size: 9, seconds: 14, delay: 10 },
+  { left: 84, size: 5, seconds: 10, delay: 4 },
+  { left: 93, size: 6, seconds: 18, delay: 14 },
+];
+
 export function LoginPage(): ReactNode {
   const { session, loading, signIn } = useAuth();
   const { t } = useLabels();
@@ -120,7 +133,7 @@ export function LoginPage(): ReactNode {
         The side that says what this is. Hidden on a phone, where the form is the whole job
         and a paragraph above it only pushes the password field under the keyboard.
       */}
-      <aside className="bg-brand-700 relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <aside className="login-sky bg-brand-700 relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div
           aria-hidden
           className="login-grid absolute -inset-10 opacity-[0.07]"
@@ -134,9 +147,29 @@ export function LoginPage(): ReactNode {
           Slow, large and blurred: it moves enough to feel alive and not enough to pull the eye
           off the form. Stilled entirely for anyone who asked their system for less motion.
         */}
-        <div aria-hidden className="login-blob login-blob-a bg-brand-500/50 absolute -top-32 -right-32 size-[28rem] rounded-full blur-3xl" />
-        <div aria-hidden className="login-blob login-blob-b absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-sky-400/25 blur-3xl" />
-        <div aria-hidden className="login-blob login-blob-c absolute top-1/3 left-1/2 size-72 rounded-full bg-indigo-400/20 blur-3xl" />
+        <div aria-hidden className="login-blob login-blob-a absolute -top-24 -right-24 size-[26rem] rounded-full bg-sky-300/30 blur-2xl" />
+        <div aria-hidden className="login-blob login-blob-b absolute -bottom-32 -left-20 size-[24rem] rounded-full bg-cyan-300/25 blur-2xl" />
+        <div aria-hidden className="login-blob login-blob-c absolute top-1/3 left-1/2 size-72 rounded-full bg-indigo-300/30 blur-2xl" />
+
+        {/* Two rings turning against each other, off the corner, like a scanner sweeping. */}
+        <div aria-hidden className="login-ring absolute -right-40 -bottom-40 size-[34rem] rounded-full border border-dashed border-white/25" />
+        <div aria-hidden className="login-ring login-ring-back absolute -right-24 -bottom-24 size-[24rem] rounded-full border border-white/15" />
+
+        {/* Small lights rising. Positions are fixed numbers so they do not jump between renders. */}
+        {DOTS.map((dot, index) => (
+          <span
+            key={index}
+            aria-hidden
+            className="login-dot absolute bottom-0 rounded-full bg-white"
+            style={{
+              left: `${String(dot.left)}%`,
+              width: dot.size,
+              height: dot.size,
+              animationDuration: `${String(dot.seconds)}s`,
+              animationDelay: `-${String(dot.delay)}s`,
+            }}
+          />
+        ))}
 
         <div className="relative flex items-center gap-3">
           {mark('size-10', 'size-5')}
@@ -184,8 +217,8 @@ export function LoginPage(): ReactNode {
 
       <main className="relative flex items-center justify-center overflow-hidden bg-slate-50 px-5 py-10 sm:px-8">
         {/* The same drift, very faint, so the form's side is not a flat sheet either. */}
-        <div aria-hidden className="login-blob login-blob-b bg-brand-100 absolute -top-24 -right-24 size-80 rounded-full blur-3xl" />
-        <div aria-hidden className="login-blob login-blob-a absolute -bottom-28 -left-20 size-80 rounded-full bg-sky-100 blur-3xl" />
+        <div aria-hidden className="login-blob login-blob-b absolute -top-24 -right-24 size-96 rounded-full bg-sky-200/80 blur-3xl" />
+        <div aria-hidden className="login-blob login-blob-a absolute -bottom-28 -left-20 size-96 rounded-full bg-indigo-200/70 blur-3xl" />
         <div className="login-rise relative w-full max-w-sm">
           {/* The brand again, for the phone, where the side panel is not there to carry it. */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
