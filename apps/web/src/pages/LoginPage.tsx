@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { Loader2 } from 'lucide-react';
+import { CalendarCheck, Eye, EyeOff, Loader2, Radio, ScanFace, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
@@ -38,6 +38,9 @@ export function LoginPage(): ReactNode {
   const [errors, setErrors] = useState<{ email?: string; password?: string; totp?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [reveal, setReveal] = useState(false);
+  // The organisation's own logo where one was uploaded; the mark otherwise.
+  const [logo, setLogo] = useState(true);
 
   if (loading) {
     return (
@@ -88,80 +91,204 @@ export function LoginPage(): ReactNode {
     }
   }
 
+  const mark = (size: string, icon: string): ReactNode =>
+    logo ? (
+      <img
+        src="/api/branding/logo"
+        alt=""
+        className={`${size} rounded-xl bg-white object-contain p-1 shadow-sm`}
+        onError={() => setLogo(false)}
+      />
+    ) : (
+      <span
+        aria-hidden
+        className={`${size} bg-brand-600 grid shrink-0 place-items-center rounded-xl text-white shadow-sm ring-1 ring-white/20`}
+      >
+        <ScanFace className={icon} />
+      </span>
+    );
+
+  const points: Array<{ icon: ReactNode; title: LabelKey; body: LabelKey }> = [
+    { icon: <Radio className="size-4" aria-hidden />, title: 'login.point.live', body: 'login.point.live.body' },
+    { icon: <CalendarCheck className="size-4" aria-hidden />, title: 'login.point.records', body: 'login.point.records.body' },
+    { icon: <ShieldCheck className="size-4" aria-hidden />, title: 'login.point.audit', body: 'login.point.audit.body' },
+  ];
+
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-slate-100 px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <h1 className="text-xl font-semibold text-slate-800">
-            <T k="app.brand" />
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            <T k="login.organisation" />
-          </p>
+    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/*
+        The side that says what this is. Hidden on a phone, where the form is the whole job
+        and a paragraph above it only pushes the password field under the keyboard.
+      */}
+      <aside className="bg-brand-700 relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div
+          aria-hidden
+          className="login-grid absolute -inset-10 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
+            backgroundSize: '40px 40px',
+          }}
+        />
+        {/*
+          Slow, large and blurred: it moves enough to feel alive and not enough to pull the eye
+          off the form. Stilled entirely for anyone who asked their system for less motion.
+        */}
+        <div aria-hidden className="login-blob login-blob-a bg-brand-500/50 absolute -top-32 -right-32 size-[28rem] rounded-full blur-3xl" />
+        <div aria-hidden className="login-blob login-blob-b absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-sky-400/25 blur-3xl" />
+        <div aria-hidden className="login-blob login-blob-c absolute top-1/3 left-1/2 size-72 rounded-full bg-indigo-400/20 blur-3xl" />
+
+        <div className="relative flex items-center gap-3">
+          {mark('size-10', 'size-5')}
+          <div>
+            <p className="text-sm font-semibold">
+              <T k="app.brand" />
+            </p>
+            <p className="text-xs text-white/70">
+              <T k="login.organisation" />
+            </p>
+          </div>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-        >
-          {formError !== null && (
-            <p
-              role="alert"
-              className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800"
-            >
-              {formError}
-            </p>
-          )}
+        <div className="relative max-w-md">
+          <h2 className="text-3xl leading-tight font-semibold tracking-tight">
+            <T k="login.hero.title" />
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-white/75">
+            <T k="login.hero.body" />
+          </p>
 
-          {/*
-            `Field` takes `label` as a node, so these carry their badge. `placeholder` and
-            `hint` are strings by definition and go through `t()` instead — a number inside a
-            placeholder would be read out as part of the hint.
-          */}
-          <Field
-            label={<T k="login.email" />}
-            type="email"
-            name="email"
-            autoComplete="username"
-            autoFocus
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            error={errors.email}
-            placeholder={t('login.email.placeholder')}
-          />
+          <ul className="mt-10 space-y-5">
+            {points.map((point) => (
+              <li key={point.title} className="flex gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                  {point.icon}
+                </span>
+                <div>
+                  <p className="text-sm font-medium">
+                    <T k={point.title} />
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-white/65">
+                    <T k={point.body} />
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-          <Field
-            label={<T k="login.password" />}
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            error={errors.password}
-          />
+        <p className="relative text-xs text-white/50">
+          <T k="login.footer" />
+        </p>
+      </aside>
 
-          <Field
-            label={<T k="login.totp" />}
-            type="text"
-            name="totp"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={totp}
-            onChange={(event) => setTotp(event.target.value.replace(/\D/g, ''))}
-            error={errors.totp}
-            hint={t('login.totp.hint')}
-            // Not a label: a digit mask is the same in every language.
-            placeholder="000000"
-          />
+      <main className="relative flex items-center justify-center overflow-hidden bg-slate-50 px-5 py-10 sm:px-8">
+        {/* The same drift, very faint, so the form's side is not a flat sheet either. */}
+        <div aria-hidden className="login-blob login-blob-b bg-brand-100 absolute -top-24 -right-24 size-80 rounded-full blur-3xl" />
+        <div aria-hidden className="login-blob login-blob-a absolute -bottom-28 -left-20 size-80 rounded-full bg-sky-100 blur-3xl" />
+        <div className="login-rise relative w-full max-w-sm">
+          {/* The brand again, for the phone, where the side panel is not there to carry it. */}
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            {mark('size-10', 'size-5')}
+            <div>
+              <p className="text-sm font-semibold text-slate-800">
+                <T k="app.brand" />
+              </p>
+              <p className="text-xs text-slate-500">
+                <T k="login.organisation" />
+              </p>
+            </div>
+          </div>
 
-          <Button type="submit" disabled={pending} className="w-full">
-            {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            <T k={pending ? 'login.submit.pending' : 'login.submit'} />
-          </Button>
-        </form>
-      </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            <T k="login.title" />
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500">
+            <T k="login.subtitle" />
+          </p>
+
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="mt-7 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7"
+          >
+            {formError !== null && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+              >
+                {formError}
+              </p>
+            )}
+
+            {/*
+              `Field` takes `label` as a node, so these carry their badge. `placeholder` and
+              `hint` are strings by definition and go through `t()` instead — a number inside a
+              placeholder would be read out as part of the hint.
+            */}
+            <Field
+              label={<T k="login.email" />}
+              type="email"
+              name="email"
+              autoComplete="username"
+              autoFocus
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              error={errors.email}
+              placeholder={t('login.email.placeholder')}
+            />
+
+            <div className="relative">
+              <Field
+                label={<T k="login.password" />}
+                type={reveal ? 'text' : 'password'}
+                name="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                error={errors.password}
+                className="pr-10"
+              />
+              {/* Sits on the input: 26px is the label's line plus the gap under it. */}
+              <button
+                type="button"
+                onClick={() => setReveal((value) => !value)}
+                aria-pressed={reveal}
+                aria-label={t(reveal ? 'login.password.hide' : 'login.password.show')}
+                className="absolute top-[26px] right-1 grid size-[38px] place-items-center rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                {reveal ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+              </button>
+            </div>
+
+            <Field
+              label={<T k="login.totp" />}
+              type="text"
+              name="totp"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={totp}
+              onChange={(event) => setTotp(event.target.value.replace(/\D/g, ''))}
+              error={errors.totp}
+              hint={t('login.totp.hint')}
+              // Not a label: a digit mask is the same in every language.
+              placeholder="000000"
+              className="font-mono tracking-[0.35em]"
+            />
+
+            <Button type="submit" disabled={pending} className="w-full py-2.5">
+              {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+              <T k={pending ? 'login.submit.pending' : 'login.submit'} />
+            </Button>
+          </form>
+
+          <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+            <ShieldCheck className="size-3.5" aria-hidden />
+            <T k="login.secure" />
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

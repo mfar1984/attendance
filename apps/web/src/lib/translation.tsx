@@ -61,6 +61,18 @@ interface TranslationContextValue {
 
 const TranslationContext = createContext<TranslationContextValue | null>(null);
 
+/** The language this browser last signed in with. Only a hint: the server decides. */
+const LOCALE_KEY = 'attendance.locale';
+
+function remembered(): string | null {
+  try {
+    const value = window.localStorage.getItem(LOCALE_KEY);
+    return value !== null && /^[A-Za-z-]{2,8}$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export function TranslationProvider({ children }: { children: ReactNode }): ReactNode {
   /**
    * The language comes from the session, not from here.
@@ -72,7 +84,8 @@ export function TranslationProvider({ children }: { children: ReactNode }): Reac
    * their phone, and an administrator could not see what language a person is actually
    * reading when they report a wording problem.
    */
-  const { display, loading: sessionLoading } = useAuth();
+  const { display, session, loading: sessionLoading } = useAuth();
+  const signedIn = session !== null && session !== undefined;
   const wanted = display?.locale ?? null;
 
   const [payload, setPayload] = useState<DictionaryPayload | null>(null);
@@ -86,13 +99,30 @@ export function TranslationProvider({ children }: { children: ReactNode }): Reac
 
   const refresh = useCallback(async () => {
     try {
+      if (!signedIn) {
+        /*
+         * Nobody is signed in, so the dictionary proper would answer 401. The sign-in screen
+         * gets its own few labels, in the language this browser last signed in with — a person
+         * who reads the system in English should not be asked for their password in Malay.
+         */
+        const last = remembered();
+        const query = last === null ? '' : `?locale=${encodeURIComponent(last)}`;
+        setPayload(await api.get<DictionaryPayload>(`/api/translations/public${query}`));
+        return;
+      }
       const query = wanted === null ? '' : `?locale=${encodeURIComponent(wanted)}`;
-      setPayload(await api.get<DictionaryPayload>(`/api/translations/dictionary${query}`));
+      const loaded = await api.get<DictionaryPayload>(`/api/translations/dictionary${query}`);
+      setPayload(loaded);
+      try {
+        window.localStorage.setItem(LOCALE_KEY, loaded.locale);
+      } catch {
+        // Not being able to remember the language is not worth failing over.
+      }
     } catch {
       // A dictionary that cannot be read leaves `<T>` on its fallback, which is the source
       // wording passed in at the call site. The interface still renders.
     }
-  }, [wanted]);
+  }, [wanted, signedIn]);
 
   /**
    * Held until the session probe lands, then re-run whenever the language changes.

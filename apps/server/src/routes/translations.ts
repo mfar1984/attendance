@@ -333,6 +333,63 @@ export async function translationRoutes(app: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
 
   /**
+   * The few words the sign-in screen needs, before anybody has signed in.
+   *
+   * The dictionary proper needs a session, so until now that one screen could only ever render
+   * the Malay source — whatever language the deployment or the person had chosen. This serves
+   * the `login.*` labels and the product name and nothing else: wording that is already on a
+   * page anyone can open, so there is nothing here to protect.
+   *
+   * `locale` is what this browser last signed in with, offered back by the client. An unknown
+   * or inactive code falls through to the deployment default rather than failing.
+   */
+  app.get('/api/translations/public', async (request) => {
+    const query = z
+      .object({ locale: z.string().trim().max(8).optional() })
+      .safeParse(request.query);
+
+    await ensureSource();
+    await sync();
+
+    const wanted = query.success ? query.data.locale : undefined;
+    const locale =
+      (wanted === undefined
+        ? null
+        : await db().translationLocale.findFirst({ where: { code: wanted, active: true } })) ??
+      (await db().translationLocale.findFirst({ where: { isDefault: true } }));
+
+    const labels = await db().translationLabel.findMany({
+      where: {
+        retiredAt: null,
+        OR: [{ key: { startsWith: 'login.' } }, { key: { in: ['app.brand', 'app.loading'] } }],
+      },
+      select: { id: true, key: true, sourceText: true },
+    });
+    const values =
+      locale === null || locale.isSource
+        ? []
+        : await db().translationValue.findMany({
+            where: { locale: locale.code, labelId: { in: labels.map((label) => label.id) } },
+          });
+    const byLabel = new Map(values.map((row) => [row.labelId, row.text]));
+
+    return jsonSafe({
+      locale: locale?.code ?? SOURCE.code,
+      isSource: locale?.isSource ?? true,
+      entries: Object.fromEntries(
+        labels.map((label) => [
+          label.key,
+          {
+            id: label.id,
+            text: byLabel.get(label.id) ?? label.sourceText,
+            translated: byLabel.has(label.id),
+          },
+        ]),
+      ),
+    });
+  });
+
+  /**
    * Every label, keyed for rendering.
    *
    * Needs a session but no permission: this is the text of the interface, and every screen

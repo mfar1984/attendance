@@ -159,3 +159,44 @@
   @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50
     focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:shadow-lg;
 }
+
+/*
+ * The sign-in screen's background.
+ *
+ * Three blurred shapes drifting on long, unequal loops, so the pattern never visibly repeats,
+ * and a grid sliding one cell at a time. Transform-only, so it costs no layout.
+ */
+@keyframes login-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-70px, 60px, 0) scale(1.12); }
+}
+@keyframes login-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(80px, -50px, 0) scale(1.08); }
+}
+@keyframes login-drift-c {
+  0%, 100% { transform: translate3d(-50%, 0, 0) scale(0.95); }
+  50% { transform: translate3d(-35%, -70px, 0) scale(1.15); }
+}
+@keyframes login-grid-slide {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(40px, 40px, 0); }
+}
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.login-blob { will-change: transform; }
+.login-blob-a { animation: login-drift-a 18s ease-in-out infinite; }
+.login-blob-b { animation: login-drift-b 23s ease-in-out infinite; }
+.login-blob-c { animation: login-drift-c 27s ease-in-out infinite; }
+.login-grid { animation: login-grid-slide 14s linear infinite; }
+.login-rise { animation: login-rise 0.5s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-blob,
+  .login-grid,
+  .login-rise {
+    animation: none;
+  }
+}

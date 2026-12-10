@@ -128,6 +128,7 @@ export function Field({
   error,
   hint,
   wrapperClassName,
+  className,
   ...rest
 }: InputHTMLAttributes<HTMLInputElement> & {
   /** A node rather than a string, so a label can carry its translation badge. */
@@ -158,6 +159,8 @@ export function Field({
           'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800',
           'placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500',
           error ? 'border-rose-400' : 'border-slate-300',
+          // Added to the base rather than replacing it, which is what spreading it would do.
+          className,
         )}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy.length > 0 ? describedBy : undefined}
