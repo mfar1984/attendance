@@ -40,11 +40,14 @@ const STORAGE_KEY = 'sidebar.expanded';
 export function Sidebar({
   collapsed,
   onToggle,
+  mobileOpen,
   session,
   data,
 }: {
   collapsed: boolean;
   onToggle: () => void;
+  /** Below `md` the rail is a drawer over the page; this says whether it is out. */
+  mobileOpen: boolean;
   session: SessionUser;
   data: DashboardPayload | null;
 }): ReactNode {
@@ -108,7 +111,10 @@ export function Sidebar({
     <nav
       aria-label={t('shell.nav.aria')}
       className={cn(
-        'flex h-full flex-col border-r border-slate-200 bg-white transition-[width] duration-200',
+        'flex h-full flex-col border-r border-slate-200 bg-white transition-[width,translate] duration-200',
+        // On a phone the rail took most of the screen and squeezed the page into a strip.
+        'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl',
+        !mobileOpen && 'max-md:-translate-x-full',
         collapsed ? 'w-16' : 'w-64',
       )}
     >

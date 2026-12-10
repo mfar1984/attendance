@@ -541,10 +541,9 @@ export function RowAction({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      title={label}
       aria-label={label}
       className={cn(
-        'rounded-md border border-transparent p-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+        'group/action relative rounded-md border border-transparent p-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
         tone === 'neutral' && 'text-slate-400 hover:bg-slate-100 hover:text-slate-700',
         tone === 'view' && 'text-sky-500 hover:bg-sky-50 hover:text-sky-700',
         tone === 'edit' && 'text-amber-500 hover:bg-amber-50 hover:text-amber-700',
@@ -554,6 +553,18 @@ export function RowAction({
       )}
     >
       {icon}
+      {/*
+        The name, shown the moment the pointer or the keyboard reaches the button. It was the
+        browser's own `title`, which waits about a second and never appears for a keyboard — so
+        a column of three icons had to be guessed at. Anchored to the right edge because the
+        actions column is the last one and a centred label would be cut by the table's edge.
+      */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute right-0 bottom-full z-20 mb-1 hidden rounded-md bg-slate-800 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/action:block group-focus-visible/action:block"
+      >
+        {label}
+      </span>
     </button>
   );
 }

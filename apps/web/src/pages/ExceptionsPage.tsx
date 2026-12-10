@@ -24,12 +24,10 @@ import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import {
   EXCEPTION_LABELS,
-  daysAgoIso,
   exceptionsApi,
   formatDateOnly,
   formatDateTime,
   lookupsApi,
-  todayIso,
   type ExceptionRow,
   type Lookups,
 } from '../lib/operations-api';
@@ -71,7 +69,10 @@ export function ExceptionsPage(): ReactNode {
   const { t } = useLabels();
   const { can } = useAuth();
   // The default window, kept so Reset can return to it and `dirty` can tell when it has moved.
-  const [defaults] = useState(() => ({ from: daysAgoIso(30), to: todayIso() }));
+  // No dates by default. The list opened on the last thirty days while the heading counted
+  // every open exception, so twelve older ones read "12 not yet resolved" above an empty list.
+  // An exception stays a job until somebody resolves it, however old it is.
+  const [defaults] = useState(() => ({ from: '', to: '' }));
   const [rows, setRows] = useState<ExceptionRow[]>([]);
   const [byKind, setByKind] = useState<Record<string, number>>({});
   const [openTotal, setOpenTotal] = useState(0);
@@ -111,8 +112,8 @@ export function ExceptionsPage(): ReactNode {
         ...(resolved === 'all' ? {} : { resolved: resolved === 'resolved' }),
         ...(deviceId ? { deviceId: Number(deviceId) } : {}),
         ...(search.trim() ? { search: search.trim() } : {}),
-        from,
-        to,
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
       });
       setRows(result.rows);
       setTotal(result.total);

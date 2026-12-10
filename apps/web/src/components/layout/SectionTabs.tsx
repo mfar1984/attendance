@@ -13,9 +13,8 @@ import { T, useLabels } from '../../lib/translation';
  * is a link to a sibling route: the address changes, the back button works, and a screen
  * opened from a saved link arrives with its neighbours already beside it.
  *
- * Above the card rather than inside it, and shaped as a segmented row rather than as
- * underlined tabs, because several of these pages carry tabs of their own inside the card.
- * Two identical rows of tabs would not say which one moves between screens.
+ * Above the card rather than inside it, in a strip of its own, and drawn as the same
+ * underlined tabs the cards use.
  *
  * Shown only on a tab's own route. A page reached from one — a staff member's record, a
  * role being edited — is a level deeper, and the way back from it is that page's own.
@@ -35,7 +34,7 @@ export function SectionTabs(): ReactNode {
   return (
     <nav
       aria-label={t(owner.item.labelKey)}
-      className="mb-3 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
+      className="mb-3 flex max-w-full gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white px-3 shadow-sm"
     >
       {tabs.map((tab) => (
         <NavLink
@@ -44,10 +43,12 @@ export function SectionTabs(): ReactNode {
           end
           className={({ isActive }) =>
             cn(
-              'rounded-lg px-3 py-1.5 text-sm',
+              // The same underlined tab as inside a card (`PanelTabs`, as on Logs), so the
+              // application has one tab design rather than two.
+              'inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium',
               isActive
-                ? 'bg-brand-100 text-brand-700 font-medium'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                ? 'border-brand-600 text-brand-600'
+                : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
             )
           }
         >

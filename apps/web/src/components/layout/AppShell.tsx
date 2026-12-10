@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Loader2, Menu, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
@@ -38,6 +38,7 @@ export function AppShell(): ReactNode {
   const { t } = useLabels();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +58,11 @@ export function AppShell(): ReactNode {
   useEffect(() => {
     if (session) void load();
   }, [session, load]);
+
+  // The drawer is for getting somewhere; once there it is in the way.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
 
   if (authLoading) {
     return (
@@ -98,12 +104,30 @@ export function AppShell(): ReactNode {
       <Sidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed((value) => !value)}
+        mobileOpen={menuOpen}
         session={session}
         data={data}
       />
 
+      {menuOpen && (
+        <button
+          type="button"
+          aria-label={t('shell.menu.close')}
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/40 md:hidden"
+        />
+      )}
+
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-6 py-2">
+        <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 md:px-6">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label={t('shell.menu.open')}
+            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+          >
+            <Menu className="size-5" aria-hidden />
+          </button>
           <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-slate-800">
             <T k={titleKey} />
           </h1>
@@ -128,7 +152,7 @@ export function AppShell(): ReactNode {
         </header>
 
         {error !== null && (
-          <div role="alert" className="border-b border-rose-200 bg-rose-50 px-6 py-2.5 text-sm text-rose-800">
+          <div role="alert" className="border-b border-rose-200 bg-rose-50 px-3 py-2.5 md:px-6 text-sm text-rose-800">
             {error}
           </div>
         )}
@@ -142,7 +166,7 @@ export function AppShell(): ReactNode {
         {drifting.length > 0 && (
           <div
             role="status"
-            className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-sm text-amber-900"
+            className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2.5 md:px-6 text-sm text-amber-900"
           >
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <p>
@@ -168,7 +192,7 @@ export function AppShell(): ReactNode {
         {offline.length > 0 && (
           <div
             role="status"
-            className="border-b border-rose-200 bg-rose-50 px-6 py-2.5 text-sm text-rose-800"
+            className="border-b border-rose-200 bg-rose-50 px-3 py-2.5 md:px-6 text-sm text-rose-800"
           >
             {t('shell.offline', {
               count: offline.length,
@@ -177,7 +201,7 @@ export function AppShell(): ReactNode {
           </div>
         )}
 
-        <main id="kandungan" className="flex-1 overflow-y-auto bg-slate-100 px-6 py-5">
+        <main id="kandungan" className="flex-1 overflow-y-auto bg-slate-100 px-3 py-4 md:px-6 md:py-5">
           <SectionTabs />
           <Outlet context={context} />
         </main>

@@ -57,13 +57,15 @@ import { RosterPage } from './pages/RosterPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShiftsPage } from './pages/ShiftsPage';
 import { StaffDirectoryPage } from './pages/StaffDirectoryPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { UsersPage } from './pages/UsersPage';
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <NotFoundPage broken /> },
   {
     path: '/',
     element: <AppShell />,
+    errorElement: <NotFoundPage broken />,
     children: [
       { index: true, element: <DashboardPage /> },
       // Reached from the header avatar menu, not the sidebar: it belongs to whoever is logged in
@@ -139,6 +141,8 @@ const router = createBrowserRouter([
       { path: 'tetapan/peranan/:id', element: <RoleEditorPage /> },
       { path: 'tetapan/pengguna', element: <UsersPage /> },
       { path: 'tetapan/log', element: <LogsPage /> },
+      // Last: anything no route above claims. Inside the shell so the menu is still there.
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]);

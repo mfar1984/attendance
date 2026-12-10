@@ -489,6 +489,13 @@ export const LABELS = {
   'shell.serial': 'serial #{serial}',
 
   'shell.skipLink': 'Terus ke kandungan',
+  'shell.menu.open': 'Buka menu',
+  'shell.menu.close': 'Tutup menu',
+  'notFound.title': 'Halaman tidak dijumpai',
+  'notFound.body': 'Alamat ini tidak wujud dalam sistem. Mungkin ia sudah dipindahkan atau salah taip.',
+  'notFound.broken.title': 'Halaman ini gagal dipaparkan',
+  'notFound.broken.body': 'Sesuatu tidak kena semasa memaparkan halaman ini. Cuba muat semula; jika berulang, beritahu pentadbir sistem.',
+  'notFound.back': 'Kembali ke Dashboard',
   'shell.error.load': 'Gagal memuatkan data',
 
   'shell.drift.one': 'Jam terminal "{name}" tersasar {drift}',
