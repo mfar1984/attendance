@@ -719,6 +719,13 @@ for (const path of [
   // most worth stealing here, because both grant access without a person attached.
   '/api/api-tokens',
   '/api/webhooks',
+  /*
+   * The terminal reading's device list, which is the second endpoint emitting every `Device`
+   * scalar. It reads the row with no `select` on purpose — `capabilitiesFor` needs ten fields a
+   * narrow select would silently drop — so the stored terminal password is removed on the way out
+   * rather than never fetched, and that removal is exactly what this pass exists to watch.
+   */
+  '/api/identity/roster/devices',
 ]) {
   const response = await call('GET', path);
   const body = JSON.stringify(response.body).toLowerCase();

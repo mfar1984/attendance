@@ -1180,6 +1180,10 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'staffForm.employeeNo.locked':
     'Cannot be changed — it is the key to the terminals and to the attendance history',
   'staffForm.employeeNo.hint': 'Maximum {max} characters (terminal limit)',
+  // States what the save will do, not a rule to obey: the staff number is meant to be corrected
+  // here, and the enrolment stays under the identifier the terminal holds either way.
+  'staffForm.employeeNo.fromTerminal':
+    'The enrolment on {device} stays under the identifier {id} that terminal holds, whatever number is typed here. Change it to the real staff number if you need to.',
   'staffForm.fullName': 'Full Name',
   'staffForm.icNo': 'NRIC',
   'staffForm.phone': 'Phone',

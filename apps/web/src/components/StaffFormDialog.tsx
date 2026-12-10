@@ -13,6 +13,7 @@ import { z } from 'zod';
 
 import {
   staffApi,
+  type DeviceIdentityOutcome,
   type DeviceSyncOutcome,
   type StaffDetail,
   type StaffFormValues,
@@ -129,12 +130,32 @@ export function StaffFormDialog({
    * Applied only in the initial state and only when `staffId === null`. A record being edited takes
    * its values from the server, and letting a prefill reach that path would overwrite a real row
    * with a terminal's idea of it.
+   *
+   * `terminal` is the identifier as the unit holds it, and it is **not** the same field as
+   * `employeeNo` above even though it starts as its value. The staff number is editable here, and
+   * correcting it is the expected move on this path — a terminal adopted from another tool knows
+   * people by numbers that are not staff numbers, which is the entire reason that screen exists.
+   * So the identifier is sent separately and the enrolment is written under it, rather than
+   * following whatever ends up in the field.
    */
-  prefill?: { employeeNo?: string; fullName?: string; deviceIds?: number[] };
+  prefill?: {
+    employeeNo?: string;
+    fullName?: string;
+    deviceIds?: number[];
+    terminal?: { deviceId: number; deviceEmployeeNo: string; deviceName: string };
+  };
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
 }): ReactNode {
   const editing = staffId !== null;
+  /**
+   * The identifier the terminal holds, where this form was opened from a reading.
+   *
+   * Never in `values`: it is not a field anybody edits, and holding it there would invite it to
+   * follow the staff number. Dropped for an edit, where the enrolment that already exists is what
+   * decides the identifier.
+   */
+  const terminal = editing ? undefined : prefill?.terminal;
 
   const [loading, setLoading] = useState(editing);
   const [values, setValues] = useState<StaffFormValues>({
@@ -269,6 +290,19 @@ export function StaffFormDialog({
       ...(maySetSalary
         ? { basicSalary: salaryText.trim() === '' ? null : Number(salaryText.trim()) }
         : {}),
+      /*
+       * Sent only while that terminal is still ticked.
+       *
+       * Unticking it means this person is not being enrolled there, and the route refuses an
+       * identifier for a terminal nothing will push to rather than dropping it quietly.
+       */
+      ...(terminal !== undefined && values.deviceIds.includes(terminal.deviceId)
+        ? {
+            deviceIdentifiers: [
+              { deviceId: terminal.deviceId, deviceEmployeeNo: terminal.deviceEmployeeNo },
+            ],
+          }
+        : {}),
     };
 
     try {
@@ -282,7 +316,7 @@ export function StaffFormDialog({
         if (await reportSync(result.sync)) return;
       } else {
         const result = await staffApi.create(payload);
-        if (await reportSync(result.sync)) return;
+        if (await reportSync(result.sync, result.identities)) return;
       }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : t('staffForm.error.save'));
@@ -290,7 +324,10 @@ export function StaffFormDialog({
     setBusy(false);
 
     /** True once the dialog has handed off; false while a terminal failure keeps it open. */
-    async function reportSync(outcomes: DeviceSyncOutcome[]): Promise<boolean> {
+    async function reportSync(
+      outcomes: DeviceSyncOutcome[],
+      identities: DeviceIdentityOutcome[] = [],
+    ): Promise<boolean> {
       setSync(outcomes);
       // Kept open on partial success. The record exists but the person cannot use those doors
       // yet, and closing the dialog would hide that.
@@ -310,6 +347,14 @@ export function StaffFormDialog({
       */
       const waiting = outcomes.filter((row) => row.pending === true);
       const confirmed = outcomes.length - waiting.length;
+      /*
+        Scans that identifier already made, now this person's.
+
+        Claiming a terminal's identifier recovers the scans it made before anybody knew whose it
+        was — the same effect the mapping screen's accept has, so it is reported in the same
+        sentence. A recompute is what makes those punches count, which is why the label says so.
+      */
+      const backfilled = identities.reduce((total, row) => total + row.backfilled, 0);
 
       const lines = [
         confirmed > 0
@@ -323,6 +368,7 @@ export function StaffFormDialog({
               }),
             ]
           : []),
+        ...(backfilled > 0 ? [t('mapping.confirmed.backfilled', { count: backfilled })] : []),
       ];
 
       await onSaved(lines.join(' '));
@@ -368,6 +414,19 @@ export function StaffFormDialog({
               hint={
                 editing ? (
                   <T k="staffForm.employeeNo.locked" />
+                ) : terminal !== undefined ? (
+                  /*
+                    What the save will do with this field, where the two numbers can differ.
+
+                    Opened from a reading, the field starts as the terminal's identifier and the
+                    expected move is to replace it with the real staff number. The enrolment is
+                    written under the terminal's number either way, so the hint states that rather
+                    than asking anybody to leave the field alone.
+                  */
+                  <T
+                    k="staffForm.employeeNo.fromTerminal"
+                    vars={{ id: terminal.deviceEmployeeNo, device: terminal.deviceName }}
+                  />
                 ) : (
                   <T
                     k="staffForm.employeeNo.hint"

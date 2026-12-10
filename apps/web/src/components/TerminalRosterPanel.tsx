@@ -596,11 +596,23 @@ function PeoplePanel({
            * knows; everything else is for whoever is filling the form in, and the save is the same
            * `POST /api/staff` the directory's own Add uses — which pushes the person to the ticked
            * terminals and writes the enrolment itself.
+           *
+           * `terminal` carries the identifier on its own, beside the staff number it also seeds.
+           * The two are different values here by definition — this tab exists because a unit holds
+           * numbers that are not staff numbers — so correcting `No. Staf` on that form has to leave
+           * the enrolment under the number the terminal holds. Sending it only through
+           * `employeeNo` made the corrected value the identifier, which enrolled a second device
+           * user and left this row unmatched while the save reported success.
            */
           prefill={{
             employeeNo: creating.deviceEmployeeNo,
             ...(creating.deviceName !== null ? { fullName: creating.deviceName } : {}),
             deviceIds: [device.id],
+            terminal: {
+              deviceId: device.id,
+              deviceEmployeeNo: creating.deviceEmployeeNo,
+              deviceName: device.name,
+            },
           }}
           onClose={() => setCreating(null)}
           onSaved={async (message) => {

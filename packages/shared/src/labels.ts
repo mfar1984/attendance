@@ -1305,6 +1305,18 @@ export const LABELS = {
   'staffForm.employeeNo.locked':
     'Tidak boleh ditukar — ia kunci ke terminal dan sejarah kehadiran',
   'staffForm.employeeNo.hint': 'Maksimum {max} aksara (had terminal)',
+  /**
+   * The hint when the form was opened from a terminal reading.
+   *
+   * It states what the save will do, not a rule to obey. The field starts as the identifier the
+   * unit holds and the expected move is to replace it with the real staff number — a terminal
+   * adopted from another tool knows people by numbers that are not staff numbers, which is the
+   * whole reason that screen exists. The enrolment is written under the terminal's number either
+   * way, so a hint telling somebody to leave the field alone would be asking them not to do the
+   * one thing this path is for.
+   */
+  'staffForm.employeeNo.fromTerminal':
+    'Pendaftaran pada {device} kekal di bawah ID {id} yang terminal itu pegang, walau apa pun nombor yang ditaip di sini. Tukar kepada no. staf sebenar jika perlu.',
   'staffForm.fullName': 'Nama Penuh',
   'staffForm.icNo': 'No. KP',
   'staffForm.gender': 'Jantina',

@@ -187,6 +187,112 @@ export async function importDeviceUsers(device: Device): Promise<ImportSummary> 
   return summary;
 }
 
+/** A terminal identifier a caller is claiming for a staff record, as a route receives it. */
+export interface DeviceIdentityClaim {
+  deviceId: number;
+  deviceEmployeeNo: string;
+}
+
+/** One checked claim, carrying the terminal's name for the trail and for the refusals. */
+export interface PlannedDeviceIdentity extends DeviceIdentityClaim {
+  deviceName: string;
+}
+
+/**
+ * Checks that each identifier can be claimed, before the staff record it is for exists.
+ *
+ * Creating somebody from a terminal's user list is the one path where the number this system
+ * knows a person by and the number the terminal knows them by are different values — that
+ * difference is the whole reason the roster tab exists. So the identifier travels separately from
+ * `staff.employeeNo`, and claiming it is what makes correcting the staff number on that form
+ * harmless: `pushStaffToDevices` reads the enrolment written from this claim and pushes under it,
+ * instead of falling back to the record's own number and creating a second device user.
+ *
+ * Every refusal happens **before** `staff.create`. A 409 raised afterwards would leave the screen
+ * reporting a failure over a record that does exist, and the second attempt would then be refused
+ * as a duplicate staff number — the shape this project has already shipped once.
+ *
+ * An identifier sitting in `unmapped_device_users` is **not** refused, and that is the point. It is
+ * there because that person has been scanning, which is the commonest reason somebody is created
+ * from a reading at all; `mapDeviceUser` consumes the row and recovers those scans.
+ * `assertIdentifierFree` in `staff/sync.ts` counts it as taken, which is right for an identifier
+ * nobody has chosen and backwards for one being claimed deliberately — so the guard that stands in
+ * for it here refuses the case that actually costs something: an identifier another staff record
+ * already holds on that terminal, where writing it would move one person's scans onto another.
+ */
+export async function assertIdentitiesClaimable(
+  deviceIds: number[],
+  claims: DeviceIdentityClaim[],
+): Promise<PlannedDeviceIdentity[]> {
+  if (claims.length === 0) return [];
+
+  const prisma = db();
+  const planned: PlannedDeviceIdentity[] = [];
+
+  for (const claim of claims) {
+    // One identity per person per terminal, which is what `@@unique([deviceId, staffId])` says.
+    // Two here would write one row and then fail on the second, after the staff record existed.
+    if (planned.some((entry) => entry.deviceId === claim.deviceId)) {
+      throw conflict(
+        'Dua ID diberi untuk terminal yang sama. Seorang hanya boleh ada satu ID pada satu ' +
+          'terminal, kerana kehadirannya akan terbelah antara dua ID.',
+      );
+    }
+
+    /*
+     * An identifier for a terminal this person is not being enrolled on is refused rather than
+     * dropped. Nothing would push it, so the mapping would name a door they are not on — and a
+     * silently discarded field is how the caller believes the opposite.
+     */
+    if (!deviceIds.includes(claim.deviceId)) {
+      throw conflict(
+        `ID "${claim.deviceEmployeeNo}" diberi untuk terminal yang orang ini tidak didaftarkan ` +
+          'padanya. Tandakan terminal itu, atau buang ID tersebut.',
+      );
+    }
+
+    const device = await prisma.device.findUnique({
+      where: { id: claim.deviceId },
+      select: { name: true, active: true },
+    });
+    if (!device) throw notFound('Peranti tidak dijumpai');
+    /*
+     * An inactive terminal is named as inactive, not reported missing.
+     *
+     * `pushStaffToDevices` only pushes to active rows, so a claim here would record an identity on
+     * a door nothing writes to. Reachable only from an API caller — the roster tab lists active
+     * terminals only — which is exactly why the reason has to be the real one.
+     */
+    if (!device.active) {
+      throw conflict(
+        `Terminal "${device.name}" tidak aktif, jadi tiada apa akan ditulis padanya dan ID ` +
+          `"${claim.deviceEmployeeNo}" tidak boleh dipetakan kepadanya.`,
+      );
+    }
+
+    const heldBy = await prisma.deviceEnrolment.findUnique({
+      where: {
+        deviceId_deviceEmployeeNo: {
+          deviceId: claim.deviceId,
+          deviceEmployeeNo: claim.deviceEmployeeNo,
+        },
+      },
+      select: { staff: { select: { employeeNo: true, fullName: true } } },
+    });
+    if (heldBy) {
+      throw conflict(
+        `ID "${claim.deviceEmployeeNo}" pada terminal "${device.name}" sudah dipetakan kepada ` +
+          `${heldBy.staff.fullName} (${heldBy.staff.employeeNo}). Selesaikan pemetaan itu dahulu ` +
+          'di Staf › Pemetaan ID Terminal.',
+      );
+    }
+
+    planned.push({ ...claim, deviceName: device.name });
+  }
+
+  return planned;
+}
+
 /** Pairs a terminal identifier with a staff record, confirmed by a person. */
 export async function mapDeviceUser(input: {
   deviceId: number;

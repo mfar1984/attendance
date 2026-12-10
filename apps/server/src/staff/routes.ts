@@ -7,6 +7,11 @@ import { can, type AuthenticatedUser } from '../auth/service.js';
 import { encryptSecret } from '../crypto.js';
 import { db, jsonSafe } from '../db.js';
 import { conflict, forbidden, notFound, parseBody, unauthorized } from '../http.js';
+import {
+  assertIdentitiesClaimable,
+  mapDeviceUser,
+  type PlannedDeviceIdentity,
+} from '../identity/resolve.js';
 import { recordActivity } from '../logging/activity.js';
 import { enrolFace, readEnrolledFace, removeFace } from './faces.js';
 import { getImportJob, importTemplate, previewImport, startImport } from './import.js';
@@ -19,6 +24,33 @@ import {
 /** Terminals to enrol on when creating. Absent means none. */
 const createAssignment = z.object({
   deviceIds: z.array(z.number().int().positive()).default([]),
+  /**
+   * The identifier a terminal already holds for this person, per terminal.
+   *
+   * Optional, and an empty list is exactly what every caller sent before it existed: the enrolment
+   * falls back to `staff.employeeNo`, which is the right number on terminals we populated
+   * ourselves. The mobile client and the public API reach this route too, so absence cannot mean
+   * anything new.
+   *
+   * It exists for the opposite case, which is what the roster tab is for: a unit adopted from
+   * another tool knows somebody as `680` while this directory knows them as `1001`, and those are
+   * two columns in the schema because they are two different things. Sending the identifier here
+   * is what lets the staff number be corrected on that form without enrolling a second device user
+   * under the corrected value.
+   */
+  deviceIdentifiers: z
+    .array(
+      z.object({
+        deviceId: z.number().int().positive(),
+        /*
+         * The same bounds as `POST /api/identity/roster/:deviceId/accept`, which writes this
+         * value into the same column. A stricter rule here would refuse an identifier a terminal
+         * actually holds, and the terminal is where this value comes from.
+         */
+        deviceEmployeeNo: z.string().trim().min(1).max(32),
+      }),
+    )
+    .default([]),
 });
 
 /**
@@ -111,6 +143,18 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     const clash = await db().staff.findUnique({ where: { employeeNo: body.employeeNo } });
     if (clash) throw conflict(`No. Staf "${body.employeeNo}" sudah digunakan`);
 
+    /*
+     * The terminals' own identifiers are checked here, before the record is written.
+     *
+     * A refusal after `staff.create` would report a failure over a record that exists, and the
+     * retry would then be refused as a duplicate staff number. Dropped along with `deviceIds` for
+     * an inactive record, for the same reason: nothing is pushed, so a mapping would name a door
+     * this person is not on.
+     */
+    const claims = body.active
+      ? await assertIdentitiesClaimable(body.deviceIds, body.deviceIdentifiers)
+      : [];
+
     const staff = await db().staff.create({
       data: {
         employeeNo: body.employeeNo,
@@ -131,6 +175,26 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
       },
     });
 
+    /*
+     * Claimed before the push, which is what makes the push use the terminal's number.
+     *
+     * `pushStaffToDevices` looks the enrolment up first and only falls back to `staff.employeeNo`
+     * when there is none, so writing the mapping here is the whole mechanism — nothing in that
+     * function needed changing. Through the same `mapDeviceUser` as the roster tab's accept, so
+     * the identifier leaves the unmapped queue and the scans it already made become punches,
+     * rather than a second copy of that logic that can drift from it.
+     */
+    const identities: Array<PlannedDeviceIdentity & { backfilled: number }> = [];
+    for (const claim of claims) {
+      const mapped = await mapDeviceUser({
+        deviceId: claim.deviceId,
+        deviceEmployeeNo: claim.deviceEmployeeNo,
+        staffId: staff.id,
+        confirmedBy: request.user.accountId,
+      });
+      identities.push({ ...claim, backfilled: mapped.backfilled });
+    }
+
     // A record created inactive goes onto no terminal, for the same reason an edit that switches
     // somebody off takes them off every terminal: inactive must not be able to open a door.
     const sync = staff.active ? await pushStaffToDevices(staff, body.deviceIds) : [];
@@ -138,9 +202,21 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     await writeAudit(request.user, 'create', staff.id, {
       employeeNo: { before: null, after: staff.employeeNo },
       fullName: { before: null, after: staff.fullName },
+      /*
+       * Each claimed identity in the person's own trail, keyed the way `auditMapping` keys one:
+       * `Pintu A #680: — → dipetakan`. Without it the only record that this person's enrolment
+       * runs under a number other than their staff number is the enrolment row itself, which
+       * keeps no history.
+       */
+      ...Object.fromEntries(
+        identities.map((identity) => [
+          `${identity.deviceName} #${identity.deviceEmployeeNo}`,
+          { before: null, after: 'dipetakan' },
+        ]),
+      ),
     });
 
-    return jsonSafe({ id: staff.id, sync });
+    return jsonSafe({ id: staff.id, sync, identities });
   });
 
   app.patch('/api/staff/:id', { preHandler: requirePermission('staff.directory', 'edit') }, async (request) => {

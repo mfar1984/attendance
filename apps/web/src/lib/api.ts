@@ -436,6 +436,25 @@ export interface StaffFormValues {
   active: boolean;
   notes?: string;
   deviceIds: number[];
+  /**
+   * The identifier a terminal already holds for this person, per terminal.
+   *
+   * Read by `POST /api/staff` only. Absent means the enrolment uses `employeeNo`, which is the
+   * right number on terminals this system populated itself — so every existing caller is
+   * unaffected. The terminal reading sends it, because a unit adopted from another tool knows
+   * somebody by a number that is not their staff number, and correcting the staff number on that
+   * form must not enrol a second device user under the corrected value.
+   */
+  deviceIdentifiers?: Array<{ deviceId: number; deviceEmployeeNo: string }>;
+}
+
+/** One terminal identifier claimed by a staff record as it was created. */
+export interface DeviceIdentityOutcome {
+  deviceId: number;
+  deviceName: string;
+  deviceEmployeeNo: string;
+  /** Past scans from that identifier turned into punches, which needs a recompute to count. */
+  backfilled: number;
 }
 
 export const staffApi = {
@@ -492,7 +511,10 @@ export const staffApi = {
     return api.get<StaffScanPage>(`/api/staff/${id}/scans?${params.toString()}`);
   },
   create: (values: StaffFormValues) =>
-    api.post<{ id: number; sync: DeviceSyncOutcome[] }>('/api/staff', values),
+    api.post<{ id: number; sync: DeviceSyncOutcome[]; identities: DeviceIdentityOutcome[] }>(
+      '/api/staff',
+      values,
+    ),
   update: (id: number, values: Partial<StaffFormValues>) =>
     api.patch<{ id: number; sync: DeviceSyncOutcome[]; removal: DeviceSyncOutcome[] }>(
       `/api/staff/${id}`,

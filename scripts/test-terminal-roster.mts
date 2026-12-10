@@ -29,7 +29,14 @@
  *
  * Every row is prefixed `ujian-roster-` and removed at the end.
  */
-import { AgentStatus, DeviceProtocol, DeviceStatus, DeviceVendor } from '@attendance/shared';
+import {
+  AgentStatus,
+  DeviceProtocol,
+  DeviceStatus,
+  DeviceVendor,
+  RawEventKind,
+  VerifyMethod,
+} from '@attendance/shared';
 import type { TerminalPerson } from '@attendance/terminal-drivers';
 
 import { buildApp } from '../apps/server/src/app.js';
@@ -692,6 +699,227 @@ try {
   );
 
   // -------------------------------------------------------------------------
+  section('creating a staff record from a reading enrols under the terminal’s own identifier');
+
+  /*
+    The defect this section exists for.
+
+    "Buat staf baharu" opens the staff form with the reading's identifier in `No. Staf`, which is
+    editable — and correcting it is the expected move, because a unit adopted from another tool
+    knows people by numbers that are not staff numbers. While that field was the only carrier of
+    the identifier, `pushStaffToDevices` fell back to `staff.employeeNo`: the corrected number
+    became a SECOND device user on the unit with no face against it, the roster row for the real
+    identifier stayed unmatched, and the form reported the enrolment as a success.
+
+    So the identifier travels on its own now, and these checks are over the two values differing.
+  */
+  const creator = await sessionFor('cipta', {
+    'staff.directory': ['view', 'create'],
+    'staff.mapping': ['view', 'create'],
+  });
+
+  /*
+    The identifier is in the unmapped queue, which is its normal state: it is there because that
+    person has been scanning. `assertIdentifierFree` counts that as taken — right for an identifier
+    nobody has chosen, backwards for one being claimed deliberately — so keeping the prefilled
+    value used to be refused with a conflict while changing it succeeded quietly.
+  */
+  await db().unmappedDeviceUser.create({
+    data: {
+      deviceId: stream,
+      deviceEmployeeNo: '1003',
+      deviceName: 'Ujian Roster Tiga',
+      scanCount: 4,
+    },
+  });
+
+  /** One scan from that identifier, made before anybody knew whose it was. */
+  await db().rawEvent.create({
+    data: {
+      deviceId: stream,
+      eventKey: `ujian-roster-${String(stamp)}-1003`,
+      eventKind: RawEventKind.identified,
+      verifyMethod: VerifyMethod.face,
+      eventTime: new Date(Date.now() - 86_400_000),
+      employeeNo: '1003',
+      arrivedVia: 'pull',
+    },
+  });
+
+  const correctedNo = `UR-BETUL-${String(stamp)}`;
+  const createdFromReading = await app.inject({
+    method: 'POST',
+    url: '/api/staff',
+    headers: { cookie: creator },
+    payload: {
+      // Deliberately NOT the identifier: this is the operator typing the real staff number over
+      // the prefill, which is the move that used to go wrong.
+      employeeNo: correctedNo,
+      fullName: 'Ujian Roster Dicipta',
+      active: true,
+      deviceIds: [stream],
+      deviceIdentifiers: [{ deviceId: stream, deviceEmployeeNo: '1003' }],
+    },
+  });
+  check('the create answers 200', createdFromReading.statusCode === 200);
+
+  const createdBody = createdFromReading.json() as {
+    id?: number;
+    sync?: Array<{ deviceId: number; deviceEmployeeNo: string }>;
+    identities?: Array<{ deviceId: number; deviceEmployeeNo: string; backfilled: number }>;
+  };
+  if (typeof createdBody.id === 'number') staffIds.push(createdBody.id);
+  const createdId = createdBody.id ?? 0;
+
+  check(
+    'the staff record keeps the corrected staff number',
+    (
+      await db().staff.findUnique({ where: { id: createdId }, select: { employeeNo: true } })
+    )?.employeeNo === correctedNo,
+  );
+  /*
+    The fix itself, read off the sync outcome because that is the value handed to `people.upsert`.
+    The terminal here is unreachable, so the push fails — which is the point: the enrolment is
+    written from the claim, not from a successful device write.
+  */
+  check(
+    'the push is made under the identifier the terminal holds',
+    createdBody.sync?.[0]?.deviceEmployeeNo === '1003',
+  );
+
+  const claimed = await db().deviceEnrolment.findUnique({
+    where: { deviceId_deviceEmployeeNo: { deviceId: stream, deviceEmployeeNo: '1003' } },
+    select: { staffId: true, confirmed: true },
+  });
+  check('the enrolment names the record just created', claimed?.staffId === createdId);
+  check('and is confirmed, because a person decided it', claimed?.confirmed === true);
+
+  check(
+    'no second device user is created under the corrected staff number',
+    (await db().deviceEnrolment.count({
+      where: { deviceId: stream, deviceEmployeeNo: correctedNo },
+    })) === 0,
+  );
+  check(
+    'so this person holds exactly one identity on that terminal',
+    (await db().deviceEnrolment.count({ where: { deviceId: stream, staffId: createdId } })) === 1,
+  );
+  check(
+    'the identifier has left the unmapped queue rather than refusing the claim',
+    (await db().unmappedDeviceUser.count({
+      where: { deviceId: stream, deviceEmployeeNo: '1003' },
+    })) === 0,
+  );
+  check(
+    'the scan that identifier already made became this person’s punch',
+    (await db().punch.count({ where: { staffId: createdId } })) === 1,
+  );
+  check(
+    'and the reply reports that recovery instead of leaving it silent',
+    createdBody.identities?.[0]?.backfilled === 1,
+  );
+
+  /** "Not left unmatched" means this: the clicked row now reports the person. */
+  const afterCreate = await app.inject({
+    method: 'GET',
+    url: `/api/identity/roster/${String(stream)}?q=1003`,
+    headers: { cookie },
+  });
+  const createdRow = (
+    afterCreate.json() as {
+      rows: Array<{ deviceEmployeeNo: string; matched: { staffId: number } | null }>;
+    }
+  ).rows.find((row) => row.deviceEmployeeNo === '1003');
+  check('the reading row for that identifier is matched to the new record', createdRow?.matched?.staffId === createdId);
+
+  // -------------------------------------------------------------------------
+  section('the new field is optional, and absent still means the staff number');
+
+  /*
+    `POST /api/staff` is reached by the mobile client and the public API as well as this form, so
+    absence has to mean exactly what it meant before the field existed.
+  */
+  const plainNo = `UR-BIASA-${String(stamp)}`;
+  const createdPlain = await app.inject({
+    method: 'POST',
+    url: '/api/staff',
+    headers: { cookie: creator },
+    payload: {
+      employeeNo: plainNo,
+      fullName: 'Ujian Roster Biasa',
+      active: true,
+      deviceIds: [stream],
+    },
+  });
+  check('a create that never mentions the field answers 200', createdPlain.statusCode === 200);
+
+  const plainBody = createdPlain.json() as {
+    id?: number;
+    sync?: Array<{ deviceEmployeeNo: string }>;
+    identities?: unknown[];
+  };
+  if (typeof plainBody.id === 'number') staffIds.push(plainBody.id);
+  check(
+    'and enrols under the staff number, as every existing caller expects',
+    plainBody.sync?.[0]?.deviceEmployeeNo === plainNo,
+  );
+  check('with nothing claimed', plainBody.identities?.length === 0);
+
+  // -------------------------------------------------------------------------
+  section('an identifier that is already somebody’s is refused before anything is written');
+
+  const staffBeforeRefusal = await db().staff.count();
+
+  const stolen = await app.inject({
+    method: 'POST',
+    url: '/api/staff',
+    headers: { cookie: creator },
+    payload: {
+      employeeNo: `UR-CURI-${String(stamp)}`,
+      fullName: 'Ujian Roster Curi',
+      active: true,
+      deviceIds: [stream],
+      // Accepted onto `subject` earlier in this script. Writing it here would move that person's
+      // scans onto a different record, which is the case worth refusing.
+      deviceIdentifiers: [{ deviceId: stream, deviceEmployeeNo: '1001' }],
+    },
+  });
+  check('it answers 409', stolen.statusCode === 409);
+  check('naming who holds the identifier', stolen.body.includes('Ujian Roster Staf'));
+  /*
+    Refused BEFORE `staff.create`. A 409 raised afterwards would report a failure over a record
+    that exists, and the retry would then be refused as a duplicate staff number.
+  */
+  check('and creates nobody', (await db().staff.count()) === staffBeforeRefusal);
+  check(
+    'the existing mapping still names the person it was accepted onto',
+    (
+      await db().deviceEnrolment.findUnique({
+        where: { deviceId_deviceEmployeeNo: { deviceId: stream, deviceEmployeeNo: '1001' } },
+        select: { staffId: true },
+      })
+    )?.staffId === subject.id,
+  );
+
+  const unticked = await app.inject({
+    method: 'POST',
+    url: '/api/staff',
+    headers: { cookie: creator },
+    payload: {
+      employeeNo: `UR-LUAR-${String(stamp)}`,
+      fullName: 'Ujian Roster Luar',
+      active: true,
+      deviceIds: [],
+      deviceIdentifiers: [{ deviceId: stream, deviceEmployeeNo: '1004' }],
+    },
+  });
+  check(
+    'an identifier for a terminal nothing will push to is refused rather than dropped',
+    unticked.statusCode === 409,
+  );
+  check('and creates nobody either', (await db().staff.count()) === staffBeforeRefusal);
+
+  // -------------------------------------------------------------------------
   section('a reading does not block the terminal being deleted');
 
   /*
@@ -769,6 +997,12 @@ try {
     );
     await sweep('enrolments', () =>
       prisma.deviceEnrolment.deleteMany({ where: { deviceId: { in: devices } } }),
+    );
+    // Before the raw events they point at, and before the devices those cascade from. Named
+    // rather than left to the cascade so a blocked delete says which table blocked it.
+    await sweep('punches', () => prisma.punch.deleteMany({ where: { deviceId: { in: devices } } }));
+    await sweep('raw events', () =>
+      prisma.rawEvent.deleteMany({ where: { deviceId: { in: devices } } }),
     );
     await sweep('commands', () =>
       prisma.deviceCommand.deleteMany({ where: { deviceId: { in: devices } } }),
