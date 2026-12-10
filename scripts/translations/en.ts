@@ -955,6 +955,11 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'org.loc.dialog.edit': 'Update location',
   'org.loc.dialog.create': 'Add location',
   'org.loc.dialog.radius': 'Geofence radius (metres)',
+  'org.loc.map.search.placeholder': 'Search for a place or address…',
+  'org.loc.map.search': 'Search',
+  'org.loc.map.search.none': 'No place found. Try a broader name, such as the town.',
+  'org.loc.map.search.failed': 'The search could not be reached. You can still click on the map or type the coordinates.',
+  'org.loc.map.hint': 'Click the map to place the pin, or drag the pin to the right spot. The blue circle is the geofence area.',
   'org.loc.dialog.radius.hint':
     'Used later for check-in through the app. Between 20 and 5000 metres.',
   'org.loc.dialog.note':

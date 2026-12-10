@@ -1970,6 +1970,11 @@ export const LABELS = {
   'org.loc.dialog.edit': 'Kemas kini lokasi',
   'org.loc.dialog.create': 'Tambah lokasi',
   'org.loc.dialog.radius': 'Radius geofence (meter)',
+  'org.loc.map.search.placeholder': 'Cari tempat atau alamat…',
+  'org.loc.map.search': 'Cari',
+  'org.loc.map.search.none': 'Tiada tempat dijumpai. Cuba nama yang lebih umum, contohnya nama bandar.',
+  'org.loc.map.search.failed': 'Carian tidak dapat dihubungi. Anda masih boleh klik pada peta atau taip koordinat.',
+  'org.loc.map.hint': 'Klik pada peta untuk meletakkan penanda, atau seret penanda ke tempat yang betul. Bulatan biru ialah kawasan geofence.',
   'org.loc.dialog.radius.hint':
     'Digunakan nanti untuk check-in melalui aplikasi. Antara 20 dan 5000 meter.',
   'org.loc.dialog.note':

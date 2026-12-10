@@ -78,15 +78,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(helmet, {
-    // The UI is served from the same origin and loads no third-party assets, so
-    // a strict default-src costs nothing and closes off injected remote scripts.
+    // The UI is served from the same origin, so a strict default-src costs nothing and closes
+    // off injected remote scripts. The one exception is the location picker's map: its tile
+    // images and its place search come from OpenStreetMap, named here host by host.
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'"],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", 'https://nominatim.openstreetmap.org'],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
       },

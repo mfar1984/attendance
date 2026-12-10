@@ -17,6 +17,7 @@ import {
   RowAction,
   RowActions,
 } from '../components/RecordPanel';
+import { LocationMap } from '../components/LocationMap';
 import { RemoveDialog } from '../components/RemoveDialog';
 import { Button, Field, SelectField, TextArea } from '../components/ui';
 import { api } from '../lib/api';
@@ -794,6 +795,16 @@ function LocationDialog({
           onChange={(event) => setAddress(event.target.value)}
         />
 
+        <LocationMap
+          latitude={coordinate(latitude)}
+          longitude={coordinate(longitude)}
+          radius={Number(radius)}
+          onPick={(lat, lng) => {
+            setLatitude(String(lat));
+            setLongitude(String(lng));
+          }}
+        />
+
         {/* The last block before the footer, so it carries the `pb-2`. `items-start` so the radius
             hint does not stretch the coordinate fields beside it. */}
         <div className="grid items-start gap-4 pb-2 sm:grid-cols-3">
@@ -831,4 +842,11 @@ function LocationDialog({
       </div>
     </Dialog>
   );
+}
+
+/** A coordinate field's text as a number, or null while it is empty or not yet a number. */
+function coordinate(text: string): number | null {
+  if (text.trim() === '') return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : null;
 }
