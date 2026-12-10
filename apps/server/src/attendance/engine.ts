@@ -196,16 +196,17 @@ export async function recomputeDay(
 
     // Somebody scanned on a day with no schedule. Recorded rather than dropped:
     // it is usually a missing roster entry, not a phantom scan.
-    await prisma.attendanceException.create({
-      data: {
-        kind: ExceptionKind.outsideRoster,
+    if (
+      await raiseUnlessAnswered(
+        ExceptionKind.outsideRoster,
         staffId,
-        occurredAt: firstPunch.punchAt,
-        workDate: day,
-        detail: 'Scan diterima tetapi tiada shift atau pola kerja untuk hari ini',
-      },
-    });
-    exceptions += 1;
+        day,
+        firstPunch.punchAt,
+        'Scan diterima tetapi tiada shift atau pola kerja untuk hari ini',
+      )
+    ) {
+      exceptions += 1;
+    }
 
     await writeRecord(staffId, day, AttendanceStatus.incomplete, null, [
       {
@@ -288,17 +289,18 @@ export async function recomputeDay(
       workedMinutes: blockWorked,
     });
 
-    if (checkIn && !checkOut) {
-      await prisma.attendanceException.create({
-        data: {
-          kind: ExceptionKind.missingCheckOut,
-          staffId,
-          occurredAt: checkIn,
-          workDate: day,
-          detail: `Blok ${block.order}: scan masuk ${formatZonedTime(checkIn, timeZone)} tanpa scan keluar`,
-        },
-      });
-      exceptions += 1;
+    /**
+     * Only once the block is over.
+     *
+     * Records are now rebuilt as scans arrive, so this runs at 08:01 for somebody who clocked
+     * in at 08:00. Raising it then would put every person at work into the review queue until
+     * they went home.
+     */
+    if (checkIn && !checkOut && new Date() > windowEnd) {
+      const detail = `Blok ${block.order}: scan masuk ${formatZonedTime(checkIn, timeZone)} tanpa scan keluar`;
+      if (await raiseUnlessAnswered(ExceptionKind.missingCheckOut, staffId, day, checkIn, detail)) {
+        exceptions += 1;
+      }
     }
   }
 
@@ -323,6 +325,36 @@ export async function recomputeDay(
   });
 
   return { written: true, exceptions };
+}
+
+/**
+ * Raises an engine finding, unless somebody has already answered the same one.
+ *
+ * A rebuild clears the open findings for its range and derives them again, and keeps resolved
+ * ones because a note is a record of a decision. Derived blindly, the finding that note
+ * answered came straight back as a new open row. That was tolerable when a rebuild was a
+ * button pressed a few times a year; rebuilt on every scan it would reopen each resolved
+ * exception the next morning.
+ */
+async function raiseUnlessAnswered(
+  kind: string,
+  staffId: number,
+  workDate: Date,
+  occurredAt: Date,
+  detail: string,
+): Promise<boolean> {
+  const prisma = db();
+
+  const answered = await prisma.attendanceException.findFirst({
+    where: { kind, staffId, workDate, detail, resolvedAt: { not: null } },
+    select: { id: true },
+  });
+  if (answered) return false;
+
+  await prisma.attendanceException.create({
+    data: { kind, staffId, occurredAt, workDate, detail },
+  });
+  return true;
 }
 
 interface BlockRow {

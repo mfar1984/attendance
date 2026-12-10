@@ -3,7 +3,9 @@ import {
   agentAttendanceModeArgs,
   agentCallbackClearArgs,
   agentDoorArgs,
+  agentClockSyncArgs,
   agentNtpArgs,
+  agentRemoteCheckDisableArgs,
   agentReaderArgs,
   agentFaceEnrolArgs,
   agentFaceRemoveArgs,
@@ -12,7 +14,16 @@ import {
   agentPushConfigureArgs,
   type AgentCommandItem,
 } from '@attendance/shared';
-import { DriverOperation, supports, type TerminalDriver } from '@attendance/terminal-drivers';
+import {
+  DriverOperation,
+  HikvisionDriver,
+  parseHikvisionTimeZone,
+  supports,
+  type TerminalDriver,
+} from '@attendance/terminal-drivers';
+
+import { cloudNow, localDriftSeconds } from './clock.js';
+import { driftAgainstCloud, wallClockInstant } from './clocks.js';
 
 import type { Cloud } from './cloud.js';
 import type { AgentConfig } from './config.js';
@@ -336,8 +347,8 @@ export class Executor {
        * the whole reason the driver layer was moved into a shared package. The cloud queued a
        * change; this applies it and reports what the unit said.
        *
-       * Absent on purpose: setting the clock by hand, releasing the door, and setting a push
-       * target. The proxy refuses those three at the point of queueing, each for a reason queueing
+       * Absent on purpose: releasing the door and setting a push target from the cloud's side.
+       * The proxy refuses those two at the point of queueing, each for a reason queueing
        * would break rather than solve — see `agent-proxy.ts`.
        */
       case 'clock.ntp': {
@@ -352,6 +363,62 @@ export class Executor {
           ...(args.intervalMinutes === undefined ? {} : { intervalMinutes: args.intervalMinutes }),
         });
         return { outcome: 'done', detail: describe(ack.confirmed, `NTP ${args.host}`) };
+      }
+
+      /*
+       * "Set the clock to the time now."
+       *
+       * The command carries no instant, which is what makes it safe to have waited in a queue:
+       * the time written is the cloud's as of this line, not as of when somebody pressed the
+       * button. Deferred rather than failed while the cloud's clock is unknown, because the next
+       * heartbeat supplies it and this machine's own clock is never an acceptable substitute.
+       */
+      case 'clock.sync': {
+        const refusal =
+          refuseUnsupported(DriverOperation.setClockManually) ??
+          refuseUnsupported(DriverOperation.readClock);
+        if (refusal) return refusal;
+
+        const args = agentClockSyncArgs.parse(payload);
+        const now = cloudNow();
+        const machineDrift = localDriftSeconds();
+        if (now === null || machineDrift === null) {
+          return { outcome: 'transient', detail: 'Masa cloud belum diterima oleh connector ini.' };
+        }
+
+        const before = await driver.clock.read();
+        const zone = args.timeZone !== undefined && args.timeZone !== '' ? args.timeZone : before.rawTimeZone;
+        const offset = zone === null ? null : (parseHikvisionTimeZone(zone) ?? before.utcOffsetMinutes);
+        if (zone === null || offset === null) {
+          return {
+            outcome: 'permanent',
+            detail: 'Zon masa terminal tidak dapat dibaca, jadi masa tempatan yang betul tidak dapat ditulis.',
+          };
+        }
+
+        await driver.clock.setManually(wallClockInstant(now, offset, -now.getTimezoneOffset()), zone);
+
+        const after = driftAgainstCloud(await driver.clock.read(), localDriftSeconds() ?? machineDrift);
+        return {
+          outcome: 'done',
+          detail: `Jam diset kepada masa cloud. Hanyutan ${String(driftAgainstCloud(before, machineDrift))}s → ${String(after)}s.`,
+        };
+      }
+
+      /*
+       * Hikvision remote verification off.
+       *
+       * Reaches past the neutral driver on purpose, as the cloud's own route does: it is one
+       * vendor's setting, and giving the driver contract a method for it would put it into the
+       * interface every vendor has to implement.
+       */
+      case 'remoteCheck.disable': {
+        agentRemoteCheckDisableArgs.parse(payload ?? {});
+        if (!(driver instanceof HikvisionDriver)) {
+          return { outcome: 'permanent', detail: 'Pengesahan jauh hanya wujud pada terminal Hikvision.' };
+        }
+        await driver.rawClient.system.disableRemoteCheck();
+        return { outcome: 'done', detail: 'Pengesahan jauh dimatikan' };
       }
 
       case 'door.settings': {

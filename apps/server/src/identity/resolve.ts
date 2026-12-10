@@ -6,6 +6,7 @@ import {
   VerifyMethod,
 } from '@attendance/shared';
 
+import { scheduleAutoRecompute } from '../attendance/auto.js';
 import { db } from '../db.js';
 import type { TerminalPerson } from '@attendance/terminal-drivers';
 import { driverFor } from '../devices/registry.js';
@@ -344,6 +345,8 @@ export async function mapDeviceUser(input: {
   });
 
   const backfilled = await backfillPunches(input.deviceId, input.deviceEmployeeNo, input.staffId);
+  // The recovered scans are new punches, so the days they fall on are rebuilt like any other.
+  if (backfilled > 0) scheduleAutoRecompute();
 
   await prisma.unmappedDeviceUser.deleteMany({
     where: { deviceId: input.deviceId, deviceEmployeeNo: input.deviceEmployeeNo },

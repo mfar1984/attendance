@@ -62,6 +62,15 @@ function accountScreen(accountType: 'admin' | 'staff'): string {
   return accountType === 'admin' ? 'settings.users.admin' : 'settings.users.staff';
 }
 
+/**
+ * Whether the app-clients tab is offered.
+ *
+ * Off, because nothing reads the table it edits: no login, token check or API guard looks an
+ * app client up, so a client registered or revoked here changed nothing anywhere. The panel
+ * and its routes are kept for when the mobile sign-in is wired to them.
+ */
+const SHOW_APP_CLIENTS: boolean = false;
+
 /** The policy default, used only until the first list read reports the configured value. */
 const DEFAULT_PASSWORD_MIN = 12;
 
@@ -108,13 +117,17 @@ export function UsersPage(): ReactNode {
             icon: <Users className="size-4" aria-hidden />,
             count: counts?.staff,
           },
-          {
-            id: 'apps',
-            label: <T k="users.tab.apps" />,
-            labelText: t('users.tab.apps'),
-            icon: <Smartphone className="size-4" aria-hidden />,
-            count: counts?.apps,
-          },
+          ...(SHOW_APP_CLIENTS
+            ? [
+                {
+                  id: 'apps',
+                  label: <T k="users.tab.apps" />,
+                  labelText: t('users.tab.apps'),
+                  icon: <Smartphone className="size-4" aria-hidden />,
+                  count: counts?.apps,
+                },
+              ]
+            : []),
         ]}
       />
 

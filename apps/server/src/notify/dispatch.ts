@@ -1,3 +1,4 @@
+import { dispatchWebhooks, settleWebhooks } from '../api/webhooks.js';
 import { db } from '../db.js';
 import { emailTemplateFor, moduleSettings, type NotifyModule } from '../hr/approval.js';
 import {
@@ -35,6 +36,15 @@ export interface NotificationEvent {
   /** Mobile number for the SMS channel. Without one, only the broadcast channels fire. */
   mobile?: string | null;
   /**
+   * Structured facts for webhook receivers, alongside the summary every webhook already gets.
+   *
+   * Optional, and only what a caller chooses to put here goes out. The mobile number and the
+   * email details above are never forwarded: a webhook leaves this system for an address an
+   * administrator typed, and a subscription to "leave approved" is not consent to receive
+   * every employee's phone number.
+   */
+  data?: Record<string, unknown>;
+  /**
    * Everything the email part needs, when this event has one.
    *
    * Omitted for events with no addressable recipient — a device going offline is nobody's
@@ -53,11 +63,39 @@ export interface NotificationEvent {
 }
 
 export function notify(event: NotificationEvent): void {
-  // Deliberately not awaited by callers. `void` marks that the fire-and-forget is
-  // intentional rather than a forgotten await.
-  void dispatch(event).catch((cause: unknown) => {
+  /*
+   * Webhooks hear every event a channel does. The delivery code, the signature and the screen
+   * that subscribes to these same trigger keys were all built, and nothing ever called them —
+   * so a subscription saved, tested green with the Test button, and then never fired.
+   *
+   * Sent from here rather than from each route so the two lists cannot drift: anything that
+   * can reach Telegram can reach a webhook, by construction.
+   */
+  dispatchWebhooks({
+    trigger: event.trigger,
+    data: { summary: event.summary, lines: event.lines ?? [], ...(event.data ?? {}) },
+  });
+
+  // Deliberately not awaited by callers: a slow gateway must not slow the approval.
+  const work = dispatch(event).catch((cause: unknown) => {
     logger().error({ err: cause, trigger: event.trigger }, 'Notification dispatch crashed');
   });
+  inFlight.add(work);
+  void work.finally(() => inFlight.delete(work));
+}
+
+const inFlight = new Set<Promise<void>>();
+
+/**
+ * Waits for messages already on their way, up to a limit. For a process about to exit.
+ *
+ * See `settleWebhooks`: the cron entry point is the only caller, because it is the only
+ * process that ends while a send may still be in the air.
+ */
+export async function settleNotifications(limitMs = 45_000): Promise<void> {
+  const deadline = new Promise((resolve) => setTimeout(resolve, limitMs).unref());
+  await Promise.race([Promise.allSettled([...inFlight]), deadline]);
+  await settleWebhooks(limitMs);
 }
 
 async function dispatch(event: NotificationEvent): Promise<void> {

@@ -5,7 +5,8 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { dashboardApi, type DashboardPayload } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { NAV_GROUPS } from '../../lib/nav';
+import { navOwner } from '../../lib/nav';
+import { SectionTabs } from './SectionTabs';
 import { T, useLabels } from '../../lib/translation';
 import { HeaderMenu } from './HeaderMenu';
 import { Sidebar } from './Sidebar';
@@ -75,8 +76,9 @@ export function AppShell(): ReactNode {
     (location.pathname.startsWith('/tetapan/peranti/') ? 'nav.settings.devices.edit' : undefined) ??
     // `/staf/:id` only. The named staff routes are nav entries and resolve below.
     (/^\/staf\/\d+$/.test(location.pathname) ? 'nav.staff.detail' : undefined) ??
-    NAV_GROUPS.flatMap((group) => group.items).find((item) => item.to === location.pathname)
-      ?.labelKey ??
+    // The entry's name, also on each of its tabs: a header reading only "Tetapan" would not
+    // say whose settings these are.
+    navOwner(location.pathname)?.item.labelKey ??
     'nav.dashboard';
 
   const threshold = data?.driftThresholdSeconds ?? 30;
@@ -176,6 +178,7 @@ export function AppShell(): ReactNode {
         )}
 
         <main id="kandungan" className="flex-1 overflow-y-auto bg-slate-100 px-6 py-5">
+          <SectionTabs />
           <Outlet context={context} />
         </main>
       </div>

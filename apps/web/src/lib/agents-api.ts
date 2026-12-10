@@ -31,6 +31,15 @@ export interface AgentRow {
   devices: number;
   /** Commands waiting to be collected. A rising number against terminals means trouble. */
   queued: number;
+  /** Scans held at the site and not yet delivered, as of the last heartbeat. Null when unknown. */
+  backlog: { spooled: number; oldestSeconds: number | null; at: string } | null;
+  /**
+   * Enrolled, but not heard from inside the silence window.
+   *
+   * Separate from `status`, which is the credential's lifecycle: an unplugged site is still
+   * `active`. Decided by the server with the rule that marks its terminals offline.
+   */
+  silent: boolean;
 
   /** The build this installation would install, so "out of date" has one definition. */
   targetVersion: string;
@@ -119,6 +128,8 @@ export const AGENT_STATUS_LABELS: Record<string, LabelKey> = {
   pending: 'agent.status.pending',
   active: 'agent.status.active',
   revoked: 'agent.status.revoked',
+  // Not a stored status: what an `active` row is shown as while the connector is not reporting.
+  silent: 'agent.status.silent',
 };
 
 /** Where the working credential lands on the site machine. Shown so nobody looks for it here. */

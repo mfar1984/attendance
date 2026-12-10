@@ -1546,11 +1546,17 @@ function ClockTab({ device }: { device: DeviceRecord }): ReactNode {
     setWriteError(null);
     setNotice(null);
     try {
-      const result = await api.post<{ driftSeconds: number; timeMode: string }>(
-        `/api/devices/${String(device.id)}/terminal/clock/manual`,
-        { timeZone: timeZone.trim() },
+      const result = await api.post<{
+        driftSeconds: number | null;
+        timeMode: string;
+        pending?: boolean;
+      }>(`/api/devices/${String(device.id)}/terminal/clock/manual`, { timeZone: timeZone.trim() });
+      // Queued for a connector: nothing is written yet, so there is no resulting drift to quote.
+      setNotice(
+        result.pending === true || result.driftSeconds === null
+          ? t('device.editor.clock.manual.queued')
+          : t('device.editor.clock.manual.applied', { drift: result.driftSeconds }),
       );
-      setNotice(t('device.editor.clock.manual.applied', { drift: result.driftSeconds }));
       await reload();
     } catch (cause) {
       setWriteError(cause instanceof Error ? cause.message : t('app.error.save'));

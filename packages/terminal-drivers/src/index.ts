@@ -48,7 +48,7 @@ export {
 
 export type * from './types.js';
 
-export { HikvisionDriver } from './hikvision/driver.js';
+export { HikvisionDriver, parseHikvisionTimeZone } from './hikvision/driver.js';
 export { hikvisionEventKey, toTerminalEvent } from './hikvision/events.js';
 
 /**
@@ -85,6 +85,7 @@ export {
   decodeAttlogLine,
   faceCommand,
   formatLocalTimestamp,
+  firmwareFromInfo,
   ICLOCK_PATH,
   parseLocalTimestamp,
   QUERY_USERINFO_COMMAND,

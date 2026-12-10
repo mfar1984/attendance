@@ -196,7 +196,20 @@ export async function deviceTerminalRoutes(app: FastifyInstance): Promise<void> 
 
       const when = body.at ?? new Date();
       const driver = driverFor(device);
-      await driver.clock.setManually(when, body.timeZone);
+      const ack = await driver.clock.setManually(when, body.timeZone);
+
+      /*
+       * Queued for a connector: nothing has been written yet, so there is no drift to read back
+       * and no mode to record. The connector reports both once it has done it. Reading here
+       * would return the last report, from before the change, and present it as the result.
+       */
+      if (!ack.confirmed) {
+        await writeTerminalAudit(request.user, device, {
+          timeMode: { before: null, after: 'manual (dibariskan untuk connector)' },
+          timeZone: { before: null, after: body.timeZone },
+        });
+        return jsonSafe({ driftSeconds: null, timeMode: 'manual', pending: true });
+      }
 
       // Read back, so the reply reports the resulting drift rather than "accepted".
       const clock = await driver.clock.read();
@@ -592,7 +605,11 @@ export async function deviceTerminalRoutes(app: FastifyInstance): Promise<void> 
        * that the terminal was never there, is already ruled out.
        */
       const ack = await driver.lifecycle.reboot();
-      const connectionDropped = true;
+      /*
+       * Only when the restart was actually delivered. A queued one has not happened yet: the
+       * unit collects it on its next poll, and until then it is still answering.
+       */
+      const connectionDropped = ack.confirmed;
 
       /**
        * The cached auth challenge does not survive the restart, and a stale one makes every
@@ -609,11 +626,16 @@ export async function deviceTerminalRoutes(app: FastifyInstance): Promise<void> 
        * It is about to be, for a minute or two. Leaving the last known status in place
        * would have the dashboard assert the door is answering while somebody stands in
        * front of it — and the health sweep only corrects that on its next pass.
+       *
+       * Not for a queued restart. Writing offline there marked a terminal as down that was
+       * still up and scanning, on the strength of a command it had not yet received.
        */
-      await db().device.update({
-        where: { id: device.id },
-        data: { status: 'offline', lastErrorAt: new Date() },
-      });
+      if (ack.confirmed) {
+        await db().device.update({
+          where: { id: device.id },
+          data: { status: 'offline', lastErrorAt: new Date() },
+        });
+      }
 
       await writeTerminalAudit(request.user, device, {
         reboot: { before: null, after: 'restart dari jauh' },

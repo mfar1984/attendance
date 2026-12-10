@@ -13,7 +13,13 @@ import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
 import { conflict, notFound, parseBody } from '../http.js';
 import { logger } from '../logger.js';
-import { agentProtocols, forgetAgentProtocols, supportsProtocol } from './agent-capabilities.js';
+import {
+  agentBacklog,
+  agentProtocols,
+  forgetAgentProtocols,
+  supportsProtocol,
+} from './agent-capabilities.js';
+import { agentIsSilent } from './agent-liveness.js';
 import {
   ENROL_TOKEN_TTL_MS,
   issueAgentKey,
@@ -146,6 +152,20 @@ export async function agentAdminRoutes(app: FastifyInstance): Promise<void> {
             ...agent,
             devices: _count.devices,
             queued: queueByAgent.get(agent.id) ?? 0,
+            /**
+             * An enrolled connector that has stopped reporting.
+             *
+             * `status` is the credential's lifecycle and says nothing about whether the machine is
+             * running: a site unplugged three weeks ago still reads `active`. Decided here, by the
+             * same rule that marks its terminals offline, so the two cannot disagree. Only for
+             * `active` rows, because pending and revoked already say why nothing is arriving.
+             */
+            silent: agent.status === AgentStatus.active && agentIsSilent(agent),
+            /**
+             * Scans still held at the site, from the last heartbeat. Null when this process has
+             * not heard one — after a restart, or from a connector too old to say.
+             */
+            backlog: agentBacklog(agent.id),
             ...updateFailure(agent.updateError),
             /**
              * The build this installation would install, and whether the site matches it.

@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../auth/plugin.js';
 import { can } from '../auth/service.js';
 import { db, jsonSafe } from '../db.js';
+import { attendanceTuning } from '../attendance/tuning.js';
 import { loadEnv } from '../env.js';
 import { unauthorized } from '../http.js';
 
@@ -62,9 +63,10 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         });
       }
 
+      const { driftWarnSeconds } = await attendanceTuning();
       const drifting = devices.filter(
         (device) =>
-          device.clockDriftS !== null && Math.abs(device.clockDriftS) > env.CLOCK_DRIFT_WARN_SECONDS,
+          device.clockDriftS !== null && Math.abs(device.clockDriftS) > driftWarnSeconds,
       );
       if (drifting.length > 0) {
         alerts.push({

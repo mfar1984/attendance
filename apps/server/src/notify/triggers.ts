@@ -106,25 +106,25 @@ export const NOTIFICATION_TRIGGERS: NotificationTrigger[] = [
     key: 'attendance.exception',
     labelKey: 'trigger.attendance.exception',
     detailKey: 'trigger.attendance.exception.detail',
-    wired: false,
+    wired: true,
   },
   {
     key: 'device.offline',
     labelKey: 'trigger.device.offline',
     detailKey: 'trigger.device.offline.detail',
-    wired: false,
+    wired: true,
   },
   {
     key: 'device.clockDrift',
     labelKey: 'trigger.device.clockDrift',
     detailKey: 'trigger.device.clockDrift.detail',
-    wired: false,
+    wired: true,
   },
   {
     key: 'payroll.exported',
     labelKey: 'trigger.payroll.exported',
     detailKey: 'trigger.payroll.exported.detail',
-    wired: false,
+    wired: true,
   },
   /*
    * Payroll and appraisal outcomes.

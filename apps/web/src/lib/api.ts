@@ -147,6 +147,8 @@ export interface DashboardPayload {
   };
   recentScans: DashboardScan[];
   exceptions: DashboardException[];
+  /** Everything unresolved. `exceptions` is only the ten most recent of these. */
+  exceptionsOpen?: number;
   devices: DashboardDevice[];
   driftThresholdSeconds: number;
   connectorMode: 'direct' | 'agent';

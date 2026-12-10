@@ -193,6 +193,27 @@ export const VENDOR_PROTOCOLS: Readonly<Record<DeviceVendor, readonly DeviceProt
 };
 
 /**
+ * Protocols that are named here and have no driver behind them yet.
+ *
+ * `dahua-cgi` is the one today. The pair is kept in the enums so a row that already exists
+ * still reads correctly, but nothing implements it: a terminal added with it is probed, fails
+ * with "no driver", and sits in the list offline with one tab in its editor. Offering it in
+ * the form was offering a device that cannot work.
+ *
+ * Remove a protocol from this list in the change that adds its driver, and nowhere else.
+ */
+export const DRIVERLESS_PROTOCOLS: readonly DeviceProtocol[] = [DeviceProtocol.dahuaCgi];
+
+export function protocolHasDriver(protocol: string): boolean {
+  return !DRIVERLESS_PROTOCOLS.includes(protocol as DeviceProtocol);
+}
+
+/** Manufacturers with at least one protocol that can be driven: what a form may offer. */
+export const OFFERED_VENDORS: readonly DeviceVendor[] = (
+  Object.keys(VENDOR_PROTOCOLS) as DeviceVendor[]
+).filter((vendor) => VENDOR_PROTOCOLS[vendor].some(protocolHasDriver));
+
+/**
  * The protocol to assume when somebody picks a vendor and nothing else.
  *
  * Indexed rather than destructured because `noUncheckedIndexedAccess` widens a destructured

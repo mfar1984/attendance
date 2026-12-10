@@ -4,8 +4,10 @@ import { z } from 'zod';
 
 import { requirePermission } from '../auth/plugin.js';
 import { db, jsonSafe } from '../db.js';
+import { attendanceTuning } from '../attendance/tuning.js';
 import { loadEnv } from '../env.js';
 import { conflict, parseBody } from '../http.js';
+import { notify } from '../notify/dispatch.js';
 import { recordActivity } from '../logging/activity.js';
 import type { Period, StaffSummary } from '../reports/aggregate.js';
 import { hours, sendCsv, toCsvRow } from '../reports/csv.js';
@@ -269,6 +271,26 @@ export async function reportsRoutes(app: FastifyInstance): Promise<void> {
       detail:
         `${period.fromKey}–${period.toKey} · ${String(staff.length)} staf · ` +
         `${String(unresolved.total)} pengecualian belum selesai`,
+    });
+
+    /*
+     * Announced because this is the read that becomes money, and whoever signs payroll off
+     * may not be whoever pressed the button. It says how much was still unresolved, which is
+     * the one fact that decides whether the file should have been taken yet.
+     */
+    notify({
+      trigger: 'payroll.exported',
+      summary:
+        `Export payroll ${period.fromKey} hingga ${period.toKey} dimuat turun` +
+        `${request.user ? ` oleh ${request.user.fullName}` : ''}: ${String(staff.length)} staf, ` +
+        `${String(unresolved.total)} pengecualian belum selesai.`,
+      data: {
+        from: period.fromKey,
+        to: period.toKey,
+        staffCount: staff.length,
+        unresolvedExceptions: unresolved.total,
+        exportedBy: request.user?.fullName ?? null,
+      },
     });
 
     return sendCsv(
@@ -766,7 +788,7 @@ async function countStaffWithoutRecords(
 
 /** Punches whose raw event was recorded while its terminal clock was out. */
 async function countDriftingDays(period: Period): Promise<number> {
-  const threshold = loadEnv().CLOCK_DRIFT_WARN_SECONDS;
+  const threshold = (await attendanceTuning()).driftWarnSeconds;
 
   return db().rawEvent.count({
     where: {

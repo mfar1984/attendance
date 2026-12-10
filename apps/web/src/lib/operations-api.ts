@@ -393,6 +393,25 @@ export function formatTime(iso: string | null): string {
 }
 
 /**
+ * A time to the minute, for a time somebody set: a shift's start, a roster's end.
+ *
+ * `formatTime` keeps the seconds because a scan happened at a second and that can matter. A
+ * shift does not start at 08:00:00 — nobody wrote the seconds, so printing them is noise that
+ * makes a schedule look like a measurement.
+ */
+export function formatShortTime(iso: string | null): string {
+  if (iso === null) return '—';
+  const when = new Date(iso);
+  return Number.isNaN(when.getTime())
+    ? '—'
+    : when.toLocaleTimeString('ms-MY', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: clock === '12',
+      });
+}
+
+/**
  * `dd/mm/yyyy` for a timestamp, read in the browser's zone.
  *
  * For a *calendar* field — `workDate`, `fromDate`, a holiday date — use

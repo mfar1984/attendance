@@ -445,6 +445,16 @@ export function RoleEditorPage(): ReactNode {
                           <span className="block font-medium text-slate-700">
                             <T k={screen.labelKey} />
                           </span>
+                          {/*
+                            Where the screen is in the sidebar, when the row it sits behind has
+                            a different name. The rail lists jobs and this lists screens, so
+                            without it nobody could tell which menu a tick opens.
+                          */}
+                          {screen.menuKey !== undefined && (
+                            <span className="mt-0.5 block text-xs text-slate-500">
+                              <T k="roles.editor.screen.menu" /> <T k={screen.menuKey} />
+                            </span>
+                          )}
                           {screen.noteKey !== undefined && (
                             <span className="mt-0.5 flex items-start gap-1 text-xs text-slate-500">
                               <Lock className="mt-0.5 size-3 shrink-0" aria-hidden />

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireAuth, requirePermission } from '../auth/plugin.js';
 import { recomputeRange } from '../attendance/engine.js';
 import { db, jsonSafe } from '../db.js';
+import { attendanceTuning } from '../attendance/tuning.js';
 import { loadEnv } from '../env.js';
 import { parseBody } from '../http.js';
 import { asDateOnly, timeOnDateOnly, zonedDateOnly } from '../time.js';
@@ -33,6 +34,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       records,
       recentPunches,
       openExceptions,
+      openExceptionCount,
       devices,
     ] = await Promise.all([
       prisma.staff.count({ where: { active: true } }),
@@ -62,6 +64,9 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         take: 10,
         include: { staff: { select: { employeeNo: true, fullName: true } } },
       }),
+      // Counted separately: the list above is capped, and a badge built from its length
+      // read 10 however many were waiting.
+      prisma.attendanceException.count({ where: { resolvedAt: null } }),
       prisma.device.findMany({
         where: { active: true },
         orderBy: { name: 'asc' },
@@ -117,6 +122,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         employeeNo: exception.staff?.employeeNo ?? null,
         name: exception.staff?.fullName ?? null,
       })),
+      exceptionsOpen: openExceptionCount,
       devices: devices.map((device) => ({
         id: device.id,
         name: device.name,
@@ -132,7 +138,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         lastPushAt: device.syncState?.lastPushAt ?? null,
         lastSeenAt: device.lastSeenAt,
       })),
-      driftThresholdSeconds: env.CLOCK_DRIFT_WARN_SECONDS,
+      driftThresholdSeconds: (await attendanceTuning()).driftWarnSeconds,
       connectorMode: env.CONNECTOR_MODE,
     });
   });

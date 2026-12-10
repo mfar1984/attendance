@@ -100,8 +100,43 @@ export class Roster {
    * connector is no longer responsible for. Leaving them open would keep a session occupied on
    * a device that another connector may now be serving, and these units cap concurrent sessions.
    */
-  replace(assignments: AgentDeviceAssignment[]): void {
+  replace(reported: AgentDeviceAssignment[]): void {
     const next = new Map<number, Entry>();
+
+    /*
+     * A withheld password is put back from the one already held.
+     *
+     * The cloud leaves the password out when this connector said it holds the current one. That
+     * null must never reach the code below as it stands: there, a null password means the
+     * terminal has no credential, and the terminal would be dropped while perfectly reachable.
+     *
+     * If the held one is somehow gone, the terminal keeps whatever entry it had and is logged.
+     * It then carries no mark on the next heartbeat, so the cloud sends the password in full —
+     * the gap closes itself within one beat rather than needing a restart.
+     */
+    const assignments: AgentDeviceAssignment[] = [];
+    for (const incoming of reported) {
+      if (incoming.passwordWithheld !== true) {
+        assignments.push(incoming);
+        continue;
+      }
+
+      const held = this.entries.get(incoming.deviceId);
+      if (held && held.assignment.password !== null && held.assignment.credentialMark === incoming.credentialMark) {
+        assignments.push({ ...incoming, password: held.assignment.password, passwordWithheld: false });
+        continue;
+      }
+
+      logger().warn(
+        { deviceId: incoming.deviceId },
+        'The cloud withheld a terminal password this connector does not hold; asking for it again',
+      );
+      if (held) {
+        // Kept as it was, minus the mark, so the next heartbeat asks for the password in full.
+        const { credentialMark: _dropped, ...assignment } = held.assignment;
+        next.set(incoming.deviceId, { ...held, assignment });
+      }
+    }
 
     for (const assignment of assignments) {
       const fingerprint = fingerprintOf(assignment);
@@ -138,7 +173,7 @@ export class Roster {
      * while the reason it cannot be dialled is being fixed. Attribution and reachability are
      * different questions, and this table answers only the first.
      */
-    const identities: CachedIdentity[] = assignments.map((assignment) => ({
+    const identities: CachedIdentity[] = reported.map((assignment) => ({
       deviceId: assignment.deviceId,
       name: assignment.name,
       protocol: assignment.protocol,
@@ -256,6 +291,21 @@ export class Roster {
     }
 
     return undefined;
+  }
+
+  /**
+   * Which terminal passwords this connector holds, as the labels the cloud gave them.
+   *
+   * Only for a terminal actually held with a password. Anything else is left out, which is how
+   * the connector asks for a password: no mark, so the cloud sends it.
+   */
+  credentialMarks(): Record<string, string> {
+    const marks: Record<string, string> = {};
+    for (const entry of this.entries.values()) {
+      const { deviceId, credentialMark, password } = entry.assignment;
+      if (credentialMark !== undefined && password !== null) marks[String(deviceId)] = credentialMark;
+    }
+    return marks;
   }
 
   /** How many identities are remembered, for the health endpoint and the startup log. */

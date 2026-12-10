@@ -27,6 +27,7 @@ import {
   formatDateOnly,
   formatDateTime,
   formatMinutes,
+  formatShortTime,
   formatTime,
   todayIso,
   type AttendanceRecordRow,
@@ -327,7 +328,7 @@ function RecordRow({
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-500">
           {row.scheduledStart === null
             ? '—'
-            : `${formatTime(row.scheduledStart)}–${formatTime(row.scheduledEnd)}`}
+            : `${formatShortTime(row.scheduledStart)}–${formatShortTime(row.scheduledEnd)}`}
         </td>
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-700">
           {formatTime(row.checkInAt)}
@@ -438,7 +439,7 @@ function RecordRow({
                         <td className="px-3 py-1.5 font-mono tabular-nums text-slate-500">
                           {block.scheduledStart === null
                             ? '—'
-                            : `${formatTime(block.scheduledStart)}–${formatTime(block.scheduledEnd)}`}
+                            : `${formatShortTime(block.scheduledStart)}–${formatShortTime(block.scheduledEnd)}`}
                         </td>
                         <td className="px-3 py-1.5 font-mono tabular-nums text-slate-700">
                           {formatTime(block.checkInAt)}

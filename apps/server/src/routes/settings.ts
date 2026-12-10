@@ -3,6 +3,7 @@ import { parseStateCodes } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
+import { attendanceTuning, forgetTuning } from '../attendance/tuning.js';
 import { assertCan, requireAnyPermission, requirePermission } from '../auth/plugin.js';
 import {
   ACTION_LABELS,
@@ -221,7 +222,8 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         environment: {
           connectorMode: env.CONNECTOR_MODE,
           timezone: env.ORG_TIMEZONE,
-          driftWarnSeconds: env.CLOCK_DRIFT_WARN_SECONDS,
+          // The value in force: a saved setting when there is one, the deploy-time one otherwise.
+          driftWarnSeconds: (await attendanceTuning()).driftWarnSeconds,
           syncIntervalSeconds: env.SYNC_INTERVAL_SECONDS,
           requireAdmin2fa: env.REQUIRE_ADMIN_2FA,
           ingestPath: '/hik/events',
@@ -338,6 +340,9 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         update: { value, secret, updatedBy: request.user.accountId },
       });
     }
+
+    // So the thresholds just saved apply to the next scan, not the one half a minute from now.
+    forgetTuning();
 
     /**
      * Dropped rather than left to expire.

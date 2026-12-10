@@ -209,6 +209,25 @@ export const agentHeartbeatSchema = z.strictObject({
   lanPort: z.number().int().min(1).max(65535).nullable(),
   /** Events held on disk that have not been accepted yet. A rising number means trouble. */
   spooled: z.number().int().nonnegative(),
+  /**
+   * Age of the oldest event still held, in seconds. Null when nothing is held.
+   *
+   * The count alone cannot tell a site that is a few seconds behind from one that has been
+   * unable to deliver since yesterday, and those need different responses. Optional for the
+   * same rollout reason as `protocols` below.
+   */
+  spooledOldestSeconds: z.number().int().nonnegative().nullable().optional(),
+  /**
+   * The credential marks this connector already holds, by device id.
+   *
+   * A mark is an opaque label the cloud handed out with a password; the connector echoes it and
+   * never computes it. When the mark still matches, the cloud leaves the password out of its
+   * reply — so a terminal's door credential crosses the wire when it is first needed or has
+   * changed, and not once a minute for as long as the site runs.
+   *
+   * Optional: a connector that sends none is sent every password, exactly as before.
+   */
+  credentialMarks: z.record(z.string().regex(/^\d{1,10}$/), z.string().max(64)).optional(),
   devices: z.array(agentDeviceReportSchema).max(200),
 
   /**
@@ -330,8 +349,16 @@ export type AgentCommandOutcome = z.infer<typeof agentCommandOutcomeSchema>;
  * remembered on disk: enough to attribute an event and spool it, and deliberately not enough to
  * dial a terminal, so no credential is written. Found on a site whose link drops a quarter of its
  * requests, which made that window routine rather than theoretical.
+ *
+ * 0.3.3 — a callback terminal's firmware is reported. The unit names it on every poll and the
+ * heartbeat already had a field for it, but nothing filled the field in, so every ZKTeco unit
+ * behind a connector showed a blank version and the cloud could not decide what it supported.
+ * Also in this build: terminal clock drift is measured against the cloud's clock and reported
+ * (it was never measured behind a connector at all), a hand-set terminal clock can be corrected
+ * from the cloud's time when `CLOCK_CORRECT` is switched on, the age of the oldest undelivered
+ * event is reported, and a terminal password is no longer re-sent on every heartbeat.
  */
-export const AGENT_VERSION = '0.3.2';
+export const AGENT_VERSION = '0.3.3';
 
 /**
  * What a connector reports about one terminal's own settings.
@@ -425,6 +452,18 @@ export interface AgentDeviceAssignment {
   username: string | null;
   /** Plaintext, for this site's own terminals only. Never logged, never persisted by the agent. */
   password: string | null;
+  /**
+   * An opaque label for the stored credential, which changes whenever the password is re-saved.
+   * The connector echoes it in `credentialMarks` to say "I already hold this one".
+   */
+  credentialMark?: string;
+  /**
+   * True when `password` is null because the connector reported holding the current one — as
+   * opposed to null because the terminal has no stored password at all. The two must not be
+   * confused: treating a withheld password as an absent one would have the connector drop a
+   * terminal it can reach perfectly well.
+   */
+  passwordWithheld?: boolean;
   serialNumber: string | null;
   firmware: string | null;
   doorNo: number;
@@ -569,6 +608,25 @@ export type AgentFaceRemoveArgs = z.infer<typeof agentFaceRemoveArgs>;
 
 export const agentRebootArgs = z.strictObject({});
 export type AgentRebootArgs = z.infer<typeof agentRebootArgs>;
+
+/**
+ * "Set this terminal's clock to the time now" — and deliberately no timestamp.
+ *
+ * Setting a clock through a connector was refused because a queued timestamp is stale by the
+ * time it is collected, and that reasoning still holds. This command avoids it by carrying no
+ * instant at all: the connector writes the cloud's time as of the moment it executes, so the
+ * delay in the queue costs nothing. A specific time of somebody's choosing still cannot be sent
+ * this way, and the proxy refuses one.
+ *
+ * `timeZone` is the terminal's own spelling. Absent means "leave the zone the unit reports".
+ */
+export const agentClockSyncArgs = z.strictObject({
+  timeZone: z.string().max(64).optional(),
+});
+export type AgentClockSyncArgs = z.infer<typeof agentClockSyncArgs>;
+
+/** Switches off Hikvision remote verification. A setting, so as correct later as when queued. */
+export const agentRemoteCheckDisableArgs = z.strictObject({});
 
 /**
  * Settings writes a connector can carry, and the ones it deliberately cannot.

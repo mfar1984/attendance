@@ -292,6 +292,27 @@ export function deleteFaceCommand(employeeNo: string): string {
   return `DATA DELETE BIOPHOTO PIN=${employeeNo}`;
 }
 
+/**
+ * The firmware version out of the `INFO` a terminal sends when it polls for commands.
+ *
+ * `INFO` is a comma-separated summary whose first field is the firmware, usually written
+ * `Ver 8.0.4.2-20200331`, followed by counts and the unit's address. Only the first field is
+ * read: the rest differ between platforms and nothing here depends on them.
+ *
+ * Like the rest of this file, taken from transcriptions of the protocol and not yet confirmed
+ * against a SenseFace 3A. Returns null for anything that does not carry a version number, so
+ * an unexpected shape leaves the stored firmware alone instead of overwriting it with noise.
+ */
+export function firmwareFromInfo(info: string | null | undefined): string | null {
+  if (typeof info !== 'string') return null;
+
+  const first = (info.split(',')[0] ?? '').trim().replace(/^ver\.?\s*/i, '');
+  if (!/\d+\.\d+/.test(first)) return null;
+
+  // The width of `devices.firmware`.
+  return first.slice(0, 32);
+}
+
 export const REBOOT_COMMAND = 'REBOOT';
 export const QUERY_USERINFO_COMMAND = 'DATA QUERY USERINFO';
 

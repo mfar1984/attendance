@@ -70,6 +70,24 @@ const schema = z.object({
    */
   SNAPSHOT_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
 
+  /** How often each terminal's clock is compared with the cloud's. A single small read per unit. */
+  CLOCK_SECONDS: z.coerce.number().int().min(60).max(3600).default(300),
+
+  /**
+   * Whether a hand-set terminal clock is corrected from the cloud's time.
+   *
+   * Off by default. The measurement always runs; the write is the part that can do harm, so it
+   * is something a site switches on after watching it work on one terminal. See `clocks.ts` for
+   * exactly which terminals it will and will not touch.
+   */
+  CLOCK_CORRECT: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  /** How far out a hand-set clock must be before it is corrected. */
+  CLOCK_CORRECT_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
+
   /** Reconcile pull cadence. Push is unreliable, so this always runs. */
   PULL_SECONDS: z.coerce.number().int().min(15).max(3600).default(60),
 

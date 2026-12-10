@@ -64,6 +64,9 @@ export {
   isCallbackProtocol,
   isProtocolFor,
   usesStoredCredentials,
+  DRIVERLESS_PROTOCOLS,
+  OFFERED_VENDORS,
+  protocolHasDriver,
 } from './enums.js';
 
 export {
@@ -84,7 +87,9 @@ export {
   agentAttendanceModeArgs,
   agentCallbackClearArgs,
   agentDoorArgs,
+  agentClockSyncArgs,
   agentNtpArgs,
+  agentRemoteCheckDisableArgs,
   agentPushConfigureArgs,
   agentReaderArgs,
   agentRebootArgs,

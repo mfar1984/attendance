@@ -195,6 +195,8 @@ export interface ScreenPermission {
   custom?: CustomAction[];
   noteKey?: LabelKey;
   /** Endpoints not built yet; the grant is stored ready for when they are. */
+  /** The sidebar entry this screen is a tab of, where that entry is named differently. */
+  menuKey?: LabelKey;
   planned?: boolean;
 }
 

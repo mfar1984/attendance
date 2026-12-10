@@ -70,19 +70,11 @@ export const GROUP_DOMAIN = {
   'nav.group.schedule': NavDomain.operations,
 
   /**
-   * A permission-matrix section rather than a sidebar group.
-   *
-   * The rail carries one group per request module — the four below — while the matrix keeps them
-   * as four rows under this one heading, because each module is a single permission key and four
-   * sections would be four headings introducing four rows. Both sit in the same domain, which is
-   * what keeps the two screens aligned at the level that matters.
+   * Leave, overtime and claims: one sidebar group, and the same section in the permission
+   * matrix. They were four groups in the rail against this one section in the matrix; the
+   * rail now matches it.
    */
   'nav.group.requests': NavDomain.humanResources,
-
-  'nav.group.leave': NavDomain.humanResources,
-  'nav.group.claims': NavDomain.humanResources,
-  'nav.group.overtime': NavDomain.humanResources,
-  'nav.group.expenses': NavDomain.humanResources,
 
   'nav.group.recruitment': NavDomain.humanResources,
   'nav.group.kpi': NavDomain.humanResources,

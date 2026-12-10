@@ -1,5 +1,4 @@
 import {
-  Download,
   Eye,
   Fingerprint,
   IdCard,
@@ -9,11 +8,10 @@ import {
   ScanFace,
   TriangleAlert,
   UserCheck,
-  Users,
   UserX,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { Feedback } from '../components/Dialog';
 import {
@@ -24,7 +22,6 @@ import {
   PanelCard,
   PanelFooter,
   PanelSection,
-  PanelTabs,
   RecordTable,
   RowAction,
   RowActions,
@@ -49,7 +46,8 @@ const SCREEN = 'staff.directory';
  * thing that behaves during a demo and falls over on the first real month-end.
  */
 export function StaffDirectoryPage(): ReactNode {
-  const [tab, setTab] = useState('directory');
+  // Which half is shown comes from the address, so the shell's tab strip is the only strip.
+  const tab = useLocation().pathname.endsWith('/terminal') ? 'terminal' : 'directory';
   const [rows, setRows] = useState<StaffRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -118,37 +116,6 @@ export function StaffDirectoryPage(): ReactNode {
 
   return (
     <PanelCard title={<T k="staff.title" />} subtitle={<T k="staff.subtitle" />}>
-      {/*
-        The strip appears only for somebody who holds both halves.
-
-        A tab that answers 403 teaches the operator the screen is broken rather than that they lack
-        a grant — and a one-tab tab bar is a control that cannot do anything, which is why the strip
-        is absent rather than showing a single option. The terminal reading is gated on
-        `staff.mapping` because accepting an identifier writes `device_enrolments`, that screen's
-        own table.
-      */}
-      {mayReadTerminals && (
-        <PanelTabs
-          label={t('staff.tabs.aria')}
-          active={tab}
-          onChange={setTab}
-          tabs={[
-            {
-              id: 'directory',
-              label: <T k="staff.tab.directory" />,
-              labelText: t('staff.tab.directory'),
-              icon: <Users className="size-4" aria-hidden />,
-            },
-            {
-              id: 'terminal',
-              label: <T k="staff.tab.terminal" />,
-              labelText: t('staff.tab.terminal'),
-              icon: <Download className="size-4" aria-hidden />,
-            },
-          ]}
-        />
-      )}
-
       {tab === 'terminal' && mayReadTerminals && <TerminalRosterPanel lookups={lookups} />}
 
       {tab === 'directory' && (

@@ -4,7 +4,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { db } from '../db.js';
 import { recordOutcome, takePending } from '../devices/driver/commands.js';
-import { decodeAttlogLine, TA_PUSH_POLL_SECONDS } from '@attendance/terminal-drivers';
+import {
+  decodeAttlogLine,
+  firmwareFromInfo,
+  TA_PUSH_POLL_SECONDS,
+} from '@attendance/terminal-drivers';
 import { orgOffsetMinutes } from '../devices/drivers/zkteco/driver.js';
 import { logger } from '../logger.js';
 import { addressAllowedByList } from '../maintenance/mode.js';
@@ -254,7 +258,13 @@ export async function iclockRoutes(app: FastifyInstance): Promise<void> {
     const device = await resolveBySerial(request, reply);
     if (!device) return reply;
 
-    await noteContact(device, request);
+    /*
+     * The poll is where the unit says what firmware it runs, and nothing else ever recorded it.
+     * The driver decides whether a face photograph can be pushed from that version, so with it
+     * always blank the answer was always no, and every ZKTeco unit read as "enrol at the
+     * terminal" whatever it was actually capable of.
+     */
+    await noteContact(device, request, firmwareFromInfo(asString(request.query, 'INFO')));
 
     const commands = await takePending(device.id, COMMANDS_PER_POLL);
     if (commands.length === 0) {
@@ -481,7 +491,11 @@ function plausibleTerminalAddress(address: string): boolean {
  *
  * Two things it refuses to write, both learned from the same incident. See the branches below.
  */
-async function noteContact(device: Device, request: FastifyRequest): Promise<void> {
+async function noteContact(
+  device: Device,
+  request: FastifyRequest,
+  firmware: string | null = null,
+): Promise<void> {
   /**
    * A terminal behind a connector has its state written by that connector, and only by it.
    *
@@ -529,6 +543,8 @@ async function noteContact(device: Device, request: FastifyRequest): Promise<voi
       lastError: null,
       ...(device.status === 'degraded' ? {} : { status: 'online' }),
       ...(storeAddress ? { host: seenFrom } : {}),
+      // Only when the unit reported one and it differs. Absent is not the same as blank.
+      ...(firmware !== null && firmware !== device.firmware ? { firmware } : {}),
     },
   });
 }

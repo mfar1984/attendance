@@ -5,7 +5,6 @@ import { RouterProvider, createBrowserRouter } from 'react-router';
 import { AppShell } from './components/layout/AppShell';
 import './index.css';
 import { AuthProvider } from './lib/auth';
-import { PLACEHOLDER_ROUTES } from './lib/nav';
 import { TranslationProvider } from './lib/translation';
 import { AdvancesPage } from './pages/AdvancesPage';
 import { AllowancesPage } from './pages/AllowancesPage';
@@ -48,7 +47,6 @@ import { OrgPage } from './pages/OrgPage';
 import { PayrollExportPage } from './pages/PayrollExportPage';
 import { PayrollPeriodsPage } from './pages/PayrollPeriodsPage';
 import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RawScanLogPage } from './pages/RawScanLogPage';
 import { ReportBuilderPage } from './pages/ReportBuilderPage';
@@ -77,6 +75,7 @@ const router = createBrowserRouter([
       { path: 'kehadiran/justifikasi', element: <JustificationsPage /> },
       { path: 'kehadiran/pengecualian', element: <ExceptionsPage /> },
       { path: 'staf', element: <StaffDirectoryPage /> },
+      { path: 'staf/terminal', element: <StaffDirectoryPage /> },
       { path: 'staf/biometrik', element: <BiometricsPage /> },
       { path: 'staf/pemetaan', element: <IdentityMappingPage /> },
       { path: 'staf/import', element: <BulkImportPage /> },
@@ -90,12 +89,9 @@ const router = createBrowserRouter([
       { path: 'jadual/cuti-umum', element: <HolidaysPage /> },
       { path: 'jadual/permohonan', element: <LeaveRequestsPage /> },
       /*
-        Settings sits on its own route beside each module's list rather than as tabs on it.
-
-        Deciding an application and deciding who signs for one are different jobs held by
-        different people, which the permission model already said with `approve` against
-        `configure`. Leave's settings follow leave's own path, which kept `/jadual/permohonan`
-        from when it lived under Jadual so saved links still work.
+        Settings keeps its own route beside each module's list, and the shell draws the two as
+        tabs of one sidebar entry. Leave's settings follow leave's own path, which kept
+        `/jadual/permohonan` from when it lived under Jadual so saved links still work.
       */
       { path: 'jadual/permohonan/tetapan', element: <LeaveSettingsPage /> },
       { path: 'hr/permohonan/lebih-masa', element: <OvertimePage /> },
@@ -143,12 +139,6 @@ const router = createBrowserRouter([
       { path: 'tetapan/peranan/:id', element: <RoleEditorPage /> },
       { path: 'tetapan/pengguna', element: <UsersPage /> },
       { path: 'tetapan/log', element: <LogsPage /> },
-      // Generated for every nav entry that has no screen yet, so the agreed
-      // structure stays navigable without pretending it is finished.
-      ...PLACEHOLDER_ROUTES.map((route) => ({
-        path: route.path.replace(/^\//, ''),
-        element: <PlaceholderPage titleKey={route.titleKey} noteKey={route.noteKey} />,
-      })),
     ],
   },
 ]);

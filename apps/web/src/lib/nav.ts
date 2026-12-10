@@ -1,44 +1,29 @@
 import {
   Activity,
-  Archive,
   Banknote,
   Building2,
   CalendarDays,
   CalendarOff,
   CalendarPlus,
-  CalendarRange,
-  ClipboardList,
   Clock,
+  ClipboardList,
   FileBarChart,
-  FileCheck,
   Gift,
-  HandCoins,
   History,
   Landmark,
   LayoutDashboard,
-  Link2,
-  Megaphone,
-  MessageSquareWarning,
-  Percent,
   Plug,
-  PlusCircle,
   ReceiptText,
   Router,
   ScanFace,
-  ScrollText,
   Settings,
-  ShieldCheck,
-  Table2,
+  SlidersHorizontal,
   Target,
   Timer,
   TriangleAlert,
-  Trophy,
-  Upload,
-  UserCheck,
   UserCog,
   UserPlus,
   Users,
-  Wallet,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
@@ -46,6 +31,19 @@ import type { LabelKey, NavGroupTitleKey } from '@attendance/shared';
 
 /** Shape lucide icons satisfy, kept local so nav does not depend on the library type. */
 export type NavIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+
+/**
+ * One tab of a sidebar entry that holds several screens.
+ *
+ * Each tab is still its own route and its own permission key. The rail lists the job
+ * ("Perlu Tindakan"); the tabs are the screens that job is done on.
+ */
+export interface NavTab {
+  labelKey: LabelKey;
+  to: string;
+  /** Screen keys, any one of which makes the tab reachable. */
+  requiresAny: string[];
+}
 
 export interface NavItem {
   /**
@@ -55,23 +53,17 @@ export interface NavItem {
    * language was current then, and the sidebar would keep it for the life of the tab.
    */
   labelKey: LabelKey;
-  to: string;
   /**
-   * Per entry, not per group.
-   *
-   * The sidebar is scanned rather than read at this length — twenty-two entries under
-   * six headings — and an icon is what lets somebody find the row they want without
-   * reading each label.
+   * Where the entry leads. For an entry with tabs this is its first tab, and
+   * `visibleGroups` repoints it at the first tab the role can actually open.
    */
+  to: string;
+  /** Per entry, so a row can be found by shape before its label is read. */
   icon: NavIcon;
   /** Rendered as a count or warning pill. */
   badge?: { value: string; tone: 'neutral' | 'warning' | 'live' };
   /**
    * Screen keys that make this entry reachable, any one of which is enough.
-   *
-   * A list rather than a single key because several entries are tabbed pages: the
-   * Integrasi screen holds five permission rows, and a role with only the Telegram
-   * one still has a reason to open it.
    *
    * Used to hide the entry, not to protect it — the server checks every request
    * regardless. Hiding matters because a menu whose entries all return 403 teaches
@@ -79,16 +71,17 @@ export interface NavItem {
    *
    * Keys mirror `apps/server/src/auth/permissions.ts`. They are stable strings, and
    * the nav has to render before any request completes, so they are not fetched.
+   *
+   * Left out on an entry with `tabs`: its reach is the union of its tabs'.
    */
   requiresAny?: string[];
   /**
-   * What the screen will hold, shown on its generated placeholder.
+   * The screens this entry holds, shown as a tab bar above the page.
    *
-   * Lives on the nav entry because that is where the agreed structure lives, and the
-   * placeholder is generated from it. Only set on entries that have no screen yet; an
-   * implemented route never reads it.
+   * Routes rather than in-page state, so a tab can be linked to, the back button works,
+   * and every address that existed before the rail was regrouped still opens its screen.
    */
-  plannedNoteKey?: LabelKey;
+  tabs?: NavTab[];
 }
 
 export interface NavGroup {
@@ -106,19 +99,33 @@ export interface NavGroup {
   titleKey?: NavGroupTitleKey;
   /** Stands in for the heading when the sidebar is collapsed to icons. */
   icon: NavIcon;
+  /**
+   * Rendered as one row that navigates, with no heading to open.
+   *
+   * For a group whose screens all became tabs of a single entry. A heading that opened to
+   * reveal one row named the same thing would be a click that goes nowhere.
+   */
+  flat?: boolean;
   items: NavItem[];
 }
 
 /**
  * Sidebar structure.
  *
- * Grouped by the question a user is trying to answer rather than by database
- * table, because the people using this think in terms of "who was late today",
- * not "which entity holds that".
+ * One row per job, and the screens a job is done on are tabs of that row. It was one row per
+ * screen — forty-eight of them, five reading only "Tetapan" — which made the rail a list to
+ * be read rather than scanned, and asked somebody to know which of two neighbouring rows held
+ * the thing they came for.
  *
- * All device management sits under Tetapan > Senarai Peranti. An earlier draft
- * also had a separate Terminal group, which meant two routes owning the same
- * records.
+ * Tabs are routes, so nothing moved: every address still opens the screen it always did, and
+ * every screen is still gated by its own permission key.
+ *
+ * There is no self-service group, deliberately. This application is the back office; a
+ * person's own attendance and applications are the Android client's screens, served by
+ * `/api/saya/*`. `Profil Saya` stays in the header avatar menu.
+ *
+ * All device management sits under Tetapan. An earlier draft also had a separate Terminal
+ * group, which meant two routes owning the same records.
  */
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -127,23 +134,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { labelKey: 'nav.dashboard', to: '/', icon: LayoutDashboard, requiresAny: ['dashboard'] },
     ],
   },
-  /*
-   * There is no self-service group here, and that is deliberate.
-   *
-   * This application is the back office. Staff do not log into it — `UserAccount.accountType` says so
-   * in the schema: "`admin` administers the system; `staff` is the mobile check-in app", and the TOTP
-   * comment beside it talks about "five thousand staff app logins". A person's own attendance, their
-   * own explanations and their own applications are the Android client's screens, served by
-   * `/api/saya/*`.
-   *
-   * A REKOD SAYA group was added here and removed again. It came from reading JPPTAMS, which puts
-   * "Get Your Personal Record Here" and "Administration" in one application — but JPPTAMS is a single
-   * combined app for a small company, and this system splits the two on purpose. The result was four
-   * rows at the top of an administrator's rail showing an administrator their own empty attendance.
-   *
-   * `Profil Saya` stays in the header avatar menu, where it already was. It belongs to whoever is
-   * logged in rather than to a section of the application, and everyone has one.
-   */
   {
     titleKey: 'nav.group.attendance',
     icon: Clock,
@@ -154,40 +144,49 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Activity,
         requiresAny: ['attendance.monitor'],
       },
+      /*
+       * The computed record and the untouched device log, side by side.
+       *
+       * The log is what settles a dispute over a record, so the two are read together — but
+       * they stay separate screens with separate keys, because the log is evidence and is
+       * read-only to everybody.
+       */
       {
         labelKey: 'nav.attendance.records',
         to: '/kehadiran/rekod',
         icon: ClipboardList,
-        requiresAny: ['attendance.records'],
+        tabs: [
+          { labelKey: 'nav.tab.records', to: '/kehadiran/rekod', requiresAny: ['attendance.records'] },
+          {
+            labelKey: 'nav.attendance.rawLog',
+            to: '/kehadiran/log-scan',
+            requiresAny: ['attendance.rawLog'],
+          },
+        ],
       },
       /*
-       * Above Pengecualian, and separate from it.
+       * The two review queues under one row, still as two screens.
        *
-       * Exceptions are the eight conditions the engine could not resolve; resolving one corrects
-       * data. This is the four states it resolved with confidence and that somebody wants to account
-       * for; deciding one changes no figure. Two entries because they are two jobs — and because a
-       * single screen would ask one person to decide a terminal's clock drift and a sick child
-       * through the same form.
+       * Exceptions are what the engine could not resolve; justifications are what it resolved
+       * and somebody wants to account for. Different jobs, often the same person, and both are
+       * "things waiting on me" — which is the question the row answers.
        */
       {
-        labelKey: 'nav.attendance.justifications',
-        to: '/kehadiran/justifikasi',
-        icon: MessageSquareWarning,
-        requiresAny: ['attendance.justifications'],
-      },
-      // Kept distinct from Rekod Kehadiran: this is the untouched device log,
-      // which is what settles a dispute over a computed record.
-      {
-        labelKey: 'nav.attendance.rawLog',
-        to: '/kehadiran/log-scan',
-        icon: ScrollText,
-        requiresAny: ['attendance.rawLog'],
-      },
-      {
-        labelKey: 'nav.attendance.exceptions',
+        labelKey: 'nav.attendance.review',
         to: '/kehadiran/pengecualian',
         icon: TriangleAlert,
-        requiresAny: ['attendance.exceptions'],
+        tabs: [
+          {
+            labelKey: 'nav.attendance.exceptions',
+            to: '/kehadiran/pengecualian',
+            requiresAny: ['attendance.exceptions'],
+          },
+          {
+            labelKey: 'nav.attendance.justifications',
+            to: '/kehadiran/justifikasi',
+            requiresAny: ['attendance.justifications'],
+          },
+        ],
       },
     ],
   },
@@ -199,27 +198,24 @@ export const NAV_GROUPS: NavGroup[] = [
         labelKey: 'nav.staff.directory',
         to: '/staf',
         icon: Users,
-        requiresAny: ['staff.directory'],
+        tabs: [
+          { labelKey: 'nav.tab.directory', to: '/staf', requiresAny: ['staff.directory'] },
+          // The terminal's own user list. It was a second strip inside the page, under this
+          // one, with "Directory" in both — two rows of tabs for one screen.
+          { labelKey: 'staff.tab.terminal', to: '/staf/terminal', requiresAny: ['staff.mapping'] },
+          { labelKey: 'nav.staff.import', to: '/staf/import', requiresAny: ['staff.import'] },
+        ],
       },
+      // Under Staf rather than Tetapan because the question both answer is "who is this
+      // person on the terminal", not "how is this device configured".
       {
-        labelKey: 'nav.staff.biometrics',
+        labelKey: 'nav.staff.identity',
         to: '/staf/biometrik',
         icon: ScanFace,
-        requiresAny: ['staff.biometrics'],
-      },
-      // Lives under Staf rather than Terminal because the question it answers is
-      // "who is this person", not "how is this device configured".
-      {
-        labelKey: 'nav.staff.mapping',
-        to: '/staf/pemetaan',
-        icon: Link2,
-        requiresAny: ['staff.mapping'],
-      },
-      {
-        labelKey: 'nav.staff.import',
-        to: '/staf/import',
-        icon: Upload,
-        requiresAny: ['staff.import'],
+        tabs: [
+          { labelKey: 'nav.tab.enrolment', to: '/staf/biometrik', requiresAny: ['staff.biometrics'] },
+          { labelKey: 'nav.tab.mapping', to: '/staf/pemetaan', requiresAny: ['staff.mapping'] },
+        ],
       },
       {
         labelKey: 'nav.staff.departments',
@@ -254,176 +250,157 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   /**
-   * HR sits between Jadual and Laporan, following the order the work happens in:
-   * attendance is recorded, schedules are set, requests are decided, reports are read.
-   * Below Laporan it would put daily work after a monthly read.
+   * The three request modules, one row each, with settings as that row's last tab.
    *
-   * ## One group per request module, not one group for all four
+   * Settings is a tab again, having once been split out into a row of its own. The split was
+   * made so that "approve Siti's leave" and "change who approves leave" were not behind one
+   * door — but the permission model already keeps those apart, with `approve` against
+   * `configure` on the controls themselves, and the cost of the split was five rows in the
+   * rail all reading "Tetapan".
    *
-   * These four were a single `Permohonan` group holding four lists, with the configuration for
-   * each buried as tabs three to five of the list screen itself. That put "approve Siti's leave"
-   * and "change who approves leave" behind the same door — two jobs the permission model already
-   * separated, with `approve` on one side and `configure` on the other.
+   * The settings tab is gated on viewing the module, not on `configure`: an approver has a
+   * legitimate reason to see who signs after them. The write controls inside are what
+   * `configure` gates.
    *
-   * Splitting them also makes these four consistent with the three HR groups below, which all
-   * already end in a Tetapan entry. Collapsing four modules into one row was the odd case, not
-   * the rule.
+   * Claims and expenses share a row because they are the same act — money asked back — and
+   * were two neighbouring rows nobody could tell apart by name.
    *
-   * The cost is three extra rows in the rail when closed. Acceptable now that the domain headings
-   * partition it — seven rows under `Sumber Manusia` reads as a section, where ten flat rows read
-   * as a wall — and every row is now a complete module rather than a mixture.
-   *
-   * Leave keeps `/jadual/permohonan` from when it lived under Jadual, so saved links still work.
-   * Its settings sibling follows its parent rather than the other three.
+   * Leave keeps `/jadual/permohonan` from when it lived under Jadual, so saved links work.
    */
   {
-    titleKey: 'nav.group.leave',
+    titleKey: 'nav.group.requests',
     icon: CalendarPlus,
     items: [
       {
-        labelKey: 'nav.schedule.leave',
+        labelKey: 'nav.group.leave',
         to: '/jadual/permohonan',
         icon: CalendarPlus,
-        requiresAny: ['schedule.leave'],
-      },
-      /*
-       * Same permission key as the list, not a separate one.
-       *
-       * The screen is gated on viewing the module; the write controls inside it are gated on
-       * `configure`. Hiding the whole entry from an approver would leave them unable to see who
-       * signs after them, which is a question they legitimately have while deciding.
-       */
-      {
-        labelKey: 'nav.hr.leaveSettings',
-        to: '/jadual/permohonan/tetapan',
-        icon: Settings,
-        requiresAny: ['schedule.leave'],
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.group.claims',
-    icon: ReceiptText,
-    items: [
-      {
-        labelKey: 'nav.hr.claims',
-        to: '/hr/permohonan/tuntutan',
-        icon: ReceiptText,
-        requiresAny: ['hr.claims'],
+        tabs: [
+          { labelKey: 'nav.tab.requests', to: '/jadual/permohonan', requiresAny: ['schedule.leave'] },
+          {
+            labelKey: 'nav.tab.settings',
+            to: '/jadual/permohonan/tetapan',
+            requiresAny: ['schedule.leave'],
+          },
+        ],
       },
       {
-        labelKey: 'nav.hr.claimSettings',
-        to: '/hr/permohonan/tuntutan/tetapan',
-        icon: Settings,
-        requiresAny: ['hr.claims'],
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.group.overtime',
-    icon: Timer,
-    items: [
-      {
-        labelKey: 'nav.hr.overtime',
+        labelKey: 'nav.group.overtime',
         to: '/hr/permohonan/lebih-masa',
         icon: Timer,
-        requiresAny: ['hr.overtime'],
+        tabs: [
+          {
+            labelKey: 'nav.tab.requests',
+            to: '/hr/permohonan/lebih-masa',
+            requiresAny: ['hr.overtime'],
+          },
+          {
+            labelKey: 'nav.tab.settings',
+            to: '/hr/permohonan/lebih-masa/tetapan',
+            requiresAny: ['hr.overtime'],
+          },
+        ],
       },
       {
-        labelKey: 'nav.hr.overtimeSettings',
-        to: '/hr/permohonan/lebih-masa/tetapan',
-        icon: Settings,
-        requiresAny: ['hr.overtime'],
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.group.expenses',
-    icon: Wallet,
-    items: [
-      {
-        labelKey: 'nav.hr.expenses',
-        to: '/hr/permohonan/perbelanjaan',
-        icon: Wallet,
-        requiresAny: ['hr.expenses'],
-      },
-      {
-        labelKey: 'nav.hr.expenseSettings',
-        to: '/hr/permohonan/perbelanjaan/tetapan',
-        icon: Settings,
-        requiresAny: ['hr.expenses'],
+        labelKey: 'nav.group.claims',
+        to: '/hr/permohonan/tuntutan',
+        icon: ReceiptText,
+        tabs: [
+          {
+            labelKey: 'nav.tab.staffClaims',
+            to: '/hr/permohonan/tuntutan',
+            requiresAny: ['hr.claims'],
+          },
+          {
+            labelKey: 'nav.tab.expenses',
+            to: '/hr/permohonan/perbelanjaan',
+            requiresAny: ['hr.expenses'],
+          },
+          {
+            labelKey: 'nav.tab.claimSettings',
+            to: '/hr/permohonan/tuntutan/tetapan',
+            requiresAny: ['hr.claims'],
+          },
+          {
+            labelKey: 'nav.tab.expenseSettings',
+            to: '/hr/permohonan/perbelanjaan/tetapan',
+            requiresAny: ['hr.expenses'],
+          },
+        ],
       },
     ],
   },
   {
     titleKey: 'nav.group.recruitment',
     icon: UserPlus,
+    flat: true,
     items: [
       {
-        labelKey: 'nav.hr.career',
+        labelKey: 'nav.group.recruitment',
         to: '/hr/pengambilan/iklan',
-        icon: Megaphone,
-        requiresAny: ['hr.career'],
-      },
-      {
-        labelKey: 'nav.hr.applicants',
-        to: '/hr/pengambilan/pemohon',
         icon: UserPlus,
-        requiresAny: ['hr.applicants'],
-      },
-      {
-        labelKey: 'nav.hr.careerArchive',
-        to: '/hr/pengambilan/arkib',
-        icon: Archive,
-        requiresAny: ['hr.careerArchive'],
-      },
-      {
-        labelKey: 'nav.hr.careerSettings',
-        to: '/hr/pengambilan/tetapan',
-        icon: Settings,
-        requiresAny: ['hr.careerSettings'],
+        tabs: [
+          { labelKey: 'nav.hr.career', to: '/hr/pengambilan/iklan', requiresAny: ['hr.career'] },
+          {
+            labelKey: 'nav.hr.applicants',
+            to: '/hr/pengambilan/pemohon',
+            requiresAny: ['hr.applicants'],
+          },
+          {
+            labelKey: 'nav.tab.archive',
+            to: '/hr/pengambilan/arkib',
+            requiresAny: ['hr.careerArchive'],
+          },
+          {
+            labelKey: 'nav.tab.settings',
+            to: '/hr/pengambilan/tetapan',
+            requiresAny: ['hr.careerSettings'],
+          },
+        ],
       },
     ],
   },
+  /*
+   * Two rows, split by how often they are opened.
+   *
+   * Appraisal is the cycle somebody works through every period: assign, review, read the
+   * result. Setup is what is prepared before a cycle and then left alone.
+   */
   {
     titleKey: 'nav.group.kpi',
     icon: Target,
     items: [
       {
-        labelKey: 'nav.hr.kpiTemplates',
-        to: '/hr/kpi/templat',
-        icon: ClipboardList,
-        requiresAny: ['hr.kpiTemplates'],
-      },
-      {
-        labelKey: 'nav.hr.kpiPeriods',
-        to: '/hr/kpi/tempoh',
-        icon: CalendarRange,
-        requiresAny: ['hr.kpiPeriods'],
-      },
-      {
-        labelKey: 'nav.hr.kpiAssignments',
+        labelKey: 'nav.hr.kpiAppraisal',
         to: '/hr/kpi/penugasan',
-        icon: UserCheck,
-        requiresAny: ['hr.kpiAssignments'],
+        icon: Target,
+        tabs: [
+          {
+            labelKey: 'nav.tab.kpiAssignments',
+            to: '/hr/kpi/penugasan',
+            requiresAny: ['hr.kpiAssignments'],
+          },
+          { labelKey: 'nav.tab.kpiReviews', to: '/hr/kpi/semakan', requiresAny: ['hr.kpiReviews'] },
+          {
+            labelKey: 'nav.tab.kpiResults',
+            to: '/hr/kpi/keputusan',
+            requiresAny: ['hr.kpiResults'],
+          },
+        ],
       },
       {
-        labelKey: 'nav.hr.kpiReviews',
-        to: '/hr/kpi/semakan',
-        icon: FileCheck,
-        requiresAny: ['hr.kpiReviews'],
-      },
-      {
-        labelKey: 'nav.hr.kpiResults',
-        to: '/hr/kpi/keputusan',
-        icon: Trophy,
-        requiresAny: ['hr.kpiResults'],
-      },
-      {
-        labelKey: 'nav.hr.kpiSettings',
-        to: '/hr/kpi/tetapan',
-        icon: Settings,
-        requiresAny: ['hr.kpiSettings'],
+        labelKey: 'nav.hr.kpiSetup',
+        to: '/hr/kpi/templat',
+        icon: SlidersHorizontal,
+        tabs: [
+          {
+            labelKey: 'nav.tab.kpiTemplates',
+            to: '/hr/kpi/templat',
+            requiresAny: ['hr.kpiTemplates'],
+          },
+          { labelKey: 'nav.tab.kpiPeriods', to: '/hr/kpi/tempoh', requiresAny: ['hr.kpiPeriods'] },
+          { labelKey: 'nav.tab.settings', to: '/hr/kpi/tetapan', requiresAny: ['hr.kpiSettings'] },
+        ],
       },
     ],
   },
@@ -434,68 +411,67 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         labelKey: 'nav.hr.payrollPeriods',
         to: '/hr/payroll/tempoh',
-        icon: CalendarRange,
-        requiresAny: ['hr.payrollPeriods'],
+        icon: Banknote,
+        tabs: [
+          {
+            labelKey: 'nav.tab.payrollPeriods',
+            to: '/hr/payroll/tempoh',
+            requiresAny: ['hr.payrollPeriods'],
+          },
+          {
+            labelKey: 'nav.tab.settings',
+            to: '/hr/payroll/tetapan',
+            requiresAny: ['hr.payrollSettings'],
+          },
+        ],
       },
       {
-        labelKey: 'nav.hr.allowances',
+        labelKey: 'nav.hr.rewards',
         to: '/hr/payroll/elaun',
-        icon: PlusCircle,
-        requiresAny: ['hr.allowances'],
-      },
-      {
-        labelKey: 'nav.hr.bonuses',
-        to: '/hr/payroll/bonus',
         icon: Gift,
-        requiresAny: ['hr.bonuses'],
+        tabs: [
+          { labelKey: 'nav.hr.allowances', to: '/hr/payroll/elaun', requiresAny: ['hr.allowances'] },
+          { labelKey: 'nav.hr.bonuses', to: '/hr/payroll/bonus', requiresAny: ['hr.bonuses'] },
+          {
+            labelKey: 'nav.hr.commissions',
+            to: '/hr/payroll/komisen',
+            requiresAny: ['hr.commissions'],
+          },
+        ],
       },
       {
-        labelKey: 'nav.hr.commissions',
-        to: '/hr/payroll/komisen',
-        icon: Percent,
-        requiresAny: ['hr.commissions'],
-      },
-      {
-        labelKey: 'nav.hr.loans',
+        labelKey: 'nav.hr.lending',
         to: '/hr/payroll/pinjaman',
         icon: Landmark,
-        requiresAny: ['hr.loans'],
-      },
-      {
-        labelKey: 'nav.hr.advances',
-        to: '/hr/payroll/pendahuluan',
-        icon: HandCoins,
-        requiresAny: ['hr.advances'],
-      },
-      {
-        labelKey: 'nav.hr.payrollSettings',
-        to: '/hr/payroll/tetapan',
-        icon: Settings,
-        requiresAny: ['hr.payrollSettings'],
+        tabs: [
+          { labelKey: 'nav.hr.loans', to: '/hr/payroll/pinjaman', requiresAny: ['hr.loans'] },
+          {
+            labelKey: 'nav.hr.advances',
+            to: '/hr/payroll/pendahuluan',
+            requiresAny: ['hr.advances'],
+          },
+        ],
       },
     ],
   },
   {
     titleKey: 'nav.group.reports',
     icon: FileBarChart,
+    flat: true,
     items: [
       {
-        labelKey: 'nav.reports.monthly',
+        labelKey: 'nav.group.reports',
         to: '/laporan/bulanan',
         icon: FileBarChart,
-        requiresAny: ['reports.monthly'],
-      },
-      {
-        labelKey: 'nav.reports.payroll',
-        to: '/laporan/payroll',
-        icon: Banknote,
-        requiresAny: ['reports.payroll'],
-      },
-      {
-        labelKey: 'nav.reports.builder',
-        to: '/laporan/penjana',
-        icon: Table2,
-        requiresAny: ['reports.builder'],
+        tabs: [
+          {
+            labelKey: 'nav.reports.monthly',
+            to: '/laporan/bulanan',
+            requiresAny: ['reports.monthly'],
+          },
+          { labelKey: 'nav.reports.payroll', to: '/laporan/payroll', requiresAny: ['reports.payroll'] },
+          { labelKey: 'nav.reports.builder', to: '/laporan/penjana', requiresAny: ['reports.builder'] },
+        ],
       },
     ],
   },
@@ -503,13 +479,18 @@ export const NAV_GROUPS: NavGroup[] = [
     titleKey: 'nav.group.settings',
     icon: Settings,
     items: [
-      // Tabbed pages list every screen they contain: a role holding only one tab
-      // still has a reason to open the page.
+      // Pages with in-page tabs list every screen key they contain: a role holding only
+      // one of those tabs still has a reason to open the page.
       {
         labelKey: 'nav.settings.general',
         to: '/tetapan/umum',
         icon: Settings,
-        requiresAny: ['settings.general', 'settings.backup', 'settings.maintenance'],
+        requiresAny: [
+          'settings.general',
+          'settings.translation',
+          'settings.backup',
+          'settings.maintenance',
+        ],
       },
       {
         labelKey: 'nav.settings.devices',
@@ -526,23 +507,27 @@ export const NAV_GROUPS: NavGroup[] = [
           'settings.integration.sms',
           'settings.integration.telegram',
           'settings.integration.api',
+          'settings.security',
           'settings.integration.holidays',
         ],
       },
+      /*
+       * Accounts and the roles they are given, as one row.
+       *
+       * They were two rows, and the work always crosses both: a role is created so that an
+       * account can be given it.
+       */
       {
-        labelKey: 'nav.settings.roles',
-        to: '/tetapan/peranan',
-        icon: ShieldCheck,
-        requiresAny: ['settings.roles'],
-      },
-      {
-        labelKey: 'nav.settings.users',
+        labelKey: 'nav.settings.access',
         to: '/tetapan/pengguna',
         icon: UserCog,
-        requiresAny: [
-          'settings.users.admin',
-          'settings.users.staff',
-          'settings.users.apps',
+        tabs: [
+          {
+            labelKey: 'nav.tab.users',
+            to: '/tetapan/pengguna',
+            requiresAny: ['settings.users.admin', 'settings.users.staff'],
+          },
+          { labelKey: 'nav.tab.roles', to: '/tetapan/peranan', requiresAny: ['settings.roles'] },
         ],
       },
       {
@@ -555,87 +540,72 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+type Permissions = Record<string, string[]>;
+
+function mayView(permissions: Permissions, keys: string[]): boolean {
+  return keys.some((key) => (permissions[key] ?? []).includes('view'));
+}
+
+/** The tabs of an entry that the role can open, in order. */
+export function visibleTabs(item: NavItem, permissions: Permissions): NavTab[] {
+  return (item.tabs ?? []).filter((tab) => mayView(permissions, tab.requiresAny));
+}
+
 /**
  * Nav groups the current role can actually open.
  *
  * A group with nothing left in it is dropped entirely, so the sidebar does not
- * carry an empty heading.
+ * carry an empty heading. An entry with tabs survives while any one tab does, and is
+ * pointed at the first of those — so a role without the first tab does not land on a 403.
  */
-export function visibleGroups(permissions: Record<string, string[]>): NavGroup[] {
+export function visibleGroups(permissions: Permissions): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter(
-      (item) =>
-        item.requiresAny === undefined ||
-        item.requiresAny.some((key) => (permissions[key] ?? []).includes('view')),
-    ),
+    items: group.items.flatMap((item): NavItem[] => {
+      if (item.tabs === undefined) {
+        return item.requiresAny === undefined || mayView(permissions, item.requiresAny)
+          ? [item]
+          : [];
+      }
+
+      const tabs = visibleTabs(item, permissions);
+      return tabs.length === 0 ? [] : [{ ...item, to: tabs[0]!.to, tabs }];
+    }),
   })).filter((group) => group.items.length > 0);
 }
 
-/** Routes that have a real screen, so no placeholder is generated for them. */
-export const IMPLEMENTED_ROUTES = new Set([
-  '/',
-  '/kehadiran/justifikasi',
-  '/staf',
-  '/staf/biometrik',
-  '/staf/pemetaan',
-  '/staf/import',
-  '/staf/jabatan',
-  '/jadual/shift',
-  '/jadual/kalendar',
-  '/jadual/cuti-umum',
-  '/jadual/permohonan',
-  '/jadual/permohonan/tetapan',
-  '/hr/permohonan/lebih-masa',
-  '/hr/permohonan/lebih-masa/tetapan',
-  '/hr/permohonan/tuntutan',
-  '/hr/permohonan/tuntutan/tetapan',
-  '/hr/permohonan/perbelanjaan',
-  '/hr/permohonan/perbelanjaan/tetapan',
-  '/hr/pengambilan/iklan',
-  '/hr/pengambilan/pemohon',
-  '/hr/pengambilan/arkib',
-  '/hr/pengambilan/tetapan',
-  '/hr/kpi/templat',
-  '/hr/kpi/tempoh',
-  '/hr/kpi/penugasan',
-  '/hr/kpi/semakan',
-  '/hr/kpi/keputusan',
-  '/hr/kpi/tetapan',
-  '/hr/payroll/tempoh',
-  '/hr/payroll/elaun',
-  '/hr/payroll/bonus',
-  '/hr/payroll/komisen',
-  '/hr/payroll/pinjaman',
-  '/hr/payroll/pendahuluan',
-  '/hr/payroll/tetapan',
-  '/kehadiran/monitor',
-  '/kehadiran/rekod',
-  '/kehadiran/log-scan',
-  '/kehadiran/pengecualian',
-  '/laporan/bulanan',
-  '/laporan/payroll',
-  '/laporan/penjana',
-  '/tetapan/umum',
-  '/tetapan/peranti',
-  '/tetapan/integrasi',
-  '/tetapan/peranan',
-  '/tetapan/pengguna',
-  '/tetapan/log',
-]);
+/** Every route an entry answers for: its own, or each of its tabs'. */
+export function itemPaths(item: NavItem): string[] {
+  return item.tabs === undefined ? [item.to] : item.tabs.map((tab) => tab.to);
+}
 
-export const PLACEHOLDER_ROUTES: Array<{
-  path: string;
-  titleKey: LabelKey;
-  noteKey?: LabelKey;
-  icon: typeof ClipboardList;
-}> = NAV_GROUPS.flatMap((group) =>
-  group.items
-    .filter((item) => !IMPLEMENTED_ROUTES.has(item.to))
-    .map((item) => ({
-      path: item.to,
-      titleKey: item.labelKey,
-      noteKey: item.plannedNoteKey,
-      icon: ClipboardList,
-    })),
-);
+/**
+ * Every nav destination with the entry that owns it, longest first.
+ *
+ * Derived from the nav data rather than listed, so an entry or tab added there cannot be
+ * missing from the resolution below. Sorted by length because the winner is the most
+ * specific match, and `find` on a descending list is that.
+ */
+const NAV_OWNERS: Array<{ path: string; item: NavItem }> = NAV_GROUPS.flatMap((group) =>
+  group.items.flatMap((item) => itemPaths(item).map((path) => ({ path, item }))),
+)
+  .filter((entry) => entry.path !== '/')
+  .sort((a, b) => b.path.length - a.path.length);
+
+/**
+ * The nav route that owns a path, and its entry.
+ *
+ * Subtree matching, but only for the **most specific** route that matches. `/staf` is a
+ * prefix of `/staf/import` and `/staf/biometrik`, so plain subtree matching had it claim all
+ * of them and the rail marked two rows active at once. Resolving the single owner first is
+ * what fixes that for any route that nests under another.
+ *
+ * A path nothing owns returns undefined, which is right for `/profil`: it is reached from
+ * the header menu and is deliberately not in the rail.
+ */
+export function navOwner(pathname: string): { path: string; item: NavItem } | undefined {
+  if (pathname === '/') return undefined;
+  return NAV_OWNERS.find(
+    (entry) => pathname === entry.path || pathname.startsWith(`${entry.path}/`),
+  );
+}

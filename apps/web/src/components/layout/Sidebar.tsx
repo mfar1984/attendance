@@ -7,7 +7,7 @@ import type { DashboardPayload, SessionUser } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { groupByDomain } from '@attendance/shared';
 
-import { NAV_GROUPS, visibleGroups, type NavGroup, type NavItem } from '../../lib/nav';
+import { itemPaths, navOwner, visibleGroups, type NavGroup, type NavItem } from '../../lib/nav';
 import { T, useLabels } from '../../lib/translation';
 
 /**
@@ -70,7 +70,7 @@ export function Sidebar({
    * open group the moment somebody switched language.
    */
   const activeKey = sections.find((group) =>
-    group.items.some((item) => isCurrent(item.to, location.pathname)),
+    group.items.some((item) => isCurrent(item, location.pathname)),
   )?.titleKey;
 
   const [open, setOpen] = useState<Set<string>>(() => restore());
@@ -170,9 +170,9 @@ export function Sidebar({
               <li key={item.to}>
                 <TopRow
                   item={item}
-                  badge={badges[item.to] ?? item.badge}
+                  badge={badgeFor(item, badges)}
                   collapsed={collapsed}
-                  active={isCurrent(item.to, location.pathname)}
+                  active={isCurrent(item, location.pathname)}
                 />
               </li>
             ))}
@@ -217,6 +217,24 @@ export function Sidebar({
               {domain.groups.map((group) => {
                 // Non-null: every group in a domain was matched on this field.
                 const key = group.titleKey!;
+
+                /*
+                  A group that is one entry is that entry, drawn at the group's level. A heading
+                  that opened onto a single row of the same name would be a click to nowhere.
+                */
+                const only = group.flat === true ? group.items[0] : undefined;
+                if (only !== undefined) {
+                  return (
+                    <li key={key}>
+                      <TopRow
+                        item={only}
+                        badge={badgeFor(only, badges)}
+                        collapsed={collapsed}
+                        active={isCurrent(only, location.pathname)}
+                      />
+                    </li>
+                  );
+                }
 
                 return (
                   <li key={key}>
@@ -340,7 +358,7 @@ function Section({
 }): ReactNode {
   const Icon = group.icon;
   const { t } = useLabels();
-  const holdsCurrent = group.items.some((item) => isCurrent(item.to, pathname));
+  const holdsCurrent = group.items.some((item) => isCurrent(item, pathname));
 
   /**
    * Whether anything inside needs attention.
@@ -350,7 +368,7 @@ function Section({
    * are different kinds of thing — a count of exceptions, a ratio of terminals — and adding
    * them together would produce a figure that means nothing.
    */
-  const warns = group.items.some((item) => (badges[item.to] ?? item.badge)?.tone === 'warning');
+  const warns = group.items.some((item) => badgeFor(item, badges)?.tone === 'warning');
 
   if (collapsed) {
     return (
@@ -406,8 +424,8 @@ function Section({
       {expanded && (
         <ul className="mt-0.5 mb-1 space-y-0.5">
           {group.items.map((item) => {
-            const badge = badges[item.to] ?? item.badge;
-            const active = isCurrent(item.to, pathname);
+            const badge = badgeFor(item, badges);
+            const active = isCurrent(item, pathname);
 
             return (
               <li key={item.to} className="relative pl-[2.05rem]">
@@ -537,8 +555,8 @@ function CollapsedSection({
           </p>
           <ul className="py-1">
             {group.items.map((item) => {
-              const badge = badges[item.to] ?? item.badge;
-              const active = isCurrent(item.to, pathname);
+              const badge = badgeFor(item, badges);
+              const active = isCurrent(item, pathname);
 
               return (
                 <li key={item.to}>
@@ -615,39 +633,32 @@ function Footer({
 // ---------------------------------------------------------------------------
 
 /**
- * Every nav destination, longest first.
- *
- * Derived from the nav data rather than listed here, so an entry added there cannot be
- * missing from the resolution below. Sorted by length because the winner is the most
- * specific match, and `find` on a descending list is that.
- */
-const NAV_PATHS = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.to))
-  .filter((to) => to !== '/')
-  .sort((a, b) => b.length - a.length);
-
-/**
  * Whether a nav entry owns the current path.
  *
- * Subtree matching, but only for the **most specific** entry that matches. The Roles entry
- * still owns `/tetapan/peranan/3` because no other entry is closer to it, and the Staff
- * Directory owns `/staf/5` for the same reason.
+ * Resolved through `navOwner`, which picks the single most specific route, so two rows are
+ * never marked at once. An entry with tabs owns every one of its tabs' routes: the row stays
+ * lit while somebody moves between them.
  *
- * The specificity check is what was missing. `/staf` is a prefix of `/staf/pemetaan`,
- * `/staf/biometrik` and three more, so plain subtree matching had it claim all of them —
- * and the rail marked two rows active at once on every staff sub-page. Comparing against
- * the resolved owner rather than testing each entry in isolation is what fixes it for any
- * future entry whose path nests under another.
- *
- * A path no entry owns marks nothing, which is right for `/profil`: it is reached from the
- * header menu and is deliberately not in the rail.
+ * Compared on the label key because `visibleGroups` hands back copies with the tabs a role
+ * cannot open removed, so identity would never match.
  */
-function isCurrent(to: string, pathname: string): boolean {
-  if (to === '/') return pathname === '/';
-  return owningNavPath(pathname) === to;
+function isCurrent(item: NavItem, pathname: string): boolean {
+  if (item.to === '/') return pathname === '/';
+  return navOwner(pathname)?.item.labelKey === item.labelKey;
 }
 
-function owningNavPath(pathname: string): string | undefined {
-  return NAV_PATHS.find((path) => pathname === path || pathname.startsWith(`${path}/`));
+/**
+ * The live badge for an entry.
+ *
+ * Badges are keyed by route, and an entry with tabs answers for several: the count of open
+ * exceptions belongs on the row that holds the exceptions tab, wherever that row points.
+ */
+function badgeFor(item: NavItem, badges: Record<string, NavItem['badge']>): NavItem['badge'] {
+  for (const path of itemPaths(item)) {
+    const badge = badges[path];
+    if (badge !== undefined) return badge;
+  }
+  return item.badge;
 }
 
 function restore(): Set<string> {
@@ -667,9 +678,12 @@ function liveBadges(data: DashboardPayload | null): Record<string, NavItem['badg
 
   const badges: Record<string, NavItem['badge']> = {};
 
-  if (data.exceptions.length > 0) {
+  // The count of everything open. The list beside it is only the ten most recent, and using
+  // its length made the badge read 10 however many were waiting.
+  const openExceptions = data.exceptionsOpen ?? data.exceptions.length;
+  if (openExceptions > 0) {
     badges['/kehadiran/pengecualian'] = {
-      value: String(data.exceptions.length),
+      value: String(openExceptions),
       tone: 'warning',
     };
   }

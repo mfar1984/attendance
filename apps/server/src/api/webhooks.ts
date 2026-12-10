@@ -183,9 +183,30 @@ export interface WebhookEvent {
  * would turn a missed webhook into a missed approval.
  */
 export function dispatchWebhooks(event: WebhookEvent): void {
-  void deliverAll(event).catch((cause: unknown) => {
+  const work = deliverAll(event).catch((cause: unknown) => {
     logger().error({ err: cause, trigger: event.trigger }, 'Webhook dispatch crashed');
   });
+  inFlight.add(work);
+  void work.finally(() => inFlight.delete(work));
+}
+
+/** Deliveries started and not yet finished, so a short-lived process can wait for them. */
+const inFlight = new Set<Promise<void>>();
+
+/**
+ * Waits for deliveries already started, up to a limit.
+ *
+ * Only the cron entry point needs this. The long-running server outlives every delivery, but
+ * a cron run exits the moment its job returns — which would cut off a delivery mid-request
+ * and lose the one message that run existed to send. Bounded, so a receiver that never
+ * answers cannot hold the scheduler's slot.
+ */
+export async function settleWebhooks(limitMs: number): Promise<void> {
+  if (inFlight.size === 0) return;
+  await Promise.race([
+    Promise.allSettled([...inFlight]),
+    new Promise((resolve) => setTimeout(resolve, limitMs).unref()),
+  ]);
 }
 
 async function deliverAll(event: WebhookEvent): Promise<void> {

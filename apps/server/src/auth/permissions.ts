@@ -67,6 +67,18 @@ export interface ScreenPermission {
   labelKey: LabelKey;
   /** Route this screen lives at, so the matrix can link to it. */
   path?: string;
+  /**
+   * The sidebar entry this screen is a tab of, where that entry has a name of its own.
+   *
+   * The rail lists jobs and the matrix grants screens, so several rows here sit behind one
+   * row there: "Pengecualian" and "Kelulusan Justifikasi" are both reached through "Perlu
+   * Tindakan". Without this, somebody building a role would look for a menu called
+   * Pengecualian, not find it, and not know which row to tick.
+   *
+   * Has to follow `NAV_GROUPS` in the web. It is a label and grants nothing, so a row that
+   * falls behind names the wrong menu and no more.
+   */
+  menuKey?: LabelKey;
   actions: StandardAction[];
   custom?: CustomAction[];
   /** Shown beside the row when the limits need explaining. */
@@ -138,11 +150,21 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
          * being merely left unassigned. Enforced in `validatePermissions`.
          */
         key: 'attendance.rawLog',
+        menuKey: 'nav.attendance.records',
         labelKey: 'rawlog.title',
         path: '/kehadiran/log-scan',
         actions: ['view'],
         custom: [{ id: 'export', labelKey: 'action.export' }],
         noteKey: 'perm.note.attendance.rawLog',
+      },
+      {
+        key: 'attendance.exceptions',
+        menuKey: 'nav.attendance.review',
+        labelKey: 'exceptions.title',
+        path: '/kehadiran/pengecualian',
+        actions: ['view', 'approve'],
+        custom: [{ id: 'export', labelKey: 'action.export' }],
+        noteKey: 'perm.note.attendance.exceptions',
       },
       /*
        * Deciding the explanations staff file for their own attendance.
@@ -163,19 +185,12 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
        */
       {
         key: 'attendance.justifications',
+        menuKey: 'nav.attendance.review',
         labelKey: 'justify.title',
         noteKey: 'perm.note.attendance.justifications',
         path: '/kehadiran/justifikasi',
         actions: ['view', 'approve'],
         custom: [{ id: 'export', labelKey: 'action.export' }],
-      },
-      {
-        key: 'attendance.exceptions',
-        labelKey: 'exceptions.title',
-        path: '/kehadiran/pengecualian',
-        actions: ['view', 'approve'],
-        custom: [{ id: 'export', labelKey: 'action.export' }],
-        noteKey: 'perm.note.attendance.exceptions',
       },
     ],
   },
@@ -205,6 +220,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'staff.biometrics',
+        menuKey: 'nav.staff.identity',
         labelKey: 'biometrics.title',
         path: '/staf/biometrik',
         actions: ['create', 'view', 'delete'],
@@ -212,6 +228,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'staff.mapping',
+        menuKey: 'nav.staff.identity',
         labelKey: 'mapping.title',
         path: '/staf/pemetaan',
         actions: ['create', 'view', 'delete'],
@@ -221,6 +238,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'staff.import',
+        menuKey: 'nav.staff.directory',
         labelKey: 'import.title',
         path: '/staf/import',
         actions: ['create', 'view'],
@@ -228,12 +246,14 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'staff.departments',
+        menuKey: 'nav.staff.departments',
         labelKey: 'perm.screen.staff.departments',
         path: '/staf/jabatan',
         actions: ['create', 'view', 'edit', 'delete'],
       },
       {
         key: 'staff.locations',
+        menuKey: 'nav.staff.departments',
         labelKey: 'perm.screen.staff.locations',
         path: '/staf/jabatan',
         actions: ['create', 'view', 'edit', 'delete'],
@@ -246,12 +266,14 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     screens: [
       {
         key: 'schedule.workPatterns',
+        menuKey: 'nav.schedule.shifts',
         labelKey: 'perm.screen.schedule.workPatterns',
         path: '/jadual/shift',
         actions: ['create', 'view', 'edit', 'delete'],
       },
       {
         key: 'schedule.shifts',
+        menuKey: 'nav.schedule.shifts',
         labelKey: 'perm.screen.schedule.shifts',
         path: '/jadual/shift',
         actions: ['create', 'view', 'edit', 'delete'],
@@ -286,6 +308,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     screens: [
       {
         key: 'schedule.leave',
+        menuKey: 'nav.group.leave',
         labelKey: 'leave.title',
         path: '/jadual/permohonan',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
@@ -305,6 +328,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.claims',
+        menuKey: 'nav.group.claims',
         labelKey: 'nav.hr.claims',
         path: '/hr/permohonan/tuntutan',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
@@ -320,6 +344,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.overtime',
+        menuKey: 'nav.group.overtime',
         labelKey: 'nav.hr.overtime',
         path: '/hr/permohonan/lebih-masa',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
@@ -335,6 +360,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.expenses',
+        menuKey: 'nav.group.claims',
         labelKey: 'nav.hr.expenses',
         path: '/hr/permohonan/perbelanjaan',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
@@ -398,30 +424,35 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     screens: [
       {
         key: 'hr.kpiTemplates',
+        menuKey: 'nav.hr.kpiSetup',
         labelKey: 'nav.hr.kpiTemplates',
         path: '/hr/kpi/templat',
         actions: ['create', 'view', 'edit', 'delete'],
       },
       {
         key: 'hr.kpiPeriods',
+        menuKey: 'nav.hr.kpiSetup',
         labelKey: 'nav.hr.kpiPeriods',
         path: '/hr/kpi/tempoh',
         actions: ['create', 'view', 'edit', 'delete'],
       },
       {
         key: 'hr.kpiAssignments',
+        menuKey: 'nav.hr.kpiAppraisal',
         labelKey: 'nav.hr.kpiAssignments',
         path: '/hr/kpi/penugasan',
         actions: ['create', 'view', 'edit', 'delete'],
       },
       {
         key: 'hr.kpiReviews',
+        menuKey: 'nav.hr.kpiAppraisal',
         labelKey: 'nav.hr.kpiReviews',
         path: '/hr/kpi/semakan',
         actions: ['view', 'edit', 'approve'],
       },
       {
         key: 'hr.kpiResults',
+        menuKey: 'nav.hr.kpiAppraisal',
         labelKey: 'nav.hr.kpiResults',
         path: '/hr/kpi/keputusan',
         actions: ['view'],
@@ -430,6 +461,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.kpiSettings',
+        menuKey: 'nav.hr.kpiSetup',
         labelKey: 'nav.hr.kpiSettings',
         path: '/hr/kpi/tetapan',
         // Same split as payroll: `edit` moves the grade bands, `configure` owns the notification
@@ -456,6 +488,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     screens: [
       {
         key: 'hr.payrollPeriods',
+        menuKey: 'nav.hr.payrollPeriods',
         labelKey: 'nav.hr.payrollPeriods',
         path: '/hr/payroll/tempoh',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
@@ -464,24 +497,28 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.allowances',
+        menuKey: 'nav.hr.rewards',
         labelKey: 'nav.hr.allowances',
         path: '/hr/payroll/elaun',
         actions: ['create', 'view', 'edit', 'delete'],
       },
       {
         key: 'hr.bonuses',
+        menuKey: 'nav.hr.rewards',
         labelKey: 'nav.hr.bonuses',
         path: '/hr/payroll/bonus',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
       },
       {
         key: 'hr.commissions',
+        menuKey: 'nav.hr.rewards',
         labelKey: 'nav.hr.commissions',
         path: '/hr/payroll/komisen',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
       },
       {
         key: 'hr.loans',
+        menuKey: 'nav.hr.lending',
         labelKey: 'nav.hr.loans',
         path: '/hr/payroll/pinjaman',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
@@ -489,12 +526,14 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.advances',
+        menuKey: 'nav.hr.lending',
         labelKey: 'nav.hr.advances',
         path: '/hr/payroll/pendahuluan',
         actions: ['create', 'view', 'edit', 'delete', 'approve'],
       },
       {
         key: 'hr.payrollSettings',
+        menuKey: 'nav.hr.payrollPeriods',
         labelKey: 'nav.hr.payrollSettings',
         path: '/hr/payroll/tetapan',
         actions: ['view', 'edit'],
@@ -547,6 +586,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     screens: [
       {
         key: 'settings.general',
+        menuKey: 'nav.settings.general',
         labelKey: 'perm.screen.settings.general',
         path: '/tetapan/umum',
         actions: ['view', 'edit'],
@@ -556,6 +596,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       // it folded into `settings.general` along with its keys.
       {
         key: 'settings.translation',
+        menuKey: 'nav.settings.general',
         labelKey: 'perm.screen.settings.translation',
         path: '/tetapan/umum',
         // Its own grant rather than riding on `settings.general`: rewording the whole
@@ -565,6 +606,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.backup',
+        menuKey: 'nav.settings.general',
         labelKey: 'perm.screen.settings.backup',
         path: '/tetapan/umum',
         // `edit` is the schedule and the retention count, which is a different decision
@@ -582,6 +624,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.maintenance',
+        menuKey: 'nav.settings.general',
         labelKey: 'perm.screen.settings.maintenance',
         path: '/tetapan/umum',
         actions: ['view', 'edit'],
@@ -648,6 +691,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.integration.email',
+        menuKey: 'nav.settings.integration',
         labelKey: 'perm.screen.settings.integration.email',
         path: '/tetapan/integrasi',
         // Create and delete because this is several named senders rather than one set
@@ -658,6 +702,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.integration.sms',
+        menuKey: 'nav.settings.integration',
         labelKey: 'perm.screen.settings.integration.sms',
         path: '/tetapan/integrasi',
         actions: ['view', 'edit'],
@@ -665,6 +710,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.integration.telegram',
+        menuKey: 'nav.settings.integration',
         labelKey: 'perm.screen.settings.integration.telegram',
         path: '/tetapan/integrasi',
         actions: ['view', 'edit'],
@@ -672,6 +718,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.integration.api',
+        menuKey: 'nav.settings.integration',
         labelKey: 'perm.screen.settings.integration.api',
         path: '/tetapan/integrasi',
         /**
@@ -688,6 +735,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.security',
+        menuKey: 'nav.settings.integration',
         labelKey: 'perm.screen.settings.security',
         path: '/tetapan/integrasi',
         // Separate from the API screen: deciding the lockout policy and deciding who may
@@ -697,19 +745,15 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.integration.holidays',
+        menuKey: 'nav.settings.integration',
         labelKey: 'perm.screen.settings.integration.holidays',
         path: '/tetapan/integrasi',
         actions: ['view', 'edit'],
         custom: [{ id: 'sync', labelKey: 'perm.action.sync' }],
       },
       {
-        key: 'settings.roles',
-        labelKey: 'nav.settings.roles',
-        path: '/tetapan/peranan',
-        actions: ['create', 'view', 'edit', 'delete'],
-      },
-      {
         key: 'settings.users.admin',
+        menuKey: 'nav.settings.access',
         labelKey: 'perm.screen.settings.users.admin',
         path: '/tetapan/pengguna',
         actions: ['create', 'view', 'edit', 'delete', 'suspend', 'activate'],
@@ -718,6 +762,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.users.staff',
+        menuKey: 'nav.settings.access',
         labelKey: 'perm.screen.settings.users.staff',
         path: '/tetapan/pengguna',
         actions: ['create', 'view', 'edit', 'delete', 'suspend', 'activate'],
@@ -728,6 +773,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.users.apps',
+        menuKey: 'nav.settings.access',
         labelKey: 'perm.screen.settings.users.apps',
         path: '/tetapan/pengguna',
         actions: ['create', 'view', 'edit', 'delete', 'suspend', 'activate'],
@@ -735,7 +781,15 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         noteKey: 'perm.note.settings.users.apps',
       },
       {
+        key: 'settings.roles',
+        menuKey: 'nav.settings.access',
+        labelKey: 'nav.settings.roles',
+        path: '/tetapan/peranan',
+        actions: ['create', 'view', 'edit', 'delete'],
+      },
+      {
         key: 'settings.logs.activity',
+        menuKey: 'nav.settings.logs',
         labelKey: 'perm.screen.settings.logs.activity',
         path: '/tetapan/log',
         actions: ['view'],
@@ -743,6 +797,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'settings.logs.audit',
+        menuKey: 'nav.settings.logs',
         labelKey: 'perm.screen.settings.logs.audit',
         path: '/tetapan/log',
         actions: ['view'],

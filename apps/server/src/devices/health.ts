@@ -2,6 +2,7 @@ import { DeviceLockedError, DeviceUnreachableError } from '@attendance/hik-isapi
 import type { Device } from '@prisma/client';
 
 import { db } from '../db.js';
+import { attendanceTuning } from '../attendance/tuning.js';
 import { loadEnv } from '../env.js';
 import { logger } from '../logger.js';
 import { DriverOperation, supports } from '@attendance/terminal-drivers';
@@ -89,7 +90,7 @@ export async function checkDevice(device: Device): Promise<DeviceHealth> {
       clockDriftSeconds = clock.driftSeconds;
       clockMode = clock.source;
 
-      if (Math.abs(clock.driftSeconds) > env.CLOCK_DRIFT_WARN_SECONDS) {
+      if (Math.abs(clock.driftSeconds) > (await attendanceTuning()).driftWarnSeconds) {
         warnings.push({
           key: 'device.warning.drift',
           vars: { seconds: clock.driftSeconds },

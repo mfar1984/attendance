@@ -6,6 +6,7 @@ import {
   agentAttendanceModeArgs,
   agentCallbackClearArgs,
   agentDoorArgs,
+  agentClockSyncArgs,
   agentNtpArgs,
   agentReaderArgs,
   SnapshotKind,
@@ -67,12 +68,10 @@ import { snapshotOf } from '../snapshots.js';
  * Every read used to be declared unavailable, which left the device editor as six tabs of empty
  * fields for a site that was working perfectly.
  *
- * ## Three writes stay refused, and queueing would break each rather than fix it
+ * ## Two writes stay refused, and queueing would break each rather than fix it
  *
- * `setClockManually` — the connector already sets terminal clocks from the cloud time on every
- * heartbeat. A queued timestamp is stale when collected, and writing a stale time bakes in the
- * drift this was meant to correct. An NTP *host* is queued instead, because a configuration is as
- * correct later as it was when typed.
+ * (Setting the clock by hand used to be a third. It is now queued as "set to the time now" with
+ * no timestamp in it, which is the one form of that request a delay cannot make wrong.)
  *
  * `openDoor` — releasing a lock fifteen seconds after somebody pressed the button is not a slow
  * success, it is a door opening when nobody expects it, and the person who pressed it has already
@@ -83,9 +82,9 @@ import { snapshotOf } from '../snapshots.js';
  * the unit at a host it cannot reach. Clearing a slot *is* allowed, because that needs only the
  * slot number.
  *
- * The first two are declared with a reason; the third is left undeclared. The difference is
- * whether the screen still has a control to explain itself on: the remote release and the manual
- * clock are drawn greyed with the reason beside them, while the push form is *replaced* by
+ * The first is declared with a reason; the second is left undeclared. The difference is
+ * whether the screen still has a control to explain itself on: the remote release is drawn
+ * greyed with the reason beside it, while the push form is *replaced* by
  * `POST /api/devices/:id/push/via-agent`, which asks the connector to fill in its own address.
  * Nothing is missing there, so there is nothing to grey out.
  */
@@ -147,6 +146,10 @@ export class AgentProxyDriver implements TerminalDriver {
          * that is exactly when nothing should be drawn.
          */
         DriverOperation.openDoor,
+        /*
+         * Supported, as "set to the time now". The connector writes the cloud's time as of the
+         * moment it executes, so nothing stale is ever queued — see `setManually` below.
+         */
         DriverOperation.setClockManually,
       ],
       writeModel: 'queued',
@@ -162,7 +165,6 @@ export class AgentProxyDriver implements TerminalDriver {
        */
       unavailable: {
         [DriverOperation.openDoor]: { key: 'device.capability.agent.openDoor' },
-        [DriverOperation.setClockManually]: { key: 'device.capability.agent.setClock' },
       },
     };
   }
@@ -302,15 +304,30 @@ export class AgentProxyDriver implements TerminalDriver {
         (payload) => payload as unknown as ClockReading,
       ),
     /**
-     * Refused rather than queued, and this one is worth stating.
+     * Queued as "set to the time now", never as a timestamp.
      *
-     * The connector sets terminal clocks itself, from the cloud time it receives on every
-     * heartbeat. Queueing a timestamp from here would deliver an instant that is already minutes
-     * stale by the time the connector collects it, and writing a stale time to a clock is how the
-     * drift this is meant to fix gets baked in instead.
+     * This was refused outright, because a queued instant is already stale when the connector
+     * collects it and writing a stale time bakes in the drift it was meant to fix. That is still
+     * true of a timestamp — so none is sent. The command says only "set it", and the connector
+     * writes the cloud's time as of the moment it runs.
+     *
+     * Which is why a time of somebody's choosing is still refused here: there is no way to carry
+     * one that does not reintroduce the problem.
      */
-    setManually: (): Promise<WriteAck> =>
-      this.unreachable('menetapkan jam terminal secara manual'),
+    setManually: (when: Date, timeZone: string): Promise<WriteAck> => {
+      if (Math.abs(when.getTime() - Date.now()) > 60_000) {
+        throw conflict(
+          `Terminal "${this.device.name}" berada di belakang connector, jadi jamnya hanya boleh ` +
+            'diset kepada masa sekarang, bukan kepada masa yang dipilih.',
+        );
+      }
+      return enqueueReplacing(
+        this.device.id,
+        CommandKind.syncClock,
+        'clock-sync',
+        JSON.stringify(agentClockSyncArgs.parse(timeZone.trim() === '' ? {} : { timeZone })),
+      );
+    },
     /**
      * Queued, unlike setting the clock by hand.
      *

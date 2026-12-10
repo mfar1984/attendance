@@ -4,6 +4,7 @@ import {
   decodeAttlogLine,
   decodePush,
   digestChallenge,
+  firmwareFromInfo,
   ICLOCK_PATH,
   toAcsEvent,
   toTerminalEvent,
@@ -526,6 +527,14 @@ export function createListener(
 
     const deviceId = who.deviceId;
     state.notePush(deviceId);
+
+    /*
+     * The unit names its firmware on this poll. Passed on in the heartbeat, where the cloud
+     * already stores it — it was simply never filled in, so every terminal behind a connector
+     * reported a blank version and the cloud could not tell what the unit was able to do.
+     */
+    const firmware = firmwareFromInfo(queryValue(request.query, 'INFO'));
+    if (firmware !== null) state.noteIdentity(deviceId, { firmware });
 
     const held = relay.peek(deviceId, COMMANDS_PER_POLL);
     if (held.length === 0) {

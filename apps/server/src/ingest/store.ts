@@ -8,6 +8,8 @@ import {
 } from '@attendance/shared';
 import type { Device } from '@prisma/client';
 
+import { attendanceTuning } from '../attendance/tuning.js';
+import { scheduleAutoRecompute } from '../attendance/auto.js';
 import { db } from '../db.js';
 import type { TerminalEvent } from '@attendance/terminal-drivers';
 import { loadEnv } from '../env.js';
@@ -113,6 +115,9 @@ export async function storeEvents(
 
     await derivePunch(device, event, raw.id, outcome);
   }
+
+  // A suppressed scan counts too: it is still a punch row the cursor has to pass.
+  if (outcome.punches + outcome.suppressed > 0) scheduleAutoRecompute();
 
   return outcome;
 }
@@ -276,7 +281,9 @@ async function derivePunch(
    * punch and wreck the pairing. The extra scans are kept and flagged rather than
    * discarded, so this view and the raw log always agree.
    */
-  const windowStart = new Date(event.at.getTime() - DEFAULT_DEDUP_WINDOW_SECONDS * 1000);
+  // The administrator's value from the General settings screen; the constant only until one is saved.
+  const { dedupWindowSeconds } = await attendanceTuning();
+  const windowStart = new Date(event.at.getTime() - dedupWindowSeconds * 1000);
   const recent = await prisma.punch.findFirst({
     where: {
       staffId,

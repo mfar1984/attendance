@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   agentCommandOutcomeSchema,
   agentEnrolSchema,
@@ -15,7 +17,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { db } from '../db.js';
 import { decryptSecret } from '../crypto.js';
-import { noteAgentProtocols } from '../devices/agent-capabilities.js';
+import { noteAgentBacklog, noteAgentProtocols } from '../devices/agent-capabilities.js';
 import { reportedDeviceStatus } from '../devices/agent-liveness.js';
 import {
   agentDevice,
@@ -284,6 +286,7 @@ export async function agentRoutes(app: FastifyInstance): Promise<void> {
        * type field at all.
        */
       noteAgentProtocols(agent.id, body.protocols);
+      noteAgentBacklog(agent.id, body.spooled, body.spooledOldestSeconds);
 
       reply.header('cache-control', 'no-store');
       return {
@@ -298,7 +301,7 @@ export async function agentRoutes(app: FastifyInstance): Promise<void> {
          * and the site picks a transition up within one heartbeat.
          */
         timeZoneOffsetMinutes: orgOffsetMinutes(),
-        devices: await rosterFor(agent.id),
+        devices: await rosterFor(agent.id, body.credentialMarks),
         ...(update.requested ? { updateRequested: true } : {}),
         targetVersion: AGENT_VERSION,
       };
@@ -561,7 +564,22 @@ async function withholdUnreadable(device: Device, error: unknown): Promise<void>
  * misconfigured device read as a completely dead site, and the response said nothing about
  * which device or why.
  */
-async function rosterFor(agentId: number): Promise<AgentDeviceAssignment[]> {
+/**
+ * An opaque label for one stored credential.
+ *
+ * Derived from the ciphertext, not the password. The ciphertext is written with a fresh nonce
+ * every time a password is saved, so the label changes whenever the credential does — and it
+ * says nothing about the password to anybody who sees it, which a hash of the password itself
+ * would for a short one.
+ */
+function credentialMarkOf(passwordEncrypted: string): string {
+  return createHash('sha256').update(passwordEncrypted).digest('hex').slice(0, 32);
+}
+
+async function rosterFor(
+  agentId: number,
+  held: Record<string, string> = {},
+): Promise<AgentDeviceAssignment[]> {
   const devices = await agentDevices(agentId);
   if (devices.length === 0) return [];
 
@@ -589,6 +607,16 @@ async function rosterFor(agentId: number): Promise<AgentDeviceAssignment[]> {
 
     const cursor = cursorFor.get(device.id);
 
+    /*
+     * Left out when the connector already holds this exact credential.
+     *
+     * It was sent on every heartbeat — the door password for every terminal at the site, once a
+     * minute, forever. It is still decrypted above, so a credential that has become unreadable
+     * is noticed and withheld the same way whether or not it would have been sent.
+     */
+    const mark = device.passwordEncrypted === null ? null : credentialMarkOf(device.passwordEncrypted);
+    const alreadyHeld = mark !== null && held[String(device.id)] === mark;
+
     roster.push({
       deviceId: device.id,
       name: device.name,
@@ -599,7 +627,9 @@ async function rosterFor(agentId: number): Promise<AgentDeviceAssignment[]> {
       useHttps: device.useHttps,
       verifyTls: device.verifyTls,
       username: device.username,
-      password,
+      password: alreadyHeld ? null : password,
+      ...(mark === null ? {} : { credentialMark: mark }),
+      ...(alreadyHeld ? { passwordWithheld: true } : {}),
       serialNumber: device.serialNumber,
       firmware: device.firmware,
       doorNo: device.doorNo,

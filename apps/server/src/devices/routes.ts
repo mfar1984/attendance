@@ -8,6 +8,7 @@ import {
   DeviceVendor,
   VENDOR_PROTOCOLS,
   defaultProtocolFor,
+  protocolHasDriver,
   isProtocolFor,
   usesStoredCredentials,
 } from '@attendance/shared';
@@ -285,6 +286,19 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
       if (clash) throw conflict(`Peranti lain sudah menggunakan ${body.host}:${body.port}`);
 
       const protocol = resolveProtocol(body.vendor, body.protocol);
+
+      /*
+       * Refused here, before anything is stored. A terminal with no driver could be created,
+       * was probed, failed, and then could not be removed once anything referred to it — a row
+       * that does nothing and stays. Existing rows are untouched; this only stops new ones.
+       */
+      if (!protocolHasDriver(protocol)) {
+        throw conflict(
+          `Protokol "${protocol}" belum ada pemandu dalam sistem ini, jadi terminal jenis ini ` +
+            'belum boleh ditambah.',
+        );
+      }
+
       assertCredentialsMatchProtocol(protocol, body);
       assertIdentityMatchesProtocol(protocol, body.serialNumber);
       if (body.serialNumber !== undefined) await assertSerialFree(body.serialNumber);
@@ -608,6 +622,17 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
        * interface every vendor has to implement, which is the mistake this layer exists to
        * avoid. `clientFor` refuses a non-ISAPI unit with a message naming its protocol.
        */
+      /*
+       * Queued for a terminal behind a connector. This call dials the unit from here, and such a
+       * unit is not reachable from here by definition — it used to fail with a timeout that read
+       * as the terminal being broken. It is a setting, so it is as correct when the connector
+       * collects it as it was when pressed.
+       */
+      if (device.agentId !== null) {
+        await enqueueReplacing(device.id, CommandKind.disableRemoteCheck, 'remote-check', '{}');
+        return { ok: true, pending: true };
+      }
+
       await clientFor(device).system.disableRemoteCheck();
       return { ok: true };
     },

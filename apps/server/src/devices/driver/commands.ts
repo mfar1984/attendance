@@ -43,6 +43,10 @@ export const CommandKind = {
   setReader: 'reader.settings',
   setAttendanceMode: 'attendance.mode',
   clearCallback: 'push.clear',
+  /** Set the clock to the cloud's time at the moment of execution. Carries no timestamp. */
+  syncClock: 'clock.sync',
+  /** Hikvision remote verification off. Only a connector collects this one. */
+  disableRemoteCheck: 'remoteCheck.disable',
 
   /**
    * Point a terminal at its own connector's listener.

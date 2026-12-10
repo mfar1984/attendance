@@ -135,7 +135,12 @@ export function DashboardPage(): ReactNode {
               exceptions.length === 0 ? (
                 <T k="dashboard.exceptions.none" />
               ) : (
-                <T k="dashboard.exceptions.count" vars={{ count: exceptions.length }} />
+                // The whole queue, not the length of the list below, which is capped. Capped, it
+                // said "10 need review" beside a menu badge that said 12.
+                <T
+                  k="dashboard.exceptions.count"
+                  vars={{ count: data.exceptionsOpen ?? exceptions.length }}
+                />
               )
             }
             action={

@@ -3,7 +3,6 @@ import {
   Clock,
   Download,
   Eye,
-  HeartPulse,
   KeyRound,
   Lock,
   Pencil,
@@ -12,7 +11,6 @@ import {
   Router,
   Satellite,
   Save,
-  ScanFace,
   Server,
   ShieldCheck,
   ShieldOff,
@@ -73,6 +71,7 @@ import {
 import {
   DeviceVendor,
   DriverOperation,
+  OFFERED_VENDORS,
   VENDOR_PROTOCOLS,
   declares,
   defaultProtocolFor,
@@ -256,39 +255,6 @@ function undeclared(device: DeviceRow, operation: DriverOperation): boolean {
   return device.capabilities === null || !declares(device.capabilities, operation);
 }
 
-/**
- * Whether an absent clock reading is a fact about the protocol rather than a failed probe.
- *
- * `devices/health.ts` already asks this question correctly — every read is wrapped in
- * `supports()`, so a protocol with no clock returns null instead of claiming the terminal cannot
- * read its own. This is the rendering half of it.
- *
- * Null capabilities deliberately answer false. Nothing can drive that unit at all, and its row
- * already carries the driver's refusal in the Warnings cell; a marker here would explain the same
- * fact a second time, in weaker words.
- */
-function noClockOnProtocol(device: DeviceRow): boolean {
-  return device.capabilities !== null && !declares(device.capabilities, DriverOperation.readClock);
-}
-
-/**
- * Whether an absent user count is a fact about the protocol rather than a failed probe.
- *
- * Shaped like `noClockOnProtocol` above, asked against the same declaration, because the enrolled
- * column has the same three states as the clock column beside it: declared and read, declared and
- * not read, and no such call at all. TA Push has nothing that enumerates a terminal's users, so
- * its count is not a low number — it is no number.
- *
- * Null capabilities deliberately answer false, as they do for the clock: nothing can drive that
- * unit, its row already carries the driver's refusal in the Warnings cell, and a marker here would
- * explain the same fact a second time in weaker words.
- */
-function noCountsOnProtocol(device: DeviceRow): boolean {
-  return device.capabilities !== null && !declares(device.capabilities, DriverOperation.readCounts);
-}
-
-
-
 interface DeviceHealth {
   deviceId: number;
   status: string;
@@ -408,18 +374,6 @@ export function DevicesPage(): ReactNode {
             icon: <Router className="size-4" aria-hidden />,
             count: count ?? undefined,
           },
-          {
-            id: 'connection',
-            label: <T k="device.tab.connection" />,
-            labelText: t('device.tab.connection'),
-            icon: <Satellite className="size-4" aria-hidden />,
-          },
-          {
-            id: 'health',
-            label: <T k="device.tab.health" />,
-            labelText: t('device.tab.health'),
-            icon: <HeartPulse className="size-4" aria-hidden />,
-          },
           /*
            * Connectors sit on the device screen rather than under Integrations, because whoever
            * may add a terminal is whoever may add the machine that reaches it — which is also why
@@ -431,12 +385,18 @@ export function DevicesPage(): ReactNode {
             labelText: t('agent.tab'),
             icon: <Server className="size-4" aria-hidden />,
           },
+          /* Last: it is set up once per site and rarely opened again. */
+          {
+            id: 'connection',
+            label: <T k="device.tab.connection" />,
+            labelText: t('device.tab.connection'),
+            icon: <Satellite className="size-4" aria-hidden />,
+          },
         ]}
       />
 
       {tab === 'list' && <ListPanel onChanged={reloadCount} />}
       {tab === 'connection' && <ConnectionPanel />}
-      {tab === 'health' && <HealthPanel />}
       {tab === 'connector' && <ConnectorPanel />}
     </PanelCard>
   );
@@ -445,6 +405,34 @@ export function DevicesPage(): ReactNode {
 // ---------------------------------------------------------------------------
 // List
 // ---------------------------------------------------------------------------
+
+/**
+ * A terminal's failure, said for the person who has to do something about it.
+ *
+ * The stored message is the network layer's own — `UND_ERR_CONNECT_TIMEOUT … timeout: 10000ms`
+ * — which is exact and tells whoever is standing in the ward nothing. Nearly every one of them
+ * means the same thing: the unit did not answer. So that is said first, in words, and the
+ * original is kept underneath in small type for whoever is asked to look into it.
+ *
+ * Anything not recognised is shown as it is. Guessing a friendly sentence for an error this
+ * does not understand would be worse than the raw text.
+ */
+function ProblemText({ message }: { message: string }): ReactNode {
+  const unreachable =
+    /TIMEOUT|ETIMEDOUT|ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|unreachable|tidak dapat dihubungi/i.test(
+      message,
+    );
+  if (!unreachable) return message;
+
+  return (
+    <>
+      <span className="block font-medium">
+        <T k="device.error.unreachable" />
+      </span>
+      <span className="mt-1 block font-mono text-[11px] break-all opacity-70">{message}</span>
+    </>
+  );
+}
 
 function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
   const { t } = useLabels();
@@ -464,6 +452,18 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
 
   // Each row action is its own grant on the server, so each is offered only where it would pass.
   const maySync = can('settings.devices', 'sync');
+  const mayFixClock = can('settings.devices', 'clock');
+  const mayEdit = can('settings.devices', 'edit');
+  /*
+   * Live readings, by terminal, from the last "check now".
+   *
+   * This used to be a tab of its own listing the same terminals a second time with different
+   * columns, which meant two tables to keep in mind and no single place that said how a terminal
+   * was doing. The stored figures are in the row; what the check adds is in the row's detail.
+   */
+  const [health, setHealth] = useState<Map<number, DeviceHealth>>(new Map());
+  const [checking, setChecking] = useState(false);
+  const [ntpHost, setNtpHost] = useState('192.168.1.1');
   // Reading a terminal's users feeds the ID mapping screen, and that screen owns the grant.
   const mayImport = can('staff.mapping', 'import');
   /**
@@ -492,6 +492,68 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** Asks every terminal how it is, now. Slow when one does not answer, hence on request. */
+  async function recheck(): Promise<void> {
+    setChecking(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const checks = await api.get<DeviceHealth[]>('/api/devices/health');
+      setHealth(new Map(checks.map((check) => [check.deviceId, check])));
+      await load();
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('device.health.error.load'));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function fixClock(device: DeviceRow): Promise<void> {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await api.post<{ driftSeconds: number; timeMode: string }>(
+        `/api/devices/${String(device.id)}/clock/ntp`,
+        { host: ntpHost.trim(), intervalMinutes: 60 },
+      );
+      setNotice(
+        t('device.health.ntp.done', {
+          name: device.name,
+          mode: result.timeMode,
+          drift: result.driftSeconds,
+        }),
+      );
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('device.health.ntp.error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disableRemoteCheck(device: DeviceRow): Promise<void> {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await api.post<{ ok: boolean; pending?: boolean }>(
+        `/api/devices/${String(device.id)}/remote-check/disable`,
+      );
+      setNotice(
+        t(result.pending === true ? 'device.health.remoteOff.queued' : 'device.health.remoteOff', {
+          name: device.name,
+        }),
+      );
+      await recheck();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('device.health.remoteOff.error'));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function syncNow(row: DeviceRow): Promise<void> {
     setBusy(true);
@@ -570,12 +632,18 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
         title={<T k="device.list.count" vars={{ count: rows.length }} />}
         subtitle={<T k="device.list.subtitle" />}
         action={
-          can('settings.devices', 'create') ? (
-            <Button onClick={() => setAdding(true)}>
-              <Plus className="size-4" aria-hidden />
-              <T k="device.list.add" />
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" onClick={() => void recheck()} disabled={checking || loading}>
+              <Activity className={checking ? 'size-4 animate-pulse' : 'size-4'} aria-hidden />
+              <T k={checking ? 'device.live.checking' : 'device.health.recheck'} />
             </Button>
-          ) : undefined
+            {can('settings.devices', 'create') && (
+              <Button onClick={() => setAdding(true)}>
+                <Plus className="size-4" aria-hidden />
+                <T k="device.list.add" />
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -634,6 +702,12 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
             rule on this side too — two tests for one question are two that can disagree.
           */
           const removeBlocker = row.removal.blockers[0];
+          const check = health.get(row.id);
+          const warnings = check?.warnings ?? [];
+          const remoteCheckOn = warnings.some(
+            (warning) => warning.key === 'device.warning.remoteCheck',
+          );
+          const ntpReason = why(row, DriverOperation.configureNtp);
 
           return (
             <Fragment key={row.id}>
@@ -785,6 +859,12 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
                   <Badge tone={STATUS_TONES[state] ?? 'neutral'} className="uppercase">
                     <TEnum k={STATUS_LABELS[state]} fallback={state} />
                   </Badge>
+                  {/* Only after a check: a count of warnings nobody has measured would be a guess. */}
+                  {warnings.length > 0 && (
+                    <span className="mt-1 block text-[11px] font-medium text-amber-700">
+                      <T k="device.health.warningCount" vars={{ count: warnings.length }} />
+                    </span>
+                  )}
                 </td>
                 <td className="px-2 py-2.5 pr-4">
                   <RowActions>
@@ -799,7 +879,12 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
                       // gates its own writes, and the live readings are worth seeing.
                       onClick={() => void navigate(`/tetapan/peranti/${String(row.id)}`)}
                     />
-                    {maySync && (
+                    {/*
+                      Offered only where the driver can do it. Both were drawn for every row and
+                      answered with an error, or silently did nothing, on a terminal that pushes
+                      its own scans or sits behind a connector.
+                    */}
+                    {maySync && canDo(row, DriverOperation.pullEvents) && (
                       <RowAction
                         icon={<RefreshCw className="size-4" aria-hidden />}
                         label={t('device.row.sync')}
@@ -808,7 +893,7 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
                         onClick={() => void syncNow(row)}
                       />
                     )}
-                    {mayImport && (
+                    {mayImport && canDo(row, DriverOperation.listPeople) && (
                       <RowAction
                         icon={<Download className="size-4" aria-hidden />}
                         label={t('device.row.importUsers')}
@@ -912,9 +997,106 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
 
                     {row.lastError !== null && (
                       <PanelNote tone="danger" className="mt-3">
-                        {row.lastError}
+                        <ProblemText message={row.lastError} />
                       </PanelNote>
                     )}
+
+                    {/*
+                      What the last "check now" read from the unit itself, kept apart from the
+                      stored figures above so a live reading is never mistaken for a record.
+                    */}
+                    <div className="mt-3 rounded-md border border-slate-200 bg-white px-3 py-2.5">
+                      <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                        <T k="device.live.title" />
+                      </p>
+
+                      {check === undefined ? (
+                        <p className="mt-1 text-xs text-slate-500">
+                          <T k="device.live.hint" />
+                        </p>
+                      ) : check.error !== undefined ? (
+                        <p className="mt-1 text-xs text-rose-700">
+                          <ProblemText message={check.error} />
+                        </p>
+                      ) : (
+                        <>
+                          <p className="mt-1 text-xs text-slate-600">
+                            <T
+                              k="device.live.reading"
+                              vars={{
+                                drift:
+                                  check.clockDriftSeconds === null
+                                    ? '—'
+                                    : `${String(check.clockDriftSeconds)}s`,
+                                mode: check.clockMode ?? '—',
+                                enrolled: check.enrolled ?? '—',
+                              }}
+                            />
+                          </p>
+                          {warnings.length === 0 ? (
+                            <p className="mt-1 text-xs text-emerald-700">
+                              <T k="device.health.noWarnings" />
+                            </p>
+                          ) : (
+                            <ul className="mt-1.5 space-y-1.5">
+                              {warnings.map((warning) => (
+                                <li
+                                  key={warning.key}
+                                  className="flex items-start gap-1.5 text-xs text-amber-800"
+                                >
+                                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                                  <T k={warning.key} vars={warning.vars} />
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </>
+                      )}
+
+                      {/*
+                        The two fixes this screen can apply, with their names written out. They
+                        were icons in a second table; here they sit beside what they fix.
+                      */}
+                      {((mayFixClock && !undeclared(row, DriverOperation.configureNtp)) ||
+                        (mayEdit && remoteCheckOn)) && (
+                        <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+                          {mayFixClock && !undeclared(row, DriverOperation.configureNtp) && (
+                            <>
+                              <div className="w-56">
+                                <Field
+                                  label={<T k="device.health.ntp" />}
+                                  value={ntpHost}
+                                  onChange={(event) => setNtpHost(event.target.value)}
+                                />
+                              </div>
+                              <Button
+                                variant="ghost"
+                                disabled={busy || ntpHost.trim() === '' || ntpReason !== null}
+                                onClick={() => void fixClock(row)}
+                              >
+                                <Clock className="size-4" aria-hidden />
+                                <T k="device.health.row.fixClock" />
+                              </Button>
+                            </>
+                          )}
+                          {mayEdit && remoteCheckOn && (
+                            <Button
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => void disableRemoteCheck(row)}
+                            >
+                              <ShieldOff className="size-4" aria-hidden />
+                              <T k="device.health.row.disableRemote" />
+                            </Button>
+                          )}
+                          {ntpReason !== null && (
+                            <p className="basis-full text-[11px] text-slate-500">
+                              <T k={ntpReason.key} vars={ntpReason.vars} />
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
 
                     {/*
                       A climbing recovery count is the visible symptom of push being
@@ -1217,7 +1399,16 @@ function DeviceDialog({
               setProtocol(defaultProtocolFor(next));
             }}
           >
-            {Object.keys(VENDOR_PROTOCOLS).map((value) => (
+            {/*
+              Only makes that can be driven. A make with no driver was listed here, accepted,
+              and produced a terminal that sat offline with nothing to manage. The current
+              value is kept in the list whatever it is, so an existing row still reads right.
+            */}
+            {Object.keys(VENDOR_PROTOCOLS)
+              .filter(
+                (value) => value === vendor || OFFERED_VENDORS.includes(value as DeviceVendor),
+              )
+              .map((value) => (
               <option key={value} value={value}>
                 {t(VENDOR_LABELS[value] ?? 'device.vendor.hikvision')}
               </option>
@@ -1422,7 +1613,6 @@ function ConnectionPanel(): ReactNode {
   const { can } = useAuth();
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [stats, setStats] = useState<IngestStats | null>(null);
-  const [environment, setEnvironment] = useState<Record<string, unknown> | null>(null);
   const [host, setHost] = useState('');
   const [port, setPort] = useState('8080');
   const [busy, setBusy] = useState(false);
@@ -1442,7 +1632,6 @@ function ConnectionPanel(): ReactNode {
       ]);
       setDevices(deviceRows);
       setStats(ingest);
-      setEnvironment(settings.environment as unknown as Record<string, unknown>);
       const stored =
         typeof settings.values['ingest.callbackAllowIps'] === 'string'
           ? settings.values['ingest.callbackAllowIps']
@@ -1502,8 +1691,6 @@ function ConnectionPanel(): ReactNode {
     }
   }
 
-  const mode = String(environment?.['connectorMode'] ?? '—');
-
   /*
     Terminals this server can point at itself, which is two conditions and not one.
 
@@ -1551,38 +1738,11 @@ function ConnectionPanel(): ReactNode {
 
   return (
     <>
-      <PanelSection
-        title={<T k="device.connection.title" />}
-        subtitle={<T k="device.connection.subtitle" />}
-      />
-
-      <PanelBody className="space-y-3">
-        <Feedback error={error} notice={notice} />
-
-        {/*
-          Read-only because switching modes changes where the database and the server
-          live. A toggle here would imply the system can relocate itself.
-        */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ModeCard
-            active={mode === 'direct'}
-            titleKey="device.connection.direct"
-            bodyKey="device.connection.direct.body"
-          />
-          <ModeCard
-            active={mode === 'agent'}
-            titleKey="device.connection.agent"
-            bodyKey="device.connection.agent.body"
-          />
-        </div>
-
-        <PanelNote>
-          <T
-            k="device.connection.fixed"
-            vars={{ env: <code className="font-mono">CONNECTOR_MODE</code> }}
-          />
-        </PanelNote>
-      </PanelBody>
+      {(error !== null || notice !== null) && (
+        <PanelBody className="pb-0">
+          <Feedback error={error} notice={notice} />
+        </PanelBody>
+      )}
 
       <PanelSection
         title={<T k="device.ingest.title" />}
@@ -1984,529 +2144,9 @@ function ConnectionPanel(): ReactNode {
   );
 }
 
-function ModeCard({
-  active,
-  titleKey,
-  bodyKey,
-}: {
-  active: boolean;
-  titleKey: LabelKey;
-  bodyKey: LabelKey;
-}): ReactNode {
-  return (
-    <div
-      className={cn(
-        'rounded-lg p-3',
-        active ? 'border-brand-600 bg-brand-100/60 border-2' : 'border border-slate-200',
-      )}
-    >
-      <p className="flex items-center gap-2 text-sm font-medium text-slate-800">
-        <T k={titleKey} />
-        {active && (
-          <Badge tone="success" className="uppercase">
-            <T k="app.status.active" />
-          </Badge>
-        )}
-      </p>
-      <p className="mt-1 text-xs text-slate-600">
-        <T k={bodyKey} />
-      </p>
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Health and clock
 // ---------------------------------------------------------------------------
-
-/**
- * A cell whose value the protocol has no concept of.
- *
- * Words rather than the `—` that stood here, because a dash is read as "no value" and that is the
- * one thing this is not: nothing was attempted, because there is nothing to attempt. An empty cell
- * is indistinguishable from "not checked yet" and from "the unit is not answering", which is the
- * confusion `DriverCapabilities` was created to remove.
- *
- * `label` carries the sentence and must name **which column** it answers — the rule `BoolMark`
- * follows, and for the same reason: a cell reporting an absence on its own does not say what is
- * absent. It is the tooltip and the accessible name at once, so the mark is never nameless.
- */
-function NotOnProtocol({ label }: { label: string }): ReactNode {
-  return (
-    <span className="text-[11px] text-slate-400 italic" title={label} aria-label={label}>
-      <T k="device.health.notOnProtocol" />
-    </span>
-  );
-}
-
-function HealthPanel(): ReactNode {
-  const { t, tEnum } = useLabels();
-  const { can } = useAuth();
-  const [health, setHealth] = useState<DeviceHealth[]>([]);
-  const [devices, setDevices] = useState<DeviceRow[]>([]);
-  const [loadedAt, setLoadedAt] = useState<string | null>(null);
-  const [ntpHost, setNtpHost] = useState('192.168.1.1');
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
-
-  const mayFixClock = can('settings.devices', 'clock');
-  const mayEdit = can('settings.devices', 'edit');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [rows, checks] = await Promise.all([
-        api.get<DeviceRow[]>('/api/devices'),
-        api.get<DeviceHealth[]>('/api/devices/health'),
-      ]);
-      setDevices(rows);
-      setHealth(checks);
-      setLoadedAt(new Date().toISOString());
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('device.health.error.load'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function fixClock(device: DeviceRow): Promise<void> {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      // No zone: the server writes the organisation's own. This used to send `CST-8:00:00` for
-      // every terminal, which is UTC+8 whatever the installation's zone is.
-      const result = await api.post<{ driftSeconds: number; timeMode: string }>(
-        `/api/devices/${String(device.id)}/clock/ntp`,
-        { host: ntpHost.trim(), intervalMinutes: 60 },
-      );
-      setNotice(
-        t('device.health.ntp.done', {
-          name: device.name,
-          mode: result.timeMode,
-          drift: result.driftSeconds,
-        }),
-      );
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('device.health.ntp.error'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function disableRemoteCheck(device: DeviceRow): Promise<void> {
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await api.post(`/api/devices/${String(device.id)}/remote-check/disable`);
-      setNotice(t('device.health.remoteOff', { name: device.name }));
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('device.health.remoteOff.error'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const byId = new Map(health.map((row) => [row.deviceId, row]));
-  const drifting = devices.filter((device) => {
-    const drift = byId.get(device.id)?.clockDriftSeconds ?? device.clockDriftS;
-    return drift !== null && Math.abs(drift) > 30;
-  }).length;
-
-  /*
-    Which terminals one fleet-wide NTP source can reach.
-
-    `configureNtp` is an ISAPI operation; TA Push does not declare it. So this field governed part
-    of the table while appearing to govern all of it — and the clock button on a row it could not
-    reach was a control that quietly did nothing. The row buttons are gated below; the field states
-    the exclusion, and disappears when no row declares the operation at all.
-
-    `undeclared` rather than `canDo`, so a terminal whose driver declares NTP and reports it
-    unavailable still counts as in scope: its button is drawn disabled carrying the reason, and
-    that button needs this field beside it.
-  */
-  const ntpReachable = devices.filter(
-    (device) => !undeclared(device, DriverOperation.configureNtp),
-  );
-  const ntpExcluded = devices.filter((device) => undeclared(device, DriverOperation.configureNtp));
-
-  return (
-    <>
-      <PanelSection
-        title={<T k="device.health.title" />}
-        subtitle={<T k="device.health.subtitle" />}
-        action={
-          <Button variant="ghost" onClick={() => void load()} disabled={loading}>
-            <Activity className={loading ? 'size-4 animate-pulse' : 'size-4'} aria-hidden />
-            <T k="device.health.recheck" />
-          </Button>
-        }
-      />
-
-      <PanelBody className="space-y-4">
-        <Feedback error={error} notice={notice} />
-
-        {/*
-          One note, and only while there is something to do about it. Why the clock matters at all
-          is the section's subtitle; repeating it in a strip under that was the same sentence twice.
-        */}
-        {drifting > 0 && (
-          <PanelNote tone="warn" icon={<Clock className="size-3.5" aria-hidden />}>
-            <T k="device.health.drifting" vars={{ count: drifting }} />
-          </PanelNote>
-        )}
-
-        {mayFixClock && ntpReachable.length > 0 && (
-          <div className="max-w-md">
-            <Field
-              label={<T k="device.health.ntp" />}
-              value={ntpHost}
-              onChange={(event) => setNtpHost(event.target.value)}
-              /*
-                The scope sits in the hint, which is where a rule about one field belongs. A
-                separate note would be a second strip in a panel that already carries one, and the
-                exclusion only matters to somebody about to type in this box.
-              */
-              hint={
-                <>
-                  <T k="device.health.ntp.hint" />
-                  {ntpExcluded.length > 0 && (
-                    <>
-                      {' '}
-                      <T
-                        k="device.health.ntp.excluded"
-                        vars={{ names: ntpExcluded.map((device) => device.name).join(', ') }}
-                      />
-                    </>
-                  )}
-                </>
-              }
-            />
-          </div>
-        )}
-      </PanelBody>
-
-      <RecordTable
-        framed
-        loading={loading}
-        rowCount={devices.length}
-        empty={<T k="device.health.empty" />}
-        columns={[
-          { header: <T k="device.health.column.terminal" /> },
-          { header: <T k="device.column.clock" />, width: 'w-24', align: 'right' },
-          { header: <T k="device.detail.clockMode" />, width: 'w-28' },
-          { header: <T k="device.health.column.capacity" />, width: 'w-28', align: 'right' },
-          { header: <T k="device.health.column.warnings" /> },
-          { header: <T k="panel.column.actions" />, width: 'w-32', align: 'right' },
-        ]}
-      >
-        {devices.map((device) => {
-          const check = byId.get(device.id);
-          const drift = check?.clockDriftSeconds ?? device.clockDriftS;
-          const off = drift !== null && Math.abs(drift) > 30;
-          const warnings = check?.warnings ?? [];
-          const expanded = open === device.id;
-          // Offered only where the check found it on: elsewhere the control would do nothing.
-          const remoteCheckOn = warnings.some((warning) => warning.key === 'device.warning.remoteCheck');
-          /*
-            Whether a missing clock reading is the protocol rather than the probe.
-
-            Only consulted where the value is absent. A dial-out terminal's drift is measured when
-            it dials in, so a stored figure is a real measurement and is still the thing to show.
-          */
-          const noClock = noClockOnProtocol(device);
-          /*
-            Whether a missing user count is the protocol rather than the probe.
-
-            The same question as `noClock`, asked the same way, against the same declaration. TA
-            Push has no call that enumerates a terminal's users, so `health.ts` wraps the read in
-            `supports()` and returns null — correctly. This cell then filled that null from
-            `device.enrolled`, substituting this system's own enrolment record for a measurement,
-            which is how a terminal that cannot count its users reported `0/3000` here.
-          */
-          const noCounts = noCountsOnProtocol(device);
-          const ntpReason = why(device, DriverOperation.configureNtp);
-
-          return (
-            <Fragment key={device.id}>
-              <tr
-                className={cn(
-                  'border-b border-slate-100',
-                  expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-                  !expanded && check?.error !== undefined && 'bg-rose-50/40',
-                  !expanded && check?.error === undefined && off && 'bg-amber-50/40',
-                )}
-              >
-                <td className="px-5 py-2.5 font-medium text-slate-800">{device.name}</td>
-                <td className="px-2 py-2.5 text-right font-mono text-xs tabular-nums">
-                  {drift !== null ? (
-                    <span className={off ? 'font-semibold text-amber-700' : 'text-slate-600'}>
-                      {drift > 0 ? '+' : ''}
-                      {drift}s
-                    </span>
-                  ) : noClock ? (
-                    <NotOnProtocol label={t('device.health.clock.undeclared')} />
-                  ) : (
-                    // A dash is right here and only here: the operation exists and no reading was
-                    // obtained, which is what "no value" means.
-                    <span className="text-slate-300">—</span>
-                  )}
-                </td>
-                <td className="px-2 py-2.5 font-mono text-xs text-slate-600">
-                  {(check?.clockMode ?? device.clockMode) ??
-                    (noClock ? (
-                      <NotOnProtocol label={t('device.health.clockMode.undeclared')} />
-                    ) : (
-                      '—'
-                    ))}
-                </td>
-                <td className="px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600">
-                  {check?.enrolled !== undefined && check.enrolled !== null ? (
-                    <>
-                      {check.enrolled}
-                      {/*
-                        The ceiling only when this probe read one, with no fall back to the stored
-                        column.
-
-                        `health.ts` catches a failed `capacity()` while keeping a successful
-                        `counts()` — capacity is advisory there, correctly — so the two halves of
-                        this cell can arrive separately. Filling the second from
-                        `device.faceCapacity` put a possibly never-probed schema default behind a
-                        slash in a column headed as a reading: a narrower version of the
-                        substitution removed from the numerator, and the same class.
-
-                        A count on its own is the honest render, and the expanded note below names
-                        the enforced limit so it is still reachable.
-                      */}
-                      {check.faceCapacity !== null && (
-                        <span className="text-slate-400">/{check.faceCapacity}</span>
-                      )}
-                    </>
-                  ) : noCounts ? (
-                    <NotOnProtocol label={t('device.health.counts.undeclared')} />
-                  ) : (
-                    // A dash is right here and only here: the protocol has the call and no reading
-                    // was obtained, which is what "no value" means. It used to fall through to
-                    // `device.enrolled` instead, which is a different number from a different
-                    // source rendered in a column headed as a reading.
-                    <span className="text-slate-300">—</span>
-                  )}
-                </td>
-                <td className="px-2 py-2.5 text-xs">
-                  {check?.error !== undefined ? (
-                    <span className="text-rose-700">{check.error}</span>
-                  ) : warnings.length === 0 ? (
-                    <span className="text-emerald-700">
-                      <T k="device.health.noWarnings" />
-                    </span>
-                  ) : (
-                    <span className="text-amber-800">
-                      <T k="device.health.warningCount" vars={{ count: warnings.length }} />
-                    </span>
-                  )}
-                </td>
-                <td className="px-2 py-2.5 pr-4">
-                  <RowActions>
-                    {/*
-                      Drawn only where the protocol has NTP to configure, and disabled carrying the
-                      driver's own reason where it has it but this unit cannot. Ungated, this
-                      offered a clock fix on every row and the ones it could not reach failed at
-                      the route — a control that does nothing for some rows teaches the operator
-                      that the screen guesses.
-                    */}
-                    {mayFixClock && !undeclared(device, DriverOperation.configureNtp) && (
-                      <RowAction
-                        icon={<Clock className="size-4" aria-hidden />}
-                        label={
-                          ntpReason === null
-                            ? t('device.health.row.fixClock')
-                            : t(ntpReason.key, ntpReason.vars)
-                        }
-                        tone={off ? 'warn' : 'edit'}
-                        disabled={busy || ntpHost.trim() === '' || ntpReason !== null}
-                        onClick={() => void fixClock(device)}
-                      />
-                    )}
-                    {mayEdit && remoteCheckOn && (
-                      <RowAction
-                        icon={<ShieldOff className="size-4" aria-hidden />}
-                        label={t('device.health.row.disableRemote')}
-                        tone="edit"
-                        disabled={busy}
-                        onClick={() => void disableRemoteCheck(device)}
-                      />
-                    )}
-                    <ExpandButton
-                      expanded={expanded}
-                      onClick={() => setOpen(expanded ? null : device.id)}
-                      label={t('device.health.row.expand')}
-                    />
-                  </RowActions>
-                </td>
-              </tr>
-
-              {expanded && (
-                <tr className="border-b border-slate-200 bg-slate-50">
-                  <td colSpan={6} className="px-5 py-3">
-                    <DetailGrid>
-                      {/*
-                        Through the enum map, not the raw value. Rendering `status`
-                        directly printed "degraded" here while every badge on the screen
-                        said "BERMASALAH" — the sort of gap a typecheck cannot see.
-                      */}
-                      <Detail
-                        label={<T k="panel.column.status" />}
-                        value={tEnum(
-                          STATUS_LABELS[check?.status ?? device.status],
-                          check?.status ?? device.status,
-                        )}
-                      />
-                      <Detail
-                        label={<T k="device.health.detail.driftTarget" />}
-                        value={
-                          drift !== null
-                            ? `${String(drift)}s`
-                            : noClock
-                              ? // "Not measured" would be the wrong half-truth here: nothing
-                                // measures it from this screen on this protocol.
-                                <T k="device.health.notOnProtocol" />
-                              : t('device.health.detail.unmeasured')
-                        }
-                      />
-                      <Detail
-                        label={<T k="device.detail.clockMode" />}
-                        value={
-                          (check?.clockMode ?? device.clockMode) ??
-                          (noClock ? <T k="device.health.notOnProtocol" /> : '—')
-                        }
-                      />
-                      <Detail
-                        label={<T k="device.detail.firmware" />}
-                        value={device.firmware ?? '—'}
-                        mono
-                      />
-                      <Detail
-                        label={<T k="device.health.detail.lastSeen" />}
-                        value={
-                          device.lastSeenAt === null
-                            ? t('device.row.neverSeen')
-                            : formatDateTime(device.lastSeenAt)
-                        }
-                      />
-                    </DetailGrid>
-
-                    {warnings.length > 0 && (
-                      <ul className="mt-3 space-y-1.5">
-                        {warnings.map((warning) => (
-                          <li
-                            key={warning.key}
-                            className="flex items-start gap-1.5 text-xs text-amber-800"
-                          >
-                            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                            <T k={warning.key} vars={warning.vars} />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {check?.error !== undefined && (
-                      <PanelNote tone="danger" className="mt-3">
-                        {check.error}
-                      </PanelNote>
-                    )}
-
-                    {/*
-                      Info, not warn. A protocol with fewer concepts than Hikvision is information;
-                      amber would read as a fault to chase, which is the reading this whole change
-                      exists to remove. Same tone, and same reason, as `device.editor.scope.limited`.
-                    */}
-                    {noClock && (
-                      <PanelNote
-                        tone="info"
-                        className="mt-3"
-                        icon={<Clock className="size-3.5" aria-hidden />}
-                      >
-                        <T k="device.health.clock.undeclared.note" />
-                      </PanelNote>
-                    )}
-
-                    {/*
-                      Info for the same reason the clock one is, and it carries the extra half the
-                      clock note does not need: the List tab shows a number in a column that reads
-                      like this one, and somebody who finds no count here will go and read it as a
-                      terminal that is empty.
-                    */}
-                    {noCounts && (
-                      <PanelNote
-                        tone="info"
-                        className="mt-3"
-                        icon={<ScanFace className="size-3.5" aria-hidden />}
-                      >
-                        <T k="device.health.counts.undeclared.note" />
-                      </PanelNote>
-                    )}
-
-                    {/*
-                      The half-read cell, explained where the missing half would have been faked.
-
-                      Only when this probe got a count and no ceiling. The limit is still the thing
-                      that refuses the next enrolment, so it is named here rather than quietly
-                      substituted into the cell above.
-                    */}
-                    {check?.enrolled !== undefined &&
-                      check.enrolled !== null &&
-                      check.faceCapacity === null && (
-                        <PanelNote
-                          tone="info"
-                          className="mt-3"
-                          icon={<ScanFace className="size-3.5" aria-hidden />}
-                        >
-                          <T
-                            k="device.health.capacity.unread.note"
-                            vars={{ capacity: device.faceCapacity }}
-                          />
-                        </PanelNote>
-                      )}
-
-                    {off && (
-                      <PanelNote tone="warn" className="mt-3">
-                        <T k="device.health.pastRecords" />
-                      </PanelNote>
-                    )}
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          );
-        })}
-      </RecordTable>
-
-      <PanelFooter
-        shown={devices.length}
-        total={devices.length}
-        page={1}
-        pageSize={Math.max(1, devices.length)}
-        pageSizes={[Math.max(1, devices.length)]}
-        generatedAt={loadedAt}
-        loading={loading}
-        onPage={() => undefined}
-        onPageSize={() => undefined}
-        onRefresh={() => void load()}
-      />
-    </>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Connector
@@ -2653,7 +2293,7 @@ function ConnectorPanel(): ReactNode {
               'border-b border-slate-100 hover:bg-slate-50/70',
               // Colour before the status column is read.
               row.status === 'pending' && 'bg-amber-50/40',
-              row.status === 'revoked' && 'bg-rose-50/40',
+              (row.status === 'revoked' || row.silent) && 'bg-rose-50/40',
               /*
                 An active connector holding a terminal it cannot drive is toned too, because
                 nothing in its own columns says so: status reads active, the terminal count reads
@@ -2699,15 +2339,34 @@ function ConnectorPanel(): ReactNode {
               ) : (
                 formatDateTime(row.lastSeenAt)
               )}
+              {row.backlog !== null && row.backlog.spooled > 0 && (
+                <span className="mt-0.5 block text-amber-700">
+                  <T k="agent.row.backlog" vars={{ count: row.backlog.spooled }} />
+                </span>
+              )}
             </td>
             <td className="px-2 py-2.5">
+              {/*
+                A silent connector is not shown as active. The credential is, but the badge is read
+                as "this site is working", and a green one beside a three-week-old timestamp was
+                answering that question wrongly.
+              */}
               <Badge
                 tone={
-                  row.status === 'active' ? 'success' : row.status === 'pending' ? 'warning' : 'danger'
+                  row.silent
+                    ? 'danger'
+                    : row.status === 'active'
+                      ? 'success'
+                      : row.status === 'pending'
+                        ? 'warning'
+                        : 'danger'
                 }
                 className="uppercase"
               >
-                <TEnum k={AGENT_STATUS_LABELS[row.status]} fallback={row.status} />
+                <TEnum
+                  k={AGENT_STATUS_LABELS[row.silent ? 'silent' : row.status]}
+                  fallback={row.status}
+                />
               </Badge>
             </td>
             <td className="px-2 py-2.5 pr-4">
@@ -2984,6 +2643,29 @@ function AgentDetailDialog({
           />
           <KeyValue label={<T k="agent.detail.devices" />} value={row.devices} />
           <KeyValue label={<T k="agent.detail.queued" />} value={row.queued} />
+          {/*
+            Scans the site is still holding. The number that says "attendance is missing here but
+            not lost", which nothing on this screen said before.
+          */}
+          <KeyValue
+            label={<T k="agent.detail.backlog" />}
+            value={
+              row.backlog === null ? (
+                <T k="agent.detail.backlog.unknown" />
+              ) : row.backlog.spooled === 0 ? (
+                <T k="agent.detail.backlog.none" />
+              ) : (
+                <T
+                  k="agent.detail.backlog.held"
+                  vars={{
+                    count: row.backlog.spooled,
+                    minutes: Math.ceil((row.backlog.oldestSeconds ?? 0) / 60),
+                  }}
+                />
+              )
+            }
+            mono={false}
+          />
           {/* When the installer actually ran, which is not the same as when the row was created. */}
           <KeyValue
             label={<T k="agent.detail.enrolled" />}

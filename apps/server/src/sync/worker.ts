@@ -2,6 +2,8 @@ import { DeviceLockedError } from '@attendance/hik-isapi';
 import type { Device } from '@prisma/client';
 
 import { db } from '../db.js';
+import { runAutoRecompute } from '../attendance/auto.js';
+import { runWatch } from '../notify/watch.js';
 import { strandSilentAgentDevices } from '../devices/agent-liveness.js';
 import { requeueStale } from '../devices/driver/commands.js';
 import { DriverOperation, supports } from '@attendance/terminal-drivers';
@@ -288,6 +290,46 @@ function recordSuccess(deviceId: number): void {
   backoff.delete(deviceId);
 }
 
+/**
+ * The sweeps that notice what stopped happening.
+ *
+ * Shared by the timer and by `cron.js sync`. They used to live inside the timer alone, and the
+ * cloud deployment switches the timer off: so on exactly the installations that have
+ * connectors, a dropped command was never re-offered and a silent connector's terminals were
+ * never marked offline.
+ */
+export async function runSweeps(): Promise<void> {
+  /**
+   * Re-offer commands that were collected and never reported on.
+   *
+   * This had no caller at all until the agent needed it, which meant a command a terminal
+   * took and silently dropped stayed `sent` forever: never retried, never failed, and
+   * blocking nothing — so a face enrolment simply never happened and the queue looked
+   * healthy. The window and ceiling live here rather than in configuration because the
+   * right values follow from the poll cadence, not from operator preference.
+   */
+  await requeueStale(STALE_COMMAND_MS, MAX_COMMAND_ATTEMPTS);
+
+  /**
+   * Notice connectors that have stopped reporting.
+   *
+   * Belongs on a schedule because absence cannot be detected by the thing that is absent. A
+   * connector-served terminal's status is written only by its agent's heartbeat — the health
+   * probe skips those devices and `syncDevice` no-ops them, both correctly — so a connector
+   * going quiet meant nothing wrote anything and the status froze at whatever was last
+   * reported.
+   *
+   * Hospital Sibu's connector went silent on 21 October and was found on 12 November with its
+   * terminal still reading ONLINE and the alert bell quiet, because the bell counts terminals
+   * whose status is offline. Twenty-two days of attendance that never existed, and nothing on
+   * any screen said so.
+   */
+  const stranded = await strandSilentAgentDevices();
+  if (stranded.devices > 0) {
+    logger().warn(stranded, 'Terminals marked offline because their connector is not reporting');
+  }
+}
+
 /** Starts the periodic reconcile loop. */
 export function startSyncWorker(): void {
   const env = loadEnv();
@@ -295,38 +337,7 @@ export function startSyncWorker(): void {
 
   const run = async (): Promise<void> => {
     try {
-      /**
-       * Re-offer commands that were collected and never reported on.
-       *
-       * This had no caller at all until the agent needed it, which meant a command a terminal
-       * took and silently dropped stayed `sent` forever: never retried, never failed, and
-       * blocking nothing — so a face enrolment simply never happened and the queue looked
-       * healthy. The window and ceiling live here rather than in configuration because the
-       * right values follow from the poll cadence, not from operator preference.
-       */
-      await requeueStale(STALE_COMMAND_MS, MAX_COMMAND_ATTEMPTS);
-
-      /**
-       * Notice connectors that have stopped reporting.
-       *
-       * Belongs on this timer because absence cannot be detected by the thing that is absent. A
-       * connector-served terminal's status is written only by its agent's heartbeat — the health
-       * probe skips those devices and `syncDevice` no-ops them, both correctly — so a connector
-       * going quiet meant nothing wrote anything and the status froze at whatever was last
-       * reported.
-       *
-       * Hospital Sibu's connector went silent on 21 October and was found on 12 November with its
-       * terminal still reading ONLINE and the alert bell quiet, because the bell counts terminals
-       * whose status is offline. Twenty-two days of attendance that never existed, and nothing on
-       * any screen said so.
-       */
-      const stranded = await strandSilentAgentDevices();
-      if (stranded.devices > 0) {
-        logger().warn(
-          stranded,
-          'Terminals marked offline because their connector is not reporting',
-        );
-      }
+      await runSweeps();
 
       const devices = await db().device.findMany({ where: { active: true } });
       let stored = 0;
@@ -349,6 +360,11 @@ export function startSyncWorker(): void {
     } catch (error) {
       logger().error({ err: error }, 'Sync worker pass failed');
     }
+
+    // After the pull, so scans it just stored are rebuilt in this pass and not the next.
+    await runAutoRecompute();
+    // After both: the pull finds a terminal down, the recompute raises the exceptions.
+    await runWatch();
   };
 
   // Deliberately not run immediately at boot: the first pass would compete with

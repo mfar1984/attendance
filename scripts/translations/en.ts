@@ -104,9 +104,9 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'nav.dashboard': 'Dashboard',
 
   'nav.group.attendance': 'Attendance',
-  'nav.attendance.monitor': 'Today’s Monitor',
+  'nav.attendance.monitor': 'Live Monitor',
   'nav.attendance.records': 'Attendance Records',
-  'nav.attendance.rawLog': 'Raw Scan Log',
+  'nav.attendance.rawLog': 'Scan Log',
   'nav.attendance.exceptions': 'Exceptions',
   'nav.attendance.justifications': 'Justification Approvals',
 
@@ -120,7 +120,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
 
   'nav.group.schedule': 'Schedule',
   'nav.schedule.shifts': 'Shifts & Working Hours',
-  'nav.schedule.roster': 'Work Calendar',
+  'nav.schedule.roster': 'Duty Roster',
   'nav.schedule.holidays': 'Public Holidays',
   'nav.schedule.leave': 'Leave Applications',
 
@@ -135,7 +135,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'nav.hr.careerArchive': 'Recruitment Archive',
   'nav.hr.careerSettings': 'Settings',
 
-  'nav.group.kpi': 'KPI & Appraisal',
+  'nav.group.kpi': 'KPI',
   'nav.hr.kpiTemplates': 'KPI Forms',
   'nav.hr.kpiPeriods': 'Appraisal Periods',
   'nav.hr.kpiAssignments': 'KPI Assignments',
@@ -143,8 +143,8 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'nav.hr.kpiResults': 'KPI Results',
   'nav.hr.kpiSettings': 'KPI Settings',
 
-  'nav.group.payroll': 'Payroll & Compensation',
-  'nav.hr.payrollPeriods': 'Payroll Periods',
+  'nav.group.payroll': 'Payroll',
+  'nav.hr.payrollPeriods': 'Run Payroll',
   'nav.hr.allowances': 'Allowances',
   'nav.hr.bonuses': 'Bonuses',
   'nav.hr.commissions': 'Commissions',
@@ -158,12 +158,40 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'nav.reports.builder': 'Report Builder',
 
   'nav.group.settings': 'Settings',
-  'nav.settings.general': 'General Configuration',
-  'nav.settings.devices': 'Device List',
+  'nav.settings.general': 'General',
+  'nav.settings.devices': 'Terminals & Connectors',
   'nav.settings.integration': 'Integrations',
   'nav.settings.roles': 'Role Management',
   'nav.settings.users': 'User Management',
   'nav.settings.logs': 'Logs',
+
+  'nav.attendance.review': 'Needs Action',
+  'nav.staff.identity': 'Biometrics & Terminal IDs',
+  'nav.hr.kpiAppraisal': 'KPI Appraisal',
+  'nav.hr.kpiSetup': 'KPI Setup',
+  'nav.hr.rewards': 'Allowances & Rewards',
+  'nav.hr.lending': 'Loans & Advances',
+  'nav.settings.access': 'Users & Roles',
+  'roles.editor.screen.menu': 'Menu:',
+  'nav.tab.records': 'Records',
+  'nav.tab.directory': 'Directory',
+  'nav.tab.enrolment': 'Enrolment',
+  'nav.tab.mapping': 'ID Mapping',
+  'nav.tab.requests': 'Requests',
+  'nav.tab.settings': 'Settings',
+  'nav.tab.staffClaims': 'Staff Claims',
+  'nav.tab.expenses': 'Expenses',
+  'nav.tab.claimSettings': 'Claim Settings',
+  'nav.tab.expenseSettings': 'Expense Settings',
+  'nav.tab.archive': 'Archive',
+  'nav.tab.kpiAssignments': 'Assignments',
+  'nav.tab.kpiReviews': 'Reviews',
+  'nav.tab.kpiResults': 'Results',
+  'nav.tab.kpiTemplates': 'Templates',
+  'nav.tab.kpiPeriods': 'Periods',
+  'nav.tab.payrollPeriods': 'Periods & Payslips',
+  'nav.tab.users': 'Users',
+  'nav.tab.roles': 'Roles',
   'nav.settings.roles.new': 'New Role',
   'nav.settings.roles.edit': 'Edit Role',
   'nav.settings.devices.edit': 'Terminal Settings',
@@ -189,7 +217,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'shell.drift.forward': 'forward',
   'shell.drift.backward': 'backward',
   'shell.offline':
-    '{count} terminals offline: {names}. Scans taken during this period will not be accepted until the connection returns.',
+    'Terminals offline ({count}): {names}. Scans taken during this period will not be accepted until the connection returns.',
   'shell.alerts.none': 'No alerts',
   'shell.alerts.aria': '{count} things need attention',
   'shell.alerts.title': 'Needs attention',
@@ -668,7 +696,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Live monitor
   // ---------------------------------------------------------------------------
-  'monitor.title': 'Today’s Monitor',
+  'monitor.title': 'Live Monitor',
   'monitor.subtitle':
     'Today’s scans, and new ones as soon as a terminal reports them. Records are still stored in the Raw Scan Log even if the connection drops.',
   'monitor.count': '{count} scans today',
@@ -712,7 +740,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Raw scan log
   // ---------------------------------------------------------------------------
-  'rawlog.title': 'Raw Scan Log',
+  'rawlog.title': 'Scan Log',
   'rawlog.subtitle':
     'The terminal log exactly as reported. Never edited — this is what settles a dispute over an attendance record.',
   'rawlog.count': '{count} events',
@@ -764,7 +792,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Work calendar
   // ---------------------------------------------------------------------------
-  'roster.title': 'Work Calendar',
+  'roster.title': 'Duty Roster',
   'roster.subtitle':
     'Select cells, then pick a shift or rest. Click a name to select the whole month. Leave comes from Leave Requests, not from here.',
   'roster.count': '{count} staff in this view',
@@ -5227,12 +5255,14 @@ export const EN_LABELS_DEVICE: Partial<Record<LabelKey, string>> = {
   'device.status.unknown': 'NOT CHECKED',
 
   // Matches `nav.settings.devices`.
-  'device.title': 'Device List',
+  'device.title': 'Terminals & Connectors',
   'device.subtitle':
-    'The attendance terminals, how each one is reached, and the state of its clock. A terminal can only be removed while nothing refers to it — no scan, no punch, no exception, no staff mapping — so once one scan is recorded the record stays.',
+    'Every attendance terminal and site connector: add one, check how it is doing, and fix it when something is wrong.',
   'device.tabs.aria': 'Device settings',
-  'device.tab.list': 'List',
-  'device.tab.connection': 'Connection Mode',
+  'device.tab.list':
+    'Terminals',
+  'device.tab.connection':
+    'Push Setup',
   'device.tab.health': 'Health & Clock',
 
   'device.warning.drift':
@@ -5261,7 +5291,7 @@ export const EN_LABELS_DEVICE: Partial<Record<LabelKey, string>> = {
    * of truth.
    */
   'device.list.subtitle':
-    'Push makes events arrive faster but it is not the source of truth — the periodic pull keeps running as a safety net.',
+    'Open a row for details. “Check now” asks every terminal how it is at this moment.',
   'device.list.add': 'Add Terminal',
   'device.list.search': 'Search a terminal name or address…',
   'device.list.empty': 'No terminals registered yet.',
@@ -5486,7 +5516,18 @@ export const EN_LABELS_DEVICE_HEALTH: Partial<Record<LabelKey, string>> = {
   'device.health.title': 'Terminal health',
   'device.health.subtitle':
     'A terminal clock is the one fault that corrupts every record without producing an error.',
-  'device.health.recheck': 'Re-check',
+  'device.health.recheck':
+    'Check now',
+  'device.live.checking':
+    'Checking…',
+  'device.live.title':
+    'Live reading',
+  'device.live.hint':
+    'Press “Check now” above to read the clock, warnings and user count straight from this terminal.',
+  'device.live.reading':
+    'Clock off by {drift} · clock mode {mode} · {enrolled} users on the terminal',
+  'device.error.unreachable':
+    'The terminal is not answering. Check its power and its network connection.',
   'device.health.error.load': 'Could not probe the terminals',
   'device.health.drifting':
     '{count} terminals have drifted past 30 seconds. The terminal keeps working and scans keep arriving — the timestamps are simply wrong, and nothing on the terminal reports it.',
@@ -5541,6 +5582,7 @@ export const EN_LABELS_DEVICE_HEALTH: Partial<Record<LabelKey, string>> = {
     '{name}: timeMode={mode} drift={drift}s. The terminal may restart its services briefly after the time settings change, so a probe immediately after this can fail temporarily.',
   'device.health.ntp.error': 'Could not set NTP',
   'device.health.remoteOff': '{name}: remote verification turned off.',
+  'device.health.remoteOff.queued': '{name}: queued — the connector will turn remote verification off shortly.',
   'device.health.remoteOff.error': 'Could not turn it off',
 
   // ---------------------------------------------------------------------------
@@ -5740,6 +5782,7 @@ export const EN_LABELS_DEVICE_CLOCK: Partial<Record<LabelKey, string>> = {
   'device.editor.clock.manual.apply': 'Set the time now',
   'device.editor.clock.manual.applied':
     'The time was set by hand. Drift is now {drift}s.',
+  'device.editor.clock.manual.queued': 'Queued. The connector will set the clock to the current time when it collects this.',
 
   // ---------------------------------------------------------------------------
   // Attendance mode
@@ -6463,6 +6506,11 @@ export const EN_LABELS_AGENT: Partial<Record<LabelKey, string>> = {
   'agent.column.name': 'Site name',
   'agent.column.devices': 'Terminals',
   'agent.column.queued': 'Queued',
+  'agent.row.backlog': '{count} scans not delivered yet',
+  'agent.detail.backlog': 'Scans still on site',
+  'agent.detail.backlog.unknown': 'Not reported yet',
+  'agent.detail.backlog.none': 'None — everything has arrived',
+  'agent.detail.backlog.held': '{count} scans, the oldest {minutes} minutes ago',
   'agent.column.version': 'Build',
   'agent.column.address': 'LAN address',
   'agent.column.seen': 'Seen',
@@ -6470,6 +6518,7 @@ export const EN_LABELS_AGENT: Partial<Record<LabelKey, string>> = {
   'agent.status.pending': 'NOT ENROLLED',
   'agent.status.active': 'ACTIVE',
   'agent.status.revoked': 'REVOKED',
+  'agent.status.silent': 'NOT REPORTING',
 
   'agent.row.neverSeen': 'never',
   'agent.row.noAddress': 'not reported yet',

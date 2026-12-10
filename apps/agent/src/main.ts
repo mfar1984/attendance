@@ -18,6 +18,7 @@ import { Puller } from './puller.js';
 import { Relay } from './relay.js';
 import { Roster, SUPPORTED_PROTOCOLS } from './roster.js';
 import { selfUpdate } from './selfupdate.js';
+import { ClockKeeper } from './clocks.js';
 import { Snapshotter } from './snapshots.js';
 import { Spool } from './spool.js';
 import { SiteState } from './state.js';
@@ -94,6 +95,10 @@ const puller = new Puller(config, roster, spool, state);
 const forwarder = new Forwarder(config, cloud, spool);
 const executor = new Executor(cloud, roster, config, relay);
 const snapshotter = new Snapshotter(cloud, roster);
+const clockKeeper = new ClockKeeper(roster, state, {
+  correct: config.CLOCK_CORRECT,
+  thresholdSeconds: config.CLOCK_CORRECT_SECONDS,
+});
 const { app, stats } = createListener(config, roster, spool, state, relay, cloud);
 
 /**
@@ -147,6 +152,12 @@ async function shutdown(reason: string): Promise<void> {
  * The roster is applied before anything else uses it, so a terminal added on the devices screen
  * is served within one heartbeat without anybody visiting the site.
  */
+function oldestSpooledSeconds(): number | null {
+  const age = spool.oldestAgeMs();
+  // Clamped: a clock stepped backwards by NTP would otherwise report a negative age.
+  return age === null ? null : Math.max(0, Math.round(age / 1000));
+}
+
 async function heartbeat(): Promise<void> {
   const devices = roster.all().map((entry) => state.report(entry.assignment.deviceId));
 
@@ -164,6 +175,10 @@ async function heartbeat(): Promise<void> {
     lanHost,
     lanPort: config.LISTEN_PORT,
     spooled: spool.count(),
+    // How far behind the site is, not only by how much. Null when nothing is held.
+    spooledOldestSeconds: oldestSpooledSeconds(),
+    // Which terminal passwords are already held here, so the cloud need not send them again.
+    credentialMarks: roster.credentialMarks(),
     devices,
     /*
      * Carried until the cloud has it, then cleared locally.
@@ -356,6 +371,7 @@ timers = [
    * empty — and an operator who opens one learns nothing about the unit in front of them.
    */
   every(config.SNAPSHOT_SECONDS, 'snapshots', () => snapshotter.runOnce()),
+  every(config.CLOCK_SECONDS, 'clocks', () => clockKeeper.runOnce()),
 ];
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

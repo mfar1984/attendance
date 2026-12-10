@@ -189,6 +189,47 @@ try {
     roster.findByAddress('10.9.9.9') === undefined,
   );
 
+  /*
+   * The password is sent once, not once a minute.
+   *
+   * A connector that says it holds the current credential gets the roster without it; one that
+   * says nothing, or names a credential that has since been replaced, gets it in full.
+   */
+  const marks = roster.credentialMarks();
+  check('the connector claims the credential it now holds', marks[String(device.id)] !== undefined);
+
+  const quiet = await cloud.heartbeat({
+    version: '0.1.0',
+    lanHost: '192.168.99.10',
+    lanPort: 18080,
+    spooled: 3,
+    spooledOldestSeconds: 125,
+    credentialMarks: marks,
+    devices: [],
+  });
+  check('a heartbeat naming held credentials is accepted', quiet.ok);
+  if (quiet.ok) {
+    const again = quiet.value.devices.find((d) => d.deviceId === device.id);
+    check('the password is not sent a second time', again?.password === null && again.passwordWithheld === true);
+    const driverBefore = roster.get(device.id)?.driver;
+    roster.replace(quiet.value.devices);
+    check('the terminal is still served, with the driver it had', roster.get(device.id)?.driver === driverBefore);
+    check('and still with its password', roster.get(device.id)?.assignment.password === 'kata-laluan-terminal');
+  }
+
+  const stale = await cloud.heartbeat({
+    version: '0.1.0',
+    lanHost: '192.168.99.10',
+    lanPort: 18080,
+    spooled: 0,
+    credentialMarks: { [String(device.id)]: 'bukan-tanda-semasa' },
+    devices: [],
+  });
+  check(
+    'a connector naming a replaced credential is sent the current one',
+    stale.ok && stale.value.devices.find((d) => d.deviceId === device.id)?.password === 'kata-laluan-terminal',
+  );
+
   const agentAfter = await db().deviceAgent.findUniqueOrThrow({ where: { id: agentRow.id } });
   check('the cloud recorded the LAN address the terminals should use', agentAfter.lanHost === '192.168.99.10');
   check('the cloud recorded the connector version', agentAfter.version === '0.1.0');
@@ -735,8 +776,21 @@ try {
     }
   };
 
-  const manualClock = await refuse(() => writable.clock.setManually(new Date(), 'CST-8:00:00'));
-  check('setting the clock by hand is still refused', manualClock !== '');
+  /*
+   * Setting the clock is queued as "set to the time now", with no timestamp in the command — so
+   * the wait in the queue cannot make it stale. A time of somebody's choosing is still refused,
+   * because there is no way to carry one that survives the delay.
+   */
+  const chosenTime = await refuse(() =>
+    writable.clock.setManually(new Date(Date.now() - 3_600_000), 'CST-8:00:00'),
+  );
+  check('setting the clock to a chosen time is still refused', chosenTime !== '');
+  const setNow = await writable.clock.setManually(new Date(), 'CST-8:00:00');
+  check('setting the clock to the time now is queued', !setNow.confirmed);
+  const syncRow = await db().deviceCommand.findFirst({
+    where: { deviceId: device.id, kind: 'clock.sync', status: 'pending' },
+  });
+  check('and the queued command carries no timestamp', syncRow?.payload === '{"timeZone":"CST-8:00:00"}');
   const openDoor = await refuse(() => writable.access.open(1));
   check('releasing the door is still refused', openDoor !== '');
   const setPush = await refuse(() =>
@@ -759,8 +813,8 @@ try {
     select: { kind: true },
   });
   const kinds = new Set(queuedKinds.map((row) => row.kind));
-  check('all four writes are waiting in the queue', kinds.size === 4);
-  check('and each is a kind this connector build recognises', ['clock.ntp', 'door.settings', 'attendance.mode', 'push.clear'].every((kind) => kinds.has(kind)));
+  check('all five writes are waiting in the queue', kinds.size === 5);
+  check('and each is a kind this connector build recognises', ['clock.ntp', 'clock.sync', 'door.settings', 'attendance.mode', 'push.clear'].every((kind) => kinds.has(kind)));
 
   await executor.runOnce();
   const afterWrites = await db().deviceCommand.findMany({

@@ -58,6 +58,7 @@ export function agentProtocols(agentId: number): { protocols: string[]; at: Date
 /** Drops a connector that no longer exists, so a reused id cannot inherit its answer. */
 export function forgetAgentProtocols(agentId: number): void {
   reported.delete(agentId);
+  backlog.delete(agentId);
 }
 
 /**
@@ -67,6 +68,29 @@ export function forgetAgentProtocols(agentId: number): void {
  * not heard from yet — and it must not render as a problem: the site may be working perfectly, and
  * a warning there sends somebody to fix what is not broken.
  */
+/**
+ * What a connector is still holding at its site, as of its last heartbeat.
+ *
+ * In memory for the same reason the protocol list is: it describes the machine as it was a
+ * minute ago, and a stored copy would go on showing a backlog long after the connector that
+ * reported it had gone quiet. `at` is returned so the screen can say how old the figure is.
+ */
+const backlog = new Map<number, { spooled: number; oldestSeconds: number | null; at: Date }>();
+
+export function noteAgentBacklog(
+  agentId: number,
+  spooled: number,
+  oldestSeconds: number | null | undefined,
+): void {
+  backlog.set(agentId, { spooled, oldestSeconds: oldestSeconds ?? null, at: new Date() });
+}
+
+export function agentBacklog(
+  agentId: number,
+): { spooled: number; oldestSeconds: number | null; at: Date } | null {
+  return backlog.get(agentId) ?? null;
+}
+
 export type ProtocolSupport = 'supported' | 'unsupported' | 'unknown';
 
 export function supportsProtocol(agentId: number, protocol: string): ProtocolSupport {

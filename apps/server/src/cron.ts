@@ -8,6 +8,9 @@
  *   node dist/cron.js retention   hourly
  *   node dist/cron.js backup      hourly
  *
+ * `sync` is more than the pull: it also re-offers dropped connector commands, marks the
+ * terminals of a silent connector offline, and rebuilds attendance from new scans.
+ *
  * Each job calls exactly the function the timer calls. A scheduled job that takes a
  * different code path is a job whose failure mode nobody has seen, and these run at two
  * in the morning with nobody watching.
@@ -29,8 +32,31 @@ const log = logger();
 const job = process.argv[2];
 
 async function runSync(): Promise<void> {
-  const { syncAllDevices } = await import('./sync/worker.js');
+  const { runSweeps, syncAllDevices } = await import('./sync/worker.js');
+  const { runAutoRecompute } = await import('./attendance/auto.js');
+  const { runWatch } = await import('./notify/watch.js');
+  const { settleNotifications } = await import('./notify/dispatch.js');
+
+  /*
+   * A failed sweep is reported and the pull still runs. The two are unrelated, and a problem
+   * with one connector's command queue is no reason to skip collecting every site's scans.
+   */
+  try {
+    await runSweeps();
+  } catch (error) {
+    log.error({ err: error }, 'Connector sweeps failed');
+  }
+
   const results = await syncAllDevices();
+  await runAutoRecompute();
+
+  /*
+   * After both, because both change what it looks at: the pull is what discovers a terminal is
+   * down, and the recompute is what raises exceptions. Then wait for what it sent — this
+   * process exits as soon as the job returns, and a message still in the air would be lost.
+   */
+  await runWatch();
+  await settleNotifications();
 
   const stored = results.reduce((total, result) => total + result.stored, 0);
   const failed = results.filter((result) => result.error !== undefined);

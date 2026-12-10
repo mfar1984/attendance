@@ -32,8 +32,8 @@ export const LABEL_GROUPS: Record<string, string> = {
   exception: 'Jenis Pengecualian',
   exceptions: 'Skrin Pengecualian',
   records: 'Rekod Kehadiran',
-  monitor: 'Monitor Hari Ini',
-  rawlog: 'Log Scan Mentah',
+  monitor: 'Monitor Langsung',
+  rawlog: 'Log Imbasan',
   builder: 'Penjana Laporan',
   staff: 'Direktori Staf',
   staffForm: 'Borang Staf',
@@ -46,7 +46,7 @@ export const LABEL_GROUPS: Record<string, string> = {
   org: 'Jabatan & Lokasi',
   weekday: 'Hari Dalam Minggu',
   holidays: 'Cuti Umum',
-  roster: 'Kalendar Kerja',
+  roster: 'Jadual Bertugas',
   shifts: 'Shift & Waktu Kerja',
   patternKind: 'Jenis Pola Kerja',
   leave: 'Permohonan Cuti',
@@ -224,9 +224,9 @@ export const LABELS = {
   'nav.dashboard': 'Dashboard',
 
   'nav.group.attendance': 'Kehadiran',
-  'nav.attendance.monitor': 'Monitor Hari Ini',
+  'nav.attendance.monitor': 'Monitor Langsung',
   'nav.attendance.records': 'Rekod Kehadiran',
-  'nav.attendance.rawLog': 'Log Scan Mentah',
+  'nav.attendance.rawLog': 'Log Imbasan',
   'nav.attendance.exceptions': 'Pengecualian',
 
   'nav.group.staff': 'Staf',
@@ -238,7 +238,7 @@ export const LABELS = {
 
   'nav.group.schedule': 'Jadual',
   'nav.schedule.shifts': 'Shift & Waktu Kerja',
-  'nav.schedule.roster': 'Kalendar Kerja',
+  'nav.schedule.roster': 'Jadual Bertugas',
   'nav.schedule.holidays': 'Cuti Umum',
   /**
    * Leave keeps this key and the `/jadual/permohonan` URL even though the entry now sits
@@ -290,7 +290,7 @@ export const LABELS = {
   // One word, for the reason the request modules' entries are: the group title already names it.
   'nav.hr.careerSettings': 'Tetapan',
 
-  'nav.group.kpi': 'KPI & Penilaian',
+  'nav.group.kpi': 'KPI',
   'nav.hr.kpiTemplates': 'Templat KPI',
   'nav.hr.kpiPeriods': 'Tempoh Penilaian',
   'nav.hr.kpiAssignments': 'Penugasan KPI',
@@ -298,8 +298,8 @@ export const LABELS = {
   'nav.hr.kpiResults': 'Keputusan KPI',
   'nav.hr.kpiSettings': 'Tetapan KPI',
 
-  'nav.group.payroll': 'Payroll & Pampasan',
-  'nav.hr.payrollPeriods': 'Tempoh Payroll',
+  'nav.group.payroll': 'Gaji',
+  'nav.hr.payrollPeriods': 'Jana Gaji',
   'nav.hr.allowances': 'Elaun',
   'nav.hr.bonuses': 'Bonus',
   'nav.hr.commissions': 'Komisen',
@@ -421,12 +421,47 @@ export const LABELS = {
   'justify.refuse.alreadyPending': 'Sudah ada sebab yang menunggu keputusan untuk hari itu.',
 
   'nav.group.settings': 'Tetapan',
-  'nav.settings.general': 'Konfigurasi Umum',
-  'nav.settings.devices': 'Senarai Peranti',
+  'nav.settings.general': 'Umum',
+  'nav.settings.devices': 'Terminal & Connector',
   'nav.settings.integration': 'Integrasi',
   'nav.settings.roles': 'Pengurusan Peranan',
   'nav.settings.users': 'Pengurusan Pengguna',
   'nav.settings.logs': 'Log',
+
+  /**
+   * Sidebar entries that hold several screens, and the tabs that name those screens.
+   *
+   * A tab is one or two words, because the entry beside it already says the subject:
+   * "Cuti › Tetapan" reads where "Cuti › Tetapan Cuti" stutters. The two settings tabs under
+   * Tuntutan are the exception — there are two of them, so each has to say whose it is.
+   */
+  'nav.attendance.review': 'Perlu Tindakan',
+  'nav.staff.identity': 'Biometrik & ID Terminal',
+  'nav.hr.kpiAppraisal': 'Penilaian KPI',
+  'nav.hr.kpiSetup': 'Persediaan KPI',
+  'nav.hr.rewards': 'Elaun & Ganjaran',
+  'nav.hr.lending': 'Pinjaman & Pendahuluan',
+  'nav.settings.access': 'Pengguna & Peranan',
+  'roles.editor.screen.menu': 'Menu:',
+  'nav.tab.records': 'Rekod',
+  'nav.tab.directory': 'Direktori',
+  'nav.tab.enrolment': 'Pendaftaran',
+  'nav.tab.mapping': 'Pemetaan ID',
+  'nav.tab.requests': 'Permohonan',
+  'nav.tab.settings': 'Tetapan',
+  'nav.tab.staffClaims': 'Tuntutan Staf',
+  'nav.tab.expenses': 'Perbelanjaan',
+  'nav.tab.claimSettings': 'Tetapan Tuntutan',
+  'nav.tab.expenseSettings': 'Tetapan Perbelanjaan',
+  'nav.tab.archive': 'Arkib',
+  'nav.tab.kpiAssignments': 'Penugasan',
+  'nav.tab.kpiReviews': 'Semakan',
+  'nav.tab.kpiResults': 'Keputusan',
+  'nav.tab.kpiTemplates': 'Templat',
+  'nav.tab.kpiPeriods': 'Tempoh',
+  'nav.tab.payrollPeriods': 'Tempoh & Slip Gaji',
+  'nav.tab.users': 'Pengguna',
+  'nav.tab.roles': 'Peranan',
 
   /**
    * Screens reached from somewhere other than the sidebar.
@@ -829,7 +864,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Kehadiran › Monitor Hari Ini
   // -------------------------------------------------------------------------
-  'monitor.title': 'Monitor Hari Ini',
+  'monitor.title': 'Monitor Langsung',
   'monitor.subtitle':
     'Scan hari ini, dan yang baharu sebaik terminal melaporkannya. Rekod kekal disimpan dalam Log Scan Mentah walaupun sambungan terputus.',
   /** The heading is the count. `recent` once today goes back further than the list holds. */
@@ -899,7 +934,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Kehadiran › Log Scan Mentah
   // -------------------------------------------------------------------------
-  'rawlog.title': 'Log Scan Mentah',
+  'rawlog.title': 'Log Imbasan',
   'rawlog.subtitle':
     'Log terminal seperti yang dilaporkan. Tidak pernah disunting — inilah yang menjadi bukti apabila rekod kehadiran dipertikaikan.',
   'rawlog.count': '{count} event',
@@ -2001,7 +2036,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Jadual › Kalendar Kerja
   // -------------------------------------------------------------------------
-  'roster.title': 'Kalendar Kerja',
+  'roster.title': 'Jadual Bertugas',
   'roster.subtitle':
     'Pilih sel, kemudian pilih shift atau rehat. Klik nama untuk memilih seluruh bulan. Cuti datang dari Permohonan Cuti, bukan dari sini.',
   'roster.count': '{count} staf dalam paparan ini',
@@ -4654,7 +4689,7 @@ export const LABELS = {
   // The four status words are `device.status.*`, up with the dashboard badges that share
   // them. Everything below is this screen's own.
   // -------------------------------------------------------------------------
-  'device.title': 'Senarai Peranti',
+  'device.title': 'Terminal & Connector',
   /*
    * The last sentence used to read that a terminal cannot be removed at all. That stopped being
    * true when the delete action arrived, and a subtitle that contradicts the control below it is
@@ -4662,10 +4697,12 @@ export const LABELS = {
    * recorded anything stays on this screen for good.
    */
   'device.subtitle':
-    'Terminal kehadiran, cara ia dihubungi, dan keadaan jamnya. Terminal hanya boleh dibuang selagi tiada scan, punch, pengecualian atau pemetaan staf merujuk kepadanya — sebaik satu scan direkod, rekodnya kekal.',
+    'Semua terminal kehadiran dan connector tapak: tambah, semak keadaannya, dan betulkan apabila bermasalah.',
   'device.tabs.aria': 'Tetapan peranti',
-  'device.tab.list': 'Senarai',
-  'device.tab.connection': 'Mod Sambungan',
+  'device.tab.list':
+    'Terminal',
+  'device.tab.connection':
+    'Tetapan Push',
   'device.tab.health': 'Kesihatan & Jam',
 
   /**
@@ -4730,7 +4767,7 @@ export const LABELS = {
 
   'device.list.count': '{count} terminal',
   'device.list.subtitle':
-    'Push mempercepatkan kemasukan tetapi bukan sumber kebenaran — tarikan berkala tetap berjalan sebagai jaring keselamatan.',
+    'Buka satu baris untuk butiran. “Semak sekarang” bertanya kepada setiap terminal keadaannya pada saat ini.',
   'device.list.add': 'Tambah Terminal',
   'device.list.search': 'Cari nama atau alamat terminal…',
   'device.list.empty': 'Belum ada terminal berdaftar.',
@@ -5091,7 +5128,18 @@ export const LABELS = {
   'device.health.title': 'Kesihatan terminal',
   'device.health.subtitle':
     'Jam terminal adalah satu-satunya kerosakan yang merosakkan setiap rekod tanpa menghasilkan ralat.',
-  'device.health.recheck': 'Periksa semula',
+  'device.health.recheck':
+    'Semak sekarang',
+  'device.live.checking':
+    'Sedang menyemak…',
+  'device.live.title':
+    'Bacaan langsung',
+  'device.live.hint':
+    'Tekan “Semak sekarang” di atas untuk membaca jam, amaran dan bilangan pengguna terus daripada terminal ini.',
+  'device.live.reading':
+    'Jam lari {drift} · mod jam {mode} · {enrolled} pengguna pada terminal',
+  'device.error.unreachable':
+    'Terminal tidak menjawab. Semak bekalan kuasa dan sambungan rangkaiannya.',
   'device.health.error.load': 'Gagal memeriksa terminal',
   /**
    * Shown only when something is drifting, so it always names an action.
@@ -5200,6 +5248,7 @@ export const LABELS = {
     '{name}: timeMode={mode} drift={drift}s. Terminal mungkin restart servis seketika selepas tetapan masa ditukar, jadi pemeriksaan sejurus selepas ini boleh gagal sementara.',
   'device.health.ntp.error': 'Gagal menetapkan NTP',
   'device.health.remoteOff': '{name}: pengesahan jauh dimatikan.',
+  'device.health.remoteOff.queued': '{name}: dibariskan — connector akan mematikan pengesahan jauh sebentar lagi.',
   'device.health.remoteOff.error': 'Gagal mematikan',
 
   // -------------------------------------------------------------------------
@@ -5492,6 +5541,7 @@ export const LABELS = {
     'Menulis masa pelayan ini sekarang, dengan zon waktu di atas.',
   'device.editor.clock.manual.apply': 'Set masa sekarang',
   'device.editor.clock.manual.applied': 'Masa diset secara manual. Sasaran sekarang {drift}s.',
+  'device.editor.clock.manual.queued': 'Dibariskan. Connector akan menetapkan jam kepada masa semasa apabila ia mengutip arahan ini.',
 
   // Tab Kehadiran
   'device.editor.attendance.title': 'Mod kehadiran',
@@ -5897,6 +5947,11 @@ export const LABELS = {
   'agent.column.name': 'Nama tapak',
   'agent.column.devices': 'Terminal',
   'agent.column.queued': 'Dalam giliran',
+  'agent.row.backlog': '{count} scan belum sampai',
+  'agent.detail.backlog': 'Scan masih di tapak',
+  'agent.detail.backlog.unknown': 'Belum dilaporkan',
+  'agent.detail.backlog.none': 'Tiada — semua sudah sampai',
+  'agent.detail.backlog.held': '{count} scan, yang tertua {minutes} minit lalu',
   'agent.column.version': 'Binaan',
   'agent.column.address': 'Alamat LAN',
   'agent.column.seen': 'Dilihat',
@@ -5910,6 +5965,7 @@ export const LABELS = {
   'agent.status.pending': 'BELUM DAFTAR',
   'agent.status.active': 'AKTIF',
   'agent.status.revoked': 'DIBATALKAN',
+  'agent.status.silent': 'TIDAK MELAPOR',
 
   'agent.row.neverSeen': 'belum pernah',
   'agent.row.noAddress': 'belum dilaporkan',
