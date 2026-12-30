@@ -170,6 +170,31 @@ check('lewat kemudian minimum 90: 100 → 85 → 0', one(day({ lateMinutes: 15 }
 const lateEarly = overtimeForPeriod([day({ lateMinutes: 10, afterShift: [[1020, 1080]], early: [440, 480] })], on({ earlyEnabled: true, lateOffsetEnabled: true }))[0]!;
 check('lewat ditolak dari minit terawal (masa awal dahulu): 90 minit', [lateEarly.countedMinutes, lateEarly.steps.map((step) => step.code)], [90, ['early', 'late']]);
 
+section('6. Rehat makan malam');
+const dinnerOn = { dinnerEnabled: true, dinnerFrom: '19:00', dinnerTo: '20:00', dinnerMinutes: 30 };
+// 17:00–20:30 = 210 minit
+const evening = day({ approvedMinutes: 210, approvedAmount: 78.75, afterShift: [[1020, 1230]] });
+check('17:00–20:30 meliputi 19:00–20:00: tolak 30 → 180, RM67.50', one(evening, on(dinnerOn)), { minutes: 180, amount: 67.5, steps: [['dinner', -30]] });
+check('rehat MATI: 210', one(evening, on()).minutes, 210);
+check('tamat 19:45 (tidak meliputi tetingkap penuh): tiada potongan', one(day({ approvedMinutes: 165, approvedAmount: 61.88, afterShift: [[1020, 1185]] }), on(dinnerOn)).steps, []);
+check(
+  'tuntutan 120 minit (17:00–19:00) tidak sampai ke tetingkap: tiada potongan walaupun rekod 210',
+  one(day({ approvedMinutes: 120, approvedAmount: 45, afterShift: [[1020, 1230]] }), on(dinnerOn)).steps,
+  [],
+);
+const night = day({ approvedMinutes: 120, approvedAmount: 45, afterShift: [[1470, 1590]] }); // 00:30–02:30 esok
+check('tetingkap selepas tengah malam (01:00–02:00) untuk syif malam: tolak 30', one(night, on({ dinnerEnabled: true, dinnerFrom: '01:00', dinnerTo: '02:00', dinnerMinutes: 30 })).minutes, 90);
+check(
+  'GABUNGAN: rehat 30, lewat 20, bundar 30 ke bawah: 210 → 180 → 160 → 150, RM56.25',
+  one(day({ approvedMinutes: 210, approvedAmount: 78.75, afterShift: [[1020, 1230]], lateMinutes: 20 }), on({ ...dinnerOn, lateOffsetEnabled: true, roundBlock: 30 })),
+  { minutes: 150, amount: 56.25, steps: [['dinner', -30], ['late', -20], ['round', -10]] },
+);
+check(
+  'GABUNGAN + had harian 120 + had tempoh 100: 150 → 120 → 100',
+  one(day({ approvedMinutes: 210, approvedAmount: 78.75, afterShift: [[1020, 1230]], lateMinutes: 20 }), on({ ...dinnerOn, lateOffsetEnabled: true, roundBlock: 30, maxDailyMinutes: 120, maxPeriodMinutes: 100 })),
+  { minutes: 100, amount: 37.5, steps: [['dinner', -30], ['late', -20], ['round', -10], ['dailyCap', -30], ['periodCap', -20]] },
+);
+
 // ===========================================================================
 section('Pangkalan data (DB ujian dalam .env)');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');

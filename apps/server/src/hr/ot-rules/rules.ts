@@ -15,13 +15,18 @@
  *
  *   1. place    the approved minutes on the clock: from the end of the shift onward, then (when
  *               early overtime is on) the time just before the shift started
- *   2. late     the day's late minutes come off the earliest overtime minutes: the first minutes
+ *   2. dinner   the break comes out of the configured window, when the overtime covers all of it
+ *   3. late     the day's late minutes come off the earliest overtime minutes: the first minutes
  *               after the shift make up for the time missed at its start
- *   3. minimum  a day below the minimum counts as none
- *   4. round    to the configured block
- *   5. day cap  at most so many minutes counted for one day
- *   6. period   at most so many minutes counted across the payroll period, in date order
- *   7. price    the counted minutes
+ *   4. minimum  a day below the minimum counts as none
+ *   5. round    to the configured block
+ *   6. day cap  at most so many minutes counted for one day
+ *   7. period   at most so many minutes counted across the payroll period, in date order
+ *   8. price    the counted minutes
+ *
+ * Deductions for time not worked (dinner, lateness) come before anything that shapes the figure
+ * (minimum, rounding, caps), so rounding is applied to time actually worked: "rounding after the
+ * lateness offset after the dinner break".
  *
  * Each step that moves anything records itself with the minutes it moved, so the preview can say
  * why a figure is what it is.
@@ -34,10 +39,15 @@ import { toSen } from '../money.js';
 import type { OtRuleSettings } from './settings.js';
 import {
   FLOATING_START,
+  NEXT_MIDNIGHT,
+  clockMinutes,
+  clockText,
+  covers,
   extendEnd,
   normalise,
   removeFirst,
   removeLast,
+  removeRange,
   takeFirst,
   takeLast,
   total,
@@ -74,6 +84,7 @@ export type OtStepCode =
   | 'early'
   | 'beyondRecord'
   | 'noTimes'
+  | 'dinner'
   | 'late'
   | 'belowMinimum'
   | 'round'
@@ -158,9 +169,39 @@ function place(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[
   return normalise([...early, ...after, ...floating]);
 }
 
-/** Steps 2 to 5: one day's minutes after the daily rules. */
+/**
+ * Step 2: the dinner break.
+ *
+ * Taken only when the overtime covers the whole window, and taken from the start of the window,
+ * so it is always time that was really inside the overtime. The window is checked on the work
+ * date and again on the next day, so a supper window after midnight applies to a night shift's
+ * overtime. An administrator who wants "30 minutes off once overtime runs past 19:30" sets the
+ * window to 19:00–19:30.
+ */
+function dinner(remaining: Interval[], settings: OtRuleSettings, steps: OtStep[]): Interval[] {
+  const from = clockMinutes(settings.dinnerFrom);
+  const to = clockMinutes(settings.dinnerTo);
+  if (!settings.dinnerEnabled || from === null || to === null || settings.dinnerMinutes <= 0) {
+    return remaining;
+  }
+  let result = remaining;
+  for (const offset of [0, NEXT_MIDNIGHT]) {
+    const start = from + offset;
+    if (!covers(result, start, to + offset)) continue;
+    const before = total(result);
+    result = removeRange(result, start, start + Math.min(settings.dinnerMinutes, to - from));
+    steps.push({
+      code: 'dinner',
+      minutes: total(result) - before,
+      vars: { from: clockText(from), to: clockText(to) },
+    });
+  }
+  return result;
+}
+
+/** Steps 2 to 6: one day's minutes after the daily rules. */
 function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[]): Interval[] {
-  let remaining = place(facts, settings, steps);
+  let remaining = dinner(place(facts, settings, steps), settings, steps);
 
   const late = Math.max(0, Math.floor(facts.lateMinutes));
   if (settings.lateOffsetEnabled && late > 0 && total(remaining) > 0) {
@@ -204,7 +245,7 @@ function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[
 }
 
 /**
- * Step 7: what the counted minutes come to.
+ * Step 8: what the counted minutes come to.
  *
  * Unchanged minutes are paid the stored amount itself, so a day no rule touched is paid exactly
  * what was approved. Otherwise the stored hourly rate × the approved multiplier × the counted
