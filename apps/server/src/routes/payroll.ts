@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -183,6 +184,14 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           fromDate: dateOnlyKey(row.fromDate),
           toDate: dateOnlyKey(row.toDate),
           paymentDate: dateOnlyKey(row.paymentDate),
+          /*
+           * Numbers, not the Decimal objects Prisma returns: those serialise as strings, and the
+           * screen formats these with `toFixed`, so one period on the list stopped the page.
+           */
+          totalGross: Number(row.totalGross),
+          totalDeductions: Number(row.totalDeductions),
+          totalNet: Number(row.totalNet),
+          totalEmployerCost: Number(row.totalEmployerCost),
           payslipCount: _count.payslips,
         })),
         /**
@@ -784,7 +793,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
       if (!row) throw notFound('Slip gaji tidak dijumpai');
 
       return jsonSafe({
-        ...row,
+        ...decimalsAsNumbers(row),
         period: { ...row.period, paymentDate: dateOnlyKey(row.period.paymentDate) },
         lines: row.lines.map((line) => ({ ...line, amount: Number(line.amount) })),
         /** Named here so the screen can show the check rather than assume it passed. */
@@ -2830,4 +2839,22 @@ async function compensationRoutes(app: FastifyInstance, shared: Shared): Promise
 
   lendingRoutes({ screen: 'hr.loans', path: 'loans', prefix: 'PJM', entity: 'loan' });
   lendingRoutes({ screen: 'hr.advances', path: 'advances', prefix: 'PDH', entity: 'advance' });
+}
+
+/**
+ * A row with every Decimal column turned into a number, other fields untouched.
+ *
+ * Prisma returns money columns as Decimal objects, and JSON writes those as strings. The payroll
+ * screen formats money with `toFixed`, so a string there does not show a wrong figure — it stops
+ * the page. A payslip has more than twenty such columns, which is why this is not done by hand.
+ */
+function decimalsAsNumbers<T extends object>(
+  row: T,
+): { [K in keyof T]: T[K] extends Prisma.Decimal ? number : T[K] } {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key,
+      Prisma.Decimal.isDecimal(value) ? Number(value) : value,
+    ]),
+  ) as { [K in keyof T]: T[K] extends Prisma.Decimal ? number : T[K] };
 }
