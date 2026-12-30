@@ -1341,6 +1341,10 @@ model LeaveType {
   /// them apart from paid days, so the flag lives on the type rather than being
   /// inferred from the name.
   paid Boolean @default(true)
+  /// Deduct the days from pay: basic / the payroll day divisor x days. Off until finance turns it
+  /// on, and only acts on an unpaid type. A day is costed from its attendance record, so a day on
+  /// leave is never also docked as an absence.
+  deductPay Boolean @default(false)
 
   /// `all`, `male` or `female` — who may file this category at all.
   ///
@@ -2937,6 +2941,9 @@ model Payslip {
   loanDeduction   Decimal @default(0) @db.Decimal(12, 2)
   advanceDeduction Decimal @default(0) @db.Decimal(12, 2)
   otherDeductions Decimal @default(0) @db.Decimal(12, 2)
+  /// Unpaid leave days costed on this payslip, to the half day, and what they cost.
+  unpaidLeaveDays      Decimal @default(0) @db.Decimal(6, 1)
+  unpaidLeaveDeduction Decimal @default(0) @db.Decimal(12, 2)
   totalDeductions Decimal @default(0) @db.Decimal(12, 2)
   /// Approved claims and expenses paid back on this payslip. Not a wage: outside `gross`, so no
   /// EPF, SOCSO, EIS or LINDUNG is charged on it. `netPay` = gross − deductions + this.

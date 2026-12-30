@@ -69,7 +69,7 @@ const slipOf = (m: typeof without, reimbursementAmount: number) => ({
   basicSalary: 3000, allowanceAmount: 350, overtimeAmount: 120, bonusAmount: 0, commissionAmount: 0,
   gross: m.gross, epfEmployee: m.epfEmployee, socsoEmployee: m.socsoEmployee, eisEmployee: m.eisEmployee,
   lindungEmployee: m.lindungEmployee, taxDeduction: 0, loanDeduction: 100, advanceDeduction: 0,
-  otherDeductions: 0, totalDeductions: m.totalDeductions, reimbursementAmount, netPay: m.netPay,
+  otherDeductions: 0, unpaidLeaveDeduction: 0, totalDeductions: m.totalDeductions, reimbursementAmount, netPay: m.netPay,
 });
 check('slip dengan bayaran balik seimbang', payslipBalances(slipOf(withClaims, 225.5)), null);
 check('slip tanpa bayaran balik seimbang', payslipBalances(slipOf(without, 0)), null);
@@ -230,7 +230,7 @@ try {
     bonusAmount: n(sept.bonusAmount), commissionAmount: n(sept.commissionAmount), gross: n(sept.gross),
     epfEmployee: n(sept.epfEmployee), socsoEmployee: n(sept.socsoEmployee), eisEmployee: n(sept.eisEmployee),
     lindungEmployee: n(sept.lindungEmployee), taxDeduction: n(sept.taxDeduction), loanDeduction: n(sept.loanDeduction),
-    advanceDeduction: n(sept.advanceDeduction), otherDeductions: n(sept.otherDeductions),
+    advanceDeduction: n(sept.advanceDeduction), otherDeductions: n(sept.otherDeductions), unpaidLeaveDeduction: n(sept.unpaidLeaveDeduction),
     totalDeductions: n(sept.totalDeductions), reimbursementAmount: n(sept.reimbursementAmount), netPay: n(sept.netPay),
   }) : 'tiada slip', null);
   check('jumlah larian melaporkan bayaran balik', [septemberRun.reimbursementCount, septemberRun.totalReimbursement], [3, 225.5]);

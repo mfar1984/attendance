@@ -2610,6 +2610,7 @@ export const LABELS = {
 
   'leave.type.halfDay.badge': 'separuh hari dibenarkan',
   'leave.type.prorata.badge': 'prorata tahun mula',
+  'leave.type.deductPay.badge': 'potong gaji',
   /*
     Names for the yes/no marks in the table, not words drawn in the cell.
     Each one says which column it belongs to, because the mark is read out on its own — a cell
@@ -2659,6 +2660,12 @@ export const LABELS = {
   'leave.type.dialog.prorata': 'Prorata pada tahun mula bekerja',
   'leave.type.dialog.prorata.hint':
     'Kelayakan tahun pertama mengikut bulan lengkap berkhidmat hingga akhir tahun (Akta Kerja s.60E): pecahan bawah setengah hari diabaikan, setengah atau lebih dikira sehari. Menghidupkannya mengurangkan baki staf yang mula bekerja tahun ini; staf lama tidak berubah.',
+  'leave.type.dialog.deductPay': 'Potong gaji bagi hari cuti ini',
+  'leave.type.dialog.deductPay.hint':
+    'Hari cuti yang diluluskan ditolak dalam slip gaji tempoh itu, termasuk separuh hari. Hari yang sama tidak dipotong dua kali: hari cuti tidak dikira tidak hadir. Mati secara lalai.',
+  'leave.type.dialog.deductPay.formula':
+    'Kadar sehari = gaji pokok ÷ {divisor} (pembahagi hari dalam tetapan gaji) × hari cuti. Contoh gaji pokok RM3,000: RM{day} sehari, RM{half} bagi separuh hari.',
+  'leave.type.dialog.deductPay.locked': 'Hanya peranan yang boleh mengubah tetapan gaji boleh menukar pilihan ini.',
   /*
     Short on purpose, all four of these.
     They label a five-across row, and a label that wraps to two lines pushes its own input below the

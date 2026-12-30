@@ -838,6 +838,8 @@ export function payslipBalances(row: {
   loanDeduction: number;
   advanceDeduction: number;
   otherDeductions: number;
+  /** Required: a payslip with unpaid leave would otherwise read as broken. */
+  unpaidLeaveDeduction: number;
   totalDeductions: number;
   /** Required for the same reason `lindungEmployee` is: forgetting it would fail every claim. */
   reimbursementAmount: number;
@@ -860,7 +862,8 @@ export function payslipBalances(row: {
       row.taxDeduction +
       row.loanDeduction +
       row.advanceDeduction +
-      row.otherDeductions,
+      row.otherDeductions +
+      row.unpaidLeaveDeduction,
   );
   if (deductions !== toSen(row.totalDeductions)) return 'pay.payslip.fault.deductions';
 

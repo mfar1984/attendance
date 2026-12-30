@@ -76,7 +76,7 @@ try {
   const money = [
     'basicSalary', 'allowanceAmount', 'overtimeAmount', 'bonusAmount', 'commissionAmount', 'gross',
     'epfWages', 'contributoryWages', 'epfEmployee', 'socsoEmployee', 'eisEmployee', 'lindungEmployee',
-    'taxDeduction', 'loanDeduction', 'advanceDeduction', 'otherDeductions', 'totalDeductions',
+    'taxDeduction', 'loanDeduction', 'advanceDeduction', 'otherDeductions', 'unpaidLeaveDays', 'unpaidLeaveDeduction', 'totalDeductions',
     'reimbursementAmount', 'netPay', 'epfEmployer', 'socsoEmployer', 'eisEmployer',
   ];
   check('setiap medan wang ialah nombor', money.filter((key) => typeof detail[key] !== 'number'), []);

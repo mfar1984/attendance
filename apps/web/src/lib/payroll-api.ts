@@ -235,6 +235,9 @@ export interface PayslipDetail {
   loanDeduction: number;
   advanceDeduction: number;
   otherDeductions: number;
+  /** Unpaid leave on a type that deducts pay, and its days to the half day. */
+  unpaidLeaveDays: number;
+  unpaidLeaveDeduction: number;
   totalDeductions: number;
   /** Claims and expenses paid back. No EPF, SOCSO, EIS or LINDUNG on it. */
   reimbursementAmount: number;

@@ -30,6 +30,7 @@ import type { Period, StaffSummary } from '../reports/aggregate.js';
 import { dateOnlyKey, zonedDateOnly } from '../time.js';
 import { loadLindungSchedule } from './lindung.js';
 import { toSen } from './money.js';
+import { unpaidLeaveAmount, unpaidLeaveDays } from './unpaid-leave.js';
 import {
   allowanceValue,
   attendanceDeduction,
@@ -140,6 +141,8 @@ interface StaffInput {
    * transaction, after `unwind` has handed back the ones this period's previous run had taken.
    */
   reimbursements: Reimbursement[];
+  /** Days on leave types that deduct pay, to the half day. Never a day also counted absent. */
+  unpaidLeaveDays: number;
 }
 
 /**
@@ -558,6 +561,7 @@ async function gather(
     ]);
 
   const summaryByStaff = new Map(summaries.map((row) => [row.staffId, row]));
+  const unpaidLeave = await unpaidLeaveDays(ids, period.range);
 
   return withSalary.map((person) => {
     const basicSalary = toSen(Number(person.basicSalary));
@@ -604,6 +608,7 @@ async function gather(
         citizenship: person.citizenship,
       },
       reimbursements: reimbursementsByStaff.get(person.id) ?? [],
+      unpaidLeaveDays: unpaidLeave.get(person.id) ?? 0,
     };
   });
 }
@@ -676,6 +681,16 @@ async function writePayslip(
       : instalmentDue(Number(advanceState.monthlyDeduction), Number(advanceState.remainingBalance));
 
   const docked = attendanceDeduction(input.basicSalary, input.summary, policy);
+  /*
+   * Unpaid leave on a type that deducts pay, at the absence day rate. Capped at what is left of
+   * basic after the attendance deduction, and never the same day: see `unpaid-leave.ts`.
+   */
+  const unpaidLeaveDeduction = unpaidLeaveAmount(
+    input.basicSalary,
+    input.unpaidLeaveDays,
+    policy.dayDivisor,
+    docked.total,
+  );
 
   // Before June 2026, opted out, or deducted by another employer: no terms, and a zero.
   const decision = lindungDecision(lindung.monthKey, lindung.schedule, input.lindung);
@@ -701,7 +716,8 @@ async function writePayslip(
       advanceDeduction,
       // Starts as what attendance costs under the policy, and stays editable per payslip like
       // any other deduction: the draft is a proposal for somebody to review, not a verdict.
-      otherDeductions: docked.total,
+      // Unpaid leave rides along here for the arithmetic and is stored in its own column.
+      otherDeductions: toSen(docked.total + unpaidLeaveDeduction),
     },
     rates,
     lindungTerms,
@@ -755,6 +771,18 @@ async function writePayslip(
     if (docked.late > 0) parts.push(`${String(input.summary.lateMinutes)} minit lewat`);
     add('deduction', 'other', null, `Potongan kehadiran (${parts.join(', ')})`, docked.total);
   }
+  if (unpaidLeaveDeduction > 0) {
+    // The formula on the line itself, so the figure can be checked from the payslip alone.
+    add(
+      'deduction',
+      'unpaidLeave',
+      null,
+      // Basic over the divisor times the days, not the rounded day rate times the days, so the
+      // line multiplies out to the amount to the sen.
+      `Potongan cuti tanpa gaji (${String(input.unpaidLeaveDays)} hari: RM${input.basicSalary.toFixed(2)} ÷ ${String(policy.dayDivisor)} × ${String(input.unpaidLeaveDays)})`,
+      unpaidLeaveDeduction,
+    );
+  }
 
   for (const row of input.reimbursements) {
     add('reimburse', row.source, row.id, row.label, row.amount);
@@ -781,6 +809,8 @@ async function writePayslip(
       loanDeduction,
       advanceDeduction,
       otherDeductions: docked.total,
+      unpaidLeaveDays: input.unpaidLeaveDays,
+      unpaidLeaveDeduction,
       totalDeductions: math.totalDeductions,
       reimbursementAmount: math.reimbursementAmount,
       netPay: math.netPay,

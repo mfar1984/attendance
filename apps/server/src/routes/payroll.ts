@@ -468,6 +468,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           loanDeduction: true,
           advanceDeduction: true,
           otherDeductions: true,
+          unpaidLeaveDeduction: true,
           totalDeductions: true,
           reimbursementAmount: true,
           netPay: true,
@@ -498,6 +499,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
             loanDeduction: Number(row.loanDeduction),
             advanceDeduction: Number(row.advanceDeduction),
             otherDeductions: Number(row.otherDeductions),
+            unpaidLeaveDeduction: Number(row.unpaidLeaveDeduction),
             totalDeductions: Number(row.totalDeductions),
             reimbursementAmount: Number(row.reimbursementAmount),
             netPay: Number(row.netPay),
@@ -819,6 +821,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           loanDeduction: Number(row.loanDeduction),
           advanceDeduction: Number(row.advanceDeduction),
           otherDeductions: Number(row.otherDeductions),
+          unpaidLeaveDeduction: Number(row.unpaidLeaveDeduction),
           totalDeductions: Number(row.totalDeductions),
           reimbursementAmount: Number(row.reimbursementAmount),
           netPay: Number(row.netPay),
@@ -869,7 +872,9 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           taxDeduction +
           Number(row.loanDeduction) +
           Number(row.advanceDeduction) +
-          otherDeductions,
+          otherDeductions +
+          // Set by the run from leave records, not by this form, and kept as it was.
+          Number(row.unpaidLeaveDeduction),
       );
 
       await db().$transaction(async (tx) => {
@@ -982,6 +987,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         'Pinjaman',
         'Pendahuluan',
         'Potongan lain',
+        'Potongan cuti tanpa gaji',
         'Jumlah potongan',
         'Bayaran balik tuntutan',
         'Gaji bersih',
@@ -1015,6 +1021,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         Number(row.loanDeduction).toFixed(2),
         Number(row.advanceDeduction).toFixed(2),
         Number(row.otherDeductions).toFixed(2),
+        Number(row.unpaidLeaveDeduction).toFixed(2),
         Number(row.totalDeductions).toFixed(2),
         Number(row.reimbursementAmount).toFixed(2),
         Number(row.netPay).toFixed(2),

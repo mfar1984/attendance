@@ -153,6 +153,7 @@ const row = (math: ReturnType<typeof computePayslip>, lindung: number) => ({
   loanDeduction: 0,
   advanceDeduction: 0,
   otherDeductions: 0,
+  unpaidLeaveDeduction: 0,
   totalDeductions: math.totalDeductions,
   reimbursementAmount: 0,
   netPay: math.netPay,
@@ -261,7 +262,7 @@ try {
       bonusAmount: n(slip.bonusAmount), commissionAmount: n(slip.commissionAmount), gross: n(slip.gross),
       epfEmployee: n(slip.epfEmployee), socsoEmployee: n(slip.socsoEmployee), eisEmployee: n(slip.eisEmployee),
       lindungEmployee: n(slip.lindungEmployee), taxDeduction: n(slip.taxDeduction), loanDeduction: n(slip.loanDeduction),
-      advanceDeduction: n(slip.advanceDeduction), otherDeductions: n(slip.otherDeductions),
+      advanceDeduction: n(slip.advanceDeduction), otherDeductions: n(slip.otherDeductions), unpaidLeaveDeduction: n(slip.unpaidLeaveDeduction),
       totalDeductions: n(slip.totalDeductions), reimbursementAmount: n(slip.reimbursementAmount), netPay: n(slip.netPay),
     }),
   );

@@ -19,6 +19,8 @@ import {
   shouldNotifyApplicant,
 } from '../hr/approval.js';
 import { loadEnv } from '../env.js';
+import { parseAttendancePolicy } from '../hr/payroll.js';
+import { payrollSettings } from '../hr/payroll-run.js';
 import { conflict, forbidden, forUpdate, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { notify } from '../notify/dispatch.js';
@@ -59,6 +61,22 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
     );
   });
 
+  /**
+   * What the type dialog needs to show the unpaid leave formula: the day divisor payroll uses,
+   * and whether this person may turn the deduction on or off.
+   */
+  app.get(
+    '/api/leave-types/pay-deduction',
+    { preHandler: requirePermission('schedule.leave', 'view') },
+    async (request) => {
+      const policy = parseAttendancePolicy(await payrollSettings());
+      return {
+        dayDivisor: policy.dayDivisor,
+        canChange: request.user ? can(request.user, 'hr.payrollSettings', 'edit') : false,
+      };
+    },
+  );
+
   const typeSchema = z.object({
     code: z.string().trim().min(1).max(16),
     name: z.string().trim().min(1).max(120),
@@ -97,12 +115,22 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
     requiresApproval: z.boolean(),
     allowHalfDay: z.boolean().optional(),
     prorata: z.boolean().optional(),
+    /**
+     * Deduct the days from pay. Only acts on an unpaid type, and is cleared on a paid one so a
+     * type ticked back to paid cannot keep docking. Setting it changes payslips, so it also needs
+     * the payroll settings edit permission, not only the leave one.
+     */
+    deductPay: z.boolean().optional(),
     colour: z.union([z.literal(''), z.string().trim().max(16)]).optional(),
     active: z.boolean().optional(),
   });
 
   app.post('/api/leave-types', { preHandler: requirePermission('schedule.leave', 'create') }, async (request) => {
     const body = parseBody(typeSchema, request.body);
+    if (body.deductPay === true) {
+      if (!request.user) throw unauthorized();
+      assertCan(request.user, 'hr.payrollSettings', 'edit');
+    }
 
     const clash = await db().leaveType.findUnique({ where: { code: body.code.toUpperCase() } });
     if (clash) throw conflict(`Kod cuti "${body.code.toUpperCase()}" sudah ada`);
@@ -128,6 +156,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         // Both off unless asked for: a new type behaves like every type before these existed.
         allowHalfDay: body.allowHalfDay ?? false,
         prorata: body.prorata ?? false,
+        // Off unless asked for, and never on a paid type.
+        deductPay: body.paid ? false : (body.deductPay ?? false),
         colour: body.colour && body.colour.length > 0 ? body.colour : null,
         active: body.active ?? true,
       },
@@ -149,6 +179,14 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
 
     const existing = await db().leaveType.findUnique({ where: { id } });
     if (!existing) throw notFound('Jenis cuti tidak dijumpai');
+
+    const paid = body.paid ?? existing.paid;
+    // What the switch ends up as: cleared on a paid type, otherwise as asked or as it was.
+    const deductPay = paid ? false : (body.deductPay ?? existing.deductPay);
+    if (deductPay !== existing.deductPay) {
+      if (!request.user) throw unauthorized();
+      assertCan(request.user, 'hr.payrollSettings', 'edit');
+    }
 
     await db().leaveType.update({
       where: { id },
@@ -176,12 +214,22 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         ...(body.requiresApproval !== undefined ? { requiresApproval: body.requiresApproval } : {}),
         ...(body.allowHalfDay !== undefined ? { allowHalfDay: body.allowHalfDay } : {}),
         ...(body.prorata !== undefined ? { prorata: body.prorata } : {}),
+        ...(deductPay !== existing.deductPay ? { deductPay } : {}),
         ...(body.colour !== undefined
           ? { colour: body.colour.length > 0 ? body.colour : null }
           : {}),
         ...(body.active !== undefined ? { active: body.active } : {}),
       },
     });
+
+    if (deductPay !== existing.deductPay) {
+      await recordActivity({
+        request,
+        action: 'leave.type_deduct_pay',
+        category: 'schedule',
+        detail: `${existing.code}: potong gaji ${deductPay ? 'HIDUP' : 'MATI'}`,
+      });
+    }
 
     return jsonSafe({ id });
   });

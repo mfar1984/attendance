@@ -46,6 +46,11 @@ export interface LeaveType {
   allowHalfDay: boolean;
   /** Entitlement prorated in the year somebody joins. Off on every type until turned on. */
   prorata: boolean;
+  /**
+   * Unpaid days are deducted from pay at basic / the payroll day divisor. Off on every type until
+   * turned on, and only acts on an unpaid type.
+   */
+  deductPay: boolean;
   colour: string | null;
   active: boolean;
   requestCount: number;
@@ -244,8 +249,12 @@ export const leaveApi = {
     requiresApproval: boolean;
     allowHalfDay?: boolean;
     prorata?: boolean;
+    deductPay?: boolean;
     colour?: string;
   }) => api.post<{ id: number }>('/api/leave-types', input),
+  /** The day divisor payroll uses, and whether this person may change the deduct-pay switch. */
+  payDeduction: () =>
+    api.get<{ dayDivisor: number; canChange: boolean }>('/api/leave-types/pay-deduction'),
   updateType: (id: number, input: Partial<LeaveType>) =>
     api.patch<{ id: number }>(`/api/leave-types/${id}`, input),
   removeType: (id: number) => api.delete<{ ok: boolean }>(`/api/leave-types/${id}`),

@@ -236,6 +236,7 @@ try {
     loanDeduction: Number(payslip.loanDeduction),
     advanceDeduction: Number(payslip.advanceDeduction),
     otherDeductions: Number(payslip.otherDeductions),
+    unpaidLeaveDeduction: Number(payslip.unpaidLeaveDeduction),
     totalDeductions: Number(payslip.totalDeductions),
     reimbursementAmount: Number(payslip.reimbursementAmount),
     netPay: Number(payslip.netPay),

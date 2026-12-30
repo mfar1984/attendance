@@ -1533,6 +1533,11 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
                   <T k="leave.type.prorata.badge" />
                 </span>
               )}
+              {row.deductPay && !row.paid && (
+                <span className="mt-0.5 block text-[10px] font-medium text-amber-700">
+                  <T k="leave.type.deductPay.badge" />
+                </span>
+              )}
             </td>
             {/*
               Amber for calendar, and that is a verdict rather than a register: a calendar-counted
@@ -1685,11 +1690,29 @@ function TypeDialog({
   const [requiresApproval, setRequiresApproval] = useState(target?.requiresApproval ?? true);
   const [allowHalfDay, setAllowHalfDay] = useState(target?.allowHalfDay ?? false);
   const [prorata, setProrata] = useState(target?.prorata ?? false);
+  const [deductPay, setDeductPay] = useState(target?.deductPay ?? false);
+  /** The divisor for the formula, and whether this person may flip the switch at all. */
+  const [payRule, setPayRule] = useState<{ dayDivisor: number; canChange: boolean } | null>(null);
   const [colour, setColour] = useState(target?.colour ?? '#2563eb');
   const [active, setActive] = useState(target?.active ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { t } = useLabels();
+
+  useEffect(() => {
+    let live = true;
+    leaveApi
+      .payDeduction()
+      .then((rule) => {
+        if (live) setPayRule(rule);
+      })
+      .catch(() => {
+        if (live) setPayRule(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function submit(): Promise<void> {
     setBusy(true);
@@ -1720,6 +1743,8 @@ function TypeDialog({
       requiresApproval,
       allowHalfDay,
       prorata,
+      // Never on a paid type; the server clears it there too.
+      deductPay: paid ? false : deductPay,
       colour,
       active,
     };
@@ -1926,6 +1951,40 @@ function TypeDialog({
             title={<T k="leave.type.dialog.paid" />}
             hint={<T k="leave.type.dialog.paid.hint" />}
           />
+          {/*
+            Only for an unpaid type, and with the arithmetic in view: ticking it changes payslips,
+            so whoever ticks it sees what a day will cost before they do.
+          */}
+          {!paid && (
+            <div className="space-y-2 pl-9">
+              <CheckCard
+                checked={deductPay}
+                onChange={setDeductPay}
+                disabled={payRule === null || !payRule.canChange}
+                icon={<Banknote className="size-4" aria-hidden />}
+                title={<T k="leave.type.dialog.deductPay" />}
+                hint={<T k="leave.type.dialog.deductPay.hint" />}
+              />
+              {payRule !== null && (
+                <PanelNote tone={deductPay ? 'warn' : 'info'}>
+                  <T
+                    k="leave.type.dialog.deductPay.formula"
+                    vars={{
+                      divisor: payRule.dayDivisor,
+                      day: (3000 / payRule.dayDivisor).toFixed(2),
+                      half: (3000 / payRule.dayDivisor / 2).toFixed(2),
+                    }}
+                  />
+                  {!payRule.canChange && (
+                    <>
+                      {' '}
+                      <T k="leave.type.dialog.deductPay.locked" />
+                    </>
+                  )}
+                </PanelNote>
+              )}
+            </div>
+          )}
           <CheckCard
             checked={requiresApproval}
             onChange={setRequiresApproval}

@@ -6555,6 +6555,7 @@ export const EN_LABELS_LEAVE_POLICY: Partial<Record<LabelKey, string>> = {
 
   'leave.type.halfDay.badge': 'half days allowed',
   'leave.type.prorata.badge': 'prorated in joining year',
+  'leave.type.deductPay.badge': 'deducted from pay',
   /*
    * Each names the column it answers, not 'yes' or 'no'.
    *
@@ -6602,6 +6603,12 @@ export const EN_LABELS_LEAVE_POLICY: Partial<Record<LabelKey, string>> = {
   'leave.type.dialog.prorata': 'Prorate in the year of joining',
   'leave.type.dialog.prorata.hint':
     'The first year\'s entitlement follows the completed months of service to the end of the year (Employment Act s.60E): a fraction under half a day is dropped, half or more counts as a day. Turning it on lowers the balance of staff who joined this year; existing staff are unchanged.',
+  'leave.type.dialog.deductPay': 'Deduct these leave days from pay',
+  'leave.type.dialog.deductPay.hint':
+    'Approved days on this leave are deducted on that period\'s payslip, half days included. A day is never deducted twice: a day on leave is not counted as absent. Off by default.',
+  'leave.type.dialog.deductPay.formula':
+    'Day rate = basic salary ÷ {divisor} (the day divisor in payroll settings) × leave days. For a RM3,000 basic salary: RM{day} a day, RM{half} for a half day.',
+  'leave.type.dialog.deductPay.locked': 'Only a role that can change payroll settings can change this.',
   'hr.template.form.enabled.hint':
     'Switched off, the event still happens and is still recorded — no email is sent for it.',
 
