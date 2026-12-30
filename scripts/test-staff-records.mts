@@ -96,11 +96,41 @@ const exifJpeg = () =>
 const preparedJpeg = files.prepareFile(exifJpeg(), files.DOCUMENT_KINDS, 1024);
 check('JPEG: EXIF/GPS dibuang sebelum disimpan', [preparedJpeg.kind, preparedJpeg.bytes.includes('GPS'), preparedJpeg.bytes.equals(complaints.stripJpeg(exifJpeg()))], ['jpeg', false, true]);
 
+section('Peraturan tulen: tarikh tamat dan percubaan');
+const today0 = d('2027-03-10');
+check('tarikh tamat: hari ini = hampir tamat', rules.expiryState(d('2027-03-10'), today0, 30), 'expiring');
+check('tarikh tamat: tepat pada hujung tempoh peringatan = hampir tamat', rules.expiryState(d('2027-04-09'), today0, 30), 'expiring');
+check('tarikh tamat: sehari selepas tempoh peringatan = sah', rules.expiryState(d('2027-04-10'), today0, 30), 'valid');
+check('tarikh tamat: semalam = tamat', rules.expiryState(d('2027-03-09'), today0, 30), 'expired');
+check('tiada tarikh tamat', rules.expiryState(null, today0, 30), 'noExpiry');
+check('hari berbaki (negatif selepas tamat)', [rules.daysUntil(d('2027-03-15'), today0), rules.daysUntil(d('2027-03-01'), today0)], [5, -9]);
+check('tetapan hari: 0, 731, teks dan kosong → lalai; 45 → 45', [rules.parseWarnDay('0', 30), rules.parseWarnDay('731', 30), rules.parseWarnDay('abc', 30), rules.parseWarnDay(undefined, 30), rules.parseWarnDay('45', 30)], [30, 30, 30, 30, 45]);
+check('lalai: pasport 180, permit 90, percubaan 30, insurans 30', [rules.DEFAULT_WARN_DAYS.passport, rules.DEFAULT_WARN_DAYS.workPermit, rules.DEFAULT_WARN_DAYS.probation, rules.DEFAULT_WARN_DAYS.insurance], [180, 90, 30, 30]);
+check('jenis permit → jenis peringatan', ['passport', 'workPermit', 'visa', 'other', 'x'].map(rules.permitExpiryKind), ['passport', 'workPermit', 'visa', 'otherPermit', 'otherPermit']);
+check('percubaan: tamat sebelum mula ditolak', rules.probationRefusal({ startsOn: d('2027-01-10'), endsOn: d('2027-01-09'), status: 'onProbation', confirmedOn: null }), 'endBeforeStart');
+check('percubaan: disahkan tanpa tarikh ditolak', rules.probationRefusal({ startsOn: null, endsOn: d('2027-01-09'), status: 'confirmed', confirmedOn: null }), 'confirmedOnRequired');
+check('percubaan: tarikh pengesahan sebelum mula ditolak', rules.probationRefusal({ startsOn: d('2027-01-10'), endsOn: d('2027-07-09'), status: 'confirmed', confirmedOn: d('2027-01-01') }), 'confirmedOnBeforeStart');
+check('percubaan: sah', rules.probationRefusal({ startsOn: d('2027-01-10'), endsOn: d('2027-07-09'), status: 'confirmed', confirmedOn: d('2027-07-01') }), null);
+check('lanjutan pertama menyimpan tarikh tamat asal', rules.originalEndDate({ endsOn: d('2027-07-09'), originalEndsOn: null }, { endsOn: d('2027-10-09'), status: 'extended' }), d('2027-07-09'));
+check('lanjutan kedua tidak menimpa tarikh asal', rules.originalEndDate({ endsOn: d('2027-10-09'), originalEndsOn: d('2027-07-09') }, { endsOn: d('2028-01-09'), status: 'extended' }), d('2027-07-09'));
+check('rekod pertama / ubah tanpa lanjutan: tiada tarikh asal', [rules.originalEndDate(null, { endsOn: d('2027-07-09'), status: 'onProbation' }), rules.originalEndDate({ endsOn: d('2027-07-09'), originalEndsOn: null }, { endsOn: d('2027-07-20'), status: 'onProbation' })], [null, null]);
+check('percubaan terbuka: dalam percubaan dan dilanjutkan sahaja', ['onProbation', 'extended', 'confirmed', 'ended'].map(rules.probationOpen), [true, true, false, false]);
+check(
+  'susunan: paling awal dahulu, tiada tarikh di akhir',
+  rules.sortExpiries([{ label: 'c', expiresOn: null }, { label: 'b', expiresOn: d('2027-05-01') }, { label: 'a', expiresOn: d('2027-01-01') }]).map((row) => row.label),
+  ['a', 'b', 'c'],
+);
+
 // ---------------------------------------------------------------------------
 section('Laluan sebenar');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
 const { HttpError, sendError } = await import('../apps/server/src/http.js');
 const { staffRecordRoutes, staffRecordUploadRoutes } = await import('../apps/server/src/routes/staff-records/index.js');
+const { alertRoutes } = await import('../apps/server/src/routes/alerts.js');
+const { addDateOnlyDays, zonedDateOnly } = await import('../apps/server/src/time.js');
+const { loadEnv } = await import('../apps/server/src/env.js');
+const orgToday = zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE);
+const iso = (offset: number) => addDateOnlyDays(orgToday, offset).toISOString().slice(0, 10);
 const prisma = db();
 const documentsDir = files.folderPath('staff-documents');
 const announcementsDir = files.folderPath('announcements');
@@ -122,6 +152,7 @@ const roleDefs = {
     'staff.assets': crud,
     'staff.announcements': [...crud, 'publish'],
     'staff.directory': ['view', 'edit', 'salary'],
+    'hr.certificates': ['view'],
   },
   reader: { 'staff.documents': ['view'], 'staff.records': ['view'], 'staff.assets': ['view'], 'staff.announcements': ['view'] },
   writer: { 'staff.records': crud, 'staff.announcements': crud, 'staff.directory': ['view', 'edit'] },
@@ -132,6 +163,7 @@ const roleDefs = {
 type Who = keyof typeof roleDefs;
 const users = {} as Record<Who, { accountId: number; staffId: number; roleId: number; employeeNo: string; fullName: string; email: string }>;
 const created = { roles: [] as number[], staff: [] as number[], departments: [] as number[], locations: [] as number[] };
+const settingsBefore = await prisma.hrModuleSetting.findMany({ where: { module: 'staffRecords' } });
 
 try {
   const department = await prisma.department.create({ data: { name: `Ujian Rekod Jabatan ${stamp}` } });
@@ -184,6 +216,7 @@ try {
       : reply.status((error as { statusCode?: number }).statusCode ?? 500).send({ error: String(error) }),
   );
   await app.register(staffRecordRoutes);
+  await app.register(alertRoutes);
   await app.register(async (scope) => {
     await scope.register(multipart, { limits: { fileSize: files.MAX_DOCUMENT_BYTES, files: 1, fields: 8, fieldSize: 4 * 1024 } });
     await scope.register(staffRecordUploadRoutes);
@@ -316,6 +349,107 @@ try {
   );
   check('log akses: tanpa skrin 403', (await call('none', 'GET', `/api/rekod-staf/dokumen/${hiddenDoc.body.id}/log`)).status, 403);
 
+  // ================================================================== expiry dates
+  section('  Tarikh tamat: tetapan');
+  check('tanpa skrin Rekod: tetapan 403', (await call('none', 'GET', '/api/rekod-staf/tarikh-tamat/tetapan')).status, 403);
+  const settings = await call('reader', 'GET', '/api/rekod-staf/tarikh-tamat/tetapan');
+  check('Lihat sahaja: baca tetapan; sijil ikut tetapan latihan', [settings.status, typeof settings.body.warnDays.passport, typeof settings.body.certificateWarnDays], [200, 'number', 'number']);
+  const allDays = { passport: 180, workPermit: 90, visa: 90, otherPermit: 60, probation: 30, insurance: 30 };
+  check('Lihat sahaja: simpan tetapan 403', (await call('reader', 'PUT', '/api/rekod-staf/tarikh-tamat/tetapan', { warnDays: allDays })).status, 403);
+  check('0 hari ditolak', (await call('admin', 'PUT', '/api/rekod-staf/tarikh-tamat/tetapan', { warnDays: { ...allDays, visa: 0 } })).status, 400);
+  const saved = await call('admin', 'PUT', '/api/rekod-staf/tarikh-tamat/tetapan', { warnDays: { ...allDays, visa: 120 } });
+  check('simpan tetapan', [saved.status, saved.body.warnDays.visa, saved.body.warnDays.passport], [200, 120, 180]);
+  await call('admin', 'PUT', '/api/rekod-staf/tarikh-tamat/tetapan', { warnDays: allDays });
+
+  section('  Pasport, permit dan visa');
+  const permitBody = { staffId: s1, kind: 'passport', number: 'A12345678', issuer: 'Malaysia', issuedOn: iso(-1000), expiresOn: iso(100) };
+  check('tanpa skrin: cipta 403', (await call('none', 'POST', '/api/rekod-staf/permit', permitBody)).status, 403);
+  check('Lihat sahaja: cipta 403', (await call('reader', 'POST', '/api/rekod-staf/permit', permitBody)).status, 403);
+  check('staf tidak wujud: 404', (await call('admin', 'POST', '/api/rekod-staf/permit', { ...permitBody, staffId: 999999999 })).status, 404);
+  check('tamat sebelum dikeluarkan ditolak', (await call('admin', 'POST', '/api/rekod-staf/permit', { ...permitBody, issuedOn: iso(10), expiresOn: iso(5) })).status, 409);
+  check('dokumen staf lain tidak boleh dilampirkan', (await call('admin', 'POST', '/api/rekod-staf/permit', { ...permitBody, documentId: otherDoc.body.id })).status, 409);
+  const passport = await call('writer', 'POST', '/api/rekod-staf/permit', { ...permitBody, documentId: jpegDoc.body.id });
+  check('pasport dicipta: nombor bertopeng, hampir tamat (100 hari < 180)', [passport.status, passport.body.numberMasked, passport.body.state, passport.body.daysLeft, 'numberEncrypted' in passport.body], [200, '•••• 5678', 'expiring', 100, false]);
+  const passportRow = await prisma.staffPermit.findUniqueOrThrow({ where: { id: passport.body.id } });
+  check('nombor disimpan disulitkan, bukan teks biasa', [passportRow.numberEncrypted?.includes('A12345678'), passportRow.numberEncrypted?.startsWith('v1:')], [false, true]);
+  const workPermit = await call('admin', 'POST', '/api/rekod-staf/permit', { staffId: s1, kind: 'workPermit', number: 'PLKS-77', expiresOn: iso(-5) });
+  check('permit kerja tamat 5 hari lalu', [workPermit.status, workPermit.body.state, workPermit.body.daysLeft], [200, 'expired', -5]);
+  const visa = await call('admin', 'POST', '/api/rekod-staf/permit', { staffId: s2, kind: 'visa', expiresOn: iso(200) });
+  check('visa staf 2: sah (200 hari > 90)', [visa.status, visa.body.state, visa.body.numberMasked], [200, 'valid', null]);
+  const permitList = await call('reader', 'GET', `/api/rekod-staf/permit?staffId=${String(s1)}`);
+  check('senarai permit staf 1: dua, tamat dahulu', (permitList.body.items as Array<{ kind: string }>).map((row) => row.kind), ['workPermit', 'passport']);
+  check('senarai tidak mendedahkan nombor penuh atau disulitkan', /A12345678|numberEncrypted|v1:/.test(JSON.stringify(permitList.body)), false);
+  check('tanpa skrin: senarai 403', (await call('none', 'GET', `/api/rekod-staf/permit?staffId=${String(s1)}`)).status, 403);
+  const activityBefore = await prisma.activityLog.count({ where: { accountId: users.reader.accountId, action: 'staffRecord.permit.numberViewed' } });
+  const reveal = await call('reader', 'GET', `/api/rekod-staf/permit/${passport.body.id}/nombor`);
+  check('nombor penuh atas permintaan', [reveal.status, reveal.body.number], [200, 'A12345678']);
+  check('setiap kali nombor penuh dibaca, ia direkodkan', await prisma.activityLog.count({ where: { accountId: users.reader.accountId, action: 'staffRecord.permit.numberViewed' } }), activityBefore + 1);
+  check('tanpa skrin: nombor penuh 403', (await call('none', 'GET', `/api/rekod-staf/permit/${passport.body.id}/nombor`)).status, 403);
+  check('nombor: id tidak wujud 404', (await call('reader', 'GET', '/api/rekod-staf/permit/999999999/nombor')).status, 404);
+  check('Lihat sahaja: ubah 403', (await call('reader', 'PATCH', `/api/rekod-staf/permit/${passport.body.id}`, { note: 'x' })).status, 403);
+  check('ubah: id tidak wujud 404', (await call('admin', 'PATCH', '/api/rekod-staf/permit/999999999', { note: 'x' })).status, 404);
+  const patched = await call('admin', 'PATCH', `/api/rekod-staf/permit/${passport.body.id}`, { note: 'Diperbaharui' });
+  check('ubah nota sahaja: nombor dan tarikh kekal', [patched.status, patched.body.numberMasked, patched.body.expiresOn.slice(0, 10)], [200, '•••• 5678', iso(100)]);
+  check('ubah: tarikh tamat sebelum dikeluarkan ditolak', (await call('admin', 'PATCH', `/api/rekod-staf/permit/${passport.body.id}`, { expiresOn: iso(-2000) })).status, 409);
+  check('ubah: dokumen staf lain ditolak', (await call('admin', 'PATCH', `/api/rekod-staf/permit/${passport.body.id}`, { documentId: otherDoc.body.id })).status, 409);
+
+  section('  Tempoh percubaan');
+  const probationBody = { startsOn: iso(-170), endsOn: iso(10), status: 'onProbation' };
+  check('Lihat sahaja: simpan 403', (await call('reader', 'PUT', `/api/rekod-staf/percubaan/${String(s1)}`, probationBody)).status, 403);
+  check('tanpa skrin: baca 403', (await call('none', 'GET', `/api/rekod-staf/percubaan/${String(s1)}`)).status, 403);
+  check('staf tidak wujud 404', (await call('admin', 'PUT', '/api/rekod-staf/percubaan/999999999', probationBody)).status, 404);
+  const probation = await call('writer', 'PUT', `/api/rekod-staf/percubaan/${String(s1)}`, probationBody);
+  check('percubaan dicipta: tamat dalam 10 hari = hampir tamat', [probation.status, probation.body.probation.state, probation.body.probation.daysLeft, probation.body.probation.originalEndsOn], [200, 'expiring', 10, null]);
+  const extended = await call('writer', 'PUT', `/api/rekod-staf/percubaan/${String(s1)}`, { ...probationBody, endsOn: iso(70), status: 'extended' });
+  check('dilanjutkan: tarikh asal disimpan, kini sah', [extended.body.probation.originalEndsOn?.slice(0, 10), extended.body.probation.state], [iso(10), 'valid']);
+  check('disahkan tanpa tarikh ditolak', (await call('writer', 'PUT', `/api/rekod-staf/percubaan/${String(s1)}`, { ...probationBody, endsOn: iso(70), status: 'confirmed' })).status, 409);
+  check('tamat sebelum mula ditolak', (await call('writer', 'PUT', `/api/rekod-staf/percubaan/${String(s1)}`, { ...probationBody, endsOn: iso(-200) })).status, 409);
+  // Back to an open probation for the reminder checks below.
+  await call('writer', 'PUT', `/api/rekod-staf/percubaan/${String(s1)}`, { ...probationBody, endsOn: iso(20), status: 'extended' });
+  check('baca semula: tarikh asal masih tarikh pertama', (await call('reader', 'GET', `/api/rekod-staf/percubaan/${String(s1)}`)).body.probation.originalEndsOn?.slice(0, 10), iso(10));
+  check('staf tanpa rekod percubaan: null', (await call('reader', 'GET', `/api/rekod-staf/percubaan/${String(s2)}`)).body.probation, null);
+
+  section('  Senarai tarikh tamat dan loceng');
+  const certificate = await prisma.staffCertificate.create({ data: { staffId: s1, title: `Sijil BLS ujian ${stamp}`, issuedOn: d(iso(-700)), expiresOn: d(iso(15)) } });
+  const due = await call('admin', 'GET', `/api/rekod-staf/tarikh-tamat?staffId=${String(s1)}`);
+  check(
+    'staf 1 (perlu tindakan): permit tamat, percubaan, sijil, pasport — ikut tarikh',
+    (due.body.items as Array<{ kind: string; state: string }>).map((row) => [row.kind, row.state]),
+    [['workPermit', 'expired'], ['certificate', 'expiring'], ['probation', 'expiring'], ['passport', 'expiring']],
+  );
+  check('kiraan: 1 tamat, 3 hampir tamat', [due.body.counts.expired, due.body.counts.expiring], [1, 3]);
+  const dueReader = await call('reader', 'GET', `/api/rekod-staf/tarikh-tamat?staffId=${String(s1)}`);
+  check('tanpa kebenaran Sijil: baris sijil tidak ditunjukkan', [(dueReader.body.items as Array<{ kind: string }>).some((row) => row.kind === 'certificate'), dueReader.body.certificates], [false, false]);
+  check('tapis tamat sahaja', (await call('admin', 'GET', `/api/rekod-staf/tarikh-tamat?staffId=${String(s1)}&state=expired`)).body.items.length, 1);
+  check('staf 2: visa sah tidak termasuk dalam "perlu tindakan", ada dalam "semua"', [(await call('admin', 'GET', `/api/rekod-staf/tarikh-tamat?staffId=${String(s2)}`)).body.items.length, (await call('admin', 'GET', `/api/rekod-staf/tarikh-tamat?staffId=${String(s2)}&state=all`)).body.items.length], [0, 1]);
+  check('tanpa skrin: senarai 403', (await call('none', 'GET', '/api/rekod-staf/tarikh-tamat')).status, 403);
+  const everyone = await call('reader', 'GET', '/api/rekod-staf/tarikh-tamat?state=all');
+  check('senarai semua staf aktif termasuk staf ujian', (everyone.body.items as Array<{ staffId: number }>).some((row) => row.staffId === s1), true);
+
+  const bellAdmin = await call('admin', 'GET', '/api/alerts');
+  const bellIds = (bellAdmin.body.alerts as Array<{ id: string; title: string; detail: string }>);
+  const recExpired = bellIds.find((row) => row.id === 'staffRec.expired');
+  check('loceng pentadbir: rekod tamat (bahaya) dan hampir tamat', [recExpired !== undefined, bellIds.some((row) => row.id === 'staffRec.expiring')], [true, true]);
+  check('loceng: tiada nama staf dalam tajuk atau butiran', bellIds.filter((row) => row.id.startsWith('staffRec')).some((row) => `${row.title} ${row.detail}`.includes('Ujian Rekod')), false);
+  check('loceng tanpa skrin Rekod: tiada amaran rekod staf', ((await call('none', 'GET', '/api/alerts')).body.alerts as Array<{ id: string }>).some((row) => row.id === 'staffRec.expired' || row.id === 'staffRec.expiring'), false);
+  const bellStaff1 = (await call('staff1', 'GET', '/api/alerts')).body.alerts as Array<{ id: string; count: number; tone: string; to: string }>;
+  const mineAlert = bellStaff1.find((row) => row.id === 'staffRec.mine');
+  check('loceng staf 1: dokumen sendiri (pasport + permit; tanpa percubaan dan sijil)', [mineAlert?.count, mineAlert?.tone, mineAlert?.to], [2, 'danger', '/saya/rekod']);
+  check('loceng staf 1: tiada amaran pentadbir', bellStaff1.some((row) => row.id === 'staffRec.expired'), false);
+  check('loceng staf 2: visa sah, tiada amaran', ((await call('staff2', 'GET', '/api/alerts')).body.alerts as Array<{ id: string }>).some((row) => row.id === 'staffRec.mine'), false);
+
+  const mineRecords = await call('staff1', 'GET', '/api/saya/rekod');
+  check('Saya: tarikh tamat sendiri (permit, pasport, percubaan, sijil)', (mineRecords.body.expiries.items as Array<{ kind: string }>).map((row) => row.kind).sort(), ['certificate', 'passport', 'probation', 'workPermit']);
+  check('Saya: nombor bertopeng, tiada nombor penuh atau id staf lain', [/A12345678|numberEncrypted/.test(JSON.stringify(mineRecords.body)), JSON.stringify(mineRecords.body).includes(`"staffId":${String(s2)}`)], [false, false]);
+  check('Saya: percubaan sendiri', mineRecords.body.expiries.probation?.status, 'extended');
+  check('Saya staf 2: hanya visa sendiri', ((await call('staff2', 'GET', '/api/saya/rekod')).body.expiries.items as Array<{ kind: string }>).map((row) => row.kind), ['visa']);
+
+  check('buang permit: Lihat sahaja 403', (await call('reader', 'DELETE', `/api/rekod-staf/permit/${visa.body.id}`)).status, 403);
+  check('buang permit', (await call('admin', 'DELETE', `/api/rekod-staf/permit/${visa.body.id}`)).status, 200);
+  check('buang permit kali kedua 404', (await call('admin', 'DELETE', `/api/rekod-staf/permit/${visa.body.id}`)).status, 404);
+  await prisma.staffCertificate.delete({ where: { id: certificate.id } });
+
+  section('  Dokumen: buang');
   check('Lihat sahaja: buang 403', (await call('reader', 'DELETE', `/api/rekod-staf/dokumen/${hiddenDoc.body.id}`)).status, 403);
   const hiddenRow = await prisma.staffDocument.findUniqueOrThrow({ where: { id: hiddenDoc.body.id } });
   check('buang', (await call('admin', 'DELETE', `/api/rekod-staf/dokumen/${hiddenDoc.body.id}`)).status, 200);
@@ -331,6 +465,10 @@ try {
   const documents = await prisma.staffDocument.findMany({ where: { staffId: { in: staffIds } }, select: { storedName: true } });
   const { unlink } = await import('node:fs/promises');
   await Promise.all(documents.map((row) => unlink(resolve(documentsDir, row.storedName)).catch(() => undefined)));
+  await prisma.staffCertificate.deleteMany({ where: { staffId: { in: staffIds } } });
+  await prisma.staffPermit.deleteMany({ where: { staffId: { in: staffIds } } });
+  await prisma.staffProbation.deleteMany({ where: { staffId: { in: staffIds } } });
+  await prisma.staffInsurance.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffDocumentAccessLog.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffDocument.deleteMany({ where: { staffId: { in: staffIds } } });
   const accountIds = Object.values(users).map((user) => user.accountId);
@@ -345,6 +483,10 @@ try {
     [await prisma.staff.count({ where: { id: { in: staffIds } } }), await prisma.userAccount.count({ where: { id: { in: accountIds } } }), await prisma.staffDocument.count({ where: { staffId: { in: staffIds } } })],
     [0, 0, 0],
   );
+  await prisma.hrModuleSetting.deleteMany({ where: { module: 'staffRecords' } });
+  for (const row of settingsBefore) {
+    await prisma.hrModuleSetting.create({ data: { module: row.module, key: row.key, value: row.value, updatedBy: row.updatedBy } });
+  }
   void announcementsDir;
   await disconnectDb();
 }

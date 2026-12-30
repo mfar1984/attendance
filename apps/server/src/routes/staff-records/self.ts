@@ -5,11 +5,13 @@
  * Each part is only what HR chose to share or what the person needs to act on:
  *
  *  - documents HR marked "visible to staff" (never the rest, and not that others exist);
+ *  - their own dated records (passport, permit, probation, insurance, certificates), numbers masked;
  */
 import type { FastifyInstance } from 'fastify';
 
 import { requireAuth } from '../../auth/plugin.js';
 import { db, jsonSafe } from '../../db.js';
+import { ownExpiries } from './expiry.js';
 import { userOf } from './shared.js';
 
 export async function ownDocuments(staffId: number) {
@@ -23,7 +25,7 @@ export async function ownDocuments(staffId: number) {
 export async function selfRecordRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/saya/rekod', { preHandler: requireAuth }, async (request) => {
     const user = userOf(request);
-    const documents = await ownDocuments(user.staffId);
-    return jsonSafe({ documents });
+    const [documents, expiries] = await Promise.all([ownDocuments(user.staffId), ownExpiries(user.staffId)]);
+    return jsonSafe({ documents, expiries });
   });
 }

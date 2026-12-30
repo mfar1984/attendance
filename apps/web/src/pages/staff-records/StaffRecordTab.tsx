@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from '../../lib/auth';
 import { T } from '../../lib/translation';
 import { DocumentsPanel } from './documents';
+import { PermitsPanel, PersonExpiryList, ProbationPanel } from './expiry';
 
 function Block({ title, children }: { title: ReactNode; children: ReactNode }): ReactNode {
   return (
@@ -20,6 +21,15 @@ function Block({ title, children }: { title: ReactNode; children: ReactNode }): 
 export function StaffRecordTab({ staffId }: { staffId: number }): ReactNode {
   const { can } = useAuth();
   const sections: ReactNode[] = [];
+  if (can('staff.records', 'view')) {
+    sections.push(
+      <Block key="expiry" title={<T k="staffRec.records.title" />}>
+        <PersonExpiryList staffId={staffId} />
+        <ProbationPanel staffId={staffId} />
+        <PermitsPanel staffId={staffId} />
+      </Block>,
+    );
+  }
   if (can('staff.documents', 'view')) {
     sections.push(
       <Block key="documents" title={<T k="staffRec.documents.title" />}>

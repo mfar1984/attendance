@@ -110,6 +110,92 @@ export const staffRecordApi = {
 };
 
 // ---------------------------------------------------------------------------
+// Expiry dates: passports, permits, probation, and the combined list
+// ---------------------------------------------------------------------------
+
+export type ExpiryState = 'valid' | 'expiring' | 'expired' | 'noExpiry';
+export const EXPIRY_KINDS = ['passport', 'workPermit', 'visa', 'otherPermit', 'probation', 'insurance'] as const;
+export type ExpiryKind = (typeof EXPIRY_KINDS)[number];
+export type ExpiryRowKind = ExpiryKind | 'certificate';
+export const PERMIT_KINDS = ['passport', 'workPermit', 'visa', 'other'] as const;
+export type PermitKind = (typeof PERMIT_KINDS)[number];
+export const PROBATION_STATUSES = ['onProbation', 'extended', 'confirmed', 'ended'] as const;
+export type ProbationStatus = (typeof PROBATION_STATUSES)[number];
+
+export interface ExpiryRow {
+  kind: ExpiryRowKind;
+  sourceId: number;
+  staffId: number;
+  label: string;
+  expiresOn: string | null;
+  state: ExpiryState;
+  daysLeft: number | null;
+  staff: StaffRef & { active: boolean };
+}
+
+export interface PermitRow {
+  id: number;
+  staffId: number;
+  kind: PermitKind;
+  numberMasked: string | null;
+  issuer: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  documentId: number | null;
+  document?: { id: number; title: string } | null;
+  note: string | null;
+  state: ExpiryState;
+  daysLeft: number | null;
+}
+
+export interface PermitInput {
+  kind: PermitKind;
+  number?: string | null;
+  issuer: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  documentId: number | null;
+  note: string | null;
+}
+
+export interface Probation {
+  id: number;
+  staffId: number;
+  startsOn: string | null;
+  endsOn: string;
+  originalEndsOn: string | null;
+  status: ProbationStatus;
+  confirmedOn: string | null;
+  note: string | null;
+  state: ExpiryState;
+  daysLeft: number | null;
+}
+
+export type WarnDays = Record<ExpiryKind, number>;
+
+export const expiryApi = {
+  list: (filter: { staffId?: number; state?: 'due' | 'expired' | 'expiring' | 'valid' | 'all'; kind?: ExpiryRowKind } = {}) =>
+    api.get<{
+      items: ExpiryRow[];
+      counts: { expired: number; expiring: number; valid: number };
+      kinds: Partial<Record<ExpiryRowKind, number>>;
+      warnDays: WarnDays;
+      certificates: boolean;
+    }>(`/api/rekod-staf/tarikh-tamat${query(filter)}`),
+  settings: () => api.get<{ warnDays: WarnDays; certificateWarnDays: number }>('/api/rekod-staf/tarikh-tamat/tetapan'),
+  saveSettings: (warnDays: WarnDays) => api.put<{ warnDays: WarnDays }>('/api/rekod-staf/tarikh-tamat/tetapan', { warnDays }),
+  permits: (staffId: number) => api.get<{ items: PermitRow[] }>(`/api/rekod-staf/permit${query({ staffId })}`),
+  addPermit: (staffId: number, input: PermitInput) => api.post<PermitRow>('/api/rekod-staf/permit', { staffId, ...input }),
+  savePermit: (id: number, input: Partial<PermitInput>) => api.patch<PermitRow>(`/api/rekod-staf/permit/${String(id)}`, input),
+  removePermit: (id: number) => api.delete<{ ok: true }>(`/api/rekod-staf/permit/${String(id)}`),
+  permitNumber: (id: number) => api.get<{ number: string | null }>(`/api/rekod-staf/permit/${String(id)}/nombor`),
+  probation: (staffId: number) => api.get<{ probation: Probation | null }>(`/api/rekod-staf/percubaan/${String(staffId)}`),
+  saveProbation: (staffId: number, input: { startsOn: string | null; endsOn: string; status: ProbationStatus; confirmedOn: string | null; note: string | null }) =>
+    api.put<{ probation: Probation }>(`/api/rekod-staf/percubaan/${String(staffId)}`, input),
+  removeProbation: (staffId: number) => api.delete<{ ok: true }>(`/api/rekod-staf/percubaan/${String(staffId)}`),
+};
+
+// ---------------------------------------------------------------------------
 // Self service
 // ---------------------------------------------------------------------------
 
@@ -124,6 +210,12 @@ export interface OwnDocument {
 
 export interface OwnRecords {
   documents: OwnDocument[];
+  expiries: {
+    warnDays: WarnDays;
+    items: Array<Omit<ExpiryRow, 'staff' | 'staffId'>>;
+    permits: Array<Omit<PermitRow, 'staffId' | 'documentId' | 'note'>>;
+    probation: { startsOn: string | null; endsOn: string; status: ProbationStatus; confirmedOn: string | null } | null;
+  };
 }
 
 export const myRecordApi = {
