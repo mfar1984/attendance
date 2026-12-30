@@ -354,6 +354,97 @@ export const careerApi = {
 };
 
 // ---------------------------------------------------------------------------
+// Announcements, memos and policies
+// ---------------------------------------------------------------------------
+
+export const ANNOUNCEMENT_KINDS = ['announcement', 'memo', 'policy'] as const;
+export type AnnouncementKind = (typeof ANNOUNCEMENT_KINDS)[number];
+export type AnnouncementStatus = 'draft' | 'published' | 'archived';
+
+export interface AckCounts {
+  audience: number;
+  acknowledged: number;
+  rate: number | null;
+}
+
+export interface AnnouncementRow {
+  id: number;
+  kind: AnnouncementKind;
+  title: string;
+  body?: string;
+  audience: 'all' | 'selected';
+  requiresAck: boolean;
+  status: AnnouncementStatus;
+  expiresOn: string | null;
+  attachmentName: string | null;
+  attachmentBytes: number | null;
+  publishedAt: string | null;
+  publishedByLabel: string | null;
+  archivedAt: string | null;
+  createdByLabel: string;
+  createdAt: string;
+  targets: Array<{ departmentId: number | null; locationId: number | null }>;
+  acks: AckCounts | null;
+}
+
+export interface AnnouncementInput {
+  kind: AnnouncementKind;
+  title: string;
+  body: string;
+  audience: 'all' | 'selected';
+  departmentIds: number[];
+  locationIds: number[];
+  requiresAck: boolean;
+  expiresOn: string | null;
+}
+
+export interface AckPerson extends StaffRef {
+  acknowledgedAt: string | null;
+}
+
+export interface OwnAnnouncement {
+  id: number;
+  kind: AnnouncementKind;
+  title: string;
+  body: string;
+  requiresAck: boolean;
+  expiresOn: string | null;
+  attachmentName: string | null;
+  attachmentBytes: number | null;
+  publishedAt: string;
+  publishedByLabel: string | null;
+  acknowledgedAt: string | null;
+}
+
+export const announcementApi = {
+  list: (status?: AnnouncementStatus) =>
+    api.get<{
+      items: AnnouncementRow[];
+      counts: Partial<Record<AnnouncementStatus, number>>;
+      departments: Array<{ id: number; name: string }>;
+      locations: Array<{ id: number; name: string }>;
+      limits: { fileBytes: number };
+    }>(`/api/rekod-staf/pengumuman${query({ status })}`),
+  get: (id: number) => api.get<AnnouncementRow>(`/api/rekod-staf/pengumuman/${String(id)}`),
+  add: (input: AnnouncementInput) => api.post<AnnouncementRow>('/api/rekod-staf/pengumuman', input),
+  save: (id: number, input: AnnouncementInput) => api.patch<AnnouncementRow>(`/api/rekod-staf/pengumuman/${String(id)}`, input),
+  remove: (id: number) => api.delete<{ ok: true }>(`/api/rekod-staf/pengumuman/${String(id)}`),
+  publish: (id: number) => api.post<AnnouncementRow>(`/api/rekod-staf/pengumuman/${String(id)}/terbit`, {}),
+  archive: (id: number) => api.post<AnnouncementRow>(`/api/rekod-staf/pengumuman/${String(id)}/arkib`, {}),
+  attach: (id: number, file: File) => sendForm<{ ok: true }>(`/api/rekod-staf/pengumuman/${String(id)}/lampiran`, {}, file),
+  detach: (id: number) => api.delete<{ ok: true }>(`/api/rekod-staf/pengumuman/${String(id)}/lampiran`),
+  fileUrl: (id: number) => `/api/rekod-staf/pengumuman/${String(id)}/lampiran`,
+  acks: (id: number, status: 'sudah' | 'belum', search?: string) =>
+    api.get<{ counts: AckCounts; total: number; items: AckPerson[] }>(`/api/rekod-staf/pengumuman/${String(id)}/pengesahan${query({ status, search })}`),
+};
+
+export const myAnnouncementApi = {
+  list: () => api.get<{ items: OwnAnnouncement[]; pending: number }>('/api/saya/pengumuman'),
+  acknowledge: (id: number) => api.post<{ acknowledgedAt: string }>(`/api/saya/pengumuman/${String(id)}/baca`, {}),
+  fileUrl: (id: number) => `/api/saya/pengumuman/${String(id)}/lampiran`,
+};
+
+// ---------------------------------------------------------------------------
 // Self service
 // ---------------------------------------------------------------------------
 

@@ -207,7 +207,7 @@ const roleDefs = {
 };
 type Who = keyof typeof roleDefs;
 const users = {} as Record<Who, { accountId: number; staffId: number; roleId: number; employeeNo: string; fullName: string; email: string }>;
-const created = { roles: [] as number[], staff: [] as number[], departments: [] as number[], locations: [] as number[], assets: [] as number[] };
+const created = { roles: [] as number[], staff: [] as number[], departments: [] as number[], locations: [] as number[], assets: [] as number[], announcements: [] as number[] };
 const settingsBefore = await prisma.hrModuleSetting.findMany({ where: { module: 'staffRecords' } });
 
 try {
@@ -651,6 +651,131 @@ try {
   check('Saya staf 2: tiada sejarah staf 1', ((await call('staff2', 'GET', '/api/saya/rekod')).body.career as unknown[]).length, 0);
   check('buang rekod manual bergaji (dengan kebenaran gaji)', (await call('admin', 'DELETE', `/api/rekod-staf/kerjaya/${increment.body.id}`)).status, 200);
   check('buang kali kedua 404', (await call('admin', 'DELETE', `/api/rekod-staf/kerjaya/${increment.body.id}`)).status, 404);
+  // ================================================================== announcements
+  section('  Pengumuman, memo dan polisi');
+  const annBase = { kind: 'announcement', title: 'Ujian pengumuman', body: 'Isi ujian.', audience: 'selected', departmentIds: [] as number[], locationIds: [] as number[], requiresAck: true };
+  const mineIds = async (who: Who) => {
+    const reply = await call(who, 'GET', '/api/saya/pengumuman');
+    return { ids: (reply.body.items as Array<{ id: number }>).map((row) => row.id).filter((id) => created.announcements.includes(id)), items: reply.body.items as Array<Record<string, any>>, pending: reply.body.pending as number };
+  };
+  check('tanpa sesi: senarai 401', (await call(null, 'GET', '/api/rekod-staf/pengumuman')).status, 401);
+  check('tanpa skrin Pengumuman: senarai 403', (await call('none', 'GET', '/api/rekod-staf/pengumuman')).status, 403);
+  check('staf biasa: senarai pejabat 403', (await call('staff1', 'GET', '/api/rekod-staf/pengumuman')).status, 403);
+  check('Lihat sahaja: cipta 403', (await call('reader', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, audience: 'all' })).status, 403);
+  check('staf biasa: cipta 403', (await call('staff1', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, audience: 'all' })).status, 403);
+  check('jabatan tidak wujud ditolak', (await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, departmentIds: [999999999] })).status, 409);
+  check('tajuk kosong ditolak (400)', (await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, title: ' ' })).status, 400);
+
+  const forDept = await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, kind: 'memo', title: 'Memo jabatan', departmentIds: [department.id] });
+  check('draf memo untuk jabatan staf 1', [forDept.status, forDept.body.status, forDept.body.targets], [200, 'draft', [{ departmentId: department.id, locationId: null }]]);
+  const deptId = forDept.body.id as number;
+  created.announcements.push(deptId);
+  const forLocation = await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, kind: 'policy', title: 'Polisi lokasi', locationIds: [location.id] });
+  const locId = forLocation.body.id as number;
+  created.announcements.push(locId);
+  const forAll = await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, title: 'Untuk semua', audience: 'all', departmentIds: [department.id] });
+  const allId = forAll.body.id as number;
+  created.announcements.push(allId);
+  check('"semua": sasaran diabaikan', forAll.body.targets, []);
+  const noAck = await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, title: 'Makluman tanpa pengesahan', audience: 'all', requiresAck: false });
+  const noAckId = noAck.body.id as number;
+  created.announcements.push(noAckId);
+  const empty = await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, title: 'Tiada sasaran' });
+  created.announcements.push(empty.body.id as number);
+  const expired = await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, audience: 'all', title: 'Sudah tamat', expiresOn: iso(-1) });
+  created.announcements.push(expired.body.id as number);
+
+  check('draf tidak kelihatan dalam Saya', (await mineIds('staff1')).ids, []);
+  check('Saya: sahkan draf 404', (await call('staff1', 'POST', `/api/saya/pengumuman/${String(deptId)}/baca`)).status, 404);
+
+  // Attachment: PDF only, same checks as a staff document.
+  const annFilesBefore = filesIn(announcementsDir);
+  const pngFile = { filename: 'gambar.pdf', type: 'application/pdf', data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]) };
+  check('Lihat sahaja: lampiran 403', (await upload('reader', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`, {}, [pdfFile])).status, 403);
+  check('staf biasa: lampiran 403', (await upload('staff1', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`, {}, [pdfFile])).status, 403);
+  check('tiada fail tertinggal selepas penolakan', filesIn(announcementsDir), annFilesBefore);
+  const pngRefused = await upload('writer', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`, {}, [pngFile]);
+  check('lampiran PNG dinamakan .pdf ditolak dengan ayat', [pngRefused.status, typeof pngRefused.body.error], [409, 'string']);
+  check('lampiran tanpa fail ditolak', (await upload('writer', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`, {}, [])).status, 409);
+  check('lampiran: id tidak wujud 404', (await upload('writer', '/api/rekod-staf/pengumuman/999999999/lampiran', {}, [pdfFile])).status, 404);
+  check('lampiran PDF diterima', (await upload('writer', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`, {}, [pdfFile])).status, 200);
+  check('lampiran diganti: fail lama dibuang', [(await upload('writer', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`, {}, [pdfFile])).status, filesIn(announcementsDir) - annFilesBefore], [200, 1]);
+  const officeFile = await call('reader', 'GET', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`);
+  check('pejabat buka lampiran: PDF, nosniff, tidak dicache', [officeFile.status, officeFile.headers['content-type'], officeFile.headers['x-content-type-options'], officeFile.headers['cache-control'], officeFile.raw.equals(pdfBytes)], [200, 'application/pdf', 'nosniff', 'private, no-store', true]);
+  check('draf boleh diubah', (await call('writer', 'PATCH', `/api/rekod-staf/pengumuman/${String(deptId)}`, { ...annBase, kind: 'memo', title: 'Memo jabatan (dikemas kini)', departmentIds: [department.id] })).status, 200);
+
+  check('penulis tanpa tindakan Terbit: terbit 403', (await call('writer', 'POST', `/api/rekod-staf/pengumuman/${String(deptId)}/terbit`)).status, 403);
+  check('tiada sasaran: terbit ditolak', (await call('admin', 'POST', `/api/rekod-staf/pengumuman/${String(empty.body.id)}/terbit`)).status, 409);
+  check('tarikh akhir telah lalu: terbit ditolak', (await call('admin', 'POST', `/api/rekod-staf/pengumuman/${String(expired.body.id)}/terbit`)).status, 409);
+  check('terbit: id tidak wujud 404', (await call('admin', 'POST', '/api/rekod-staf/pengumuman/999999999/terbit')).status, 404);
+  for (const id of [deptId, locId, allId, noAckId]) {
+    const published = await call('admin', 'POST', `/api/rekod-staf/pengumuman/${String(id)}/terbit`);
+    if (published.status !== 200 || published.body.status !== 'published') check(`terbit #${String(id)}`, published.status, 200);
+  }
+  check('terbit kali kedua ditolak', (await call('admin', 'POST', `/api/rekod-staf/pengumuman/${String(deptId)}/terbit`)).status, 409);
+  check('telah terbit: tidak boleh diubah', (await call('writer', 'PATCH', `/api/rekod-staf/pengumuman/${String(deptId)}`, { ...annBase, departmentIds: [department.id] })).status, 409);
+  check('telah terbit: lampiran tidak boleh diganti', (await upload('writer', `/api/rekod-staf/pengumuman/${String(deptId)}/lampiran`, {}, [pdfFile])).status, 409);
+  check('telah terbit: tidak boleh dibuang (arkib sahaja)', (await call('admin', 'DELETE', `/api/rekod-staf/pengumuman/${String(deptId)}`)).status, 409);
+
+  // Audience and cross-access.
+  const annMine1 = await mineIds('staff1');
+  const annMine2 = await mineIds('staff2');
+  check('staf 1 (jabatan): memo jabatan + semua, bukan polisi lokasi', [...annMine1.ids].sort((a, b) => a - b), [deptId, allId, noAckId].sort((a, b) => a - b));
+  check('staf 2 (lokasi): polisi lokasi + semua, bukan memo jabatan', [...annMine2.ids].sort((a, b) => a - b), [locId, allId, noAckId].sort((a, b) => a - b));
+  const deptItem = annMine1.items.find((row) => row.id === deptId)!;
+  check('Saya: isi, lampiran, belum disahkan; tiada nama fail tersimpan', [deptItem.body, deptItem.attachmentBytes, deptItem.acknowledgedAt, 'attachmentStoredName' in deptItem, 'targets' in deptItem], ['Isi ujian.', pdfBytes.length, null, false, false]);
+  const bell1 = ((await call('staff1', 'GET', '/api/alerts')).body.alerts as Array<{ id: string; count: number; to: string }>).find((row) => row.id === 'staffRec.announcements');
+  check('loceng staf 1: bilangan menunggu pengesahan (tanpa makluman biasa)', [bell1?.count, bell1?.to], [annMine1.pending, '/saya/pengumuman']);
+  check('menunggu pengesahan staf 1 = 2 pengumuman ujian (makluman tidak dikira)', annMine1.items.filter((row) => created.announcements.includes(row.id) && row.requiresAck && row.acknowledgedAt === null).length, 2);
+  check('staf 2: sahkan memo jabatan lain 404', (await call('staff2', 'POST', `/api/saya/pengumuman/${String(deptId)}/baca`)).status, 404);
+  check('staf 2: lampiran memo jabatan lain 404', (await call('staff2', 'GET', `/api/saya/pengumuman/${String(deptId)}/lampiran`)).status, 404);
+  check('Saya: id tidak wujud 404', (await call('staff1', 'POST', '/api/saya/pengumuman/999999999/baca')).status, 404);
+  check('tanpa sesi: Saya 401', (await call(null, 'GET', '/api/saya/pengumuman')).status, 401);
+  const ownFile = await call('staff1', 'GET', `/api/saya/pengumuman/${String(deptId)}/lampiran`);
+  check('staf 1 buka lampiran memo sendiri', [ownFile.status, ownFile.headers['content-type'], ownFile.raw.equals(pdfBytes)], [200, 'application/pdf', true]);
+  check('makluman tanpa pengesahan: sahkan ditolak', (await call('staff1', 'POST', `/api/saya/pengumuman/${String(noAckId)}/baca`)).status, 409);
+
+  const ack1 = await call('staff1', 'POST', `/api/saya/pengumuman/${String(deptId)}/baca`);
+  check('Saya sudah baca: masa direkodkan', [ack1.status, typeof ack1.body.acknowledgedAt], [200, 'string']);
+  const ack2 = await call('staff1', 'POST', `/api/saya/pengumuman/${String(deptId)}/baca`);
+  check('tekan kali kedua: masa pertama kekal, satu rekod sahaja', [ack2.status, ack2.body.acknowledgedAt === ack1.body.acknowledgedAt, await prisma.announcementAck.count({ where: { announcementId: deptId } })], [200, true, 1]);
+  check('selepas sahkan: bilangan menunggu turun satu', (await mineIds('staff1')).pending, annMine1.pending - 1);
+
+  const ackedList = await call('reader', 'GET', `/api/rekod-staf/pengumuman/${String(deptId)}/pengesahan?status=sudah`);
+  check('laporan: sudah baca = staf 1, dengan masa', [ackedList.status, (ackedList.body.items as Array<{ id: number; acknowledgedAt: string }>).map((row) => [row.id, row.acknowledgedAt === ack1.body.acknowledgedAt])], [200, [[s1, true]]]);
+  check('laporan: kadar 1/1 = 100%', ackedList.body.counts, { audience: 1, acknowledged: 1, rate: 100 });
+  check('laporan: belum baca kosong', (await call('reader', 'GET', `/api/rekod-staf/pengumuman/${String(deptId)}/pengesahan?status=belum`)).body.items, []);
+  const locPending = await call('reader', 'GET', `/api/rekod-staf/pengumuman/${String(locId)}/pengesahan?status=belum`);
+  check('laporan polisi lokasi: staf 2 belum baca, 0%', [(locPending.body.items as Array<{ id: number }>).map((row) => row.id), locPending.body.counts], [[s2], { audience: 1, acknowledged: 0, rate: 0 }]);
+  check('laporan: tanpa skrin 403', (await call('none', 'GET', `/api/rekod-staf/pengumuman/${String(deptId)}/pengesahan`)).status, 403);
+  check('laporan: staf biasa 403', (await call('staff1', 'GET', `/api/rekod-staf/pengumuman/${String(deptId)}/pengesahan`)).status, 403);
+  const office = await call('reader', 'GET', '/api/rekod-staf/pengumuman');
+  const officeDept = (office.body.items as Array<{ id: number; acks: unknown; body?: string }>).find((row) => row.id === deptId);
+  check('senarai pejabat: kadar pengesahan, tanpa isi penuh', [officeDept?.acks, officeDept !== undefined && 'body' in officeDept], [{ audience: 1, acknowledged: 1, rate: 100 }, false]);
+
+  // A person who moves into the department sees it from then on.
+  await prisma.staff.update({ where: { id: s2 }, data: { departmentId: department.id } });
+  check('staf 2 pindah ke jabatan: memo kini kelihatan', (await mineIds('staff2')).ids.includes(deptId), true);
+  check('laporan: khalayak kini 2, kadar 50%', (await call('reader', 'GET', `/api/rekod-staf/pengumuman/${String(deptId)}/pengesahan`)).body.counts, { audience: 2, acknowledged: 1, rate: 50 });
+  await prisma.staff.update({ where: { id: s2 }, data: { departmentId: otherDepartment.id } });
+
+  // Expiry and archive take it out of Saya; the acknowledgements stay.
+  await prisma.announcement.update({ where: { id: allId }, data: { expiresOn: new Date(`${iso(-1)}T00:00:00Z`) } });
+  check('tarikh akhir berlalu: tidak lagi dalam Saya', (await mineIds('staff1')).ids.includes(allId), false);
+  check('arkib: Lihat sahaja 403', (await call('reader', 'POST', `/api/rekod-staf/pengumuman/${String(deptId)}/arkib`)).status, 403);
+  check('arkib', (await call('writer', 'POST', `/api/rekod-staf/pengumuman/${String(deptId)}/arkib`)).status, 200);
+  check('arkib kali kedua ditolak', (await call('writer', 'POST', `/api/rekod-staf/pengumuman/${String(deptId)}/arkib`)).status, 409);
+  check('diarkib: hilang dari Saya; sahkan 404; lampiran 404', [(await mineIds('staff1')).ids.includes(deptId), (await call('staff1', 'POST', `/api/saya/pengumuman/${String(deptId)}/baca`)).status, (await call('staff1', 'GET', `/api/saya/pengumuman/${String(deptId)}/lampiran`)).status], [false, 404, 404]);
+  check('diarkib: rekod pengesahan kekal', await prisma.announcementAck.count({ where: { announcementId: deptId } }), 1);
+
+  // A draft with an attachment is removed with its file.
+  const draftWithFile = await call('writer', 'POST', '/api/rekod-staf/pengumuman', { ...annBase, audience: 'all', title: 'Draf dengan lampiran' });
+  created.announcements.push(draftWithFile.body.id as number);
+  await upload('writer', `/api/rekod-staf/pengumuman/${String(draftWithFile.body.id)}/lampiran`, {}, [pdfFile]);
+  const withFileCount = filesIn(announcementsDir);
+  check('Lihat sahaja: buang draf 403', (await call('reader', 'DELETE', `/api/rekod-staf/pengumuman/${String(draftWithFile.body.id)}`)).status, 403);
+  check('draf dibuang bersama failnya', [(await call('writer', 'DELETE', `/api/rekod-staf/pengumuman/${String(draftWithFile.body.id)}`)).status, withFileCount - filesIn(announcementsDir)], [200, 1]);
+
   section('  Dokumen: buang');
   check('Lihat sahaja: buang 403', (await call('reader', 'DELETE', `/api/rekod-staf/dokumen/${hiddenDoc.body.id}`)).status, 403);
   const hiddenRow = await prisma.staffDocument.findUniqueOrThrow({ where: { id: hiddenDoc.body.id } });
@@ -664,6 +789,10 @@ try {
   check('carian staf untuk pemilih: Lihat sahaja dibenarkan, tanpa skrin 403', [(await call('reader', 'GET', `/api/rekod-staf/staf?q=${encodeURIComponent(`Ujian Rekod staff1 ${stamp}`)}`)).body.items.length, (await call('none', 'GET', '/api/rekod-staf/staf?q=x')).status], [1, 403]);
 } finally {
   const staffIds = created.staff;
+  const annFiles = await prisma.announcement.findMany({ where: { id: { in: created.announcements } }, select: { attachmentStoredName: true } });
+  await Promise.all(annFiles.map((row) => (row.attachmentStoredName ? files.removeFile('announcements', row.attachmentStoredName) : undefined)));
+  await prisma.announcementAck.deleteMany({ where: { OR: [{ announcementId: { in: created.announcements } }, { staffId: { in: staffIds } }] } });
+  await prisma.announcement.deleteMany({ where: { id: { in: created.announcements } } });
   const documents = await prisma.staffDocument.findMany({ where: { staffId: { in: staffIds } }, select: { storedName: true } });
   const { unlink } = await import('node:fs/promises');
   await Promise.all(documents.map((row) => unlink(resolve(documentsDir, row.storedName)).catch(() => undefined)));
@@ -694,7 +823,6 @@ try {
   for (const row of settingsBefore) {
     await prisma.hrModuleSetting.create({ data: { module: row.module, key: row.key, value: row.value, updatedBy: row.updatedBy } });
   }
-  void announcementsDir;
   await disconnectDb();
 }
 
