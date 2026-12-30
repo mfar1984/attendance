@@ -54,6 +54,7 @@ import {
   type UserStatus,
 } from '../lib/settings-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { MobileAppPanel } from './MobileAppPanel';
 
 const APPS_SCREEN = 'settings.users.apps';
 
@@ -65,11 +66,14 @@ function accountScreen(accountType: 'admin' | 'staff'): string {
 /**
  * Whether the app-clients tab is offered.
  *
- * Off, because nothing reads the table it edits: no login, token check or API guard looks an
- * app client up, so a client registered or revoked here changed nothing anywhere. The panel
- * and its routes are kept for when the mobile sign-in is wired to them.
+ * On since the phone app sign-in reads it (Agent 5): `/api/app/token` needs an active client's
+ * Client ID, enforces its platform and minimum version, and a suspended client stops sign-in and
+ * token refresh from that build. The secret is not checked by the phone app.
  */
-const SHOW_APP_CLIENTS: boolean = false;
+const SHOW_APP_CLIENTS: boolean = true;
+
+/** Agent 5: the phone app tab — settings, bound phones, app punches and push providers. */
+const MOBILE_SCREEN = 'settings.users.mobile';
 
 /** The policy default, used only until the first list read reports the configured value. */
 const DEFAULT_PASSWORD_MIN = 12;
@@ -86,6 +90,7 @@ export function UsersPage(): ReactNode {
   const [tab, setTab] = useState('admin');
   const [counts, setCounts] = useState<UserCounts | null>(null);
   const { t } = useLabels();
+  const { can } = useAuth();
 
   const reloadCounts = useCallback(() => {
     void usersApi
@@ -117,7 +122,7 @@ export function UsersPage(): ReactNode {
             icon: <Users className="size-4" aria-hidden />,
             count: counts?.staff,
           },
-          ...(SHOW_APP_CLIENTS
+          ...(SHOW_APP_CLIENTS && can(APPS_SCREEN, 'view')
             ? [
                 {
                   id: 'apps',
@@ -128,10 +133,22 @@ export function UsersPage(): ReactNode {
                 },
               ]
             : []),
+          ...(can(MOBILE_SCREEN, 'view')
+            ? [
+                {
+                  id: 'mobile',
+                  label: <T k="mobile.tab" />,
+                  labelText: t('mobile.tab'),
+                  icon: <Smartphone className="size-4" aria-hidden />,
+                },
+              ]
+            : []),
         ]}
       />
 
-      {tab === 'apps' ? (
+      {tab === 'mobile' ? (
+        <MobileAppPanel />
+      ) : tab === 'apps' ? (
         <AppsPanel onChanged={reloadCounts} />
       ) : (
         <AccountsPanel
