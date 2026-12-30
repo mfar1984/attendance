@@ -8164,4 +8164,14 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'pay.settings.review.pending': 'Not confirmed',
   'pay.settings.save.hint':
     'New rates are used by the next run, including a draft processed again. Payslips already approved keep the figures they were calculated with.',
+
+  // ---------------------------------------------------------------------------
+  // Agent 5: phone app API (prefix mobile.)
+  // ---------------------------------------------------------------------------
+  'mobile.perm.screen': 'Users: Phone App',
+  'mobile.perm.action.selfie': 'View Selfies',
+  'perm.note.mobile.screen':
+    'Phone app settings, bound phones, push providers and punches from the app. "Suspend" ends a person\'s app tokens.',
+  'perm.note.mobile.selfie':
+    'Opens the selfie taken with a punch. Every opening is recorded in the selfie access log.',
 };

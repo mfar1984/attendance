@@ -23,6 +23,7 @@ import { registerMaintenanceHook } from './maintenance/mode.js';
 import { backupRoutes } from './routes/backup.js';
 import { brandingRoutes } from './routes/branding.js';
 import { maintenanceRoutes } from './routes/maintenance.js';
+import { mobileRoutes } from './routes/mobile.js';
 import { profileRoutes } from './routes/profile.js';
 import { translationRoutes } from './routes/translations.js';
 import { dashboardRoutes } from './routes/dashboard.js';
@@ -206,6 +207,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   // terminal may add the machine that reaches it.
   await app.register(agentAdminRoutes);
   await app.register(settingsRoutes);
+  // Agent 5: the phone app's sign-in, punches and push registration, and their administration.
+  // An encapsulated plugin, so its image body parser for selfies stays inside it.
+  await app.register(mobileRoutes);
   await app.register(backupRoutes);
   await app.register(maintenanceRoutes);
   await app.register(alertRoutes);

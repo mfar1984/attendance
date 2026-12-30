@@ -24,6 +24,7 @@ import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
 import { clientIp, conflict, forUpdate, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
+import { revokeAccountTokens } from '../mobile/tokens.js';
 import { addressAllowedByList, invalidateMaintenance } from '../maintenance/mode.js';
 import { invalidateIngestAllowList } from '../ingest/iclock.js';
 import { MINIMUM_RAW_EVENT_MONTHS, previewPurge, runPurge } from '../retention/purge.js';
@@ -1053,6 +1054,21 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         where: { accountId: id, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+    }
+
+    /*
+      Agent 5: the phone app's tokens end with the same three acts. They would be refused on their
+      next use anyway (the token is checked against the account's status, password and binding);
+      revoking here makes the bound-phones list say so at once. A released binding also drops the
+      phone's push token, so nothing is pushed to a phone the account no longer owns.
+    */
+    if (body.resetDeviceBinding === true) {
+      await revokeAccountTokens(id, 'device_reset');
+      await db().pushDevice.deleteMany({ where: { accountId: id } });
+    } else if (body.password !== undefined) {
+      await revokeAccountTokens(id, 'password_changed');
+    } else if (body.status === 'suspended') {
+      await revokeAccountTokens(id, 'suspended');
     }
 
     await db().auditLog.create({

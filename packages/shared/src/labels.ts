@@ -9269,6 +9269,16 @@ export const LABELS = {
   'users.apps.secret.title': 'Secret klien app',
   'users.apps.secret.clientId': 'Client ID',
   'users.apps.secret.secret': 'Client secret',
+
+  // ---------------------------------------------------------------------------
+  // Agent 5: API aplikasi telefon (prefix mobile.)
+  // ---------------------------------------------------------------------------
+  'mobile.perm.screen': 'Pengguna: Aplikasi Telefon',
+  'mobile.perm.action.selfie': 'Lihat Swafoto',
+  'perm.note.mobile.screen':
+    'Tetapan aplikasi telefon, telefon yang diikat, penyedia push dan punch dari aplikasi. "Gantung" menamatkan token aplikasi seseorang.',
+  'perm.note.mobile.selfie':
+    'Membuka swafoto yang diambil semasa punch. Setiap kali dibuka direkod dalam log akses swafoto.',
 } as const;
 
 export type LabelKey = keyof typeof LABELS;
