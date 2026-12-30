@@ -3,7 +3,7 @@ import { normalisePictureUrl } from '@attendance/hik-isapi';
 import type { Device } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 
-import { requireAuth } from '../auth/plugin.js';
+import { requirePermission } from '../auth/plugin.js';
 import { db } from '../db.js';
 import {
   asNumber,
@@ -217,8 +217,11 @@ export async function ingestRoutes(app: FastifyInstance): Promise<void> {
    * Reads both the live counters and the durable split in `raw_events`, since the
    * ratio of pushed to pulled rows is what reveals a push path that has quietly
    * stopped working.
+   *
+   * On the terminals screen's own permission: these figures describe how the terminals reach the
+   * server, which is that screen's business.
    */
-  app.get('/api/ingest/stats', { preHandler: requireAuth }, async () => {
+  app.get('/api/ingest/stats', { preHandler: requirePermission('settings.devices', 'view') }, async () => {
     const prisma = db();
     const [pushedEvents, pulledEvents] = await Promise.all([
       prisma.rawEvent.count({ where: { arrivedVia: 'push' } }),

@@ -920,6 +920,7 @@ export const LABELS = {
   // Dashboard
   // -------------------------------------------------------------------------
   'dashboard.empty': 'Tiada data untuk dipaparkan.',
+  'dashboard.noAccess': 'Papan pemuka hanya untuk akaun pentadbir. Profil anda boleh dibuka dari menu avatar di penjuru kanan atas.',
   'dashboard.stat.present': 'Hadir',
   'dashboard.stat.present.hint': 'daripada {total} staf aktif',
   'dashboard.stat.late': 'Lewat',

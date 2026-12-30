@@ -65,6 +65,10 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
    * Assembled server-side rather than as several client calls so the figures on
    * screen all describe the same instant. Separate requests would let the totals
    * and the scan list disagree while people are actively clocking in.
+   *
+   * Refused to an account whose role grants nothing. The reply is back-office information (today's
+   * attendance across the organisation, open exceptions and the terminals), so it needs at least
+   * one permission.
    */
   app.get('/api/dashboard', { preHandler: requireAuth }, async (request) => {
     /*

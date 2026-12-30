@@ -1,3 +1,4 @@
+import { isSelfServiceOnly } from '@attendance/shared';
 import { CircleAlert, Fingerprint, IdCard, Loader2, Radio, Router, ScanFace } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
@@ -13,6 +14,7 @@ import {
 import { SetupChecklist } from '../components/SetupChecklist';
 import { StatTile } from '../components/ui';
 import type { DashboardDevice, DashboardException, DashboardScan } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import { EXCEPTION_LABELS } from '../lib/operations-api';
 import { T, useLabels } from '../lib/translation';
@@ -25,6 +27,7 @@ const METHOD_ICONS: Record<string, typeof ScanFace> = {
 
 export function DashboardPage(): ReactNode {
   const { data, loading, error } = useOutletContext<ShellContext>();
+  const { session } = useAuth();
   const { t } = useLabels();
   const number = new Intl.NumberFormat('ms-MY');
 
@@ -33,6 +36,18 @@ export function DashboardPage(): ReactNode {
       <div className="flex min-h-64 items-center justify-center">
         <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
       </div>
+    );
+  }
+
+  if (!data && session !== null && isSelfServiceOnly(session.permissions)) {
+    return (
+      <PanelCard title={<T k="nav.dashboard" />}>
+        <PanelBody>
+          <PanelNote tone="info">
+            <T k="dashboard.noAccess" />
+          </PanelNote>
+        </PanelBody>
+      </PanelCard>
     );
   }
 

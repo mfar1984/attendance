@@ -55,6 +55,7 @@ export function AppShell(): ReactNode {
   const [refreshTick, setRefreshTick] = useState(0);
   const staffMode = session !== null && isSelfServiceOnly(session.permissions);
 
+
   const load = useCallback(async () => {
     setRefreshTick((value) => value + 1);
     /*
