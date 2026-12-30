@@ -51,6 +51,7 @@ import { orgChartRoutes } from './routes/org-chart.js';
 import { complaintFilingRoutes, complaintRoutes } from './routes/complaints.js';
 import { roomRoutes } from './routes/rooms.js';
 import { trainingRoutes } from './routes/training.js';
+import { staffRecordRoutes, staffRecordUploadRoutes } from './routes/staff-records/index.js';
 import { leaveRoutes } from './routes/leave.js';
 import { overtimeRoutes } from './routes/overtime.js';
 import { reportsRoutes } from './routes/reports.js';
@@ -180,6 +181,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(orgChartRoutes);
   await app.register(complaintRoutes);
   await app.register(trainingRoutes);
+  await app.register(staffRecordRoutes);
   await app.register(roomRoutes);
   await app.register(kpiRoutes);
   await app.register(justificationRoutes);
@@ -250,6 +252,15 @@ export async function buildApp(): Promise<FastifyInstance> {
       limits: { fileSize: 4 * 1024 * 1024, files: 3, fields: 8, fieldSize: 24 * 1024 },
     });
     await scope.register(complaintFilingRoutes);
+  });
+  /*
+   * Staff-record uploads (a document; an announcement's PDF): one file per request like the first
+   * scope, but up to 8 MB, because a scanned contract or permit is often larger than a receipt.
+   * Each route still checks its own limit and the kind from the bytes.
+   */
+  await app.register(async (scope) => {
+    await scope.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 8, fieldSize: 4 * 1024 } });
+    await scope.register(staffRecordUploadRoutes);
   });
   await app.register(streamRoutes);
   await app.register(staffRoutes);

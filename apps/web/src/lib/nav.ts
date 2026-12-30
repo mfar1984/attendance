@@ -12,6 +12,7 @@ import {
   DoorOpen,
   FileBarChart,
   FilePen,
+  FolderOpen,
   Gift,
   GraduationCap,
   ListChecks,
@@ -393,6 +394,17 @@ export const NAV_GROUPS: NavGroup[] = [
           { labelKey: 'nav.tab.settings', to: '/staf/aduan/tetapan', requiresAny: ['staff.complaintSettings'] },
         ],
       },
+      /*
+       * Agent 4: what the company keeps on each person besides the directory row — documents,
+       * expiry dates, insurance, assets lent out — and what it tells everybody. One row, a tab
+       * per screen; the same sections for one person sit in the "Rekod" tab of their page.
+       */
+      {
+        labelKey: 'nav.staffRec',
+        to: '/staf/rekod',
+        icon: FolderOpen,
+        tabs: [{ labelKey: 'nav.staffRec.documents', to: '/staf/rekod', requiresAny: ['staff.documents'] }],
+      },
     ],
   },
   {
@@ -689,6 +701,7 @@ export const STAFF_NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.self.attendance', to: '/saya/kehadiran', icon: Clock },
   { labelKey: 'nav.self.requests', to: '/saya/permohonan', icon: ClipboardList },
   { labelKey: 'nav.self.payslips', to: '/saya/slip-gaji', icon: Banknote },
+  { labelKey: 'nav.self.records', to: '/saya/rekod', icon: FolderOpen },
   { labelKey: 'nav.self.training', to: '/saya/latihan', icon: GraduationCap },
   { labelKey: 'nav.self.rooms', to: '/saya/bilik', icon: DoorOpen },
   { labelKey: 'nav.self.complaints', to: '/saya/aduan', icon: MessageSquareWarning },

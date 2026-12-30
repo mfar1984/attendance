@@ -72,6 +72,8 @@ import { ComplaintsPage } from './pages/ComplaintsPage';
 import { RoomBookingsPage, RoomsPage } from './pages/RoomPages';
 import { CertificatesPage, TrainingCoursesPage, TrainingReportPage, TrainingSessionsPage } from './pages/TrainingPages';
 import { MyComplaintsPage } from './pages/self/MyComplaintsPage';
+import { MyRecordsPage } from './pages/self/MyRecordsPage';
+import { StaffDocumentsPage } from './pages/staff-records/documents';
 import { MyRoomsPage } from './pages/self/MyRoomsPage';
 import { MyTrainingPage } from './pages/self/MyTrainingPage';
 import { ChecklistTemplatesPage } from './pages/ChecklistTemplatesPage';
@@ -104,6 +106,7 @@ const router = createBrowserRouter([
       { path: 'saya/latihan', element: <MyTrainingPage /> },
       { path: 'saya/bilik', element: <MyRoomsPage /> },
       { path: 'saya/aduan', element: <MyComplaintsPage /> },
+      { path: 'saya/rekod', element: <MyRecordsPage /> },
       { path: 'saya/penilaian', element: <MyAppraisalPage /> },
       { path: 'saya/penilaian/:id', element: <MyAppraisalPage /> },
       { path: 'kehadiran/monitor', element: <LiveMonitorPage /> },
@@ -121,6 +124,7 @@ const router = createBrowserRouter([
       { path: 'staf/mula-berhenti/templat', element: <ChecklistTemplatesPage /> },
       { path: 'staf/aduan', element: <ComplaintsPage /> },
       { path: 'staf/aduan/tetapan', element: <ComplaintSettingsPage /> },
+      { path: 'staf/rekod', element: <StaffDocumentsPage /> },
       { path: 'hr/latihan', element: <TrainingSessionsPage /> },
       { path: 'hr/latihan/sijil', element: <CertificatesPage /> },
       { path: 'hr/latihan/kursus', element: <TrainingCoursesPage /> },
