@@ -9485,6 +9485,36 @@ export const LABELS = {
   'my.staffRec.insurance.hint':
     'Polisi yang syarikat rekodkan bagi anda. Hubungi HR jika penama perlu dikemas kini.',
   'my.staffRec.insurance.empty': 'Tiada polisi direkodkan.',
+  'staffRec.career.title': 'Sejarah jawatan dan gaji',
+  'staffRec.career.add': 'Tambah rekod',
+  'staffRec.career.edit': 'Ubah rekod',
+  'staffRec.career.remove': 'Buang rekod',
+  'staffRec.career.empty': 'Tiada sejarah direkodkan.',
+  'staffRec.career.current': 'Semasa',
+  'staffRec.career.effectiveOn': 'Berkuat kuasa',
+  'staffRec.career.change': 'Perubahan',
+  'staffRec.career.salary': 'Gaji pokok',
+  'staffRec.career.recordedBy': 'Direkod oleh',
+  'staffRec.career.position': 'Jawatan',
+  'staffRec.career.grade': 'Gred',
+  'staffRec.career.basicSalary': 'Gaji pokok baharu (RM)',
+  'staffRec.career.previousSalary': 'Gaji pokok sebelum (RM)',
+  'staffRec.career.auto': 'Borang staf',
+  'staffRec.career.hint':
+    'Rekod sejarah sahaja. Gaji yang dibayar mengikut Gaji Bulanan dalam borang staf; rekod di sini tidak mengubah gaji atau slip gaji.',
+  'staffRec.career.autoHint':
+    'Rekod ini dibuat oleh borang staf. Gaji dan tarikhnya tidak boleh diubah di sini; jawatan, gred, jenis dan nota boleh ditambah.',
+  'staffRec.career.kind.start': 'Mula berkhidmat',
+  'staffRec.career.kind.promotion': 'Kenaikan pangkat',
+  'staffRec.career.kind.increment': 'Kenaikan gaji',
+  'staffRec.career.kind.transfer': 'Pertukaran',
+  'staffRec.career.kind.regrade': 'Penggredan semula',
+  'staffRec.career.kind.demotion': 'Turun pangkat',
+  'staffRec.career.kind.correction': 'Pembetulan',
+  'staffRec.career.kind.other': 'Perubahan gaji / lain-lain',
+  'my.staffRec.career': 'Sejarah Jawatan dan Gaji',
+  'my.staffRec.career.hint': 'Kenaikan pangkat, pertukaran dan perubahan gaji pokok anda.',
+  'my.staffRec.career.empty': 'Tiada sejarah direkodkan.',
 } as const;
 
 export type LabelKey = keyof typeof LABELS;
