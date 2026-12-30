@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { loadEnv } from '../env.js';
 import { forbidden, unauthorized } from '../http.js';
 import { actionLabel, screenLabel } from './permissions.js';
+import { attachAppUser } from '../mobile/tokens.js';
 import { can, resolveSession, type AuthenticatedUser } from './service.js';
 
 export const SESSION_COOKIE = 'attendance_session';
@@ -39,10 +40,20 @@ export function sessionCookieOptions(expiresAt: Date): {
   };
 }
 
-/** Populates `request.user` when a valid session cookie is present. */
+/**
+ * Populates `request.user` when a valid session cookie is present, or else a phone app token.
+ *
+ * A request carrying the cookie is handled exactly as it always was and never looks at a bearer
+ * token. Only a request with no cookie at all reaches the app branch, which accepts an app access
+ * token (`Authorization: Bearer hkm_…`) on the staff app's own paths and produces the same
+ * `request.user`. See `mobile/tokens.ts`.
+ */
 export async function attachUser(request: FastifyRequest): Promise<void> {
   const token = request.cookies[SESSION_COOKIE];
-  if (!token) return;
+  if (!token) {
+    await attachAppUser(request);
+    return;
+  }
 
   const user = await resolveSession(token);
   if (user) request.user = user;

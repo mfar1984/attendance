@@ -970,6 +970,23 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         custom: [{ id: 'rotate', labelKey: 'perm.action.rotate' }],
         noteKey: 'perm.note.settings.users.apps',
       },
+      /*
+        Agent 5: the phone app's settings, bound phones, push providers and app punches with their
+        selfies. A tab of Pengguna, beside the app clients. Viewing a selfie is its own action and
+        every viewing is logged, because a photo of somebody's face at a given place and time is
+        more than the punch it belongs to.
+      */
+      {
+        key: 'settings.users.mobile',
+        menuKey: 'nav.settings.access',
+        labelKey: 'mobile.perm.screen',
+        path: '/tetapan/pengguna',
+        actions: ['view', 'edit', 'suspend'],
+        custom: [
+          { id: 'selfie', labelKey: 'mobile.perm.action.selfie', noteKey: 'perm.note.mobile.selfie' },
+        ],
+        noteKey: 'perm.note.mobile.screen',
+      },
       {
         key: 'settings.roles',
         menuKey: 'nav.settings.access',

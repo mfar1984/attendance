@@ -324,6 +324,10 @@ let timer: NodeJS.Timeout | null = null;
 export function startRetentionWorker(): void {
   const tick = async (): Promise<void> => {
     try {
+      // Agent 5: app selfies follow their own retention setting, hourly, whatever the policy below says.
+      const { purgeExpiredSelfiesFromSettings } = await import('../mobile/selfie.js');
+      await purgeExpiredSelfiesFromSettings();
+
       const policy = await loadRetentionPolicy();
       if (!policy.enabled) return;
 

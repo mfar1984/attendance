@@ -81,6 +81,18 @@ export const ExceptionKind = {
   clockDrift: 'clock_drift',
   /** App check-in whose reported position fell outside the geofence. */
   outsideGeofence: 'outside_geofence',
+  /*
+    Agent 5: raised by phone app punches (`mobile/punch.ts`). The punch is always stored; these say
+    what a supervisor should look at. The engine never clears them, because it does not derive them.
+  */
+  /** App punch with no coordinates, no accuracy, or a fix less accurate than the setting allows. */
+  gpsLowAccuracy: 'gps_low_accuracy',
+  /** App punch for somebody with no work location, or a location with no coordinates. */
+  geofenceUnset: 'geofence_unset',
+  /** App punch whose time is doubtful: too old when it arrived, in the future, or the phone clock moved. */
+  appTimeSuspect: 'app_time_suspect',
+  /** App punch with the phone's mock-location flag, impossible travel, or repeated coordinates. */
+  fakeGps: 'fake_gps',
 } as const;
 export type ExceptionKind = (typeof ExceptionKind)[keyof typeof ExceptionKind];
 

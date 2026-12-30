@@ -505,6 +505,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
         notify({
           trigger: outcome.status === 'approved' ? 'claim.approved' : 'claim.rejected',
           mobile: existing.staff.phone,
+          recipientStaffId: existing.staffId,
           summary: outcome.finalized
             ? outcome.status === 'approved'
               ? `Tuntutan ${existing.requestNo} DILULUSKAN — RM ${toSen(allowed).toFixed(2)}.`
@@ -1092,6 +1093,7 @@ export async function expenseRoutes(app: FastifyInstance): Promise<void> {
         notify({
           trigger: outcome.status === 'approved' ? 'expense.approved' : 'expense.rejected',
           mobile: existing.staff.phone,
+          recipientStaffId: existing.staffId,
           summary: outcome.finalized
             ? outcome.status === 'approved'
               ? `Perbelanjaan ${existing.requestNo} DILULUSKAN — RM ${toSen(allowed).toFixed(2)}.`

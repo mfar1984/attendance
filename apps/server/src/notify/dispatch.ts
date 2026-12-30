@@ -8,6 +8,7 @@ import {
   type TemplateVars,
 } from '../hr/email-template.js';
 import { logger } from '../logger.js';
+import { dispatchPush } from '../mobile/push.js';
 import { sendMail } from './email.js';
 import { sendSmsWith } from './sms.js';
 import { sendTelegramWith } from './telegram.js';
@@ -35,6 +36,11 @@ export interface NotificationEvent {
   lines?: string[];
   /** Mobile number for the SMS channel. Without one, only the broadcast channels fire. */
   mobile?: string | null;
+  /**
+   * Agent 5: the staff member this event is about, for a push to their phone app. Without one no
+   * push is sent. The push never carries the summary or lines: see `mobile/push.ts`.
+   */
+  recipientStaffId?: number | null;
   /**
    * Structured facts for webhook receivers, alongside the summary every webhook already gets.
    *
@@ -82,6 +88,14 @@ export function notify(event: NotificationEvent): void {
   });
   inFlight.add(work);
   void work.finally(() => inFlight.delete(work));
+
+  // Agent 5: the phone app's push, on its own so a slow provider never holds up the SMS. Off unless
+  // the app, push and the provider are all switched on.
+  if (event.recipientStaffId != null) {
+    const push = dispatchPush({ trigger: event.trigger, recipientStaffId: event.recipientStaffId }).then(() => undefined);
+    inFlight.add(push);
+    void push.finally(() => inFlight.delete(push));
+  }
 }
 
 const inFlight = new Set<Promise<void>>();
