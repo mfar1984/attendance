@@ -1,4 +1,4 @@
-import { staffQuerySchema } from '@attendance/shared';
+import { isSelfServiceOnly, staffQuerySchema } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -7,7 +7,7 @@ import { recomputeRange } from '../attendance/engine.js';
 import { db, jsonSafe } from '../db.js';
 import { attendanceTuning } from '../attendance/tuning.js';
 import { loadEnv } from '../env.js';
-import { parseBody } from '../http.js';
+import { forbidden, parseBody, unauthorized } from '../http.js';
 import { asDateOnly, timeOnDateOnly, zonedDateOnly } from '../time.js';
 
 type SetupState = 'todo' | 'partial' | 'done';
@@ -66,7 +66,14 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
    * screen all describe the same instant. Separate requests would let the totals
    * and the scan list disagree while people are actively clocking in.
    */
-  app.get('/api/dashboard', { preHandler: requireAuth }, async () => {
+  app.get('/api/dashboard', { preHandler: requireAuth }, async (request) => {
+    /*
+      Today's scans carry other people's names and times. An account whose role grants no screen
+      is a staff member using their own pages, and has no business reading anybody else's day.
+      Every back-office role holds at least one permission, so none of them is affected.
+    */
+    if (!request.user) throw unauthorized();
+    if (isSelfServiceOnly(request.user.permissions)) throw forbidden('Papan pemuka hanya untuk akaun pentadbir.');
     const prisma = db();
     const env = loadEnv();
     // "Today" is the organisation's day, not the server's. Two forms of it: the

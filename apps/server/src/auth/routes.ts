@@ -1,3 +1,4 @@
+import { isSelfServiceOnly } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -31,6 +32,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     reply.setCookie(SESSION_COOKIE, result.token, sessionCookieOptions(result.expiresAt));
     return {
       user: result.user,
+      /** The staff menu rather than the back office. See `isSelfServiceOnly`. */
+      selfServiceOnly: isSelfServiceOnly(result.user.permissions),
       expiresAt: result.expiresAt,
       display: await displayPreferences(result.user.locale),
     };
@@ -46,7 +49,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   /** Lets the web client restore state on reload without storing anything itself. */
   app.get('/api/auth/me', { preHandler: requireAuth }, async (request) => {
     if (!request.user) throw unauthorized();
-    return { user: request.user, display: await displayPreferences(request.user.locale) };
+    return {
+      user: request.user,
+      selfServiceOnly: isSelfServiceOnly(request.user.permissions),
+      display: await displayPreferences(request.user.locale),
+    };
   });
 }
 

@@ -50,6 +50,8 @@ import { overtimeRoutes } from './routes/overtime.js';
 import { reportsRoutes } from './routes/reports.js';
 import { scheduleRoutes } from './routes/schedule.js';
 import { selfRoutes } from './routes/self.js';
+import { selfAppraisalRoutes } from './routes/self-appraisal.js';
+import { selfRequestRoutes, selfUploadRoutes } from './routes/self-requests.js';
 import { settingsRoutes } from './routes/settings.js';
 import { streamRoutes } from './routes/stream.js';
 import { staffRoutes } from './staff/routes.js';
@@ -172,6 +174,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Reached with a session and no screen permission: the subject is the caller. Same rule as
   // profileRoutes, and this plus that is the whole surface an Android client needs.
   await app.register(selfRoutes);
+  // Filing, cancelling and own payslips: the same session-only rule, and the same shared rules
+  // as the back-office request routes.
+  await app.register(selfRequestRoutes);
+  await app.register(selfAppraisalRoutes);
   await app.register(payrollRoutes);
   await app.register(hrSettingsRoutes);
   await app.register(reportsRoutes);
@@ -220,6 +226,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     await scope.register(expenseReceiptRoutes);
     // And leave supporting documents — a medical certificate arrives the same way a receipt does.
     await scope.register(leaveDocumentRoutes);
+    // And the same three files on a person's own requests, scoped to the session.
+    await scope.register(selfUploadRoutes);
   });
   await app.register(streamRoutes);
   await app.register(staffRoutes);

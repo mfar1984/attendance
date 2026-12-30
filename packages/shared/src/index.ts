@@ -159,3 +159,5 @@ export {
   proratedEntitlement,
   type HalfDay,
 } from './leave.js';
+
+export { isSelfServiceOnly } from './self-service.js';

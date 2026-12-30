@@ -112,7 +112,7 @@ function refusalMessage(refusal: Refusal): string {
  * schema makes `UserAccount.staff` required — so a missing one is a broken account rather than a
  * caller problem, and it is refused as such.
  */
-async function ownStaffId(accountId: number): Promise<number> {
+export async function ownStaffId(accountId: number): Promise<number> {
   const account = await db().userAccount.findUnique({
     where: { id: accountId },
     select: { staffId: true, status: true },
@@ -451,8 +451,8 @@ export async function selfRoutes(app: FastifyInstance): Promise<void> {
    * One endpoint rather than four, because "what have I asked for and where has it got to" is one
    * question. Filtered on the session's own staff id in every branch.
    *
-   * Read-only. Submitting a leave request from here would mean a second implementation of the leave
-   * rules — entitlement, overlap, roster writes — and `routes/leave.ts` already holds them.
+   * Read-only. Filing and cancelling are in `routes/self-requests.ts`, which calls the same
+   * shared rules as the back office (`hr/requests/*`) rather than a second copy of them.
    */
   app.get('/api/saya/permohonan', { preHandler: requireAuth }, async (request) => {
     if (!request.user) throw unauthorized();
@@ -463,7 +463,7 @@ export async function selfRoutes(app: FastifyInstance): Promise<void> {
         where: { staffId },
         orderBy: { id: 'desc' },
         take: 50,
-        include: { leaveType: { select: { name: true } } },
+        include: { leaveType: { select: { name: true, requiresDocument: true } } },
       }),
       db().overtimeRequest.findMany({ where: { staffId }, orderBy: { id: 'desc' }, take: 50 }),
       db().claimRequest.findMany({
@@ -508,6 +508,10 @@ export async function selfRoutes(app: FastifyInstance): Promise<void> {
         status: row.status,
         reason: row.reason,
         decisionNote: row.decisionNote,
+        /** Whether a document is on file, and whether this type needs one before approval. */
+        hasDocument: row.documentPath !== null,
+        requiresDocument: row.leaveType.requiresDocument,
+        createdAt: row.createdAt.toISOString(),
       })),
       overtime: overtime.map((row) => ({
         id: row.id,
@@ -516,8 +520,10 @@ export async function selfRoutes(app: FastifyInstance): Promise<void> {
         requestedMinutes: row.requestedMinutes,
         dayType: row.dayType,
         amount: row.amount === null ? null : Number(row.amount),
+        task: row.task,
         status: row.status,
         decisionNote: row.decisionNote,
+        createdAt: row.createdAt.toISOString(),
       })),
       claims: claims.map((row) => ({
         id: row.id,
@@ -539,6 +545,7 @@ export async function selfRoutes(app: FastifyInstance): Promise<void> {
         receiptsMissing: row.items.filter((item) => item.receiptPath === null).length,
         status: row.status,
         decisionNote: row.decisionNote,
+        createdAt: row.createdAt.toISOString(),
       })),
       expenses: expenses.map((row) => ({
         id: row.id,
@@ -547,8 +554,12 @@ export async function selfRoutes(app: FastifyInstance): Promise<void> {
         incurredOn: dateOnlyKey(row.incurredOn),
         amount: Number(row.amount),
         approvedAmount: row.approvedAmount === null ? null : Number(row.approvedAmount),
+        payee: row.payee,
+        /** An expense always needs its receipt before it can be approved. */
+        hasReceipt: row.receiptPath !== null,
         status: row.status,
         decisionNote: row.decisionNote,
+        createdAt: row.createdAt.toISOString(),
       })),
       generatedAt: new Date().toISOString(),
     });
