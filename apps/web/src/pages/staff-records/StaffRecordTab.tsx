@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 
 import { useAuth } from '../../lib/auth';
 import { T } from '../../lib/translation';
+import { AssetLoansPanel } from './assets';
 import { DocumentsPanel } from './documents';
 import { PermitsPanel, PersonExpiryList, ProbationPanel } from './expiry';
 
@@ -34,6 +35,13 @@ export function StaffRecordTab({ staffId }: { staffId: number }): ReactNode {
     sections.push(
       <Block key="documents" title={<T k="staffRec.documents.title" />}>
         <DocumentsPanel staffId={staffId} />
+      </Block>,
+    );
+  }
+  if (can('staff.assets', 'view')) {
+    sections.push(
+      <Block key="assets" title={<T k="staffRec.assets.title" />}>
+        <AssetLoansPanel staffId={staffId} />
       </Block>,
     );
   }

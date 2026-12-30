@@ -4,6 +4,7 @@ import { Badge } from '../../components/ui';
 import { formatDateOnly } from '../../lib/operations-api';
 import { fileSize, myRecordApi } from '../../lib/staff-records-api';
 import { T } from '../../lib/translation';
+import { ConditionBadge } from '../staff-records/assets';
 import { ExpiryBadge, ExpiryKindLabel } from '../staff-records/expiry';
 import { formatStamp } from '../staff-records/shared';
 import { EmptyRow, FileLink, ListRow, LoadState, SelfCard, SelfPage, useLoad } from './shared';
@@ -52,6 +53,50 @@ export function MyRecordsPage(): ReactNode {
                   [row.label, formatDateOnly(row.expiresOn)].filter((part) => part !== '').join(' · ')
                 )
               }
+            />
+          ))}
+        </ul>
+      </SelfCard>
+
+      <SelfCard title={<T k="my.staffRec.assets" />} subtitle={<T k="my.staffRec.assets.hint" />}>
+        <ul className="divide-y divide-slate-100">
+          {data?.assets.length === 0 && (
+            <EmptyRow>
+              <T k="my.staffRec.assets.empty" />
+            </EmptyRow>
+          )}
+          {data?.assets.map((row) => (
+            <ListRow
+              key={row.id}
+              title={
+                <>
+                  {row.asset.name} <span className="font-mono text-xs text-slate-500">{row.asset.tag}</span>
+                </>
+              }
+              status={
+                row.returnedOn === null ? (
+                  <Badge tone={row.overdue ? 'danger' : 'info'}>
+                    <T k={row.overdue ? 'staffRec.asset.view.overdue' : 'my.staffRec.assets.withYou'} />
+                  </Badge>
+                ) : (
+                  <Badge tone="neutral">
+                    <T k="my.staffRec.assets.returned" vars={{ date: formatDateOnly(row.returnedOn) }} />
+                  </Badge>
+                )
+              }
+              meta={
+                <>
+                  {row.asset.assetType}
+                  {row.asset.serialNo ? ` · ${row.asset.serialNo}` : ''} · <T k="staffRec.asset.since" vars={{ date: formatDateOnly(row.lentOn) }} />
+                  {row.dueOn && (
+                    <>
+                      {' · '}
+                      <T k="staffRec.asset.due" vars={{ date: formatDateOnly(row.dueOn) }} />
+                    </>
+                  )}
+                </>
+              }
+              actions={<ConditionBadge condition={row.returnCondition ?? row.lentCondition} />}
             />
           ))}
         </ul>

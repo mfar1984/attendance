@@ -196,6 +196,74 @@ export const expiryApi = {
 };
 
 // ---------------------------------------------------------------------------
+// Company assets
+// ---------------------------------------------------------------------------
+
+export const ASSET_CONDITIONS = ['new', 'good', 'fair', 'damaged'] as const;
+export type AssetCondition = (typeof ASSET_CONDITIONS)[number];
+export const ASSET_STATUSES = ['active', 'retired', 'lost'] as const;
+export type AssetStatus = (typeof ASSET_STATUSES)[number];
+export type AssetFilter = AssetStatus | 'onLoan' | 'available' | 'overdue';
+
+export interface AssetLoan {
+  id: number;
+  assetId: number;
+  staffId: number;
+  lentOn: string;
+  dueOn: string | null;
+  lentCondition: AssetCondition;
+  lentNote: string | null;
+  lentByLabel: string;
+  returnedOn: string | null;
+  returnCondition: AssetCondition | null;
+  returnNote: string | null;
+  receivedByLabel: string | null;
+  overdue: boolean;
+  staff?: StaffRef & { active: boolean };
+  asset?: { id: number; tag: string; name: string; assetType: string };
+}
+
+export interface AssetRow {
+  id: number;
+  assetType: string;
+  tag: string;
+  name: string;
+  serialNo: string | null;
+  condition: AssetCondition;
+  status: AssetStatus;
+  note: string | null;
+  loanCount: number;
+  loan: AssetLoan | null;
+}
+
+export interface AssetInput {
+  assetType: string;
+  tag: string;
+  name: string;
+  serialNo: string | null;
+  condition: AssetCondition;
+  note: string | null;
+  status?: AssetStatus;
+}
+
+export const assetApi = {
+  list: (filter: { status?: AssetFilter; search?: string } = {}) =>
+    api.get<{ items: AssetRow[]; counts: Record<'active' | 'onLoan' | 'available' | 'overdue' | 'retired' | 'lost', number>; leavers: number }>(
+      `/api/rekod-staf/aset${query(filter)}`,
+    ),
+  add: (input: AssetInput) => api.post<AssetRow>('/api/rekod-staf/aset', input),
+  save: (id: number, input: Partial<AssetInput>) => api.patch<AssetRow>(`/api/rekod-staf/aset/${String(id)}`, input),
+  remove: (id: number) => api.delete<{ ok: true }>(`/api/rekod-staf/aset/${String(id)}`),
+  history: (id: number) => api.get<{ asset: AssetRow; loans: AssetLoan[] }>(`/api/rekod-staf/aset/${String(id)}/sejarah`),
+  leavers: () => api.get<{ items: AssetLoan[] }>('/api/rekod-staf/aset/belum-pulang'),
+  loansOf: (staffId: number) => api.get<{ items: AssetLoan[] }>(`/api/rekod-staf/pinjaman${query({ staffId })}`),
+  lend: (assetId: number, input: { staffId: number; lentOn: string; dueOn: string | null; condition: AssetCondition; note: string | null }) =>
+    api.post<AssetLoan>(`/api/rekod-staf/aset/${String(assetId)}/pinjam`, input),
+  giveBack: (loanId: number, input: { returnedOn: string; condition: AssetCondition; note: string | null }) =>
+    api.post<AssetLoan>(`/api/rekod-staf/pinjaman/${String(loanId)}/pulang`, input),
+};
+
+// ---------------------------------------------------------------------------
 // Self service
 // ---------------------------------------------------------------------------
 
@@ -208,8 +276,20 @@ export interface OwnDocument {
   createdAt: string;
 }
 
+export interface OwnLoan {
+  id: number;
+  lentOn: string;
+  dueOn: string | null;
+  lentCondition: AssetCondition;
+  returnedOn: string | null;
+  returnCondition: AssetCondition | null;
+  overdue: boolean;
+  asset: { tag: string; name: string; assetType: string; serialNo: string | null };
+}
+
 export interface OwnRecords {
   documents: OwnDocument[];
+  assets: OwnLoan[];
   expiries: {
     warnDays: WarnDays;
     items: Array<Omit<ExpiryRow, 'staff' | 'staffId'>>;

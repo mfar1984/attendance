@@ -6,11 +6,13 @@
  *
  *  - documents HR marked "visible to staff" (never the rest, and not that others exist);
  *  - their own dated records (passport, permit, probation, insurance, certificates), numbers masked;
+ *  - company assets lent to them, open loans first;
  */
 import type { FastifyInstance } from 'fastify';
 
 import { requireAuth } from '../../auth/plugin.js';
 import { db, jsonSafe } from '../../db.js';
+import { ownLoans } from './assets.js';
 import { ownExpiries } from './expiry.js';
 import { userOf } from './shared.js';
 
@@ -25,7 +27,7 @@ export async function ownDocuments(staffId: number) {
 export async function selfRecordRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/saya/rekod', { preHandler: requireAuth }, async (request) => {
     const user = userOf(request);
-    const [documents, expiries] = await Promise.all([ownDocuments(user.staffId), ownExpiries(user.staffId)]);
-    return jsonSafe({ documents, expiries });
+    const [documents, expiries, assets] = await Promise.all([ownDocuments(user.staffId), ownExpiries(user.staffId), ownLoans(user.staffId)]);
+    return jsonSafe({ documents, expiries, assets });
   });
 }

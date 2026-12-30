@@ -12,6 +12,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 
+import { assetRoutes } from './assets.js';
 import { documentRoutes, documentUploadRoutes } from './documents.js';
 import { expiryRoutes } from './expiry.js';
 import { selfRecordRoutes } from './self.js';
@@ -19,6 +20,7 @@ import { selfRecordRoutes } from './self.js';
 export async function staffRecordRoutes(app: FastifyInstance): Promise<void> {
   await app.register(documentRoutes);
   await app.register(expiryRoutes);
+  await app.register(assetRoutes);
   await app.register(selfRecordRoutes);
 }
 

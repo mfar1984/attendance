@@ -121,6 +121,17 @@ check(
   ['a', 'b', 'c'],
 );
 
+section('Peraturan tulen: aset');
+const lendBase = { assetStatus: 'active', openLoan: false, staffActive: true, lentOn: d('2027-03-10'), dueOn: null, today: d('2027-03-10') };
+check('pinjam: sah', rules.lendRefusal(lendBase), null);
+check('pinjam: aset dilupuskan', rules.lendRefusal({ ...lendBase, assetStatus: 'retired' }), 'notActive');
+check('pinjam: sedang dipinjam', rules.lendRefusal({ ...lendBase, openLoan: true }), 'onLoan');
+check('pinjam: staf tidak aktif', rules.lendRefusal({ ...lendBase, staffActive: false }), 'staffInactive');
+check('pinjam: tarikh masa hadapan', rules.lendRefusal({ ...lendBase, lentOn: d('2027-03-11') }), 'future');
+check('pinjam: jangka pulang sebelum pinjam', rules.lendRefusal({ ...lendBase, dueOn: d('2027-03-09') }), 'dueBeforeLent');
+check('pulang: sebelum pinjam / masa hadapan / sah', [rules.returnRefusal({ returnedOn: d('2027-03-01'), lentOn: d('2027-03-05'), today: d('2027-03-10') }), rules.returnRefusal({ returnedOn: d('2027-03-11'), lentOn: d('2027-03-05'), today: d('2027-03-10') }), rules.returnRefusal({ returnedOn: d('2027-03-05'), lentOn: d('2027-03-05'), today: d('2027-03-10') })], ['beforeLent', 'future', null]);
+check('lewat: lepas tarikh jangka dan belum pulang sahaja', [rules.loanOverdue({ dueOn: d('2027-03-09'), returnedOn: null }, d('2027-03-10')), rules.loanOverdue({ dueOn: d('2027-03-10'), returnedOn: null }, d('2027-03-10')), rules.loanOverdue({ dueOn: d('2027-03-09'), returnedOn: d('2027-03-10') }, d('2027-03-10')), rules.loanOverdue({ dueOn: null, returnedOn: null }, d('2027-03-10'))], [true, false, false, false]);
+
 // ---------------------------------------------------------------------------
 section('Laluan sebenar');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
@@ -162,7 +173,7 @@ const roleDefs = {
 };
 type Who = keyof typeof roleDefs;
 const users = {} as Record<Who, { accountId: number; staffId: number; roleId: number; employeeNo: string; fullName: string; email: string }>;
-const created = { roles: [] as number[], staff: [] as number[], departments: [] as number[], locations: [] as number[] };
+const created = { roles: [] as number[], staff: [] as number[], departments: [] as number[], locations: [] as number[], assets: [] as number[] };
 const settingsBefore = await prisma.hrModuleSetting.findMany({ where: { module: 'staffRecords' } });
 
 try {
@@ -449,6 +460,84 @@ try {
   check('buang permit kali kedua 404', (await call('admin', 'DELETE', `/api/rekod-staf/permit/${visa.body.id}`)).status, 404);
   await prisma.staffCertificate.delete({ where: { id: certificate.id } });
 
+  // ================================================================== assets
+  section('  Aset syarikat');
+  const tag = (n: number) => `RS-${stamp}-${String(n)}`;
+  const assetBody = { assetType: 'Komputer riba', tag: tag(1), name: 'Lenovo T14', serialNo: 'SN-1', condition: 'new' };
+  check('tanpa skrin Aset: senarai 403', (await call('none', 'GET', '/api/rekod-staf/aset')).status, 403);
+  check('Lihat sahaja: daftar 403', (await call('reader', 'POST', '/api/rekod-staf/aset', assetBody)).status, 403);
+  check('tag kosong: 400', (await call('admin', 'POST', '/api/rekod-staf/aset', { ...assetBody, tag: '' })).status, 400);
+  const laptop = await call('admin', 'POST', '/api/rekod-staf/aset', assetBody);
+  check('daftar aset', [laptop.status, laptop.body.status, laptop.body.condition], [200, 'active', 'new']);
+  created.assets.push(laptop.body.id);
+  check('tag sama ditolak', (await call('admin', 'POST', '/api/rekod-staf/aset', { ...assetBody, name: 'Lain' })).status, 409);
+  const phone = await call('admin', 'POST', '/api/rekod-staf/aset', { assetType: 'Telefon', tag: tag(2), name: 'Samsung A15', condition: 'good' });
+  created.assets.push(phone.body.id);
+  const spare = await call('admin', 'POST', '/api/rekod-staf/aset', { assetType: 'Kunci', tag: tag(3), name: 'Kunci stor' });
+  created.assets.push(spare.body.id);
+  check('ubah tag kepada tag lain yang wujud ditolak', (await call('admin', 'PATCH', `/api/rekod-staf/aset/${spare.body.id}`, { tag: tag(1) })).status, 409);
+
+  const lend = (who: Who, assetId: number, staffId: number, extra: Record<string, unknown> = {}) =>
+    call(who, 'POST', `/api/rekod-staf/aset/${String(assetId)}/pinjam`, { staffId, lentOn: iso(-30), dueOn: iso(-1), condition: 'good', ...extra });
+  check('Lihat sahaja: pinjam 403', (await lend('reader', laptop.body.id, s1)).status, 403);
+  check('pinjam: aset tidak wujud 404', (await lend('admin', 999999999, s1)).status, 404);
+  check('pinjam: staf tidak wujud 404', (await lend('admin', laptop.body.id, 999999999)).status, 404);
+  check('pinjam: tarikh masa hadapan ditolak', (await lend('admin', laptop.body.id, s1, { lentOn: iso(3), dueOn: null })).status, 409);
+  check('pinjam: jangka pulang sebelum pinjam ditolak', (await lend('admin', laptop.body.id, s1, { dueOn: iso(-40) })).status, 409);
+  const race = await Promise.all([lend('admin', laptop.body.id, s1), lend('admin', laptop.body.id, s2)]);
+  check('dua pinjaman serentak bagi aset sama: satu berjaya, satu ditolak', race.map((r) => r.status).sort(), [200, 409]);
+  check('hanya satu pinjaman terbuka dalam pangkalan data', await prisma.assetLoan.count({ where: { assetId: laptop.body.id, returnedOn: null } }), 1);
+  const laptopLoan = race.find((r) => r.status === 200)!.body;
+  const laptopHolder = laptopLoan.staffId as number;
+  const assetList = await call('reader', 'GET', `/api/rekod-staf/aset?search=${encodeURIComponent(`RS-${stamp}`)}`);
+  check('senarai: 3 aset, 1 dipinjam (lewat), 2 tersedia', [assetList.body.items.length, assetList.body.counts.onLoan, assetList.body.counts.overdue, assetList.body.counts.available], [3, 1, 1, 2]);
+  const laptopRow = (assetList.body.items as Array<{ id: number; loan: { staffId: number; overdue: boolean } | null }>).find((row) => row.id === laptop.body.id);
+  check('baris aset menunjukkan peminjam semasa dan lewat', [laptopRow?.loan?.staffId, laptopRow?.loan?.overdue], [laptopHolder, true]);
+  check('tapis dipinjam', (await call('reader', 'GET', `/api/rekod-staf/aset?status=onLoan&search=${encodeURIComponent(`RS-${stamp}`)}`)).body.items.length, 1);
+  check('lupus aset yang sedang dipinjam ditolak', (await call('admin', 'PATCH', `/api/rekod-staf/aset/${laptop.body.id}`, { status: 'retired' })).status, 409);
+  check('buang aset yang ada sejarah pinjaman ditolak', (await call('admin', 'DELETE', `/api/rekod-staf/aset/${laptop.body.id}`)).status, 409);
+
+  const giveBack = (who: Who, loanId: number, extra: Record<string, unknown> = {}) =>
+    call(who, 'POST', `/api/rekod-staf/pinjaman/${String(loanId)}/pulang`, { returnedOn: iso(0), condition: 'damaged', note: 'Skrin retak', ...extra });
+  check('Lihat sahaja: pulang 403', (await giveBack('reader', laptopLoan.id)).status, 403);
+  check('pulang sebelum tarikh pinjam ditolak', (await giveBack('admin', laptopLoan.id, { returnedOn: iso(-31) })).status, 409);
+  check('pulang pada masa hadapan ditolak', (await giveBack('admin', laptopLoan.id, { returnedOn: iso(1) })).status, 409);
+  check('pinjaman tidak wujud 404', (await giveBack('admin', 999999999)).status, 404);
+  const returned = await Promise.all([giveBack('admin', laptopLoan.id), giveBack('admin', laptopLoan.id)]);
+  check('pulang dua kali serentak: satu berjaya, satu ditolak', returned.map((r) => r.status).sort(), [200, 409]);
+  check('keadaan aset dikemas kini kepada keadaan semasa pulang', (await prisma.companyAsset.findUniqueOrThrow({ where: { id: laptop.body.id } })).condition, 'damaged');
+  const relend = await lend('writer', laptop.body.id, s1);
+  check('akaun tanpa skrin Aset: pinjam 403', relend.status, 403);
+  const second = await lend('admin', laptop.body.id, s1, { lentOn: iso(0), dueOn: null, condition: 'fair' });
+  check('pinjam semula selepas dipulangkan', second.status, 200);
+  const history = await call('reader', 'GET', `/api/rekod-staf/aset/${laptop.body.id}/sejarah`);
+  check('sejarah: dua pinjaman, terbaru dahulu, dengan penerima', [history.body.loans.length, history.body.loans[0].returnedOn, history.body.loans[1].receivedByLabel], [2, null, users.admin.fullName]);
+  check('sejarah: aset tidak wujud 404', (await call('reader', 'GET', '/api/rekod-staf/aset/999999999/sejarah')).status, 404);
+  check('buang aset tanpa sejarah', (await call('admin', 'DELETE', `/api/rekod-staf/aset/${spare.body.id}`)).status, 200);
+  check('buang kali kedua 404', (await call('admin', 'DELETE', `/api/rekod-staf/aset/${spare.body.id}`)).status, 404);
+
+  // People leaving: staff 2 gets the phone and an open leaving checklist.
+  check('telefon dipinjam staf 2', (await lend('admin', phone.body.id, s2, { dueOn: null })).status, 200);
+  const leaversBefore = (await call('reader', 'GET', '/api/rekod-staf/aset/belum-pulang')).body.items as Array<{ staffId: number }>;
+  check('belum ada senarai semak berhenti: tiada dalam senarai belum dipulangkan', leaversBefore.some((row) => row.staffId === s2), false);
+  const checklist = await prisma.staffChecklist.create({ data: { staffId: s2, kind: 'offboarding', title: `Berhenti ujian ${stamp}`, referenceDate: d(iso(14)), status: 'open' } });
+  const leavers = (await call('reader', 'GET', '/api/rekod-staf/aset/belum-pulang')).body.items as Array<{ staffId: number; asset: { tag: string } }>;
+  check('senarai semak berhenti terbuka: telefon staf 2 disenaraikan', leavers.filter((row) => row.staffId === s2).map((row) => row.asset.tag), [tag(2)]);
+  check('staf 1 (tidak berhenti) tidak disenaraikan', leavers.some((row) => row.staffId === s1), false);
+  const bellAssets = ((await call('admin', 'GET', '/api/alerts')).body.alerts as Array<{ id: string; title: string }>).find((row) => row.id === 'staffRec.assetsLeavers');
+  check('loceng: aset belum dipulangkan oleh staf berhenti, tanpa nama', [bellAssets !== undefined, bellAssets?.title.includes('Ujian Rekod')], [true, false]);
+  check('loceng tanpa skrin Aset: tiada amaran aset', ((await call('writer', 'GET', '/api/alerts')).body.alerts as Array<{ id: string }>).some((row) => row.id === 'staffRec.assetsLeavers'), false);
+  check('belum dipulangkan: tanpa skrin 403', (await call('none', 'GET', '/api/rekod-staf/aset/belum-pulang')).status, 403);
+  await prisma.staffChecklist.delete({ where: { id: checklist.id } });
+
+  const loansS1 = await call('reader', 'GET', `/api/rekod-staf/pinjaman?staffId=${String(s1)}`);
+  check('pinjaman staf 1: terbuka dahulu', [loansS1.status, loansS1.body.items[0].returnedOn], [200, null]);
+  check('pinjaman: tanpa skrin 403', (await call('none', 'GET', `/api/rekod-staf/pinjaman?staffId=${String(s1)}`)).status, 403);
+  const myAssets = (await call('staff1', 'GET', '/api/saya/rekod')).body.assets as Array<{ asset: { tag: string }; returnedOn: string | null }>;
+  check('Saya: aset sendiri sahaja, terbuka dahulu', [myAssets.every((row) => row.asset.tag === tag(1)), myAssets[0]?.returnedOn ?? null], [true, null]);
+  const theirAssets = (await call('staff2', 'GET', '/api/saya/rekod')).body.assets as Array<{ asset: { tag: string } }>;
+  check('Saya staf 2: telefon sahaja (tiada aset staf 1)', theirAssets.map((row) => row.asset.tag), [tag(2)]);
+  check('Saya: tiada nama penerima atau nota dalaman', /lentByLabel|receivedByLabel|Skrin retak/.test(JSON.stringify(myAssets)), false);
   section('  Dokumen: buang');
   check('Lihat sahaja: buang 403', (await call('reader', 'DELETE', `/api/rekod-staf/dokumen/${hiddenDoc.body.id}`)).status, 403);
   const hiddenRow = await prisma.staffDocument.findUniqueOrThrow({ where: { id: hiddenDoc.body.id } });
@@ -465,6 +554,9 @@ try {
   const documents = await prisma.staffDocument.findMany({ where: { staffId: { in: staffIds } }, select: { storedName: true } });
   const { unlink } = await import('node:fs/promises');
   await Promise.all(documents.map((row) => unlink(resolve(documentsDir, row.storedName)).catch(() => undefined)));
+  await prisma.assetLoan.deleteMany({ where: { OR: [{ staffId: { in: staffIds } }, { assetId: { in: created.assets } }] } });
+  await prisma.companyAsset.deleteMany({ where: { id: { in: created.assets } } });
+  await prisma.staffChecklist.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffCertificate.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffPermit.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffProbation.deleteMany({ where: { staffId: { in: staffIds } } });
