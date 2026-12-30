@@ -22,7 +22,8 @@
  *   5. round    to the configured block
  *   6. day cap  at most so many minutes counted for one day
  *   7. period   at most so many minutes counted across the payroll period, in date order
- *   8. price    the counted minutes
+ *   8. price    the counted minutes; with the after-midnight rate on, the minutes after 00:00 at
+ *               that multiplier when it is higher than the one the claim was approved at
  *
  * Deductions for time not worked (dinner, lateness) come before anything that shapes the figure
  * (minimum, rounding, caps), so rounding is applied to time actually worked: "rounding after the
@@ -44,6 +45,7 @@ import {
   clockText,
   covers,
   extendEnd,
+  minutesFrom,
   normalise,
   removeFirst,
   removeLast,
@@ -89,7 +91,10 @@ export type OtStepCode =
   | 'belowMinimum'
   | 'round'
   | 'dailyCap'
-  | 'periodCap';
+  | 'periodCap'
+  | 'midnight'
+  | 'midnightNotHigher'
+  | 'rateUnknown';
 
 export interface OtStep {
   code: OtStepCode;
@@ -251,25 +256,63 @@ function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[
  * what was approved. Otherwise the stored hourly rate × the approved multiplier × the counted
  * hours, rounded once. When the multiplier cannot be relied on, the stored amount is scaled to
  * the counted minutes instead — never repriced at a rate somebody edited after approval.
+ *
+ * ## After midnight
+ *
+ * The minutes at or after 00:00 are paid at the administrator's after-midnight multiplier, but
+ * only when it is higher than the multiplier the approver chose for the claim. A lower figure is
+ * ignored and the preview says so: this rule exists to pay night work more, and it must never
+ * pay below the rate the approver signed (or below an Employment Act floor that rate met).
  */
 function price(
   facts: OvertimeDayFacts,
   remaining: Interval[],
+  settings: OtRuleSettings,
+  steps: OtStep[],
 ): { counted: number; midnight: number; midnightAmount: number; amount: number } {
   const counted = total(remaining);
   const approved = Math.max(0, Math.floor(facts.approvedMinutes));
-  if (counted === approved) {
-    return { counted, midnight: 0, midnightAmount: 0, amount: facts.approvedAmount };
-  }
+  const night =
+    settings.midnightEnabled && settings.midnightMultiplier !== null
+      ? minutesFrom(remaining, NEXT_MIDNIGHT)
+      : 0;
+
   if (facts.multiplier === null || facts.hourlyRate === null) {
-    const amount = approved > 0 ? toSen((facts.approvedAmount * counted) / approved) : 0;
+    if (night > 0) steps.push({ code: 'rateUnknown', minutes: night });
+    const amount =
+      counted === approved
+        ? facts.approvedAmount
+        : approved > 0
+          ? toSen((facts.approvedAmount * counted) / approved)
+          : 0;
     return { counted, midnight: 0, midnightAmount: 0, amount };
   }
+
+  const nightRate = settings.midnightMultiplier ?? 0;
+  if (night > 0 && nightRate <= facts.multiplier) {
+    steps.push({
+      code: 'midnightNotHigher',
+      minutes: night,
+      vars: { rate: nightRate, base: facts.multiplier },
+    });
+  }
+  if (night === 0 || nightRate <= facts.multiplier) {
+    const amount =
+      counted === approved
+        ? facts.approvedAmount
+        : toSen(facts.hourlyRate * facts.multiplier * (counted / 60));
+    return { counted, midnight: 0, midnightAmount: 0, amount };
+  }
+
+  const normal = counted - night;
+  steps.push({ code: 'midnight', minutes: night, vars: { rate: nightRate, base: facts.multiplier } });
   return {
     counted,
-    midnight: 0,
-    midnightAmount: 0,
-    amount: toSen(facts.hourlyRate * facts.multiplier * (counted / 60)),
+    midnight: night,
+    midnightAmount: toSen(facts.hourlyRate * nightRate * (night / 60)),
+    amount: toSen(
+      facts.hourlyRate * facts.multiplier * (normal / 60) + facts.hourlyRate * nightRate * (night / 60),
+    ),
   };
 }
 
@@ -307,7 +350,7 @@ export function overtimeForPeriod(
       used.set(facts.staffId, before + total(remaining));
     }
 
-    const priced = price(facts, remaining);
+    const priced = price(facts, remaining, settings, steps);
     return {
       staffId: facts.staffId,
       workDate: facts.workDate,

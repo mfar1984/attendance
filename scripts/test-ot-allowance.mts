@@ -195,6 +195,29 @@ check(
   { minutes: 100, amount: 37.5, steps: [['dinner', -30], ['late', -20], ['round', -10], ['dailyCap', -30], ['periodCap', -20]] },
 );
 
+section('5. Kadar berbeza selepas tengah malam');
+const midnightOn = { midnightEnabled: true, midnightMultiplier: 2 };
+const lateNight = day({ approvedMinutes: 120, approvedAmount: 45, afterShift: [[1380, 1500]] }); // 23:00–01:00
+const nightRun = (facts: Facts, settings: Settings) => {
+  const [result] = overtimeForPeriod([facts], settings);
+  return { minutes: result!.countedMinutes, night: result!.midnightMinutes, nightAmount: result!.midnightAmount, amount: result!.amount, steps: result!.steps.map((step) => [step.code, step.minutes]) };
+};
+check('23:00–01:00, 2.0× selepas 00:00: 60 × 1.5 + 60 × 2.0 = RM52.50', nightRun(lateNight, on(midnightOn)), { minutes: 120, night: 60, nightAmount: 30, amount: 52.5, steps: [['midnight', 60]] });
+check('MATI: amaun diluluskan RM45.00', nightRun(lateNight, on()), { minutes: 120, night: 0, nightAmount: 0, amount: 45, steps: [] });
+check('pengganda malam lebih rendah (1.25 < 1.5): tidak digunakan, RM45.00', nightRun(lateNight, on({ midnightEnabled: true, midnightMultiplier: 1.25 })), { minutes: 120, night: 0, nightAmount: 0, amount: 45, steps: [['midnightNotHigher', 60]] });
+check('pengganda tidak boleh dipercayai: kekal amaun disimpan', nightRun(day({ approvedMinutes: 120, approvedAmount: 45, afterShift: [[1380, 1500]], multiplier: null }), on(midnightOn)), { minutes: 120, night: 0, nightAmount: 0, amount: 45, steps: [['rateUnknown', 60]] });
+check('sebelum tengah malam sahaja: tiada perubahan', nightRun(evening, on(midnightOn)).amount, 78.75);
+check(
+  'nilai ganjil: RM14.42 sejam, 1.5×, 2.25× malam, 23:00–01:35: 60 + 95 minit → RM73.00 (malam RM51.37)',
+  nightRun(day({ hourlyRate: 14.42, approvedMinutes: 155, approvedAmount: 55.88, afterShift: [[1380, 1535]] }), on({ midnightEnabled: true, midnightMultiplier: 2.25 })),
+  { minutes: 155, night: 95, nightAmount: 51.37, amount: 73, steps: [['midnight', 95]] },
+);
+check(
+  'GABUNGAN malam: 23:00–01:10, lewat 25, bundar 30 ke bawah: 130 → 105 (23:25–01:10) → 90 (23:25–00:55); 35 × 1.5 + 55 × 2.0 = RM40.63',
+  nightRun(day({ approvedMinutes: 130, approvedAmount: 48.75, afterShift: [[1380, 1510]], lateMinutes: 25 }), on({ ...midnightOn, lateOffsetEnabled: true, roundBlock: 30 })),
+  { minutes: 90, night: 55, nightAmount: 27.5, amount: 40.63, steps: [['late', -25], ['round', -15], ['midnight', 55]] },
+);
+
 // ===========================================================================
 section('Pangkalan data (DB ujian dalam .env)');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
