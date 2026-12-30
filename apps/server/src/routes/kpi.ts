@@ -78,9 +78,15 @@ function idParam(params: unknown): number {
  * on the settings page — is sent as `{ key, vars }` and resolved by the web, which is why
  * `auditBands` returns keys and this function is only reached on a 409.
  */
-function refusalMessage(refusal: Refusal): string {
+export function refusalMessage(refusal: Refusal): string {
   const v = refusal.vars ?? {};
   switch (refusal.key) {
+    case 'kpi.refuse.selfOff':
+      return 'Tempoh ini tidak meminta penilaian kendiri.';
+    case 'kpi.refuse.selfSubmitted':
+      return 'Penilaian kendiri ini sudah dihantar dan tidak boleh diubah lagi.';
+    case 'kpi.refuse.selfReviewDone':
+      return 'Penilai sudah menghantar penilaian ini, jadi penilaian kendiri tidak lagi diterima.';
     case 'kpi.refuse.competencyName':
       return 'Nama kompetensi tidak boleh kosong.';
     case 'kpi.refuse.competencyNameLong':
@@ -832,6 +838,8 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
     fromDate: z.coerce.date(),
     toDate: z.coerce.date(),
     dueOn: z.coerce.date(),
+    /** Staff score themselves before the reviewer. Off unless asked for. */
+    selfAssessment: z.boolean().optional(),
   });
 
   app.post(
@@ -862,7 +870,16 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
        * Open — a state whose only behaviour was to refuse the thing the screen was for.
        */
       const row = await db().kpiPeriod.create({
-        data: { code, name: body.name, fromDate, toDate, dueOn, status: 'open', openedAt: new Date() },
+        data: {
+          code,
+          name: body.name,
+          fromDate,
+          toDate,
+          dueOn,
+          selfAssessment: body.selfAssessment ?? false,
+          status: 'open',
+          openedAt: new Date(),
+        },
       });
 
       await recordActivity({
@@ -873,6 +890,35 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
       });
 
       return jsonSafe({ id: row.id, code: row.code });
+    },
+  );
+
+  /**
+   * Turns self-assessment on or off for one open period.
+   *
+   * Turning it off keeps whatever was already written: the answers stay on the lines, and the
+   * reviewer stops being shown them only because the period no longer asks for them. Turning it
+   * back on shows them again. Nothing about the reviewer's scores or the grade changes either way.
+   */
+  app.put(
+    '/api/kpi-periods/:id/self-assessment',
+    { preHandler: requirePermission('hr.kpiPeriods', 'edit') },
+    async (request) => {
+      const id = idParam(request.params);
+      const body = parseBody(z.object({ enabled: z.boolean() }), request.body);
+
+      const existing = await db().kpiPeriod.findUnique({ where: { id } });
+      if (!existing) throw notFound('Tempoh tidak dijumpai');
+      if (existing.status !== 'open') throw conflict(refusalMessage({ key: 'kpi.refuse.periodClosed' }));
+
+      await db().kpiPeriod.update({ where: { id }, data: { selfAssessment: body.enabled } });
+      await recordActivity({
+        request,
+        action: 'kpi.period.selfAssessment',
+        category: 'settings',
+        detail: `${existing.code}: penilaian kendiri ${body.enabled ? 'HIDUP' : 'MATI'}`,
+      });
+      return { ok: true, selfAssessment: body.enabled };
     },
   );
 
@@ -1299,13 +1345,28 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
       const row = await db().kpiAssignment.findUnique({
         where: { id },
         include: {
-          period: { select: { code: true, name: true, status: true, dueOn: true } },
+          period: {
+            select: { code: true, name: true, status: true, dueOn: true, selfAssessment: true },
+          },
           staff: { select: { employeeNo: true, fullName: true } },
           template: { select: { code: true, name: true } },
           scores: { orderBy: { sortOrder: 'asc' } },
         },
       });
       if (!row) throw notFound('Penilaian tidak dijumpai');
+
+      /*
+       * The person's own answers, beside the reviewer's, once they have been sent.
+       *
+       * A draft is not shown: it is still being written, and a reviewer reading half of it would
+       * be reading something the person has not said yet. The self figures are reported and never
+       * fed into `runningScore`, `totalScore` or the grade.
+       */
+      const showSelf = row.period.selfAssessment && row.selfStatus === 'submitted';
+      const selfLines = row.scores.map((score) => ({
+        score: score.selfScore === null ? null : Number(score.selfScore),
+        weight: Number(score.weight),
+      }));
 
       const lines = row.scores.map((score) => ({
         score: score.score === null ? null : Number(score.score),
@@ -1328,6 +1389,15 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
         gradeCode: row.gradeCode,
         decisionNote: row.decisionNote,
         reviewerAccountId: row.reviewerAccountId,
+        selfAssessment: row.period.selfAssessment,
+        selfStatus: row.selfStatus,
+        selfSubmittedAt: row.selfSubmittedAt?.toISOString() ?? null,
+        selfTotal: showSelf
+          ? (() => {
+              const value = weightedScore(selfLines);
+              return Number.isFinite(value) ? value : null;
+            })()
+          : null,
         /**
          * The running total over what has been answered.
          *
@@ -1348,6 +1418,8 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
           weight: Number(score.weight),
           score: score.score === null ? null : Number(score.score),
           comment: score.comment,
+          selfScore: showSelf && score.selfScore !== null ? Number(score.selfScore) : null,
+          selfComment: showSelf ? score.selfComment : null,
           sortOrder: score.sortOrder,
         })),
       });

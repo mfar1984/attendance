@@ -1742,6 +1742,11 @@ model KpiPeriod {
   /// When reviews are due, which is normally after `toDate`.
   dueOn DateTime @db.Date
 
+  /// Whether staff score themselves before the reviewer in this period. OFF by default.
+  ///
+  /// Their scores sit beside the reviewer's on each line and never enter the total or the grade.
+  selfAssessment Boolean @default(false)
+
   /// `open` or `closed`.
   ///
   /// Forward only. A closed period cannot be scored again: the grades in it have been read, and
@@ -1785,6 +1790,10 @@ model KpiAssignment {
 
   /// `pending`, `inProgress`, `submitted` or `finalised`.
   status String @default("pending") @db.VarChar(16)
+
+  /// The person's own assessment: null (not started), `draft` or `submitted`.
+  selfStatus      String?   @db.VarChar(16)
+  selfSubmittedAt DateTime?
 
   /// Weighted percentage. Written when the review is submitted, not while it is being filled.
   totalScore Decimal? @db.Decimal(5, 2)
@@ -1841,6 +1850,10 @@ model KpiScore {
   /// 0–100. Null until the reviewer answers this line.
   score   Decimal? @db.Decimal(5, 2)
   comment String?  @db.VarChar(500)
+
+  /// The person's own score and comment for this line. Shown to the reviewer; never totalled.
+  selfScore   Decimal? @db.Decimal(5, 2)
+  selfComment String?  @db.VarChar(500)
 
   sortOrder Int
 

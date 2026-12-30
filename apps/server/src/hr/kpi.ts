@@ -485,6 +485,37 @@ export function scoringOpen(input: {
   return null;
 }
 
+/** The person's own assessment: not started (null), saved but not sent, or sent. */
+export const SELF_STATUSES = ['draft', 'submitted'] as const;
+
+export type SelfStatus = (typeof SELF_STATUSES)[number];
+
+/**
+ * Whether the person may still write their own scores.
+ *
+ * Only in a period that asks for it, while the period is open, until they send it, and until
+ * the reviewer has submitted. The reviewer is not made to wait for it: an appraisal that could
+ * not start until its subject chose to fill a form in would be one any subject could hold up.
+ * The reviewer is shown whether it has arrived instead.
+ *
+ * Once sent it is fixed. The reviewer reads it beside their own scores, and a self-assessment
+ * that changed after they read it would make that comparison meaningless.
+ */
+export function selfAssessmentOpen(input: {
+  selfAssessment: boolean;
+  periodStatus: PeriodStatus;
+  assignmentStatus: AssignmentStatus;
+  selfStatus: string | null;
+}): Refusal | null {
+  if (!input.selfAssessment) return { key: 'kpi.refuse.selfOff' };
+  if (input.periodStatus !== 'open') return { key: 'kpi.refuse.periodClosed' };
+  if (input.selfStatus === 'submitted') return { key: 'kpi.refuse.selfSubmitted' };
+  if (input.assignmentStatus === 'submitted' || input.assignmentStatus === 'finalised') {
+    return { key: 'kpi.refuse.selfReviewDone' };
+  }
+  return null;
+}
+
 /**
  * Whether this reviewer may be assigned to this subject.
  *
