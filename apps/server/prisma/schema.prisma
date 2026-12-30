@@ -3759,6 +3759,9 @@ model AttendanceAllowanceRule {
 
   @@index([active])
   @@map("attendance_allowance_rules")
+}
+
+// ---------------------------------------------------------------------------
 // AGENT 2 — Shifts and leave (migration 016-syif-cuti.sql)
 //
 // Flexible hours, automatic shift detection, delegate approvers and bulk staff updates.
