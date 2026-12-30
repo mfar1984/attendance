@@ -33,13 +33,13 @@ import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import { EXCEPTION_LABELS, lookupsApi, type Lookups } from '../lib/operations-api';
 import {
-  formatHours,
   monthRange,
   reportsApi,
   type PayrollPreview,
   type PeriodFilters,
 } from '../lib/reports-api';
 import { intlLocale, T, useLabels } from '../lib/translation';
+import { useDuration } from '../lib/duration';
 
 const SCREEN = 'reports.payroll';
 
@@ -107,6 +107,7 @@ interface CheckRow {
  * page.
  */
 export function PayrollExportPage(): ReactNode {
+  const { formatHours } = useDuration();
   const { can } = useAuth();
   const { t, tEnum, locale } = useLabels();
   const navigate = useNavigate();

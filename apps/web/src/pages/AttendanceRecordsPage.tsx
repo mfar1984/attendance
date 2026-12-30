@@ -27,13 +27,13 @@ import {
   daysAgoIso,
   formatDateOnly,
   formatDateTime,
-  formatMinutes,
   formatShortTime,
   formatTime,
   todayIso,
   type AttendanceRecordRow,
 } from '../lib/operations-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { useDuration } from '../lib/duration';
 
 /**
  * Attendance as the engine computed it.
@@ -314,6 +314,7 @@ function RecordRow({
   onToggle: () => void;
   onCorrect: () => void;
 }): ReactNode {
+  const { formatMinutes } = useDuration();
   const { t } = useLabels();
   const problem = row.status === 'absent' || row.status === 'incomplete';
 

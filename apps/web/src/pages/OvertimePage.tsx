@@ -38,7 +38,6 @@ import { daysAgoIso, formatDateOnly, formatDateTime, todayIso } from '../lib/ope
 import {
   OVERTIME_DAY_TYPE_LABELS,
   OVERTIME_STATUS_LABELS,
-  formatHours,
   formatRinggit,
   overtimeApi,
   type OvertimeDayType,
@@ -48,6 +47,7 @@ import {
   type OvertimeStatus,
 } from '../lib/overtime-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { useDuration } from '../lib/duration';
 
 const STATUS_DOT: Record<OvertimeStatus, string> = {
   pending: 'bg-amber-500',
@@ -323,6 +323,7 @@ function RequestRowView({
   onChanged: (message: string) => Promise<void>;
   onError: (message: string) => void;
 }): ReactNode {
+  const { formatHours } = useDuration();
   const [trail, setTrail] = useState<ApprovalTrailEntry[] | null>(null);
   const { t } = useLabels();
   const { can } = useAuth();
@@ -557,6 +558,7 @@ function NewRequestDialog({
   onClose: () => void;
   onDone: (message: string) => Promise<void>;
 }): ReactNode {
+  const { formatHours } = useDuration();
   const [staff, setStaff] = useState<PickedStaff | null>(null);
   const [workDate, setWorkDate] = useState(todayIso());
   const [minutes, setMinutes] = useState('');
@@ -825,6 +827,7 @@ function DecideDialog({
   onClose: () => void;
   onDone: (message: string) => Promise<void>;
 }): ReactNode {
+  const { formatHours } = useDuration();
   const [rates, setRates] = useState<OvertimeRate[]>([]);
   const [rateId, setRateId] = useState('');
   const [note, setNote] = useState('');

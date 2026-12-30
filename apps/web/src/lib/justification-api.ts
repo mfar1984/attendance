@@ -145,16 +145,6 @@ export const justificationApi = {
     }),
 };
 
-/** Minutes as `2j 15m`, or a dash. Hours are `j` for jam, matching the rest of the application. */
-export function formatMinutes(minutes: number): string {
-  if (!Number.isFinite(minutes) || minutes <= 0) return '—';
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${String(rest)}m`;
-  if (rest === 0) return `${String(hours)}j`;
-  return `${String(hours)}j ${String(rest)}m`;
-}
-
 /** `HH:mm` from an ISO instant, in the reader's zone. Timestamps, not calendar dates. */
 export function clockTime(iso: string | null): string {
   if (iso === null) return '—';

@@ -24,7 +24,6 @@ import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import { EXCEPTION_LABELS, lookupsApi, todayIso, type Lookups } from '../lib/operations-api';
 import {
-  formatHours,
   monthRange,
   reportsApi,
   type DepartmentTotal,
@@ -32,6 +31,7 @@ import {
   type MonthlyRow,
 } from '../lib/reports-api';
 import { intlLocale, T, useLabels } from '../lib/translation';
+import { useDuration } from '../lib/duration';
 
 const SCREEN = 'reports.monthly';
 
@@ -48,6 +48,7 @@ const SCREEN = 'reports.monthly';
  * to add up to the same organisation figure.
  */
 export function MonthlyReportPage(): ReactNode {
+  const { formatHours } = useDuration();
   const { can } = useAuth();
   const { t, tEnum, locale } = useLabels();
   const thisMonth = todayIso().slice(0, 7);
@@ -412,6 +413,7 @@ function CountCell({ value, tone }: { value: number; tone: string }): ReactNode 
 }
 
 function DepartmentRow({ row }: { row: DepartmentTotal }): ReactNode {
+  const { formatHours } = useDuration();
   return (
     <tr
       className={cn(
@@ -446,6 +448,7 @@ function SummaryRow({
   expanded: boolean;
   onToggle: () => void;
 }): ReactNode {
+  const { formatHours } = useDuration();
   const { t } = useLabels();
   const problem = row.absentDays > 0 || row.incompleteDays > 0 || row.openExceptions > 0;
   // A person with no records at all in the period usually cannot scan rather than did not work,

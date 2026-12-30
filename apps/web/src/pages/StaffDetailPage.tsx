@@ -57,7 +57,6 @@ import {
   EXCEPTION_LABELS,
   formatDateOnly,
   formatDateTime,
-  formatMinutes,
   formatTime,
   lookupsApi,
   METHOD_LABELS,
@@ -87,6 +86,7 @@ import {
   type AuditLogPage,
 } from '../lib/settings-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { useDuration } from '../lib/duration';
 
 /**
  * One staff member, in full.
@@ -868,6 +868,7 @@ function thisMonth(): string {
 }
 
 function AttendanceTab({ staffId }: { staffId: number }): ReactNode {
+  const { formatMinutes } = useDuration();
   const { t } = useLabels();
   const [defaultMonth] = useState(thisMonth);
   const [month, setMonth] = useState(defaultMonth);

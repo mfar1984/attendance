@@ -128,6 +128,15 @@ export const LABELS = {
   'app.refresh': 'Muat semula',
   /** The month picker in a filter row: a person's attendance, the work calendar, the monthly summary. */
   'app.month': 'Bulan',
+  /**
+   * A length of time, as the tables show it: worked hours, lateness, overtime. Three shapes so a
+   * whole hour reads `2j` rather than `2j 0m`, and under an hour reads `45m`. Templates rather
+   * than a unit letter, because the letter is the word: `j` for jam is meaningless in English,
+   * and a language may also order the parts differently.
+   */
+  'app.duration.hm': '{h}j {m}m',
+  'app.duration.h': '{h}j',
+  'app.duration.m': '{m}m',
 
   /**
    * The confirm button on every destructive dialog, and the fallback message when a save

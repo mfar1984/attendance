@@ -31,7 +31,6 @@ import {
   KIND_LABELS,
   KIND_ORDER,
   clockTime,
-  formatMinutes,
   justificationApi,
   type JustificationDecision,
   type JustificationStatus,
@@ -39,6 +38,7 @@ import {
   type QueueRow,
 } from '../lib/justification-api';
 import { T, useLabels } from '../lib/translation';
+import { useDuration } from '../lib/duration';
 
 const SCREEN = 'attendance.justifications';
 
@@ -309,6 +309,7 @@ function QueueRowView({
   onToggle: () => void;
   onDecide: (decision: JustificationDecision) => void;
 }): ReactNode {
+  const { formatMinutes } = useDuration();
   const { t } = useLabels();
   const open = isOpen(row.status);
 

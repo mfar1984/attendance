@@ -32,8 +32,8 @@ import { Badge, Button, CheckCard, Field, SelectField, TextArea } from '../compo
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
-import { formatMinutes } from '../lib/operations-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { useDuration } from '../lib/duration';
 
 const PATTERNS = 'schedule.workPatterns';
 const SHIFTS = 'schedule.shifts';
@@ -246,6 +246,7 @@ function PatternsPanel({
   list: ListState<WorkPattern>;
   onReload: () => Promise<void>;
 }): ReactNode {
+  const { formatMinutes } = useDuration();
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);

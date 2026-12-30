@@ -459,13 +459,6 @@ export function formatDateTime(iso: string | null): string {
       });
 }
 
-export function formatMinutes(minutes: number): string {
-  if (minutes === 0) return '—';
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return hours > 0 ? `${hours}j ${rest}m` : `${rest}m`;
-}
-
 /** Today as `YYYY-MM-DD` for date inputs. */
 export function todayIso(): string {
   const now = new Date();

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { formatMinutes, formatShortTime, formatTime } from '../lib/operations-api';
+import { formatShortTime, formatTime } from '../lib/operations-api';
 import { T, useLabels } from '../lib/translation';
 import { CorrectionDialog } from './CorrectionDialog';
 import { Feedback } from './Dialog';
@@ -18,6 +18,7 @@ import {
   RowAction,
   RowActions,
 } from './RecordPanel';
+import { useDuration } from '../lib/duration';
 
 type State = 'notArrived' | 'in' | 'out';
 
@@ -53,6 +54,7 @@ interface TodayView {
  * scanned moves out of "not here yet" without the page being reloaded.
  */
 export function TodayBoard({ refreshKey }: { refreshKey: number }): ReactNode {
+  const { formatMinutes } = useDuration();
   const { t } = useLabels();
   const { can } = useAuth();
   const [view, setView] = useState<TodayView | null>(null);

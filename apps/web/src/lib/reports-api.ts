@@ -477,14 +477,6 @@ export async function downloadBuilderCsv(input: BuilderRequest): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-/** Minutes as `123j 45m`, the form the tables show. */
-export function formatHours(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${String(rest)}m`;
-  return `${String(hours)}j ${String(rest)}m`;
-}
-
 /** First and last day of a month as `YYYY-MM-DD`, for the period pickers. */
 export function monthRange(year: number, month: number): { from: string; to: string } {
   const pad = (value: number): string => String(value).padStart(2, '0');
