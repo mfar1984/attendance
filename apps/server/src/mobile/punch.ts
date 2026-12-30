@@ -170,6 +170,19 @@ export function evaluateTime(clock: PunchClock, settings: Pick<MobileSettings, '
     });
   }
 
+  /*
+   * The time came from the phone, not the server. Its wall clock and time since boot are both
+   * values the phone sends, and a crafted request can make them agree, so a punch timed by the
+   * phone always goes to the review queue, consistent or not (independent review F4). One time
+   * flag is enough: when a more specific one was raised above, it already does this.
+   */
+  if (basis !== 'server' && !flags.some((flag) => flag.kind === ExceptionKind.appTimeSuspect)) {
+    flags.push({
+      kind: ExceptionKind.appTimeSuspect,
+      detail: `Punch luar talian: masa diambil daripada telefon, ${minutes(ageMs / 1000)} minit sebelum tiba di pelayan; sila semak`,
+    });
+  }
+
   return { punchAt, timeBasis: basis, ageSeconds: Math.max(0, Math.round(ageMs / 1000)), clockDriftS, flags };
 }
 

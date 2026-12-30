@@ -49,7 +49,9 @@ const queued = clock({
   capturedElapsedMs: 5_000_000,
   sentElapsedMs: 5_000_000 + 2 * 3_600_000,
 });
-check('luar talian 2 jam (masa sejak but): punchAt tepat 2 jam sebelum tiba', [queued.timeBasis, queued.punchAt.toISOString(), queued.ageSeconds, queued.flags.length], ['monotonic', '2027-01-04T22:30:00.000Z', 7200, 0]);
+check('luar talian 2 jam (masa sejak but): punchAt tepat 2 jam sebelum tiba', [queued.timeBasis, queued.punchAt.toISOString(), queued.ageSeconds], ['monotonic', '2027-01-04T22:30:00.000Z', 7200]);
+// Semakan bebas F4: masa daripada telefon boleh direka walaupun konsisten, jadi ia sentiasa disemak.
+check('luar talian, masa konsisten: tetap ditanda untuk semakan (satu bendera)', queued.flags.map((f) => [f.kind, f.detail]), [['app_time_suspect', 'Punch luar talian: masa diambil daripada telefon, 120 minit sebelum tiba di pelayan; sila semak']]);
 const behind = clock({ deviceTime: new Date(received.getTime() - 1_800_000), sentAt: new Date(received.getTime() - 1_795_000) });
 check(
   'jam telefon diundur 30 minit lalu "punch dalam talian": masa pelayan digunakan, hanyut ditanda',
@@ -220,17 +222,17 @@ try {
 
   section('  Punch meragukan: disimpan dan menaikkan pengecualian');
   const outsideP = await send(tokenA, taken(2 * 3_600_000, { latitude: north(300) }));
-  check('di luar kawasan: disimpan, dikira, ditanda', [outsideP.status, outsideP.body.counted, outsideP.body.flags, outsideP.body.distanceM], [200, true, ['outside_geofence'], 300]);
-  check('pengecualian outside_geofence (jenis sedia ada) dinaikkan', (await exceptionsOf(outsideP.body.punchId)).map((e) => e.kind), ['outside_geofence']);
-  check('mesej jujur untuk telefon', outsideP.body.messages, [`300 m dari "Ujian Telefon ${kit.stamp}", di luar radius 200 m`]);
+  check('di luar kawasan: disimpan, dikira, ditanda', [outsideP.status, outsideP.body.counted, outsideP.body.flags, outsideP.body.distanceM], [200, true, ['app_time_suspect', 'outside_geofence'], 300]);
+  check('pengecualian outside_geofence (jenis sedia ada) dinaikkan, dengan tanda luar talian', (await exceptionsOf(outsideP.body.punchId)).map((e) => e.kind), ['app_time_suspect', 'outside_geofence']);
+  check('mesej jujur untuk telefon', outsideP.body.messages, ['Punch luar talian: masa diambil daripada telefon, 120 minit sebelum tiba di pelayan; sila semak', `300 m dari "Ujian Telefon ${kit.stamp}", di luar radius 200 m`]);
   const weak = await send(tokenA, taken(4 * 3_600_000, { accuracyM: 500 }));
-  check('ketepatan 500 m: gps_low_accuracy', (await exceptionsOf(weak.body.punchId)).map((e) => e.kind), ['gps_low_accuracy']);
+  check('ketepatan 500 m: gps_low_accuracy', (await exceptionsOf(weak.body.punchId)).map((e) => e.kind), ['app_time_suspect', 'gps_low_accuracy']);
   const mock = await send(tokenA, taken(6 * 3_600_000, { isMock: true }));
-  check('bendera mock: fake_gps, punch tetap disimpan dan dikira', [mock.body.counted, (await exceptionsOf(mock.body.punchId)).map((e) => e.kind)], [true, ['fake_gps']]);
+  check('bendera mock: fake_gps, punch tetap disimpan dan dikira', [mock.body.counted, (await exceptionsOf(mock.body.punchId)).map((e) => e.kind)], [true, ['app_time_suspect', 'fake_gps']]);
   const blind = await send(tokenA, taken(8 * 3_600_000, { latitude: null, longitude: null, accuracyM: null }));
-  check('tiada koordinat: disimpan, gps_low_accuracy', [blind.status, blind.body.distanceM, (await exceptionsOf(blind.body.punchId)).map((e) => e.kind)], [200, null, ['gps_low_accuracy']]);
+  check('tiada koordinat: disimpan, gps_low_accuracy', [blind.status, blind.body.distanceM, (await exceptionsOf(blind.body.punchId)).map((e) => e.kind)], [200, null, ['app_time_suspect', 'gps_low_accuracy']]);
   const far = await send(tokenA, taken(30 * 60_000, { latitude: north(300_000) }));
-  check('300 km dari punch 30 minit kemudian: perjalanan mustahil', (await exceptionsOf(far.body.punchId)).map((e) => e.kind).sort(), ['fake_gps', 'outside_geofence']);
+  check('300 km dari punch 30 minit kemudian: perjalanan mustahil', (await exceptionsOf(far.body.punchId)).map((e) => e.kind).sort(), ['app_time_suspect', 'fake_gps', 'outside_geofence']);
   const old = await send(tokenA, taken(80 * 3_600_000, { latitude: north(20), longitude: kit.location.longitude + 0.0001 }));
   check('tiba 80 jam kemudian: app_time_suspect, punchAt ikut umur', [(await exceptionsOf(old.body.punchId)).map((e) => e.kind), Math.round((Date.parse(old.body.receivedAt) - Date.parse(old.body.punchAt)) / 3_600_000)], [['app_time_suspect'], 80]);
   const skewNow = Date.now();
@@ -243,9 +245,9 @@ try {
   const futureP = await send(tokenA, { ...taken(0, { latitude: north(40), longitude: kit.location.longitude + 0.0003 }), elapsedMs: undefined, sentElapsedMs: undefined, deviceTime: new Date(Date.now() + 15 * 60_000).toISOString() });
   check('masa telefon di hadapan: masa pelayan digunakan, ditanda', [futureP.body.timeBasis, (await exceptionsOf(futureP.body.punchId)).map((e) => e.kind)], ['server', ['app_time_suspect']]);
   const repeat = await send(tokenA, taken(48 * 3_600_000, { latitude: p1Body.latitude, longitude: p1Body.longitude }));
-  check('koordinat sama tepat dengan punch hari lain: fake_gps', (await exceptionsOf(repeat.body.punchId)).map((e) => e.kind), ['fake_gps']);
+  check('koordinat sama tepat dengan punch hari lain: fake_gps', (await exceptionsOf(repeat.body.punchId)).map((e) => e.kind), ['app_time_suspect', 'fake_gps']);
   const flaggedAgain = await send(tokenA, { ...taken(0), clientPunchId: (await prisma.appPunch.findFirstOrThrow({ where: { punchId: outsideP.body.punchId } })).clientPunchId });
-  check('hantar semula punch bertanda: bendera dan mesej asal dipulangkan', [flaggedAgain.body.duplicate, flaggedAgain.body.flags, flaggedAgain.body.messages.length], [true, ['outside_geofence'], 1]);
+  check('hantar semula punch bertanda: bendera dan mesej asal dipulangkan', [flaggedAgain.body.duplicate, flaggedAgain.body.flags, flaggedAgain.body.messages.length], [true, ['app_time_suspect', 'outside_geofence'], 2]);
   check('setiap pengecualian ada tarikh kerja dan staf', await prisma.attendanceException.count({ where: { staffId: people.staffA.staffId, kind: { in: ['outside_geofence', 'gps_low_accuracy', 'fake_gps', 'app_time_suspect'] }, workDate: null } }), 0);
 
   section('  Lokasi kerja tiada atau tiada koordinat');
