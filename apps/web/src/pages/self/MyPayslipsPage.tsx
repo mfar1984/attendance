@@ -28,7 +28,15 @@ function PayslipList(): ReactNode {
     <SelfPage>
       <LoadState loading={list.loading && list.data === null} error={list.error} />
       {list.data !== null && (
-        <SelfCard title={<T k="nav.self.payslips" />} subtitle={<T k="my.payslip.subtitle" />}>
+        <SelfCard
+          title={<T k="nav.self.payslips" />}
+          subtitle={<T k="my.payslip.subtitle" />}
+          action={
+            <Link to="/saya/slip-gaji/cukai" className="text-sm font-medium text-brand-600 hover:underline">
+              <T k="my.statutory.link" />
+            </Link>
+          }
+        >
           <ul className="divide-y divide-slate-100">
             {list.data.rows.length === 0 && (
               <EmptyRow>

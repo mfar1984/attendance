@@ -47,6 +47,8 @@ import { OrgPage } from './pages/OrgPage';
 import { PayrollExportPage } from './pages/PayrollExportPage';
 import { PayrollPeriodsPage } from './pages/PayrollPeriodsPage';
 import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
+import { StatutoryFilesPage, StatutoryTaxPage } from './pages/StatutoryPages';
+import { MyTaxPage } from './pages/self/MyTaxPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { MyAppraisalPage } from './pages/self/MyAppraisalPage';
 import { MyAttendancePage } from './pages/self/MyAttendancePage';
@@ -102,6 +104,7 @@ const router = createBrowserRouter([
       { path: 'saya/kehadiran', element: <MyAttendancePage /> },
       { path: 'saya/permohonan', element: <MyRequestsPage /> },
       { path: 'saya/slip-gaji', element: <MyPayslipsPage /> },
+      { path: 'saya/slip-gaji/cukai', element: <MyTaxPage /> },
       { path: 'saya/slip-gaji/:id', element: <MyPayslipsPage /> },
       { path: 'saya/latihan', element: <MyTrainingPage /> },
       { path: 'saya/bilik', element: <MyRoomsPage /> },
@@ -178,6 +181,8 @@ const router = createBrowserRouter([
       { path: 'hr/payroll/pinjaman', element: <LoansPage /> },
       { path: 'hr/payroll/pendahuluan', element: <AdvancesPage /> },
       { path: 'hr/payroll/tetapan', element: <PayrollSettingsPage /> },
+      { path: 'hr/payroll/berkanun', element: <StatutoryTaxPage /> },
+      { path: 'hr/payroll/fail', element: <StatutoryFilesPage /> },
       { path: 'laporan/bulanan', element: <MonthlyReportPage /> },
       { path: 'laporan/payroll', element: <PayrollExportPage /> },
       { path: 'laporan/penjana', element: <ReportBuilderPage /> },

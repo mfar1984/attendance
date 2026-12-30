@@ -44,6 +44,12 @@ import { hrSettingsRoutes } from './routes/hr-settings.js';
 import { justificationRoutes } from './routes/justifications.js';
 import { kpiRoutes } from './routes/kpi.js';
 import { payrollRoutes } from './routes/payroll.js';
+// AGENT 3 — gaji berkanun
+import { statutoryRoutes } from './routes/statutory.js';
+import { statutoryFileRoutes } from './routes/statutory-files.js';
+import { statutoryPcbRoutes } from './routes/statutory-pcb.js';
+import { statutoryPerkesoRoutes } from './routes/statutory-perkeso.js';
+import { statutoryYearlyRoutes } from './routes/statutory-yearly.js';
 import { recruitmentRoutes } from './routes/recruitment.js';
 import { offerLetterRoutes } from './routes/offer-letters.js';
 import { checklistRoutes } from './routes/checklists.js';
@@ -205,6 +211,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(selfRequestRoutes);
   await app.register(selfAppraisalRoutes);
   await app.register(payrollRoutes);
+  // AGENT 3 — gaji berkanun. `/api/saya/cukai` in statutoryRoutes is session-only, own record.
+  await app.register(statutoryRoutes);
+  await app.register(statutoryPcbRoutes);
+  await app.register(statutoryYearlyRoutes);
+  await app.register(statutoryFileRoutes);
+  await app.register(statutoryPerkesoRoutes);
   await app.register(hrSettingsRoutes);
   await app.register(reportsRoutes);
   await app.register(emailProfileRoutes);

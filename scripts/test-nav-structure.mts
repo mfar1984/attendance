@@ -94,6 +94,9 @@ const BEFORE: Array<[string, string[]]> = [
   ['/hr/kpi/tetapan', ['hr.kpiSettings']],
   ['/hr/payroll/tempoh', ['hr.payrollPeriods']],
   ['/hr/payroll/tetapan', ['hr.payrollSettings']],
+  // AGENT 3 — gaji berkanun: two tabs added to the Proses Gaji row (no new row).
+  ['/hr/payroll/berkanun', ['hr.statutory']],
+  ['/hr/payroll/fail', ['hr.statutoryFiles']],
   ['/hr/payroll/elaun', ['hr.allowances']],
   ['/hr/payroll/bonus', ['hr.bonuses']],
   ['/hr/payroll/komisen', ['hr.commissions']],
