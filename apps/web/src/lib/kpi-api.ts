@@ -116,6 +116,8 @@ export interface KpiPeriod {
   outstanding: number;
   openedAt: string | null;
   closedAt: string | null;
+  /** Whether staff fill in their own scores first. Off unless somebody turns it on. */
+  selfAssessment: boolean;
 }
 
 export interface KpiAssignmentRow {
@@ -192,6 +194,9 @@ export interface ReviewLine {
   score: number | null;
   comment: string | null;
   sortOrder: number;
+  /** The person's own score and comment. Null unless they have sent a self-assessment. */
+  selfScore: number | null;
+  selfComment: string | null;
 }
 
 export interface ReviewForm {
@@ -212,6 +217,12 @@ export interface ReviewForm {
   reviewerAccountId: number;
   /** The weighted score over answered lines, computed by the server on load. */
   runningScore: number | null;
+  /** Whether the period asks for self-assessment, and where the person's own one stands. */
+  selfAssessment: boolean;
+  selfStatus: 'draft' | 'submitted' | null;
+  selfSubmittedAt: string | null;
+  /** The person's own weighted total, for comparison only. It is never the result. */
+  selfTotal: number | null;
   items: ReviewLine[];
 }
 
@@ -336,7 +347,12 @@ export const kpiApi = {
     fromDate: string;
     toDate: string;
     dueOn: string;
+    selfAssessment?: boolean;
   }) => api.post<{ id: number; code: string }>('/api/kpi-periods', body),
+
+  /** Turns self-assessment on or off for an open period. */
+  setSelfAssessment: (id: number, enabled: boolean) =>
+    api.put<{ ok: true }>(`/api/kpi-periods/${id}/self-assessment`, { enabled }),
 
   /** `acknowledgeOutstanding` is required to close a period with unsubmitted reviews. */
   setPeriodStatus: (id: number, status: PeriodStatus, acknowledgeOutstanding?: boolean) =>

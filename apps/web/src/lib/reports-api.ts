@@ -77,6 +77,8 @@ export interface LeaveRequestRow {
   decisionNote: string | null;
   /** True when approval replaced shifts that were already on the roster. */
   replacedRoster: boolean;
+  /** Rungs ahead that only the applicant could sign; nobody may decide their own request. */
+  selfOnlyLevels?: number[];
   createdAt: string;
   /** The stored file's name, or null while nothing is attached. Fetched through `documentUrl`. */
   documentPath?: string | null;

@@ -81,6 +81,8 @@ export interface ClaimRow {
   items: ClaimItem[];
   status: ClaimStatus;
   currentLevel: number;
+  /** Rungs ahead that only the applicant could sign; nobody may decide their own request. */
+  selfOnlyLevels?: number[];
   decidedAt: string | null;
   decisionNote: string | null;
   /** What the payslip pays back. 0 until approved. */

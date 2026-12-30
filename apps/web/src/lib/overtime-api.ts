@@ -49,6 +49,8 @@ export interface OvertimeRequestRow {
   requestNo: string;
   /** Rungs already signed. Zero means nobody has. */
   currentLevel: number;
+  /** Rungs ahead that only the applicant could sign; nobody may decide their own request. */
+  selfOnlyLevels?: number[];
   staffId: number;
   employeeNo: string | null;
   staffName: string | null;

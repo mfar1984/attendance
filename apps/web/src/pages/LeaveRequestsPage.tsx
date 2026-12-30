@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { SelfOnlyWarning } from '../components/SelfOnlyWarning';
 import {
   BoolMark,
   ChipBar,
@@ -488,6 +489,7 @@ function RequestRow({
               <T k={LEAVE_STATUS_LABELS[row.status]} />
             </span>
           </span>
+          <SelfOnlyWarning levels={row.selfOnlyLevels} />
         </td>
         <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-500">
           {formatDate(row.createdAt)}

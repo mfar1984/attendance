@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { SelfOnlyWarning } from '../components/SelfOnlyWarning';
 import { DraftReceipt } from '../components/DraftReceipt';
 import {
   ChipBar,
@@ -396,6 +397,7 @@ function ExpenseRowView({
               <T k="hr.approval.progress" vars={{ level: row.currentLevel, total: chainLength }} />
             </span>
           )}
+          <SelfOnlyWarning levels={row.selfOnlyLevels} />
         </td>
         <td className="px-2 py-2 pr-4">
           <RowActions>

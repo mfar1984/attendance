@@ -16,7 +16,7 @@ import {
   RowAction,
   RowActions,
 } from '../components/RecordPanel';
-import { Badge, Button, Field } from '../components/ui';
+import { Badge, Button, CheckCard, Field } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import { PERIOD_STATUS_LABELS, kpiApi, type KpiPeriod } from '../lib/kpi-api';
@@ -40,6 +40,7 @@ export function KpiPeriodsPage(): ReactNode {
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [closing, setClosing] = useState<KpiPeriod | null>(null);
+  const [toggling, setToggling] = useState<number | null>(null);
   const { t } = useLabels();
   const { can } = useAuth();
 
@@ -66,6 +67,21 @@ export function KpiPeriodsPage(): ReactNode {
       row.code.toLowerCase().includes(needle) ||
       row.name.toLowerCase().includes(needle),
   );
+
+  /** Turns self-assessment on or off. Staff see the change the next time they open their pages. */
+  const toggleSelf = async (row: KpiPeriod): Promise<void> => {
+    setToggling(row.id);
+    try {
+      await kpiApi.setSelfAssessment(row.id, !row.selfAssessment);
+      setNotice(t(row.selfAssessment ? 'kpi.period.self.notice.off' : 'kpi.period.self.notice.on', { code: row.code }));
+      setError(null);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('kpi.period.self.failed'));
+    } finally {
+      setToggling(null);
+    }
+  };
 
   const remove = async (row: KpiPeriod): Promise<void> => {
     try {
@@ -117,6 +133,7 @@ export function KpiPeriodsPage(): ReactNode {
           { header: <T k="kpi.period.column.due" />, width: 'w-28' },
           { header: <T k="kpi.period.column.assignments" />, width: 'w-24', align: 'right' },
           { header: <T k="kpi.period.column.outstanding" />, width: 'w-28', align: 'right' },
+          { header: <T k="kpi.period.column.self" />, width: 'w-32' },
           { header: <T k="panel.column.status" />, width: 'w-24' },
           { header: <T k="panel.column.actions" />, width: 'w-24', align: 'right' },
         ]}
@@ -153,6 +170,39 @@ export function KpiPeriodsPage(): ReactNode {
                 <span className={row.outstanding > 0 ? 'font-medium text-amber-700' : 'text-slate-400'}>
                   {row.outstanding}
                 </span>
+              </td>
+              <td className="px-2 py-2.5">
+                {/*
+                  A switch only where it can change: an open period, for somebody who may edit
+                  periods. Otherwise the state alone, so a closed period still says whether staff
+                  were asked.
+                */}
+                {!closed && can(SCREEN, 'edit') ? (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={row.selfAssessment}
+                    disabled={toggling === row.id}
+                    onClick={() => void toggleSelf(row)}
+                    title={t(row.selfAssessment ? 'kpi.period.self.turnOff' : 'kpi.period.self.turnOn')}
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-full border px-2 py-0.5 text-xs font-medium disabled:opacity-60',
+                      row.selfAssessment
+                        ? 'border-brand-500 bg-brand-100 text-brand-700'
+                        : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50',
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn('size-2 rounded-full', row.selfAssessment ? 'bg-brand-600' : 'bg-slate-300')}
+                    />
+                    <T k={row.selfAssessment ? 'kpi.period.self.on' : 'kpi.period.self.off'} />
+                  </button>
+                ) : (
+                  <span className="text-xs text-slate-500">
+                    <T k={row.selfAssessment ? 'kpi.period.self.on' : 'kpi.period.self.off'} />
+                  </span>
+                )}
               </td>
               <td className="px-2 py-2.5">
                 {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
@@ -251,6 +301,7 @@ function PeriodDialog({
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [dueOn, setDueOn] = useState(todayIso());
+  const [selfAssessment, setSelfAssessment] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { t } = useLabels();
@@ -259,7 +310,7 @@ function PeriodDialog({
     setBusy(true);
     setError(null);
     try {
-      const body = { code: code.trim().toUpperCase(), name: name.trim(), fromDate, toDate, dueOn };
+      const body = { code: code.trim().toUpperCase(), name: name.trim(), fromDate, toDate, dueOn, selfAssessment };
       await kpiApi.createPeriod(body);
       await onDone(t('kpi.period.notice.saved', { code: body.code }));
     } catch (cause) {
@@ -321,6 +372,15 @@ function PeriodDialog({
             type="date"
             value={dueOn}
             onChange={(event) => setDueOn(event.target.value)}
+          />
+        </div>
+
+        <div className="pb-2">
+          <CheckCard
+            checked={selfAssessment}
+            onChange={setSelfAssessment}
+            title={<T k="kpi.period.form.self" />}
+            hint={<T k="kpi.period.form.self.hint" />}
           />
         </div>
 

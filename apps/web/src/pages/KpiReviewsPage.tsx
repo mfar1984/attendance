@@ -33,7 +33,7 @@ import {
   type KpiAssignmentRow,
   type ReviewForm,
 } from '../lib/kpi-api';
-import { formatDateOnly } from '../lib/operations-api';
+import { formatDateOnly, formatDateTime } from '../lib/operations-api';
 import { T, useLabels } from '../lib/translation';
 
 const STATUS_DOT: Record<AssignmentStatus, string> = {
@@ -391,6 +391,24 @@ function scoreFault(raw: string): boolean {
  * Read-only for anybody who cannot write to it, with the reason as the one note on the form. The
  * person who finalises opens it here to read the answers before signing.
  */
+/**
+ * The person's own answer to one line, read-only, on the line the reviewer is scoring.
+ *
+ * On its own tinted strip and labelled as theirs, so it cannot be mistaken for the reviewer's score
+ * or copied into the total by eye.
+ */
+function SelfAnswer({ score, comment }: { score: number | null; comment: string | null }): ReactNode {
+  return (
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
+      <span className="font-semibold">
+        <T k="kpi.review.self.label" />
+      </span>
+      <span className="tabular-nums">{score === null ? '—' : score.toFixed(2)}</span>
+      {comment !== null && comment.length > 0 && <span className="min-w-0 flex-1 italic">“{comment}”</span>}
+    </div>
+  );
+}
+
 function ReviewDialog({
   target,
   accountId,
@@ -438,6 +456,8 @@ function ReviewDialog({
   const editable = form !== null && lock === null;
 
   const items = form?.items ?? [];
+  /** The person's own answers, once they have sent them. A draft stays theirs. */
+  const showSelf = form !== null && form.selfAssessment && form.selfStatus === 'submitted';
   const answered = items.filter((item) => (scores[item.scoreId] ?? '').trim() !== '');
   const scored = answered.length;
   const complete = items.length > 0 && scored === items.length;
@@ -585,6 +605,27 @@ function ReviewDialog({
               </PanelNote>
             )}
 
+            {/*
+              Self-assessment, when the period asks for it. Shown beside the reviewer's own work and
+              never added into it: the result is the reviewer's scores alone. A draft the person has
+              not sent is theirs, so it is neither shown nor waited for.
+            */}
+            {form.selfAssessment && (
+              <PanelNote tone="info">
+                {form.selfStatus === 'submitted' ? (
+                  <T
+                    k="kpi.review.self.sent"
+                    vars={{
+                      total: form.selfTotal === null ? '—' : form.selfTotal.toFixed(2),
+                      when: form.selfSubmittedAt === null ? '—' : formatDateTime(form.selfSubmittedAt),
+                    }}
+                  />
+                ) : (
+                  <T k="kpi.review.self.notSent" />
+                )}
+              </PanelNote>
+            )}
+
             {/* ── The competencies ── */}
             <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
               <div className="min-w-0">
@@ -624,6 +665,8 @@ function ReviewDialog({
                         <T k="kpi.review.form.weightOf" vars={{ weight: item.weight.toFixed(2) }} />
                       </span>
                     </div>
+
+                    {showSelf && <SelfAnswer score={item.selfScore} comment={item.selfComment} />}
 
                     {editable ? (
                       <div className="grid items-start gap-3 sm:grid-cols-[9rem_1fr]">

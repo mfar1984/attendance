@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { SelfOnlyWarning } from '../components/SelfOnlyWarning';
 import {
   ChipBar,
   CodePill,
@@ -421,6 +422,7 @@ function RequestRowView({
               />
             </span>
           )}
+          <SelfOnlyWarning levels={row.selfOnlyLevels} />
         </td>
         <td className="px-2 py-2 pr-4">
           <RowActions>

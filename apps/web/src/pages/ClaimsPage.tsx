@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { SelfOnlyWarning } from '../components/SelfOnlyWarning';
 import { DraftReceipt } from '../components/DraftReceipt';
 import { ReimbursementState } from '../components/ReimbursementState';
 import { StaffPicker, type PickedStaff } from '../components/StaffPicker';
@@ -410,6 +411,7 @@ function ClaimRowView({
               />
             </span>
           )}
+          <SelfOnlyWarning levels={row.selfOnlyLevels} />
         </td>
         <td className="px-2 py-2 pr-4">
           <RowActions>
