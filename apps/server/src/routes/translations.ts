@@ -361,7 +361,15 @@ export async function translationRoutes(app: FastifyInstance): Promise<void> {
     const labels = await db().translationLabel.findMany({
       where: {
         retiredAt: null,
-        OR: [{ key: { startsWith: 'login.' } }, { key: { in: ['app.brand', 'app.loading'] } }],
+        /*
+         * `offerPublic.` is the candidate's answer page: a link opened by somebody who has no
+         * account here, so its words have to be readable without a session as well.
+         */
+        OR: [
+          { key: { startsWith: 'login.' } },
+          { key: { startsWith: 'offerPublic.' } },
+          { key: { in: ['app.brand', 'app.loading'] } },
+        ],
       },
       select: { id: true, key: true, sourceText: true },
     });

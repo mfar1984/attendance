@@ -63,10 +63,15 @@ import { SettingsPage } from './pages/SettingsPage';
 import { ShiftsPage } from './pages/ShiftsPage';
 import { StaffDirectoryPage } from './pages/StaffDirectoryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { OfferLettersPage } from './pages/OfferLettersPage';
+import { OfferTemplatesPage } from './pages/OfferTemplatesPage';
+import { OfferResponsePage } from './pages/OfferResponsePage';
 import { UsersPage } from './pages/UsersPage';
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <NotFoundPage broken /> },
+  // The candidate's answer link: no session and no shell, the token in the address is the credential.
+  { path: '/tawaran/:token', element: <OfferResponsePage />, errorElement: <NotFoundPage broken /> },
   {
     path: '/',
     element: <AppShell />,
@@ -121,6 +126,8 @@ const router = createBrowserRouter([
       { path: 'hr/permohonan/perbelanjaan/tetapan', element: <ExpenseSettingsPage /> },
       { path: 'hr/pengambilan/iklan', element: <JobPostingsPage /> },
       { path: 'hr/pengambilan/pemohon', element: <ApplicantsPage /> },
+      { path: 'hr/pengambilan/surat-tawaran', element: <OfferLettersPage /> },
+      { path: 'hr/pengambilan/surat-tawaran/templat', element: <OfferTemplatesPage /> },
       { path: 'hr/pengambilan/arkib', element: <RecruitmentArchivePage /> },
       { path: 'hr/pengambilan/tetapan', element: <RecruitmentSettingsPage /> },
       { path: 'hr/kpi/templat', element: <KpiTemplatesPage /> },

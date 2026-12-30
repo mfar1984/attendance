@@ -45,6 +45,7 @@ import { justificationRoutes } from './routes/justifications.js';
 import { kpiRoutes } from './routes/kpi.js';
 import { payrollRoutes } from './routes/payroll.js';
 import { recruitmentRoutes } from './routes/recruitment.js';
+import { offerLetterRoutes } from './routes/offer-letters.js';
 import { leaveRoutes } from './routes/leave.js';
 import { overtimeRoutes } from './routes/overtime.js';
 import { reportsRoutes } from './routes/reports.js';
@@ -169,6 +170,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(claimRoutes);
   await app.register(expenseRoutes);
   await app.register(recruitmentRoutes);
+  await app.register(offerLetterRoutes);
   await app.register(kpiRoutes);
   await app.register(justificationRoutes);
   // Reached with a session and no screen permission: the subject is the caller. Same rule as

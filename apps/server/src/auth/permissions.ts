@@ -420,6 +420,26 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         path: '/hr/pengambilan/tetapan',
         actions: ['view', 'edit'],
       },
+      /*
+       * Offer letters. `send` is apart from `edit` because sending is what puts the offer in front
+       * of a candidate and starts the answer link; preparing a draft should not carry it.
+       */
+      {
+        key: 'hr.offerLetters',
+        menuKey: 'nav.hr.offerLetters',
+        labelKey: 'offer.title',
+        path: '/hr/pengambilan/surat-tawaran',
+        actions: ['create', 'view', 'edit', 'delete'],
+        custom: [{ id: 'send', labelKey: 'perm.action.offerSend', noteKey: 'perm.action.offerSend.note' }],
+        noteKey: 'perm.note.hr.offerLetters',
+      },
+      {
+        key: 'hr.offerTemplates',
+        menuKey: 'nav.hr.offerLetters',
+        labelKey: 'offer.templates.title',
+        path: '/hr/pengambilan/surat-tawaran/templat',
+        actions: ['create', 'view', 'edit', 'delete'],
+      },
     ],
   },
   /**

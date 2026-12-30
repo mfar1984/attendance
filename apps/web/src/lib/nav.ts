@@ -10,6 +10,7 @@ import {
   Clock,
   Contact,
   FileBarChart,
+  FilePen,
   Gift,
   History,
   House,
@@ -478,6 +479,23 @@ export const NAV_GROUPS: NavGroup[] = [
         to: '/hr/pengambilan/pemohon',
         icon: Contact,
         requiresAny: ['hr.applicants'],
+      },
+      {
+        labelKey: 'nav.hr.offerLetters',
+        to: '/hr/pengambilan/surat-tawaran',
+        icon: FilePen,
+        tabs: [
+          {
+            labelKey: 'nav.tab.offerLetters',
+            to: '/hr/pengambilan/surat-tawaran',
+            requiresAny: ['hr.offerLetters'],
+          },
+          {
+            labelKey: 'nav.tab.offerTemplates',
+            to: '/hr/pengambilan/surat-tawaran/templat',
+            requiresAny: ['hr.offerTemplates'],
+          },
+        ],
       },
     ],
   },
