@@ -6,6 +6,7 @@ import { fileSize, myRecordApi } from '../../lib/staff-records-api';
 import { T } from '../../lib/translation';
 import { ConditionBadge } from '../staff-records/assets';
 import { ExpiryBadge, ExpiryKindLabel } from '../staff-records/expiry';
+import { beneficiaryText } from '../staff-records/insurance';
 import { formatStamp } from '../staff-records/shared';
 import { EmptyRow, FileLink, ListRow, LoadState, SelfCard, SelfPage, useLoad } from './shared';
 
@@ -52,6 +53,40 @@ export function MyRecordsPage(): ReactNode {
                 ) : (
                   [row.label, formatDateOnly(row.expiresOn)].filter((part) => part !== '').join(' · ')
                 )
+              }
+            />
+          ))}
+        </ul>
+      </SelfCard>
+
+      <SelfCard title={<T k="my.staffRec.insurance" />} subtitle={<T k="my.staffRec.insurance.hint" />}>
+        <ul className="divide-y divide-slate-100">
+          {data?.insurances.length === 0 && (
+            <EmptyRow>
+              <T k="my.staffRec.insurance.empty" />
+            </EmptyRow>
+          )}
+          {data?.insurances.map((row) => (
+            <ListRow
+              key={row.id}
+              title={
+                <>
+                  {row.insurer} <span className="font-mono text-xs text-slate-500">{row.policyNo}</span>
+                </>
+              }
+              status={<ExpiryBadge state={row.state} daysLeft={row.daysLeft} />}
+              meta={
+                <>
+                  <T k={`staffRec.insurance.kind.${row.kind}`} />
+                  {row.coverage ? ` · ${row.coverage}` : ''} · {formatDateOnly(row.startsOn)} – {row.endsOn ? formatDateOnly(row.endsOn) : '∞'}
+                </>
+              }
+              note={
+                row.beneficiaries !== null && row.beneficiaries.length > 0 ? (
+                  <>
+                    <T k="staffRec.insurance.beneficiaries" />: {beneficiaryText(row.beneficiaries)}
+                  </>
+                ) : undefined
               }
             />
           ))}

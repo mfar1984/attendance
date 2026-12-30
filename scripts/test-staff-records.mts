@@ -132,6 +132,15 @@ check('pinjam: jangka pulang sebelum pinjam', rules.lendRefusal({ ...lendBase, d
 check('pulang: sebelum pinjam / masa hadapan / sah', [rules.returnRefusal({ returnedOn: d('2027-03-01'), lentOn: d('2027-03-05'), today: d('2027-03-10') }), rules.returnRefusal({ returnedOn: d('2027-03-11'), lentOn: d('2027-03-05'), today: d('2027-03-10') }), rules.returnRefusal({ returnedOn: d('2027-03-05'), lentOn: d('2027-03-05'), today: d('2027-03-10') })], ['beforeLent', 'future', null]);
 check('lewat: lepas tarikh jangka dan belum pulang sahaja', [rules.loanOverdue({ dueOn: d('2027-03-09'), returnedOn: null }, d('2027-03-10')), rules.loanOverdue({ dueOn: d('2027-03-10'), returnedOn: null }, d('2027-03-10')), rules.loanOverdue({ dueOn: d('2027-03-09'), returnedOn: d('2027-03-10') }, d('2027-03-10')), rules.loanOverdue({ dueOn: null, returnedOn: null }, d('2027-03-10'))], [true, false, false, false]);
 
+section('Peraturan tulen: insurans');
+check(
+  'penama: nama dipangkas, kosong dibuang',
+  rules.cleanBeneficiaries([{ name: '  Siti  ', relationship: ' Isteri ', role: 'beneficiary' }, { name: '   ', relationship: null, role: 'dependant' }, { name: 'Adam', relationship: '', role: 'dependant' }]),
+  [{ name: 'Siti', relationship: 'Isteri', role: 'beneficiary' }, { name: 'Adam', relationship: null, role: 'dependant' }],
+);
+check('penama: paling banyak dua puluh', rules.cleanBeneficiaries(Array.from({ length: 25 }, (_, i) => ({ name: `N${String(i)}`, relationship: null, role: 'beneficiary' as const }))).length, 20);
+check('penama: tiada → senarai kosong', rules.cleanBeneficiaries(undefined), []);
+
 // ---------------------------------------------------------------------------
 section('Laluan sebenar');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
@@ -538,6 +547,38 @@ try {
   const theirAssets = (await call('staff2', 'GET', '/api/saya/rekod')).body.assets as Array<{ asset: { tag: string } }>;
   check('Saya staf 2: telefon sahaja (tiada aset staf 1)', theirAssets.map((row) => row.asset.tag), [tag(2)]);
   check('Saya: tiada nama penerima atau nota dalaman', /lentByLabel|receivedByLabel|Skrin retak/.test(JSON.stringify(myAssets)), false);
+  // ================================================================== insurance
+  section('  Insurans');
+  const policy = { staffId: s1, insurer: 'Takaful Ujian', policyNo: `POL-${stamp}`, kind: 'medical', coverage: 'Wad RM200 sehari', startsOn: iso(-340), endsOn: iso(25), beneficiaries: [{ name: ' Siti ', relationship: 'Isteri', role: 'beneficiary' }, { name: '', relationship: null, role: 'dependant' }] };
+  check('tanpa skrin Rekod: senarai 403', (await call('none', 'GET', '/api/rekod-staf/insurans')).status, 403);
+  check('Lihat sahaja: cipta 403', (await call('reader', 'POST', '/api/rekod-staf/insurans', policy)).status, 403);
+  check('jenis tidak sah 400', (await call('writer', 'POST', '/api/rekod-staf/insurans', { ...policy, kind: 'car' })).status, 400);
+  check('tamat sebelum mula ditolak', (await call('writer', 'POST', '/api/rekod-staf/insurans', { ...policy, endsOn: iso(-400) })).status, 409);
+  check('staf tidak wujud 404', (await call('writer', 'POST', '/api/rekod-staf/insurans', { ...policy, staffId: 999999999 })).status, 404);
+  const medical = await call('writer', 'POST', '/api/rekod-staf/insurans', policy);
+  check('polisi dicipta: tamat dalam 25 hari (< 30) = hampir tamat; penama dibersihkan', [medical.status, medical.body.state, medical.body.daysLeft, (medical.body.beneficiaries as Array<{ name: string; relationship: string; role: string }>).map((row) => [row.name, row.relationship, row.role])], [200, 'expiring', 25, [['Siti', 'Isteri', 'beneficiary']]]);
+  const life = await call('writer', 'POST', '/api/rekod-staf/insurans', { staffId: s2, insurer: 'Hayat Ujian', policyNo: `LIFE-${stamp}`, kind: 'life', startsOn: iso(-10), endsOn: null });
+  check('polisi tanpa tarikh tamat', [life.status, life.body.state], [200, 'noExpiry']);
+  const insList = await call('reader', 'GET', `/api/rekod-staf/insurans?staffId=${String(s1)}`);
+  check('senarai staf 1 sahaja', [insList.status, (insList.body.items as Array<{ staffId: number }>).map((row) => row.staffId)], [200, [s1]]);
+  check('carian no. polisi', (await call('reader', 'GET', `/api/rekod-staf/insurans?search=LIFE-${stamp}`)).body.items.length, 1);
+  check('senarai: staf tidak wujud 404', (await call('reader', 'GET', '/api/rekod-staf/insurans?staffId=999999999')).status, 404);
+  check('Lihat sahaja: ubah 403', (await call('reader', 'PATCH', `/api/rekod-staf/insurans/${medical.body.id}`, { note: 'x' })).status, 403);
+  check('ubah: id tidak wujud 404', (await call('writer', 'PATCH', '/api/rekod-staf/insurans/999999999', { note: 'x' })).status, 404);
+  check('ubah: tamat sebelum mula ditolak', (await call('writer', 'PATCH', `/api/rekod-staf/insurans/${medical.body.id}`, { endsOn: iso(-500) })).status, 409);
+  const renewed = await call('writer', 'PATCH', `/api/rekod-staf/insurans/${medical.body.id}`, { endsOn: iso(390) });
+  check('diperbaharui: sah, penama kekal', [renewed.status, renewed.body.state, renewed.body.beneficiaries.length], [200, 'valid', 1]);
+  await call('writer', 'PATCH', `/api/rekod-staf/insurans/${medical.body.id}`, { endsOn: iso(25) });
+  const insDue = (await call('admin', 'GET', `/api/rekod-staf/tarikh-tamat?staffId=${String(s1)}&kind=insurance`)).body.items as Array<{ kind: string; label: string }>;
+  check('insurans hampir tamat dalam senarai tarikh tamat', insDue.map((row) => [row.kind, row.label]), [['insurance', `Takaful Ujian · POL-${stamp}`]]);
+  const myIns = (await call('staff1', 'GET', '/api/saya/rekod')).body.insurances as Array<{ policyNo: string }>;
+  check('Saya: polisi sendiri sahaja', myIns.map((row) => row.policyNo), [`POL-${stamp}`]);
+  check('Saya staf 2: tiada polisi staf 1', ((await call('staff2', 'GET', '/api/saya/rekod')).body.insurances as Array<{ policyNo: string }>).map((row) => row.policyNo), [`LIFE-${stamp}`]);
+  const myBell = ((await call('staff1', 'GET', '/api/alerts')).body.alerts as Array<{ id: string; count: number }>).find((row) => row.id === 'staffRec.mine');
+  check('loceng staf 1: kini termasuk insurans (pasport + permit + insurans)', myBell?.count, 3);
+  check('Lihat sahaja: buang 403', (await call('reader', 'DELETE', `/api/rekod-staf/insurans/${life.body.id}`)).status, 403);
+  check('buang polisi', (await call('writer', 'DELETE', `/api/rekod-staf/insurans/${life.body.id}`)).status, 200);
+  check('buang kali kedua 404', (await call('writer', 'DELETE', `/api/rekod-staf/insurans/${life.body.id}`)).status, 404);
   section('  Dokumen: buang');
   check('Lihat sahaja: buang 403', (await call('reader', 'DELETE', `/api/rekod-staf/dokumen/${hiddenDoc.body.id}`)).status, 403);
   const hiddenRow = await prisma.staffDocument.findUniqueOrThrow({ where: { id: hiddenDoc.body.id } });

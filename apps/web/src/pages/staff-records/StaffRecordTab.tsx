@@ -9,6 +9,7 @@ import { T } from '../../lib/translation';
 import { AssetLoansPanel } from './assets';
 import { DocumentsPanel } from './documents';
 import { PermitsPanel, PersonExpiryList, ProbationPanel } from './expiry';
+import { InsurancePanel } from './insurance';
 
 function Block({ title, children }: { title: ReactNode; children: ReactNode }): ReactNode {
   return (
@@ -28,6 +29,7 @@ export function StaffRecordTab({ staffId }: { staffId: number }): ReactNode {
         <PersonExpiryList staffId={staffId} />
         <ProbationPanel staffId={staffId} />
         <PermitsPanel staffId={staffId} />
+        <InsurancePanel staffId={staffId} />
       </Block>,
     );
   }

@@ -264,6 +264,53 @@ export const assetApi = {
 };
 
 // ---------------------------------------------------------------------------
+// Insurance
+// ---------------------------------------------------------------------------
+
+export const INSURANCE_KINDS = ['medical', 'hospitalisation', 'life', 'personalAccident', 'workerCompensation', 'other'] as const;
+export type InsuranceKind = (typeof INSURANCE_KINDS)[number];
+
+export interface Beneficiary {
+  name: string;
+  relationship: string | null;
+  role: 'beneficiary' | 'dependant';
+}
+
+export interface InsuranceRow {
+  id: number;
+  staffId: number;
+  insurer: string;
+  policyNo: string;
+  kind: InsuranceKind;
+  coverage: string | null;
+  startsOn: string;
+  endsOn: string | null;
+  beneficiaries: Beneficiary[] | null;
+  note: string | null;
+  state: ExpiryState;
+  daysLeft: number | null;
+  staff?: StaffRef & { active: boolean };
+}
+
+export interface InsuranceInput {
+  insurer: string;
+  policyNo: string;
+  kind: InsuranceKind;
+  coverage: string | null;
+  startsOn: string;
+  endsOn: string | null;
+  beneficiaries: Beneficiary[];
+  note: string | null;
+}
+
+export const insuranceApi = {
+  list: (filter: { staffId?: number; search?: string } = {}) => api.get<{ items: InsuranceRow[] }>(`/api/rekod-staf/insurans${query(filter)}`),
+  add: (staffId: number, input: InsuranceInput) => api.post<InsuranceRow>('/api/rekod-staf/insurans', { staffId, ...input }),
+  save: (id: number, input: Partial<InsuranceInput>) => api.patch<InsuranceRow>(`/api/rekod-staf/insurans/${String(id)}`, input),
+  remove: (id: number) => api.delete<{ ok: true }>(`/api/rekod-staf/insurans/${String(id)}`),
+};
+
+// ---------------------------------------------------------------------------
 // Self service
 // ---------------------------------------------------------------------------
 
@@ -290,6 +337,7 @@ export interface OwnLoan {
 export interface OwnRecords {
   documents: OwnDocument[];
   assets: OwnLoan[];
+  insurances: Array<Omit<InsuranceRow, 'staffId' | 'note' | 'staff'>>;
   expiries: {
     warnDays: WarnDays;
     items: Array<Omit<ExpiryRow, 'staff' | 'staffId'>>;
