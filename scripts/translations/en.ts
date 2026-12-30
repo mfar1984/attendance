@@ -2142,7 +2142,7 @@ export const EN_LABELS_REQUESTS: Partial<Record<LabelKey, string>> = {
   'overtime.action.cancel': 'Withdraw',
   'overtime.action.view': 'View',
   'overtime.note.notPaid':
-    'Approved does not mean paid. Nothing in this system pays anybody yet, so payment is recorded elsewhere and a payroll period will consume the approved applications when it is built.',
+    'Approved overtime is paid on the payslip of the period that holds its work date, at the amount fixed at approval, with no EPF, SOCSO, EIS or LINDUNG. Only staff with a basic salary get a payslip. Overtime approved after that period\'s payslips are approved is not added automatically and has to be paid by hand in the next period.',
   /*
    * The statutory instrument keeps its official English title so it can be looked up. The second
    * sentence is the reason pending applications count against the cap.

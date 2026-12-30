@@ -4249,8 +4249,9 @@ export const LABELS = {
   'overtime.action.cancel': 'Tarik',
   'overtime.action.view': 'Lihat',
 
+  /** Key kept from when nothing paid overtime; the text now says how the payroll run pays it. */
   'overtime.note.notPaid':
-    'Diluluskan bukan bermakna dibayar. Tiada apa dalam sistem ini membayar lagi, jadi pembayaran direkodkan di luar dan tempoh payroll akan memakan permohonan yang diluluskan apabila ia dibina.',
+    'Lebih masa yang diluluskan dibayar dalam slip gaji tempoh yang mengandungi tarikh kerjanya, pada amaun yang ditetapkan semasa kelulusan, tanpa KWSP, PERKESO, SIP atau LINDUNG. Hanya staf yang ada gaji pokok mendapat slip. Lebih masa yang diluluskan selepas slip tempoh itu diluluskan tidak dimasukkan secara automatik dan perlu dibayar secara manual dalam tempoh berikutnya.',
   'overtime.note.cap':
     'Lebih masa dihadkan 104 jam sebulan di bawah Peraturan Kerja (Pembatasan Kerja Lebih Masa) 1980. Permohonan yang menunggu dikira terhadap had itu, jika tidak sedozen permohonan berasingan akan melepasinya satu demi satu.',
 
