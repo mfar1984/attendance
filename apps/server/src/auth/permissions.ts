@@ -306,6 +306,25 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         path: '/jadual/cuti-umum',
         actions: ['create', 'view', 'delete'],
       },
+      /*
+       * Room booking. Everybody books for themselves from Saya without any grant; this screen is
+       * the whole calendar. `create` books in somebody else's name, `edit` cancels anybody's.
+       */
+      {
+        key: 'schedule.roomBookings',
+        menuKey: 'nav.schedule.rooms',
+        labelKey: 'room.bookings.title',
+        path: '/jadual/bilik',
+        actions: ['create', 'view', 'edit'],
+        noteKey: 'perm.note.schedule.roomBookings',
+      },
+      {
+        key: 'schedule.rooms',
+        menuKey: 'nav.schedule.rooms',
+        labelKey: 'room.rooms.title',
+        path: '/jadual/bilik/senarai',
+        actions: ['create', 'view', 'edit', 'delete'],
+      },
     ],
   },
   /**

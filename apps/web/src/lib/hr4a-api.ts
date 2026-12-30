@@ -375,3 +375,87 @@ export const trainingApi = {
   report: (from: string, to: string) => api.get<TrainingReport>(`/api/latihan/laporan?from=${from}&to=${to}`),
   mine: () => api.get<OwnTraining>('/api/saya/latihan'),
 };
+
+// ---------------------------------------------------------------------------
+// Rooms
+// ---------------------------------------------------------------------------
+
+export interface Room {
+  id: number;
+  name: string;
+  capacity: number | null;
+  facilities: string | null;
+  location: { id: number; name: string } | null;
+  active?: boolean;
+}
+
+export interface RoomAdminRow extends Room {
+  locationId: number | null;
+  active: boolean;
+  upcoming: number;
+}
+
+export interface RoomInput {
+  name: string;
+  locationId: number | null;
+  capacity: number | null;
+  facilities: string | null;
+  active: boolean;
+}
+
+export interface BookingInput {
+  roomId: number;
+  date: string;
+  start: string;
+  end: string;
+  title: string;
+  attendees: number | null;
+  staffId?: number;
+}
+
+export interface BusySlot {
+  id?: number;
+  roomId: number;
+  startsAt: string;
+  endsAt: string;
+  mine: boolean;
+  title?: string;
+}
+
+export interface OwnBooking {
+  id: number;
+  roomId: number;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  status: 'confirmed' | 'cancelled';
+  attendees: number | null;
+  cancelReason: string | null;
+  room: { id: number; name: string };
+}
+
+export interface BookingRow extends OwnBooking {
+  staffId: number;
+  cancelledAt: string | null;
+  staff: { id: number; fullName: string; employeeNo: string; department: { name: string } | null };
+}
+
+export const roomApi = {
+  mine: (from: string, to: string) =>
+    api.get<{ rooms: Room[]; from: string; to: string; busy: BusySlot[]; mine: OwnBooking[] }>(`/api/saya/bilik?from=${from}&to=${to}`),
+  book: (input: BookingInput) => api.post<{ id: number }>('/api/saya/bilik', input),
+  cancelOwn: (id: number, reason: string | null) => api.post<{ ok: true }>(`/api/saya/bilik/${String(id)}/batal`, { reason }),
+
+  calendar: (from: string, to: string, cancelled: boolean) =>
+    api.get<{ rooms: Room[]; from: string; to: string; items: BookingRow[] }>(
+      `/api/bilik/tempahan?from=${from}&to=${to}&cancelled=${cancelled ? '1' : '0'}`,
+    ),
+  bookFor: (input: BookingInput) => api.post<{ id: number }>('/api/bilik/tempahan', input),
+  cancel: (id: number, reason: string | null) => api.post<{ ok: true }>(`/api/bilik/tempahan/${String(id)}/batal`, { reason }),
+  searchStaff: (q: string) => api.get<StaffRef[]>(`/api/bilik/staf?q=${encodeURIComponent(q)}`),
+
+  rooms: () => api.get<{ items: RoomAdminRow[]; locations: Array<{ id: number; name: string }> }>('/api/bilik'),
+  addRoom: (input: RoomInput) => api.post<RoomAdminRow>('/api/bilik', input),
+  saveRoom: (id: number, input: RoomInput) => api.put<RoomAdminRow>(`/api/bilik/${String(id)}`, input),
+  removeRoom: (id: number) => api.delete<{ ok: true }>(`/api/bilik/${String(id)}`),
+};
