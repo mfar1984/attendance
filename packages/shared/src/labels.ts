@@ -1418,6 +1418,7 @@ export const LABELS = {
   'staff.view.leave.balanceLine': 'hak {entitlement} · diambil {taken} · menunggu {pending}',
   'staff.view.leave.unlimited': 'tiada had',
   'staff.view.leave.unpaid': 'Tanpa gaji — baki bukan kawalannya',
+  'staff.view.leave.noStartDate': 'Tidak diprorata: tiada tarikh mula bekerja',
   'staff.view.leave.noTypes': 'Tiada jenis cuti aktif.',
   'staff.view.leave.requests.count': '{count} permohonan',
   'staff.view.leave.group.requests.subtitle':
@@ -2666,6 +2667,10 @@ export const LABELS = {
   'leave.type.dialog.deductPay.formula':
     'Kadar sehari = gaji pokok ÷ {divisor} (pembahagi hari dalam tetapan gaji) × hari cuti. Contoh gaji pokok RM3,000: RM{day} sehari, RM{half} bagi separuh hari.',
   'leave.type.dialog.deductPay.locked': 'Hanya peranan yang boleh mengubah tetapan gaji boleh menukar pilihan ini.',
+  'leave.type.dialog.prorata.gaps':
+    '{count} staf aktif tiada tarikh mula bekerja, jadi kelayakan mereka tidak diprorata (diberi penuh) sehingga tarikh itu diisi: {names}',
+  'leave.new.prorata.noStartDate':
+    'Jenis cuti ini diprorata pada tahun mula bekerja, tetapi staf ini tiada tarikh mula bekerja dalam rekod. Kelayakan penuh digunakan, tidak diprorata. Isi tarikh mula dalam rekod staf jika dia mula bekerja tahun ini.',
   /*
     Short on purpose, all four of these.
     They label a five-across row, and a label that wraps to two lines pushes its own input below the

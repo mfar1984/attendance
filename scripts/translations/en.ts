@@ -1324,6 +1324,7 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'staff.view.leave.balanceLine': 'entitled {entitlement} · taken {taken} · pending {pending}',
   'staff.view.leave.unlimited': 'no limit',
   'staff.view.leave.unpaid': 'Unpaid — the balance is not the control',
+  'staff.view.leave.noStartDate': 'Not prorated: no start date',
   'staff.view.leave.noTypes': 'No active leave types.',
   'staff.view.leave.requests.count': '{count} applications',
   'staff.view.leave.group.requests.subtitle':
@@ -6609,6 +6610,10 @@ export const EN_LABELS_LEAVE_POLICY: Partial<Record<LabelKey, string>> = {
   'leave.type.dialog.deductPay.formula':
     'Day rate = basic salary ÷ {divisor} (the day divisor in payroll settings) × leave days. For a RM3,000 basic salary: RM{day} a day, RM{half} for a half day.',
   'leave.type.dialog.deductPay.locked': 'Only a role that can change payroll settings can change this.',
+  'leave.type.dialog.prorata.gaps':
+    '{count} active staff have no start date, so their entitlement is not prorated (they get it in full) until it is filled in: {names}',
+  'leave.new.prorata.noStartDate':
+    'This leave type is prorated in the joining year, but this staff member has no start date on record. The full entitlement is used, not prorated. Fill in the start date on the staff record if they joined this year.',
   'hr.template.form.enabled.hint':
     'Switched off, the event still happens and is still recorded — no email is sent for it.',
 

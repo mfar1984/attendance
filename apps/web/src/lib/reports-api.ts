@@ -205,6 +205,8 @@ export interface LeaveBalance {
     taken: number;
     pending: number;
     remaining: number | null;
+    /** A prorated type and no start date on record: the full entitlement is used. */
+    prorataNoStartDate: boolean;
   }>;
 }
 
@@ -252,6 +254,11 @@ export const leaveApi = {
     deductPay?: boolean;
     colour?: string;
   }) => api.post<{ id: number }>('/api/leave-types', input),
+  /** Active staff with no start date, for the prorata warning. */
+  startDateGaps: () =>
+    api.get<{ count: number; staff: Array<{ id: number; employeeNo: string; fullName: string }> }>(
+      '/api/leave-types/start-date-gaps',
+    ),
   /** The day divisor payroll uses, and whether this person may change the deduct-pay switch. */
   payDeduction: () =>
     api.get<{ dayDivisor: number; canChange: boolean }>('/api/leave-types/pay-deduction'),

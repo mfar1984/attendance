@@ -1703,6 +1703,12 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
                         <T k="staff.view.leave.unpaid" />
                       </p>
                     )}
+                    {row.prorataNoStartDate && (
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-amber-700">
+                        <TriangleAlert className="size-3" aria-hidden />
+                        <T k="staff.view.leave.noStartDate" />
+                      </p>
+                    )}
                   </div>
                   <span className="text-xs tabular-nums text-slate-500">
                     {/*

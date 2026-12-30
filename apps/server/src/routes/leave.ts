@@ -77,6 +77,31 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
+  /**
+   * Active staff with no start date, for the type dialog's prorata warning.
+   *
+   * Prorata needs the start date. Without one the full entitlement is given, which is the safe
+   * direction (nobody loses days) but means a new joiner is not prorated — so the screen says
+   * who, rather than leaving it to be noticed later.
+   */
+  app.get(
+    '/api/leave-types/start-date-gaps',
+    { preHandler: requirePermission('schedule.leave', 'view') },
+    async () => {
+      const where = { active: true, hireDate: null };
+      const [count, staff] = await Promise.all([
+        db().staff.count({ where }),
+        db().staff.findMany({
+          where,
+          orderBy: { fullName: 'asc' },
+          take: 10,
+          select: { id: true, employeeNo: true, fullName: true },
+        }),
+      ]);
+      return jsonSafe({ count, staff });
+    },
+  );
+
   const typeSchema = z.object({
     code: z.string().trim().min(1).max(16),
     name: z.string().trim().min(1).max(120),
@@ -431,6 +456,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         paid: type.paid,
         allowHalfDay: type.allowHalfDay,
       },
+      /** A prorated type and no start date: the full entitlement is used, and the form says so. */
+      prorataNoStartDate: type.prorata && staffRow.hireDate === null,
       halfDay,
       annualDays: owed.total,
       entitlementBase: owed.base,
@@ -978,6 +1005,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
           taken: balance.taken,
           pending: balance.pending,
           remaining: owed.total === 0 ? null : owed.total - balance.taken - balance.pending,
+          /** A prorated type and no start date: the full entitlement is used, not prorated. */
+          prorataNoStartDate: type.prorata && staff.hireDate === null,
         };
       }),
     );

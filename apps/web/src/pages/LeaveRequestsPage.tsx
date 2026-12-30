@@ -925,6 +925,11 @@ function RequestDialog({
                 </>
               )}
             </div>
+            {selectedBalance?.prorataNoStartDate && (
+              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                <T k="leave.new.prorata.noStartDate" />
+              </PanelNote>
+            )}
 
             {/* Only for a type that allows half days. A half day is one date: the end follows the start. */}
             {type?.allowHalfDay && (
@@ -1693,6 +1698,8 @@ function TypeDialog({
   const [deductPay, setDeductPay] = useState(target?.deductPay ?? false);
   /** The divisor for the formula, and whether this person may flip the switch at all. */
   const [payRule, setPayRule] = useState<{ dayDivisor: number; canChange: boolean } | null>(null);
+  /** Who prorata cannot apply to yet, shown when it is ticked. */
+  const [gaps, setGaps] = useState<{ count: number; staff: Array<{ fullName: string }> } | null>(null);
   const [colour, setColour] = useState(target?.colour ?? '#2563eb');
   const [active, setActive] = useState(target?.active ?? true);
   const [busy, setBusy] = useState(false);
@@ -1708,6 +1715,14 @@ function TypeDialog({
       })
       .catch(() => {
         if (live) setPayRule(null);
+      });
+    leaveApi
+      .startDateGaps()
+      .then((result) => {
+        if (live) setGaps(result);
+      })
+      .catch(() => {
+        if (live) setGaps(null);
       });
     return () => {
       live = false;
@@ -2020,6 +2035,21 @@ function TypeDialog({
             title={<T k="leave.type.dialog.prorata" />}
             hint={<T k="leave.type.dialog.prorata.hint" />}
           />
+          {prorata && gaps !== null && gaps.count > 0 && (
+            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="ml-9">
+              <T
+                k="leave.type.dialog.prorata.gaps"
+                vars={{
+                  count: gaps.count,
+                  names:
+                    gaps.staff
+                      .slice(0, 5)
+                      .map((row) => row.fullName)
+                      .join(', ') + (gaps.count > 5 ? ` +${String(gaps.count - 5)}` : ''),
+                }}
+              />
+            </PanelNote>
+          )}
         </div>
 
         <DialogFooter
