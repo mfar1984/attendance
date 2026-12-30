@@ -29,7 +29,8 @@ import {
 import { runPeriod, payrollSettings } from '../hr/payroll-run.js';
 import { lindungAffectedPeriods, loadLindungSchedule } from '../hr/lindung.js';
 import { moduleSettings, settingIsOn } from '../hr/approval.js';
-import { conflict, notFound, parseBody } from '../http.js';
+import { conflict, forbidden, notFound, parseBody } from '../http.js';
+import { contributionBandRoutes, isPayrollAdmin } from './contribution-bands.js';
 import { recordActivity } from '../logging/activity.js';
 import { notify } from '../notify/dispatch.js';
 import { parsePeriod } from '../reports/aggregate.js';
@@ -1143,6 +1144,19 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         throw conflict(faultMessage(faults));
       }
 
+      /*
+       * The review flag is a statement by a person, so only an administrator makes it. Anybody
+       * with this permission can still save the figures; the flag stays as it was unless an
+       * administrator changes it.
+       */
+      const reviewChange = updates.find((row) => row.key === 'ratesReviewed');
+      if (reviewChange !== undefined) {
+        const current = (await payrollSettings()).ratesReviewed ?? PAYROLL_SETTING_DEFAULTS.ratesReviewed;
+        if (reviewChange.value !== current && !isPayrollAdmin(request)) {
+          throw forbidden('Hanya pentadbir boleh menanda kadar statutori sudah disemak.');
+        }
+      }
+
       for (const update of updates) {
         await db().hrModuleSetting.upsert({
           where: { module_key: { module: 'payroll', key: update.key } },
@@ -1381,6 +1395,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
   }
 
   await compensationRoutes(app, { idParam, dateKey, loadPeriod, assertRebuildable });
+  await contributionBandRoutes(app);
 }
 
 // ---------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import {
   CircleCheck,
   Landmark,
   Mail,
+  Scale,
   ShieldCheck,
   ShieldPlus,
   TriangleAlert,
@@ -14,6 +15,7 @@ import {
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { SettingRow, Switch } from '../components/ChannelForm';
+import { ContributionBandsTab } from '../components/ContributionBandsTab';
 import { Feedback } from '../components/Dialog';
 import { EmailTemplates } from '../components/EmailTemplates';
 import { LindungTab } from '../components/LindungSettings';
@@ -76,6 +78,12 @@ export function PayrollSettingsPage(): ReactNode {
             icon: <ShieldPlus className="size-4" aria-hidden />,
           },
           {
+            id: 'bands',
+            label: <T k="pay.bands.tab" />,
+            labelText: t('pay.bands.tab'),
+            icon: <Scale className="size-4" aria-hidden />,
+          },
+          {
             id: 'notify',
             label: <T k="hr.notify.tab" />,
             labelText: t('hr.notify.tab'),
@@ -92,6 +100,7 @@ export function PayrollSettingsPage(): ReactNode {
 
       {tab === 'rates' && <RatesTab />}
       {tab === 'lindung' && <LindungTab screen={SCREEN} />}
+      {tab === 'bands' && <ContributionBandsTab />}
       {tab === 'notify' && <ModuleNotifications module="payroll" screen={SCREEN} />}
       {tab === 'templates' && <EmailTemplates module="payroll" screen={SCREEN} />}
     </PanelCard>
@@ -106,9 +115,11 @@ function RatesTab(): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const { t } = useLabels();
-  const { can } = useAuth();
+  const { can, session } = useAuth();
 
   const mayEdit = can(SCREEN, 'edit');
+  // "Reviewed" is a statement by a person: an administrator makes it, as the server insists.
+  const mayReview = mayEdit && session?.accountType === 'admin';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -373,12 +384,21 @@ function RatesTab(): ReactNode {
 
               <SettingRow
                 label={<T k="pay.settings.ratesReviewed" />}
-                hint={<T k="pay.settings.ratesReviewed.hint" />}
+                hint={
+                  <>
+                    <T k="pay.settings.ratesReviewed.hint" />
+                    {mayEdit && !mayReview && (
+                      <span className="mt-1 block text-amber-700">
+                        <T k="pay.settings.ratesReviewed.adminOnly" />
+                      </span>
+                    )}
+                  </>
+                }
               >
                 <Switch
                   checked={reviewed}
                   onChange={(value) => set('ratesReviewed', value ? '1' : '0')}
-                  disabled={!mayEdit}
+                  disabled={!mayReview}
                   label={t('pay.settings.ratesReviewed')}
                   showLabel={false}
                 />

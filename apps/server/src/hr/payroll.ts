@@ -541,6 +541,16 @@ export function computePayslip(
    * take a contribution out of somebody's own receipt. It moves net pay and nothing else.
    */
   reimbursement = 0,
+  /**
+   * SOCSO, EIS and LINDUNG from the official band tables, when the run uses them. Each one given
+   * replaces the percentage figure for that scheme; each one left out keeps it. Absent: nothing
+   * changes from the percentage arithmetic.
+   */
+  statutory: {
+    socso?: { employee: number; employer: number };
+    eis?: { employee: number; employer: number };
+    lindung?: number;
+  } = {},
 ): PayslipMath {
   const basic = finite(earnings.basicSalary);
   const epfAllowance = finite(earnings.allowanceEpfLiable);
@@ -573,11 +583,12 @@ export function computePayslip(
 
   const epfEmployee = toSen((epfWages * rates.epfEmployeeRate) / 100);
   const epfEmployer = toSen((epfWages * employerRate) / 100);
-  const socsoEmployee = toSen((socsoBase * rates.socsoEmployeeRate) / 100);
-  const socsoEmployer = toSen((socsoBase * rates.socsoEmployerRate) / 100);
-  const eisEmployee = toSen((eisBase * rates.eisEmployeeRate) / 100);
-  const eisEmployer = toSen((eisBase * rates.eisEmployerRate) / 100);
-  const lindungEmployee = lindungAmount(contributoryWages, lindung);
+  const socsoEmployee = toSen(statutory.socso?.employee ?? (socsoBase * rates.socsoEmployeeRate) / 100);
+  const socsoEmployer = toSen(statutory.socso?.employer ?? (socsoBase * rates.socsoEmployerRate) / 100);
+  const eisEmployee = toSen(statutory.eis?.employee ?? (eisBase * rates.eisEmployeeRate) / 100);
+  const eisEmployer = toSen(statutory.eis?.employer ?? (eisBase * rates.eisEmployerRate) / 100);
+  const lindungEmployee =
+    statutory.lindung === undefined ? lindungAmount(contributoryWages, lindung) : toSen(statutory.lindung);
 
   const totalDeductions = toSen(
     epfEmployee +

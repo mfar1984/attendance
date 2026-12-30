@@ -32,6 +32,14 @@ import { loadLindungSchedule } from './lindung.js';
 import { toSen } from './money.js';
 import { unpaidLeaveAmount, unpaidLeaveDays } from './unpaid-leave.js';
 import {
+  bandFigures,
+  bandsForMonth,
+  notesText,
+  statutoryStanding,
+  type ContributionBand,
+  type StatutoryNote,
+} from './contribution-bands.js';
+import {
   allowanceValue,
   attendanceDeduction,
   computePayslip,
@@ -143,6 +151,40 @@ interface StaffInput {
   reimbursements: Reimbursement[];
   /** Days on leave types that deduct pay, to the half day. Never a day also counted absent. */
   unpaidLeaveDays: number;
+  /** What the SOCSO category and EIS liability are read from, as `YYYY-MM-DD` keys. */
+  person: { dateOfBirth: string | null; citizenship: string | null; hireDate: string | null };
+}
+
+/**
+ * Whether the run takes SOCSO, EIS and LINDUNG from the official band tables.
+ *
+ * Both settings, not one: an administrator ticks "reviewed" after reading the comparison, and only
+ * then may turn the tables on. Either missing and the run stays on the percentage settings.
+ */
+export function bandsState(settings: Record<string, string | undefined>): {
+  enabled: boolean;
+  reviewed: boolean;
+} {
+  const reviewed = settings['bandsReviewed'] === '1';
+  return { reviewed, enabled: reviewed && settings['contributionBands'] === '1' };
+}
+
+/** Every band row, as the pure functions take them. */
+export async function loadContributionBands(): Promise<ContributionBand[]> {
+  const rows = await db().payrollContributionBand.findMany({
+    orderBy: [{ scheme: 'asc' }, { category: 'asc' }, { effectiveFrom: 'asc' }, { wageFrom: 'asc' }],
+  });
+  return rows.map((row) => ({
+    scheme: row.scheme,
+    category: row.category,
+    effectiveFrom: dateOnlyKey(row.effectiveFrom),
+    effectiveTo: row.effectiveTo === null ? null : dateOnlyKey(row.effectiveTo),
+    wageFrom: Number(row.wageFrom),
+    wageTo: row.wageTo === null ? null : Number(row.wageTo),
+    employer: Number(row.employer),
+    employee: Number(row.employee),
+    source: row.source,
+  }));
 }
 
 /**
@@ -168,6 +210,14 @@ export async function runPeriod(period: {
    */
   const lindungSchedule = await loadLindungSchedule();
   const monthKey = monthKeyOf(period.periodYear, period.periodMonth);
+  // The band tables, only when an administrator has turned them on; the month's rows only.
+  const bandsOn = bandsState(settings as Record<string, string | undefined>).enabled;
+  const bands = {
+    on: bandsOn,
+    rows: bandsOn ? bandsForMonth(await loadContributionBands(), `${monthKey}-01`) : [],
+    fromKey: dateOnlyKey(period.range.from),
+    toKey: dateOnlyKey(period.range.to),
+  };
 
   const staff = await prisma.staff.findMany({
     where: { active: true },
@@ -178,6 +228,8 @@ export async function runPeriod(period: {
       lindungStatus: true,
       lindungStatusFrom: true,
       citizenship: true,
+      dateOfBirth: true,
+      hireDate: true,
     },
   });
 
@@ -231,6 +283,7 @@ export async function runPeriod(period: {
           policy,
           sequence,
           { monthKey, schedule: lindungSchedule },
+          bands,
         );
 
         totals.staffCount += 1;
@@ -401,6 +454,8 @@ async function gather(
     lindungStatus: string;
     lindungStatusFrom: Date | null;
     citizenship: string | null;
+    dateOfBirth: Date | null;
+    hireDate: Date | null;
   }>,
   period: { id: number; range: Period },
 ): Promise<StaffInput[]> {
@@ -609,6 +664,11 @@ async function gather(
       },
       reimbursements: reimbursementsByStaff.get(person.id) ?? [],
       unpaidLeaveDays: unpaidLeave.get(person.id) ?? 0,
+      person: {
+        dateOfBirth: person.dateOfBirth === null ? null : dateOnlyKey(person.dateOfBirth),
+        citizenship: person.citizenship,
+        hireDate: person.hireDate === null ? null : dateOnlyKey(person.hireDate),
+      },
     };
   });
 }
@@ -629,6 +689,7 @@ async function writePayslip(
   policy: AttendancePolicy,
   sequence: number,
   lindung: { monthKey: string; schedule: LindungRateRow[] },
+  bands: { on: boolean; rows: ContributionBand[]; fromKey: string; toKey: string },
 ): Promise<{
   gross: number;
   totalDeductions: number;
@@ -698,6 +759,29 @@ async function writePayslip(
 
   const reimbursement = input.reimbursements.reduce((sum, row) => toSen(sum + row.amount), 0);
 
+  /*
+   * The category, always worked out so its notes reach the payslip; only applied when the band
+   * tables are on. With them off the percentage arithmetic is exactly what it was, and a person
+   * the tables would treat differently (60 and over, under 18) gets a note saying so.
+   */
+  const standing = statutoryStanding(input.person, bands.fromKey, bands.toKey);
+  const notes: StatutoryNote[] = [...standing.notes];
+  const statutory: Parameters<typeof computePayslip>[5] = {};
+  if (bands.on) {
+    const figures = bandFigures(
+      bands.rows,
+      toSen(input.basicSalary + epfLiableAllowance),
+      standing,
+      lindungTerms !== null,
+    );
+    notes.push(...figures.notes);
+    if (figures.socso !== null) statutory.socso = figures.socso;
+    if (figures.eis !== null) statutory.eis = figures.eis;
+    if (figures.lindung !== null) statutory.lindung = figures.lindung;
+  } else if (standing.socso === 'second' || !standing.eis) {
+    notes.push('categoryNotApplied');
+  }
+
   const math = computePayslip(
     {
       basicSalary: input.basicSalary,
@@ -722,6 +806,7 @@ async function writePayslip(
     rates,
     lindungTerms,
     reimbursement,
+    statutory,
   );
 
   const lines: DraftLine[] = [];
@@ -817,6 +902,8 @@ async function writePayslip(
       epfEmployer: math.epfEmployer,
       socsoEmployer: math.socsoEmployer,
       eisEmployer: math.eisEmployer,
+      statutoryBasis: bands.on ? 'bands' : 'percent',
+      statutoryNotes: notesText(notes),
       ...wholeDays(input.summary),
       overtimeMinutes: input.overtime.minutes,
       status: 'draft',

@@ -1597,6 +1597,31 @@ model PayrollLindungRate {
   @@map("payroll_lindung_rates")
 }
 
+/// Statutory contribution band tables: one row per wage band, per scheme and category, as the
+/// official schedules print them. Data, not code; see migration 011 for every row's source.
+/// A wage belongs to the row with wageFrom < wage <= wageTo (wageTo null: the top row).
+model PayrollContributionBand {
+  id Int @id @default(autoincrement())
+
+  /// `socso`, `eis` or `lindung`. (`epf` once the KWSP schedule is supplied.)
+  scheme        String    @db.VarChar(12)
+  /// socso: `first` (Jenis Pertama) or `second` (Jenis Kedua); eis and lindung: `all`.
+  category      String    @db.VarChar(12)
+  effectiveFrom DateTime  @db.Date
+  effectiveTo   DateTime? @db.Date
+  wageFrom      Decimal   @db.Decimal(12, 2)
+  wageTo        Decimal?  @db.Decimal(12, 2)
+  employer      Decimal   @db.Decimal(10, 2)
+  employee      Decimal   @db.Decimal(10, 2)
+  /// The official document and its row number.
+  source        String    @db.VarChar(255)
+  createdAt     DateTime  @default(now())
+
+  @@unique([scheme, category, effectiveFrom, wageFrom], map: "payroll_contribution_bands_band_key")
+  @@index([scheme, effectiveFrom], map: "payroll_contribution_bands_lookup_idx")
+  @@map("payroll_contribution_bands")
+}
+
 model HrModuleSetting {
   id     Int    @id @default(autoincrement())
   module String @db.VarChar(24)
@@ -2954,6 +2979,11 @@ model Payslip {
   epfEmployer   Decimal @default(0) @db.Decimal(12, 2)
   socsoEmployer Decimal @default(0) @db.Decimal(12, 2)
   eisEmployer   Decimal @default(0) @db.Decimal(12, 2)
+  /// How SOCSO, EIS and LINDUNG were worked out: `percent` (the rate settings) or `bands` (the
+  /// official band tables). EPF stays on the rate settings either way until KWSP's table is in.
+  statutoryBasis String  @default("percent") @db.VarChar(12)
+  /// Comma-separated warning codes for the category the run had to assume, e.g. `noDob`.
+  statutoryNotes String? @db.VarChar(500)
 
   /// The attendance figures this was built from, copied out of `reports/aggregate.ts`.
   /// `scheduledDays` is the denominator every percentage on a payslip divides by; without it

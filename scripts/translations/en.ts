@@ -5114,6 +5114,10 @@ export const EN_LABELS_PAY_SLIPS: Partial<Record<LabelKey, string>> = {
   'pay.payslip.detail.earnings': 'Earnings',
   'pay.payslip.detail.deductions': 'Deductions',
   'pay.payslip.detail.employer': 'Employer share',
+  'pay.payslip.detail.basis.bands':
+    'SOCSO, EIS and LINDUNG worked out from the official contribution tables. EPF by percentage.',
+  'pay.payslip.detail.basis.percent':
+    'Statutory contributions worked out from the percentages in the payroll settings.',
   'pay.payslip.detail.attendance': 'Attendance in the period',
   'pay.payslip.detail.gross': 'Gross pay',
   'pay.payslip.detail.totalDeductions': 'Total deductions',
@@ -5453,6 +5457,8 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
   'pay.settings.ratesReviewed': 'The rates have been reviewed and confirmed',
   'pay.settings.ratesReviewed.hint':
     'Only tick this after finance has compared every rate above against the EPF and SOCSO schedules in force. Until then, every screen and every export file carries a warning.',
+  'pay.settings.ratesReviewed.adminOnly':
+    'Only an administrator can change this tick.',
   'pay.settings.action.save': 'Save settings',
   'pay.settings.saved': 'Payroll settings saved.',
   'pay.settings.error.load': 'The payroll settings could not be loaded.',
@@ -5464,11 +5470,11 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
    * figures are close but not exact.
    */
   'pay.settings.caveat.socsoBands':
-    'SOCSO and EIS are calculated here as a capped percentage. The actual contribution is a wage band table with fixed sen amounts, around thirty rows. The figures here are close but not exact, so a statement will not reconcile sen-for-sen with SOCSO.',
+    'Until the official contribution tables are turned on, SOCSO and EIS are calculated as a capped percentage. The actual contribution is a 65-band wage table with fixed sen amounts, so figures here can differ from the SOCSO statement by a few sen. The official tables are on the Contribution tables tab.',
   'pay.settings.caveat.pcb':
     'MTD is not calculated at all. It depends on declared reliefs, marital status and dependants under the IRB schedules — a guessed figure under-deducts and the employee is the one who receives the bill at assessment. It is entered by hand on each payslip.',
   'pay.settings.caveat.lindungBands':
-    'LINDUNG 24 Jam is calculated as a capped percentage from the dated rates on the LINDUNG 24 Jam tab, on the same wages as SOCSO. SOCSO\'s actual contribution schedule may be banded, so figures can differ by a few sen.',
+    'Until the official contribution tables are turned on, LINDUNG 24 Jam is calculated as a capped percentage from the dated rates on the LINDUNG 24 Jam tab, on the same wages as SOCSO, so figures can differ from the official table by a few sen.',
   'pay.settings.caveat.heading': 'What to know before ticking this as reviewed',
 
   // ---------------------------------------------------------------------------
@@ -5484,6 +5490,150 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
   // LINDUNG 24 Jam
   // ---------------------------------------------------------------------------
   'pay.lindung.tab': 'LINDUNG 24 Jam',
+  'pay.bands.tab':
+    'Contribution tables',
+  'pay.bands.title':
+    'Official contribution tables',
+  'pay.bands.subtitle':
+    'SOCSO, EIS and LINDUNG 24 Jam by wage band, as the official tables print them',
+  'pay.bands.intro':
+    'The official tables print contributions as fixed amounts per wage band, not as a percentage. Check the comparison below first. The tables are used only after an administrator ticks "reviewed" and turns them on. Payslips already approved, paid or closed do not change.',
+  'pay.bands.kwspMissing':
+    'EPF is not in yet: the official Third Schedule could not be downloaded from the KWSP site, so EPF stays on the percentages in the Statutory Rates tab. The file needed:',
+  'pay.bands.error.load':
+    'Could not load the contribution tables',
+  'pay.bands.group.state':
+    'Table status',
+  'pay.bands.state.on':
+    'In use',
+  'pay.bands.state.off':
+    'Not in use',
+  'pay.bands.reviewed':
+    'Table rates have been reviewed',
+  'pay.bands.reviewed.hint':
+    'Tick only after you have checked every table against the official documents and read the comparison below. Nothing ticks it automatically. Unticking it also turns the tables off.',
+  'pay.bands.enabled':
+    'Use the tables in payroll runs',
+  'pay.bands.enabled.hint':
+    'On: SOCSO, EIS and LINDUNG come from the tables on the next run. Off: the percentage arithmetic as now. Needs "reviewed" first.',
+  'pay.bands.adminOnly':
+    'Only an administrator can mark the tables reviewed or turn them on.',
+  'pay.bands.saved.on':
+    'Contribution tables turned on. They are used on the next payroll run.',
+  'pay.bands.saved.reviewed':
+    'Tables marked reviewed. They are not used until turned on.',
+  'pay.bands.saved.off':
+    'Contribution tables turned off. Payroll runs stay on percentages.',
+  'pay.bands.examples.title':
+    'Example payslips: before and after',
+  'pay.bands.examples.subtitle':
+    'Basic pay only, a citizen under 60, participating in LINDUNG. Figures that change are in bold.',
+  'pay.bands.empty':
+    'No table for this month',
+  'pay.bands.col.item':
+    'Item',
+  'pay.bands.col.before':
+    'now',
+  'pay.bands.col.after':
+    'tables',
+  'pay.bands.line.epfEmployee':
+    'EPF employee',
+  'pay.bands.line.socsoEmployee':
+    'SOCSO employee',
+  'pay.bands.line.eisEmployee':
+    'EIS employee',
+  'pay.bands.line.lindungEmployee':
+    'LINDUNG 24 Jam employee',
+  'pay.bands.line.employeeTotal':
+    'Total statutory deductions',
+  'pay.bands.line.netPay':
+    'Net pay',
+  'pay.bands.line.socsoEmployer':
+    'SOCSO employer',
+  'pay.bands.line.eisEmployer':
+    'EIS employer',
+  'pay.bands.line.employerTotal':
+    'Total employer contributions',
+  'pay.bands.staff.title':
+    'Comparison for every staff member',
+  'pay.bands.staff.subtitle':
+    'Basic pay and contributory allowances for the month picked. Nothing is saved.',
+  'pay.bands.month':
+    'Month',
+  'pay.bands.staff.totals':
+    'Difference in employee deductions {employee}, employer contributions {employer}. {notes} staff have a category warning.',
+  'pay.bands.staff.empty':
+    'No salaried staff',
+  'pay.bands.col.staff':
+    'Staff',
+  'pay.bands.col.wages':
+    'Contributory wages',
+  'pay.bands.col.category':
+    'Category',
+  'pay.bands.col.employeeBefore':
+    'Deductions now',
+  'pay.bands.col.employeeAfter':
+    'Deductions by table',
+  'pay.bands.col.diff':
+    'Employee diff.',
+  'pay.bands.col.employerDiff':
+    'Employer diff.',
+  'pay.bands.note.noDob':
+    'No date of birth: treated as under 60 (First Category, EIS charged). Enter the date of birth on the staff record.',
+  'pay.bands.note.noCitizenship':
+    'No citizenship: treated as a local citizen. Enter the citizenship on the staff record.',
+  'pay.bands.note.joinedAfter55':
+    'Joined at age 55 or over: kept on First Category because earlier contribution history is not on record. Check with PERKESO.',
+  'pay.bands.note.joinedAfter57':
+    'Joined at age 57 or over: EIS still charged because earlier contribution history is not on record. Check with PERKESO.',
+  'pay.bands.note.categoryNotApplied':
+    'This person\'s age (60 or over, or under 18) changes the category in the official tables, but the tables are not on yet, so the usual percentages were used.',
+  'pay.bands.note.noBandsSocso':
+    'No SOCSO table for this month: percentages used.',
+  'pay.bands.note.noBandsEis':
+    'No EIS table for this month: percentages used.',
+  'pay.bands.note.noBandsLindung':
+    'No LINDUNG table for this month: percentages used.',
+  'pay.bands.note.unknown':
+    'Unrecognised category warning',
+  'pay.bands.category.first':
+    'First Category',
+  'pay.bands.category.second':
+    'Second Category (60+)',
+  'pay.bands.eis.yes':
+    'EIS charged',
+  'pay.bands.eis.no':
+    'No EIS',
+  'pay.bands.tables.title':
+    'Tables in force',
+  'pay.bands.tables.subtitle':
+    'Every row is taken from the official documents below; click to open a table',
+  'pay.bands.missingMonth':
+    'No table this month for: {schemes}. Those schemes stay on percentages.',
+  'pay.bands.table.socso.first':
+    'SOCSO First Category (Act 4)',
+  'pay.bands.table.socso.second':
+    'SOCSO Second Category (Act 4)',
+  'pay.bands.table.eis.all':
+    'EIS (Act 800)',
+  'pay.bands.table.lindung.all':
+    'LINDUNG 24 Jam (SKBBK)',
+  'pay.bands.table.meta':
+    '{rows} bands · in force {from} to {to}',
+  'pay.bands.table.noEnd':
+    'now',
+  'pay.bands.col.band':
+    'Monthly wage band',
+  'pay.bands.col.employer':
+    'Employer',
+  'pay.bands.col.employee':
+    'Employee',
+  'pay.bands.band.upTo':
+    'Up to {to}',
+  'pay.bands.band.between':
+    'Over {from} up to {to}',
+  'pay.bands.band.above':
+    'Over {from}',
   'pay.lindung.title': 'LINDUNG 24 Jam',
   'pay.lindung.subtitle':
     'The employee\'s contribution to SOCSO for 24-hour cover, including outside working hours. The rates are dated, and each pay period uses the rate for its own month.',

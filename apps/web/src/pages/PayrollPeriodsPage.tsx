@@ -5,6 +5,7 @@ import {
   Download,
   Eye,
   FileText,
+  Info,
   Pencil,
   Play,
   Plus,
@@ -17,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link } from 'react-router';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { STATUTORY_NOTE_LABELS } from '../components/ContributionBandsTab';
 import { LindungPhaseNote } from '../components/LindungSettings';
 import {
   ChipBar,
@@ -1321,6 +1323,30 @@ function PayslipDialog({
               </span>
               <span className="text-lg font-semibold tabular-nums">{row.netPay.toFixed(2)}</span>
             </div>
+
+            {/*
+              How SOCSO, EIS and LINDUNG were worked out, and anything the run had to assume about
+              this person. Never silent: a missing date of birth is said here on the payslip.
+            */}
+            {(row.statutoryNotes ?? '') !== '' || row.statutoryBasis === 'bands' ? (
+              <PanelNote
+                tone={(row.statutoryNotes ?? '') !== '' ? 'warn' : 'info'}
+                icon={<Info className="size-3.5" aria-hidden />}
+              >
+                <p className="font-medium">
+                  <T k={row.statutoryBasis === 'bands' ? 'pay.payslip.detail.basis.bands' : 'pay.payslip.detail.basis.percent'} />
+                </p>
+                {(row.statutoryNotes ?? '') !== '' && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                    {(row.statutoryNotes ?? '').split(',').map((code) => (
+                      <li key={code}>
+                        <T k={STATUTORY_NOTE_LABELS[code] ?? 'pay.bands.note.unknown'} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PanelNote>
+            ) : null}
 
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">

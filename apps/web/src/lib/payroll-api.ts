@@ -245,6 +245,10 @@ export interface PayslipDetail {
   epfEmployer: number;
   socsoEmployer: number;
   eisEmployer: number;
+  /** `percent` (the rate settings) or `bands` (the official band tables). */
+  statutoryBasis: string;
+  /** Comma-separated warning codes for the category the run had to assume. */
+  statutoryNotes: string | null;
   scheduledDays: number;
   presentDays: number;
   absentDays: number;
@@ -542,6 +546,59 @@ function query(params: Record<string, string | number | undefined>): string {
   return text === '' ? '' : `?${text}`;
 }
 
+// ---------------------------------------------------------------------------
+// Official contribution band tables
+// ---------------------------------------------------------------------------
+
+/** Statutory figures for one payslip, one way or the other. */
+export interface BandFigures {
+  epfEmployee: number;
+  socsoEmployee: number;
+  socsoEmployer: number;
+  eisEmployee: number;
+  eisEmployer: number;
+  lindungEmployee: number;
+  employeeTotal: number;
+  employerTotal: number;
+  netPay: number;
+}
+
+export interface ContributionBandsPayload {
+  month: string;
+  enabled: boolean;
+  reviewed: boolean;
+  /** An administrator who may change payroll settings: the only one who may flip the switch. */
+  isAdmin: boolean;
+  sources: Array<{ schemes: string[]; title: string; url: string }>;
+  kwspNeeded: { title: string; url: string };
+  /** Schemes with no table for the month; `epf` until the KWSP schedule is supplied. */
+  missing: string[];
+  tables: Array<{
+    scheme: string;
+    category: string;
+    effectiveFrom: string;
+    effectiveTo: string | null;
+    source: string;
+    rows: Array<{ wageFrom: number; wageTo: number | null; employer: number; employee: number }>;
+  }>;
+  examples: Array<{ wages: number; before: BandFigures; after: BandFigures; notes: string[] }>;
+  staff: Array<{
+    staffId: number;
+    employeeNo: string;
+    fullName: string;
+    wages: number;
+    socsoCategory: 'first' | 'second';
+    eis: boolean;
+    age: number | null;
+    notes: string[];
+    before: BandFigures;
+    after: BandFigures;
+    diffEmployee: number;
+    diffEmployer: number;
+  }>;
+  totals: { diffEmployee: number; diffEmployer: number; withNotes: number };
+}
+
 export const payrollApi = {
   periods: (filters: { status?: string; year?: number } = {}) =>
     api.get<PeriodPage>(`/api/payroll/periods${query(filters)}`),
@@ -582,6 +639,12 @@ export const payrollApi = {
     api.put<{ ok: true }>('/api/payroll/settings', { settings }),
 
   lindung: () => api.get<LindungPayload>('/api/payroll/lindung'),
+  contributionBands: (month?: string) =>
+    api.get<ContributionBandsPayload>(
+      `/api/payroll/contribution-bands${month ? `?month=${month}` : ''}`,
+    ),
+  setBandsState: (input: { reviewed?: boolean; enabled?: boolean }) =>
+    api.put<{ reviewed: boolean; enabled: boolean }>('/api/payroll/contribution-bands/state', input),
   createLindungRate: (input: LindungRateInput) =>
     api.post<{ id: number }>('/api/payroll/lindung/rates', input),
   updateLindungRate: (id: number, input: LindungRateInput) =>

@@ -6973,6 +6973,10 @@ export const LABELS = {
   'pay.payslip.detail.earnings': 'Pendapatan',
   'pay.payslip.detail.deductions': 'Potongan',
   'pay.payslip.detail.employer': 'Bahagian majikan',
+  'pay.payslip.detail.basis.bands':
+    'PERKESO, SIP dan LINDUNG dikira dari jadual caruman rasmi. KWSP mengikut peratus.',
+  'pay.payslip.detail.basis.percent':
+    'Caruman berkanun dikira mengikut peratus dalam tetapan gaji.',
   'pay.payslip.detail.attendance': 'Kehadiran dalam tempoh',
   'pay.payslip.detail.gross': 'Gaji kasar',
   'pay.payslip.detail.totalDeductions': 'Jumlah potongan',
@@ -7356,6 +7360,8 @@ export const LABELS = {
   'pay.settings.ratesReviewed': 'Kadar sudah disemak dan disahkan',
   'pay.settings.ratesReviewed.hint':
     'Tandakan hanya selepas bahagian kewangan membandingkan setiap kadar di atas dengan jadual KWSP dan PERKESO yang berkuat kuasa. Sehingga itu, setiap skrin dan setiap fail export membawa amaran.',
+  'pay.settings.ratesReviewed.adminOnly':
+    'Hanya pentadbir boleh menukar tanda ini.',
   'pay.settings.action.save': 'Simpan tetapan',
   'pay.settings.saved': 'Tetapan payroll disimpan.',
   'pay.settings.error.load': 'Tetapan payroll tidak dapat dimuatkan.',
@@ -7370,11 +7376,11 @@ export const LABELS = {
   'pay.settings.caveat.unverified':
     'Nilai lalai di sini BELUM disahkan terhadap jadual statutori semasa. Ia titik permulaan supaya skrin boleh digunakan; bahagian kewangan mesti mengesahkannya sebelum mana-mana tempoh dibayar.',
   'pay.settings.caveat.socsoBands':
-    'PERKESO dan SIP dikira sebagai peratusan bersiling. Caruman sebenar ialah jadual jalur upah dengan amaun sen tetap, kira-kira tiga puluh baris. Angka di sini hampir tetapi tidak tepat, jadi penyata tidak akan sepadan sen-ke-sen dengan PERKESO.',
+    'Selagi jadual caruman rasmi belum dihidupkan, PERKESO dan SIP dikira sebagai peratusan bersiling. Caruman sebenar ialah jadual 65 julat gaji dengan amaun sen tetap, jadi angka di sini boleh berbeza beberapa sen daripada penyata PERKESO. Jadual rasmi ada dalam tab Jadual caruman.',
   'pay.settings.caveat.pcb':
     'PCB tidak dikira sama sekali. Ia bergantung pada pelepasan yang diisytiharkan, status perkahwinan dan tanggungan di bawah jadual LHDN — angka yang diteka memotong kurang dan pekerja yang menerima bilnya pada taksiran. Ia dimasukkan sendiri pada setiap slip.',
   'pay.settings.caveat.lindungBands':
-    'LINDUNG 24 Jam dikira sebagai peratusan bersiling mengikut kadar bertarikh pada tab LINDUNG 24 Jam, atas gaji yang sama dengan PERKESO. Jadual caruman PERKESO yang sebenar mungkin berjalur, jadi angka boleh berbeza beberapa sen.',
+    'Selagi jadual caruman rasmi belum dihidupkan, LINDUNG 24 Jam dikira sebagai peratusan bersiling mengikut kadar bertarikh pada tab LINDUNG 24 Jam, atas gaji yang sama dengan PERKESO, jadi angka boleh berbeza beberapa sen daripada jadual rasmi.',
   'pay.settings.caveat.heading': 'Yang perlu diketahui sebelum menandakan ini disemak',
   'pay.settings.rates.subtitle':
     'Kadar pekerja dan majikan bagi setiap caruman, dan hari gaji dibayar. Dipakai oleh larian payroll seterusnya.',
@@ -7403,6 +7409,150 @@ export const LABELS = {
    * before marking a person as opted out, so each one names the month it applies from.
    */
   'pay.lindung.tab': 'LINDUNG 24 Jam',
+  'pay.bands.tab':
+    'Jadual caruman',
+  'pay.bands.title':
+    'Jadual caruman rasmi',
+  'pay.bands.subtitle':
+    'PERKESO, SIP dan LINDUNG 24 Jam mengikut julat gaji, seperti jadual rasmi',
+  'pay.bands.intro':
+    'Jadual rasmi mencetak caruman sebagai amaun tetap bagi setiap julat gaji, bukan peratus. Semak perbandingan di bawah dahulu. Jadual hanya digunakan selepas pentadbir menanda "sudah disemak" dan menghidupkannya. Slip yang sudah diluluskan, dibayar atau ditutup tidak berubah.',
+  'pay.bands.kwspMissing':
+    'KWSP belum dimasukkan: fail rasmi Jadual Ketiga tidak dapat dimuat turun dari laman KWSP, jadi KWSP kekal mengikut peratus dalam tab Kadar Statutori. Fail yang diperlukan:',
+  'pay.bands.error.load':
+    'Gagal memuatkan jadual caruman',
+  'pay.bands.group.state':
+    'Status jadual',
+  'pay.bands.state.on':
+    'Digunakan',
+  'pay.bands.state.off':
+    'Tidak digunakan',
+  'pay.bands.reviewed':
+    'Kadar jadual sudah disemak',
+  'pay.bands.reviewed.hint':
+    'Tanda hanya selepas anda menyemak setiap jadual dengan dokumen rasmi dan membaca perbandingan di bawah. Tiada apa yang menandanya secara automatik. Membuang tanda ini turut mematikan jadual.',
+  'pay.bands.enabled':
+    'Gunakan jadual dalam larian gaji',
+  'pay.bands.enabled.hint':
+    'Hidup: PERKESO, SIP dan LINDUNG diambil dari jadual pada larian seterusnya. Mati: kiraan peratus seperti sekarang. Perlu tanda "sudah disemak" dahulu.',
+  'pay.bands.adminOnly':
+    'Hanya pentadbir boleh menanda jadual sudah disemak atau menghidupkannya.',
+  'pay.bands.saved.on':
+    'Jadual caruman dihidupkan. Ia digunakan pada larian gaji seterusnya.',
+  'pay.bands.saved.reviewed':
+    'Jadual ditanda sudah disemak. Ia belum digunakan sehingga dihidupkan.',
+  'pay.bands.saved.off':
+    'Jadual caruman dimatikan. Larian gaji kekal mengikut peratus.',
+  'pay.bands.examples.title':
+    'Contoh slip: sebelum dan selepas',
+  'pay.bands.examples.subtitle':
+    'Gaji pokok sahaja, warganegara bawah 60 tahun, menyertai LINDUNG. Angka yang berubah ditebalkan.',
+  'pay.bands.empty':
+    'Tiada jadual untuk bulan ini',
+  'pay.bands.col.item':
+    'Perkara',
+  'pay.bands.col.before':
+    'kini',
+  'pay.bands.col.after':
+    'jadual',
+  'pay.bands.line.epfEmployee':
+    'KWSP pekerja',
+  'pay.bands.line.socsoEmployee':
+    'PERKESO pekerja',
+  'pay.bands.line.eisEmployee':
+    'SIP pekerja',
+  'pay.bands.line.lindungEmployee':
+    'LINDUNG 24 Jam pekerja',
+  'pay.bands.line.employeeTotal':
+    'Jumlah potongan berkanun',
+  'pay.bands.line.netPay':
+    'Gaji bersih',
+  'pay.bands.line.socsoEmployer':
+    'PERKESO majikan',
+  'pay.bands.line.eisEmployer':
+    'SIP majikan',
+  'pay.bands.line.employerTotal':
+    'Jumlah caruman majikan',
+  'pay.bands.staff.title':
+    'Perbandingan setiap staf',
+  'pay.bands.staff.subtitle':
+    'Gaji pokok dan elaun bercaruman bagi bulan dipilih. Tiada apa disimpan.',
+  'pay.bands.month':
+    'Bulan',
+  'pay.bands.staff.totals':
+    'Beza jumlah potongan pekerja {employee}, caruman majikan {employer}. {notes} staf ada amaran kategori.',
+  'pay.bands.staff.empty':
+    'Tiada staf bergaji',
+  'pay.bands.col.staff':
+    'Staf',
+  'pay.bands.col.wages':
+    'Gaji bercaruman',
+  'pay.bands.col.category':
+    'Kategori',
+  'pay.bands.col.employeeBefore':
+    'Potongan kini',
+  'pay.bands.col.employeeAfter':
+    'Potongan jadual',
+  'pay.bands.col.diff':
+    'Beza pekerja',
+  'pay.bands.col.employerDiff':
+    'Beza majikan',
+  'pay.bands.note.noDob':
+    'Tarikh lahir tiada: dianggap bawah 60 tahun (Jenis Pertama, SIP dikenakan). Masukkan tarikh lahir dalam rekod staf.',
+  'pay.bands.note.noCitizenship':
+    'Warganegara tiada: dianggap warganegara tempatan. Masukkan warganegara dalam rekod staf.',
+  'pay.bands.note.joinedAfter55':
+    'Mula bekerja pada umur 55 atau lebih: kekal Jenis Pertama kerana sejarah caruman sebelum ini tidak direkodkan. Semak dengan PERKESO.',
+  'pay.bands.note.joinedAfter57':
+    'Mula bekerja pada umur 57 atau lebih: SIP kekal dikenakan kerana sejarah caruman sebelum ini tidak direkodkan. Semak dengan PERKESO.',
+  'pay.bands.note.categoryNotApplied':
+    'Umur staf ini (60 ke atas atau bawah 18) mengubah kategori dalam jadual rasmi, tetapi jadual belum dihidupkan, jadi kiraan peratus biasa digunakan.',
+  'pay.bands.note.noBandsSocso':
+    'Tiada jadual PERKESO bagi bulan ini: kiraan peratus digunakan.',
+  'pay.bands.note.noBandsEis':
+    'Tiada jadual SIP bagi bulan ini: kiraan peratus digunakan.',
+  'pay.bands.note.noBandsLindung':
+    'Tiada jadual LINDUNG bagi bulan ini: kiraan peratus digunakan.',
+  'pay.bands.note.unknown':
+    'Amaran kategori tidak dikenali',
+  'pay.bands.category.first':
+    'Jenis Pertama',
+  'pay.bands.category.second':
+    'Jenis Kedua (60+)',
+  'pay.bands.eis.yes':
+    'SIP dikenakan',
+  'pay.bands.eis.no':
+    'Tiada SIP',
+  'pay.bands.tables.title':
+    'Jadual yang berkuat kuasa',
+  'pay.bands.tables.subtitle':
+    'Setiap baris diambil dari dokumen rasmi di bawah; klik untuk buka jadual',
+  'pay.bands.missingMonth':
+    'Tiada jadual bagi bulan ini untuk: {schemes}. Skim itu kekal mengikut peratus.',
+  'pay.bands.table.socso.first':
+    'PERKESO Jenis Pertama (Akta 4)',
+  'pay.bands.table.socso.second':
+    'PERKESO Jenis Kedua (Akta 4)',
+  'pay.bands.table.eis.all':
+    'SIP (Akta 800)',
+  'pay.bands.table.lindung.all':
+    'LINDUNG 24 Jam (SKBBK)',
+  'pay.bands.table.meta':
+    '{rows} julat · berkuat kuasa {from} hingga {to}',
+  'pay.bands.table.noEnd':
+    'kini',
+  'pay.bands.col.band':
+    'Julat gaji bulanan',
+  'pay.bands.col.employer':
+    'Majikan',
+  'pay.bands.col.employee':
+    'Pekerja',
+  'pay.bands.band.upTo':
+    'Hingga {to}',
+  'pay.bands.band.between':
+    'Lebih {from} hingga {to}',
+  'pay.bands.band.above':
+    'Melebihi {from}',
   'pay.lindung.title': 'LINDUNG 24 Jam',
   'pay.lindung.subtitle':
     'Caruman pekerja kepada PERKESO untuk perlindungan 24 jam, termasuk di luar waktu kerja. Kadarnya bertarikh, dan setiap tempoh gaji menggunakan kadar bulannya sendiri.',
