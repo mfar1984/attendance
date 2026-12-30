@@ -526,3 +526,77 @@ export async function assertChainIdle(
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// The applicant is not an approver
+// ---------------------------------------------------------------------------
+
+/**
+ * Refuses a decision on one's own request.
+ *
+ * Holding the module's `approve` action, sitting on the chain, or holding `configure` (the
+ * override past the chain) does not change this: whoever filed a request cannot also be the
+ * person who settles it. Rejecting is refused as well as approving — withdrawing one's own
+ * request is what the cancel route is for, and a "rejection" by its own applicant would read in
+ * the trail as a decision somebody else made.
+ */
+export function assertNotOwnRequest(
+  applicantStaffId: number,
+  user: { staffId: number },
+): void {
+  if (applicantStaffId === user.staffId) {
+    throw forbidden(
+      'Anda tidak boleh memutuskan permohonan anda sendiri. Pelulus lain perlu memutuskannya; ' +
+        'batalkan permohonan ini jika ia tidak lagi diperlukan.',
+    );
+  }
+}
+
+/**
+ * Rungs that only the applicant could sign.
+ *
+ * A rung naming the applicant's own account, or a role whose only active holder is the
+ * applicant, can never be signed for that request now that `assertNotOwnRequest` stands. The
+ * request would stall there with nothing on the screen saying why, so the back office is shown
+ * which rungs these are. Somebody holding the module's `configure` action can still step past
+ * the chain, or the chain can be changed.
+ *
+ * Loaded once per list and returned as a function, so a page of fifty requests costs two
+ * queries rather than a hundred. Pass the request's `currentLevel` so rungs already signed are
+ * not reported.
+ */
+export async function selfOnlyRungs(
+  module: ApprovalModule,
+): Promise<(applicantStaffId: number, currentLevel: number) => number[]> {
+  const rungs = await db().hrApprovalLevel.findMany({
+    where: { module, active: true },
+    orderBy: { level: 'asc' },
+    select: {
+      level: true,
+      approverRoleId: true,
+      approverAccount: { select: { staffId: true } },
+    },
+  });
+  if (rungs.length === 0) return () => [];
+
+  const roleIds = rungs
+    .map((rung) => rung.approverRoleId)
+    .filter((id): id is number => id !== null);
+  const holders =
+    roleIds.length === 0
+      ? []
+      : await db().userAccount.findMany({
+          where: { roleId: { in: roleIds }, status: 'active' },
+          select: { roleId: true, staffId: true },
+        });
+
+  return (applicantStaffId, currentLevel) =>
+    rungs
+      .filter((rung) => rung.level > currentLevel)
+      .filter((rung) => {
+        if (rung.approverAccount !== null) return rung.approverAccount.staffId === applicantStaffId;
+        const signers = holders.filter((holder) => holder.roleId === rung.approverRoleId);
+        return signers.length > 0 && signers.every((holder) => holder.staffId === applicantStaffId);
+      })
+      .map((rung) => rung.level);
+}
