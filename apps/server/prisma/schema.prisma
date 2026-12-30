@@ -3717,3 +3717,138 @@ model RoomBooking {
   @@index([staffId])
   @@map("room_bookings")
 }
+
+// ---------------------------------------------------------------------------
+// AGENT 3 — Gaji berkanun (migration 017-gaji-berkanun.sql)
+//
+// No relation fields here and none added to Staff or Payslip: the foreign keys exist in the
+// database (staff RESTRICT, payslip CASCADE) and the routes join by id. That keeps this block
+// self-contained for the merge.
+// ---------------------------------------------------------------------------
+
+/// TP1/TP3 for one staff member and one tax year, as HR records them.
+model StatutoryTaxYear {
+  id                  Int       @id @default(autoincrement())
+  staffId             Int
+  year                Int
+  /// `resident` or `nonResident`; null when not recorded.
+  residency           String?   @db.VarChar(16)
+  disabledSelf        Boolean?
+  spouseDisabled      Boolean?
+  childrenUnder18     Int?
+  childrenStudying    Int?
+  childrenDisabled    Int?
+  /// TP3: remuneration from previous employment in the same year.
+  prevEmployerName    String?   @db.VarChar(190)
+  prevEmployerTaxNo   String?   @db.VarChar(32)
+  prevFrom            DateTime? @db.Date
+  prevTo              DateTime? @db.Date
+  prevGross           Decimal   @default(0) @db.Decimal(12, 2)
+  prevEpf             Decimal   @default(0) @db.Decimal(12, 2)
+  prevPcb             Decimal   @default(0) @db.Decimal(12, 2)
+  prevZakat           Decimal   @default(0) @db.Decimal(12, 2)
+  prevOtherDeductions Decimal   @default(0) @db.Decimal(12, 2)
+  note                String?   @db.VarChar(500)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  updatedBy           Int?
+
+  @@unique([staffId, year], map: "statutory_tax_years_staff_year_key")
+  @@map("statutory_tax_years")
+}
+
+/// TP1: one deduction, rebate or zakat a staff member declared for one month.
+model StatutoryTaxRelief {
+  id        Int      @id @default(autoincrement())
+  staffId   Int
+  year      Int
+  month     Int
+  /// `relief`, `rebate` or `zakat`.
+  kind      String   @db.VarChar(12)
+  /// The category as printed on the official TP1 form, typed by HR.
+  category  String   @db.VarChar(120)
+  amount    Decimal  @db.Decimal(12, 2)
+  note      String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy Int?
+  updatedBy Int?
+
+  @@index([staffId, year], map: "statutory_tax_reliefs_staff_year_idx")
+  @@map("statutory_tax_reliefs")
+}
+
+/// A calculated PCB figure waiting for the payroll officer. Never written to the payslip by itself.
+model StatutoryPcbSuggestion {
+  id            Int       @id @default(autoincrement())
+  payslipId     Int       @unique(map: "statutory_pcb_suggestions_payslipId_key")
+  staffId       Int
+  periodId      Int
+  amount        Decimal   @db.Decimal(12, 2)
+  /// Which specification implementation produced it.
+  engine        String    @db.VarChar(64)
+  /// SHA-256 of the payslip figures and declarations it was computed from; a mismatch is stale.
+  inputDigest   String    @db.Char(64)
+  breakdown     String?   @db.Text
+  /// `suggested`, `accepted` or `overridden`.
+  status        String    @default("suggested") @db.VarChar(12)
+  decidedAmount Decimal?  @db.Decimal(12, 2)
+  decidedBy     Int?
+  decidedAt     DateTime?
+  computedBy    Int?
+  computedAt    DateTime  @default(now())
+
+  @@index([periodId], map: "statutory_pcb_suggestions_periodId_idx")
+  @@map("statutory_pcb_suggestions")
+}
+
+/// A payment file layout typed from the bank's own document. No layout is shipped.
+model StatutoryFileTemplate {
+  id              Int      @id @default(autoincrement())
+  /// `bank` only, for now.
+  purpose         String   @default("bank") @db.VarChar(12)
+  name            String   @unique(map: "statutory_file_templates_name_key") @db.VarChar(120)
+  bankName        String?  @db.VarChar(120)
+  /// Title, version and date of the bank document the layout was copied from.
+  sourceDocument  String   @db.VarChar(255)
+  /// `delimited` or `fixed`.
+  layout          String   @db.VarChar(12)
+  delimiter       String?  @db.VarChar(4)
+  /// `none`, `asNeeded` or `all`.
+  quoting         String   @default("none") @db.VarChar(12)
+  /// `crlf` or `lf`.
+  lineEnding      String   @default("crlf") @db.VarChar(4)
+  fileNamePattern String?  @db.VarChar(120)
+  headerJson      String?  @db.Text
+  columnsJson     String   @db.Text
+  footerJson      String?  @db.Text
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  createdBy       Int?
+  updatedBy       Int?
+
+  @@map("statutory_file_templates")
+}
+
+/// One statutory or bank file generated: who, when, how many rows, the total, and its hash.
+model StatutoryFileLog {
+  id          Int      @id @default(autoincrement())
+  /// `bank`, `perkeso` or `yearly`.
+  kind        String   @db.VarChar(16)
+  periodId    Int?
+  templateId  Int?
+  staffId     Int?
+  year        Int?
+  fileName    String   @db.VarChar(190)
+  rowCount    Int      @default(0)
+  totalAmount Decimal  @default(0) @db.Decimal(15, 2)
+  skipped     Int      @default(0)
+  sha256      String   @db.Char(64)
+  note        String?  @db.VarChar(500)
+  generatedBy Int?
+  generatedAt DateTime @default(now())
+
+  @@index([kind, generatedAt], map: "statutory_file_logs_kind_idx")
+  @@map("statutory_file_logs")
+}
