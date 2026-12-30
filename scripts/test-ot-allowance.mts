@@ -218,6 +218,46 @@ check(
   { minutes: 90, night: 55, nightAmount: 27.5, amount: 40.63, steps: [['late', -25], ['round', -15], ['midnight', 55]] },
 );
 
+section('7. Elaun automatik ikut kehadiran');
+const allowance = await import('../apps/server/src/hr/ot-rules/allowances.js');
+type Rule = Parameters<typeof allowance.evaluateAllowances>[0][number];
+const rule = (over: Partial<Rule>): Rule => ({
+  id: 1, code: 'X', name: 'Elaun', kind: 'shift', amount: 20, shiftId: 7, minOtMinutes: null,
+  onWeekday: true, onRestDay: true, onHoliday: true, epfLiable: true, ...over,
+});
+const days = [
+  { workDate: '2026-11-03', dayType: 'weekday', status: 'late', shiftId: 7, lateMinutes: 10, otMinutes: 150 },
+  { workDate: '2026-11-02', dayType: 'weekday', status: 'on_time', shiftId: 7, lateMinutes: 0, otMinutes: 0 },
+  { workDate: '2026-11-04', dayType: 'weekday', status: 'incomplete', shiftId: 7, lateMinutes: 0, otMinutes: 0 },
+  { workDate: '2026-11-05', dayType: 'holiday', status: 'on_time', shiftId: 7, lateMinutes: 0, otMinutes: 130 },
+  { workDate: '2026-11-06', dayType: 'restDay', status: 'rest_day', shiftId: null, lateMinutes: 0, otMinutes: 0 },
+  { workDate: '2026-11-07', dayType: 'weekday', status: 'on_time', shiftId: 3, lateMinutes: 0, otMinutes: 120 },
+] as const;
+const evaluate = (rules: Rule[], unpaidLeaveDays = 0, list: readonly (typeof days)[number][] = days) =>
+  allowance.evaluateAllowances(rules, { staffId: 1, days: list.map((row) => ({ ...row })), unpaidLeaveDays });
+const shiftRule = rule({ name: 'Elaun Syif Malam' });
+const shiftResult = evaluate([shiftRule]).lines[0]!;
+check('syif: hari bekerja pada syif 7 sahaja (bukan tidak lengkap, bukan syif lain): 3 × RM20 = RM60', [shiftResult.count, shiftResult.amount, shiftResult.dates], [3, 60, ['2026-11-02', '2026-11-03', '2026-11-05']]);
+check('label slip gaji', shiftResult.label, 'Elaun Syif Malam (3 hari × RM20.00)');
+check('syif tanpa cuti umum: 2 hari, RM40', evaluate([rule({ onHoliday: false })]).lines[0]!.amount, 40);
+const mealRule = rule({ id: 2, kind: 'meal', amount: 8.5, shiftId: null, minOtMinutes: 120, onRestDay: false, onHoliday: false });
+const meal = evaluate([mealRule]).lines[0]!;
+check('makan: lebih masa ≥ 120 minit pada hari biasa: 2 × RM8.50 = RM17.00', [meal.count, meal.amount, meal.dates], [2, 17, ['2026-11-03', '2026-11-07']]);
+check('makan tanpa minimum minit: tiada', evaluate([rule({ kind: 'meal', shiftId: null, minOtMinutes: null })]).lines, []);
+const fullRule = rule({ id: 3, code: 'HP', name: 'Elaun Kehadiran Penuh', kind: 'fullAttendance', amount: 100, shiftId: null });
+check('kehadiran penuh: lewat sehari, tiada bayaran, sebab direkod', evaluate([fullRule]), { lines: [], misses: [{ ruleId: 3, code: 'HP', name: 'Elaun Kehadiran Penuh', reason: 'late', count: 1 }] });
+const clean = days.filter((row) => row.status !== 'late');
+const full = evaluate([fullRule], 0, clean).lines[0]!;
+check('kehadiran penuh: tiada lewat/tidak hadir/cuti tanpa gaji: RM100, label nama sahaja', [full.count, full.amount, full.label], [1, 100, 'Elaun Kehadiran Penuh']);
+check('kehadiran penuh: cuti tanpa gaji 0.5 hari membatalkan', evaluate([fullRule], 0.5, clean).misses.map((row) => [row.reason, row.count]), [['unpaidLeave', 0.5]]);
+check('kehadiran penuh: tidak hadir membatalkan', evaluate([fullRule], 0, [...clean, { workDate: '2026-11-09', dayType: 'weekday', status: 'absent', shiftId: 7, lateMinutes: 0, otMinutes: 0 }]).misses.map((row) => row.reason), ['absent']);
+check('kehadiran penuh: tiada hari bekerja langsung, tiada bayaran', evaluate([fullRule], 0, []).misses.map((row) => row.reason), ['noWorkedDays']);
+check('kehadiran penuh hanya cuti umum: lewat hari biasa diabaikan', evaluate([{ ...fullRule, onWeekday: false, onRestDay: false }]).lines.map((row) => row.amount), [100]);
+check('amaun ganjil: 3 × RM13.33 = RM39.99', evaluate([rule({ amount: 13.333 })]).lines[0]!.amount, 39.99);
+check('amaun sifar: peraturan diabaikan', evaluate([rule({ amount: 0 })]).lines, []);
+check('cuti umum pada hari rehat: layak jika rehat ATAU cuti umum dibenarkan', [allowance.dayTypeAllowed({ onWeekday: true, onRestDay: false, onHoliday: true }, 'holidayRestDay'), allowance.dayTypeAllowed({ onWeekday: true, onRestDay: false, onHoliday: false }, 'holidayRestDay')], [true, false]);
+check('gabungan tiga peraturan: syif + makan, kehadiran penuh gagal', evaluate([shiftRule, mealRule, fullRule]).lines.map((row) => [row.code, row.amount]), [['X', 60], ['X', 17]]);
+
 // ===========================================================================
 section('Pangkalan data (DB ujian dalam .env)');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
