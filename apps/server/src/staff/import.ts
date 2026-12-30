@@ -1,4 +1,4 @@
-import { DEVICE_LIMITS } from '@attendance/shared';
+import { DEVICE_LIMITS, bankAccountSchema } from '@attendance/shared';
 import { z } from 'zod';
 
 import { encryptSecret } from '../crypto.js';
@@ -70,7 +70,149 @@ const COLUMN_ALIASES: Record<string, string> = {
   salary: 'basicSalary',
   'basic salary': 'basicSalary',
   'monthly salary': 'basicSalary',
+
+  'tarikh lahir': 'dateOfBirth',
+  tarikh_lahir: 'dateOfBirth',
+  'date of birth': 'dateOfBirth',
+  dob: 'dateOfBirth',
+  'birth date': 'dateOfBirth',
+
+  warganegara: 'citizenship',
+  kewarganegaraan: 'citizenship',
+  citizenship: 'citizenship',
+  nationality: 'citizenship',
+
+  'taraf perkahwinan': 'maritalStatus',
+  'status kahwin': 'maritalStatus',
+  'status perkahwinan': 'maritalStatus',
+  'marital status': 'maritalStatus',
+  marital: 'maritalStatus',
+
+  'pasangan bekerja': 'spouseWorking',
+  'spouse working': 'spouseWorking',
+
+  'bilangan anak': 'childrenCount',
+  'bil. anak': 'childrenCount',
+  anak: 'childrenCount',
+  children: 'childrenCount',
+  'number of children': 'childrenCount',
+
+  'no. kwsp': 'epfNo',
+  'no kwsp': 'epfNo',
+  kwsp: 'epfNo',
+  'epf no': 'epfNo',
+  'epf no.': 'epfNo',
+  epf: 'epfNo',
+
+  'no. perkeso': 'socsoNo',
+  'no perkeso': 'socsoNo',
+  perkeso: 'socsoNo',
+  'socso no': 'socsoNo',
+  'socso no.': 'socsoNo',
+  socso: 'socsoNo',
+
+  'no. cukai': 'taxNo',
+  'no cukai': 'taxNo',
+  'no. cukai pendapatan': 'taxNo',
+  cukai: 'taxNo',
+  'tax no': 'taxNo',
+  'tax no.': 'taxNo',
+  'income tax no': 'taxNo',
+
+  bank: 'bankName',
+  'nama bank': 'bankName',
+  'bank name': 'bankName',
+
+  'no. akaun': 'bankAccount',
+  'no akaun': 'bankAccount',
+  'akaun bank': 'bankAccount',
+  'no. akaun bank': 'bankAccount',
+  'account no': 'bankAccount',
+  'account no.': 'bankAccount',
+  'bank account': 'bankAccount',
 };
+
+/**
+ * Columns that decide pay or reach a bank, refused without the `salary` grant.
+ *
+ * The same rule as the staff form: `staff.import` is not the grant that decides pay, and a column
+ * silently dropped would report success over values that were never stored.
+ */
+const PAYROLL_COLUMNS = [
+  'basicSalary',
+  'maritalStatus',
+  'spouseWorking',
+  'childrenCount',
+  'epfNo',
+  'socsoNo',
+  'taxNo',
+  'bankName',
+  'bankAccount',
+];
+
+/** Spreadsheet words for the enumerated columns, compared lowercased. */
+const CITIZENSHIP_WORDS: Record<string, 'citizen' | 'pr' | 'foreign'> = {
+  warganegara: 'citizen',
+  'warganegara malaysia': 'citizen',
+  malaysia: 'citizen',
+  citizen: 'citizen',
+  my: 'citizen',
+  pr: 'pr',
+  'pemastautin tetap': 'pr',
+  'permanent resident': 'pr',
+  asing: 'foreign',
+  'pekerja asing': 'foreign',
+  'bukan warganegara': 'foreign',
+  foreign: 'foreign',
+  foreigner: 'foreign',
+};
+
+const MARITAL_WORDS: Record<string, 'single' | 'married' | 'divorced' | 'widowed'> = {
+  bujang: 'single',
+  single: 'single',
+  berkahwin: 'married',
+  kahwin: 'married',
+  married: 'married',
+  bercerai: 'divorced',
+  cerai: 'divorced',
+  divorced: 'divorced',
+  balu: 'widowed',
+  duda: 'widowed',
+  'balu/duda': 'widowed',
+  'kematian pasangan': 'widowed',
+  widowed: 'widowed',
+};
+
+const YES_WORDS = new Set(['ya', 'y', 'yes', '1', 'true', 'bekerja']);
+const NO_WORDS = new Set(['tidak', 't', 'no', 'n', '0', 'false', 'tidak bekerja']);
+
+/**
+ * A spreadsheet date as `YYYY-MM-DD`: ISO, or `DD/MM/YYYY` and `DD-MM-YYYY` the way a
+ * Malaysian spreadsheet writes it. Never `MM/DD` — that ordering is not used here, and guessing
+ * between the two would swap day and month for the first twelve days of every month.
+ */
+function spreadsheetDate(value: string): string | null {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(value);
+  const [year, month, day] = iso
+    ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+    : dmy
+      ? [Number(dmy[3]), Number(dmy[2]), Number(dmy[1])]
+      : [0, 0, 0];
+  if (year === 0) return null;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+    return null;
+  }
+  return `${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+const statutoryNo = z
+  .string()
+  .trim()
+  .max(20, 'Maksimum 20 aksara')
+  .regex(/^[A-Za-z0-9 -]+$/, 'Hanya huruf, nombor, ruang dan sengkang')
+  .optional();
 
 const rowSchema = z.object({
   employeeNo: z
@@ -112,6 +254,62 @@ const rowSchema = z.object({
     .positive('Gaji mesti lebih daripada sifar')
     .max(1_000_000, 'Gaji maksimum 1,000,000')
     .optional(),
+  /** `YYYY-MM-DD` once parsed. Taken from the file only — never derived from the MyKad number. */
+  dateOfBirth: z
+    .string()
+    .transform((value, context) => {
+      const parsed = spreadsheetDate(value.trim());
+      if (parsed === null || parsed < '1900-01-01' || parsed > new Date().toISOString().slice(0, 10)) {
+        context.addIssue({ code: 'custom', message: 'Tarikh lahir mesti TTTT-BB-HH atau HH/BB/TTTT, tidak di masa depan' });
+        return z.NEVER;
+      }
+      return parsed;
+    })
+    .optional(),
+  citizenship: z
+    .string()
+    .transform((value, context) => {
+      const parsed = CITIZENSHIP_WORDS[value.trim().toLowerCase()];
+      if (parsed === undefined) {
+        context.addIssue({ code: 'custom', message: 'Warganegara mesti Warganegara, PR atau Asing' });
+        return z.NEVER;
+      }
+      return parsed;
+    })
+    .optional(),
+  maritalStatus: z
+    .string()
+    .transform((value, context) => {
+      const parsed = MARITAL_WORDS[value.trim().toLowerCase()];
+      if (parsed === undefined) {
+        context.addIssue({ code: 'custom', message: 'Taraf perkahwinan mesti Bujang, Berkahwin, Bercerai atau Balu/Duda' });
+        return z.NEVER;
+      }
+      return parsed;
+    })
+    .optional(),
+  spouseWorking: z
+    .string()
+    .transform((value, context) => {
+      const word = value.trim().toLowerCase();
+      if (YES_WORDS.has(word)) return true;
+      if (NO_WORDS.has(word)) return false;
+      context.addIssue({ code: 'custom', message: 'Pasangan bekerja mesti Ya atau Tidak' });
+      return z.NEVER;
+    })
+    .optional(),
+  childrenCount: z.coerce
+    .number('Bilangan anak mesti nombor')
+    .int('Bilangan anak mesti nombor bulat')
+    .min(0, 'Bilangan anak tidak boleh negatif')
+    .max(30, 'Bilangan anak maksimum 30')
+    .optional(),
+  epfNo: statutoryNo,
+  socsoNo: statutoryNo,
+  taxNo: statutoryNo,
+  bankName: z.string().trim().max(80, 'Nama bank maksimum 80 aksara').optional(),
+  /** Spaces and hyphens removed; stored encrypted by `run`, never echoed by the preview route. */
+  bankAccount: bankAccountSchema.optional(),
 });
 
 export type ImportRow = z.infer<typeof rowSchema>;
@@ -187,15 +385,18 @@ export async function previewImport(
    * import report success, and leave every overtime claim priced from a wage that was
    * never stored. `staff.import` is not the grant that decides pay.
    */
-  if (headers.includes('basicSalary') && !options.maySetSalary) {
+  const gated = headers.filter((header) => PAYROLL_COLUMNS.includes(header));
+  if (gated.length > 0 && !options.maySetSalary) {
     preview.problems.push({
       line: 1,
       employeeNo: '',
       fullName: '',
       field: 'header',
       message:
-        'Fail ini mengandungi kolum Gaji, yang memerlukan kebenaran "Gaji Bulanan" pada ' +
-        'Direktori Staf. Buang kolum itu atau minta kebenaran tersebut.',
+        'Fail ini mengandungi kolum gaji atau statutori (Gaji, Taraf Perkahwinan, Pasangan ' +
+        'Bekerja, Bilangan Anak, No. KWSP, No. PERKESO, No. Cukai, Bank, No. Akaun), yang ' +
+        'memerlukan kebenaran "Gaji Bulanan" pada Direktori Staf. Buang kolum itu atau minta ' +
+        'kebenaran tersebut.',
     });
     return preview;
   }
@@ -208,7 +409,9 @@ export async function previewImport(
       field: 'header',
       message:
         'Fail mesti mempunyai kolum No. Staf dan Nama. Kolum dikenali: No. Staf, Nama, No. KP, ' +
-        'Telefon, Emel, Jabatan, Lokasi, PIN, Gaji.',
+        'Telefon, Emel, Jabatan, Lokasi, PIN, Gaji, Tarikh Lahir, Warganegara, Taraf ' +
+        'Perkahwinan, Pasangan Bekerja, Bilangan Anak, No. KWSP, No. PERKESO, No. Cukai, Bank, ' +
+        'No. Akaun.',
     });
     return preview;
   }
@@ -389,6 +592,16 @@ async function run(
             doorPinEncrypted:
               row.doorPin && row.doorPin.length > 0 ? encryptSecret(row.doorPin) : null,
             basicSalary: row.basicSalary ?? null,
+            dateOfBirth: row.dateOfBirth ? new Date(`${row.dateOfBirth}T00:00:00Z`) : null,
+            citizenship: row.citizenship ?? null,
+            maritalStatus: row.maritalStatus ?? null,
+            spouseWorking: row.spouseWorking ?? null,
+            childrenCount: row.childrenCount ?? null,
+            epfNo: row.epfNo ?? null,
+            socsoNo: row.socsoNo ?? null,
+            taxNo: row.taxNo ?? null,
+            bankName: row.bankName ?? null,
+            bankAccountEncrypted: row.bankAccount ? encryptSecret(row.bankAccount) : null,
             active: true,
           },
         });
@@ -532,16 +745,20 @@ function parseCsvLine(line: string): string[] {
 /**
  * Template for the operator to fill in.
  *
- * The Gaji column is only offered to a caller who may set wages. Handing everybody a
- * template with a column that then refuses the whole upload is a trap dressed as help.
+ * The pay and statutory columns are only offered to a caller who may set them. Handing everybody
+ * a template with a column that then refuses the whole upload is a trap dressed as help.
  */
 export function importTemplate(options: { maySetSalary: boolean }): string {
   const salary = options.maySetSalary;
+  const payroll =
+    'Gaji,Taraf Perkahwinan,Pasangan Bekerja,Bilangan Anak,No. KWSP,No. PERKESO,No. Cukai,Bank,No. Akaun';
   return [
-    `No. Staf,Nama,No. KP,Telefon,Emel,Jabatan,Lokasi,PIN${salary ? ',Gaji' : ''}`,
-    '1001,Ahmad bin Ali,880101015123,0123456789,ahmad@hospital.local,Kejururawatan,Wad Bedah,123456' +
-      (salary ? ',3120.00' : ''),
-    '1002,"Siti Aminah binti Hassan, Dr",900202025456,0198765432,siti@hospital.local,Perubatan,Pintu Utama,' +
-      (salary ? ',4500' : ''),
+    `No. Staf,Nama,No. KP,Telefon,Emel,Jabatan,Lokasi,PIN,Tarikh Lahir,Warganegara${salary ? `,${payroll}` : ''}`,
+    '1001,Ahmad bin Ali,880101015123,0123456789,ahmad@hospital.local,Kejururawatan,Wad Bedah,123456,' +
+      '1988-01-01,Warganegara' +
+      (salary ? ',3120.00,Berkahwin,Ya,2,12345678,880101015123,SG 10234567080,Maybank,1122 3344 5566' : ''),
+    '1002,"Siti Aminah binti Hassan, Dr",900202025456,0198765432,siti@hospital.local,Perubatan,Pintu Utama,,' +
+      '02/02/1990,Warganegara' +
+      (salary ? ',4500,Bujang,,0,,,,,' : ''),
   ].join('\n');
 }

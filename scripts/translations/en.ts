@@ -529,6 +529,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'auditAction.create': 'Create',
   'auditAction.update': 'Update',
   'auditAction.delete': 'Delete',
+  'auditAction.view': 'View',
 
   // Protocol names. They are what the mail server documentation calls them.
   'encryption.none': 'None',
@@ -1228,6 +1229,27 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'staff.lindung.participating': 'Participating',
   'staff.lindung.optedOut': 'Opted out',
   'staff.lindung.otherEmployer': 'Deducted by another employer',
+  'staff.view.field.personal': 'Personal details',
+  'staff.view.field.personal.hint':
+    'The date of birth is confirmed by an administrator, not read automatically from the NRIC.',
+  'staff.view.group.payroll': 'Pay and statutory',
+  'staff.view.field.household': 'Household',
+  'staff.view.field.household.hint':
+    'For PCB: marital status, whether the spouse works, and the number of children.',
+  'staff.view.field.statutory': 'Statutory numbers',
+  'staff.view.field.bank': 'Bank account',
+  'staff.view.field.bank.hint':
+    'The number is stored encrypted and shown masked. Each time the full number is viewed, it is recorded in the audit log.',
+  'staff.view.bank.show': 'Show',
+  'staff.view.bank.hide': 'Hide',
+  'staff.view.bank.error': 'Could not read the account number',
+  'staff.citizenship.citizen': 'Citizen',
+  'staff.citizenship.pr': 'Permanent resident (PR)',
+  'staff.citizenship.foreign': 'Non-citizen',
+  'staff.marital.single': 'Single',
+  'staff.marital.married': 'Married',
+  'staff.marital.divorced': 'Divorced',
+  'staff.marital.widowed': 'Widowed',
 
   'staff.view.terminal.title': 'Terminals and biometrics',
   'staff.view.terminal.subtitle':
@@ -1405,6 +1427,41 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
     'Leave blank for July 2026. Months before this date are still deducted.',
   'staffForm.lindungStatusFrom.hint.otherEmployer':
     'Leave blank if from the start. Months before this date are deducted here.',
+  'staffForm.notRecorded': 'Not recorded',
+  'staffForm.yes': 'Yes',
+  'staffForm.no': 'No',
+  'staffForm.dateOfBirth': 'Date of birth',
+  'staffForm.dateOfBirth.hint':
+    'Entered by an administrator. Not taken automatically from the NRIC.',
+  'staffForm.dateOfBirth.suggest': 'From the NRIC: {date}.',
+  'staffForm.dateOfBirth.use': 'Use this date',
+  'staffForm.citizenship': 'Citizenship',
+  'staffForm.citizenship.hint': 'Non-citizens must contribute to LINDUNG 24 Jam.',
+  'staffForm.lindungStatus.hint.foreign':
+    'Non-citizens are always deducted. Opting out does not apply.',
+  'staffForm.payroll': 'Pay and statutory',
+  'staffForm.payroll.hint':
+    'Only roles with the Monthly Salary permission can see and change this section.',
+  'staffForm.maritalStatus': 'Marital status',
+  'staffForm.spouseWorking': 'Spouse working',
+  'staffForm.childrenCount': 'Number of children',
+  'staffForm.epfNo': 'EPF No.',
+  'staffForm.socsoNo': 'SOCSO No.',
+  'staffForm.socsoNo.hint': 'Usually the same as the NRIC.',
+  'staffForm.taxNo': 'Income tax No.',
+  'staffForm.taxNo.hint': 'For example: SG 1234567890',
+  'staffForm.bankName': 'Bank name',
+  'staffForm.bankAccount': 'Bank account No.',
+  'staffForm.bankAccount.hint': 'Stored encrypted. Spaces and hyphens are removed.',
+  'staffForm.bankAccount.stored': 'Saved: {masked}. Leave blank to keep it.',
+  'staffForm.bankAccount.clear': 'Remove',
+  'staffForm.bankAccount.willClear': 'The number will be removed when you save.',
+  'staffForm.bankAccount.keep': 'Cancel',
+  'staffForm.error.childrenCount': 'A whole number from 0 to 30',
+  'staffForm.error.statutoryNo': 'Letters, numbers, spaces and hyphens only, maximum 20 characters',
+  'staffForm.error.bankAccount': 'The account number must be 6 to 20 digits',
+  'staffForm.error.lindungForeign':
+    'Non-citizens must contribute. Choose Participating or Deducted by another employer.',
   'staffForm.error.basicSalary': 'Salary must be a positive number, maximum 1,000,000',
 };
 
@@ -1611,7 +1668,7 @@ export const EN_LABELS_ENROLMENT: Partial<Record<LabelKey, string>> = {
    * that map has to change with it.
    */
   'import.step1.subtitle':
-    'Recognised columns: Staff No., Name, NRIC, Phone, Email, Department, Location, PIN. Only Staff No. and Name are required.',
+    'Recognised columns: Staff No., Name, NRIC, Phone, Email, Department, Location, PIN, Date of Birth, Citizenship. With the Monthly Salary permission also: Salary, Marital Status, Spouse Working, Number of Children, EPF No., SOCSO No., Tax No., Bank, Account No. Only Staff No. and Name are required.',
   'import.pick': 'Choose a CSV file',
   'import.template': 'Download the template',
   // The example name is a real Malaysian naming pattern and stays as it is.
@@ -1641,6 +1698,16 @@ export const EN_LABELS_ENROLMENT: Partial<Record<LabelKey, string>> = {
   'import.field.location': 'Location',
   'import.field.doorPin': 'PIN',
   'import.field.basicSalary': 'Salary',
+  'import.field.dateOfBirth': 'Date of Birth',
+  'import.field.citizenship': 'Citizenship',
+  'import.field.maritalStatus': 'Marital Status',
+  'import.field.spouseWorking': 'Spouse Working',
+  'import.field.childrenCount': 'Number of Children',
+  'import.field.epfNo': 'EPF No.',
+  'import.field.socsoNo': 'SOCSO No.',
+  'import.field.taxNo': 'Tax No.',
+  'import.field.bankName': 'Bank',
+  'import.field.bankAccount': 'Account No.',
   'import.field.header': 'Header row',
   'import.field.row': 'Line',
   'import.newRefs': 'The following departments and locations will be created automatically:',

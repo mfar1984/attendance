@@ -98,6 +98,16 @@ model Staff {
   /// where the digit is wrong or the person holds a passport instead.
   gender String? @db.VarChar(10)
 
+  /// Confirmed by an administrator. The form suggests it from the MyKad number; nothing derives it.
+  dateOfBirth   DateTime? @db.Date
+  /// `citizen`, `pr` or `foreign`. `foreign` makes LINDUNG 24 Jam mandatory whatever the opt-out.
+  citizenship   String?   @db.VarChar(16)
+  /// `single`, `married`, `divorced` or `widowed`.
+  maritalStatus String?   @db.VarChar(16)
+  /// Only meaningful while married. Null is "not recorded", not "no".
+  spouseWorking Boolean?
+  childrenCount Int?
+
   /// Job title, typed rather than chosen from a list. Titles at this headcount are
   /// long-tailed and locally worded, and a lookup table would either be incomplete
   /// or become a second HR system to maintain.
@@ -147,6 +157,15 @@ model Staff {
   lindungStatus     String    @default("participating") @db.VarChar(16)
   /// The date that standing took effect. Months before it are deducted as participating.
   lindungStatusFrom DateTime? @db.Date
+
+  /// Statutory numbers as the agencies issue them. Read and written under the `salary` grant.
+  epfNo   String? @db.VarChar(20)
+  socsoNo String? @db.VarChar(20)
+  taxNo   String? @db.VarChar(20)
+  bankName String? @db.VarChar(80)
+  /// AES-256-GCM ciphertext from `crypto.ts`, never the number. Shown masked; read in full and
+  /// changed only under the `salary` grant; audited in masked form only.
+  bankAccountEncrypted String? @db.Text
 
   /// Terminal door PIN. Stored encrypted: the device itself returns this in
   /// cleartext, so it must not be readable here as well.

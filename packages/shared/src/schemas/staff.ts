@@ -11,6 +11,44 @@ import { DEVICE_LIMITS } from '../limits.js';
 export const LINDUNG_STATUS_VALUES = ['participating', 'optedOut', 'otherEmployer'] as const;
 export type LindungStatusValue = (typeof LINDUNG_STATUS_VALUES)[number];
 
+/** `pr` is a permanent resident: local for LINDUNG 24 Jam, like a citizen. */
+export const CITIZENSHIP_VALUES = ['citizen', 'pr', 'foreign'] as const;
+export type CitizenshipValue = (typeof CITIZENSHIP_VALUES)[number];
+
+/** The four LHDN distinguishes for PCB. */
+export const MARITAL_STATUS_VALUES = ['single', 'married', 'divorced', 'widowed'] as const;
+export type MaritalStatusValue = (typeof MARITAL_STATUS_VALUES)[number];
+
+/**
+ * A statutory number as an agency prints it: letters, digits, spaces and hyphens.
+ *
+ * Loose on purpose. EPF numbers, SOCSO numbers (usually the MyKad number) and LHDN tax numbers
+ * (`SG 1234567890`, `IG…`) have different shapes, and a strict pattern that refused a real one
+ * would leave the field empty, which is worse than a typo somebody can see.
+ */
+const statutoryNoSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20, 'Maksimum 20 aksara')
+  .regex(/^[A-Za-z0-9 -]+$/, 'Hanya huruf, nombor, ruang dan sengkang');
+
+/**
+ * A bank account number, spaces and hyphens removed. Six to twenty digits: Malaysian accounts run
+ * ten to sixteen, and the margin is for the bank somebody has not thought of.
+ */
+export const bankAccountSchema = z
+  .string()
+  .transform((value) => value.replace(/[\s-]/g, ''))
+  .pipe(z.string().regex(/^\d{6,20}$/, 'Nombor akaun mesti 6 hingga 20 digit'));
+
+const dateOfBirthSchema = z.coerce
+  .date()
+  .refine(
+    (value) => value >= new Date('1900-01-01T00:00:00Z') && value <= new Date(),
+    'Tarikh lahir mesti antara 1900 dan hari ini',
+  );
+
 /**
  * Staff identifier, also used as the terminal's `employeeNo`.
  *
@@ -114,6 +152,29 @@ const staffFieldsSchema = z.object({
   lindungStatus: z.enum(LINDUNG_STATUS_VALUES).optional(),
   /** The date that standing took effect; `null` clears it. Months before it are deducted. */
   lindungStatusFrom: z.union([z.null(), z.coerce.date()]).optional(),
+  /**
+   * Personal details, under plain `edit`. `null` clears; omitted leaves alone.
+   *
+   * The date of birth is what an administrator saved, never derived: the form offers the MyKad
+   * date as a suggestion (`dateOfBirthFromMyKad`) and saving it is the confirmation.
+   */
+  dateOfBirth: z.union([z.null(), dateOfBirthSchema]).optional(),
+  citizenship: z.union([z.null(), z.enum(CITIZENSHIP_VALUES)]).optional(),
+  /** The household PCB reads. Under the `salary` grant, with the numbers below. */
+  maritalStatus: z.union([z.null(), z.enum(MARITAL_STATUS_VALUES)]).optional(),
+  spouseWorking: z.union([z.null(), z.boolean()]).optional(),
+  childrenCount: z.union([z.null(), z.coerce.number().int().min(0).max(30)]).optional(),
+  /**
+   * Payroll identifiers and the bank account, under the `salary` grant like the wage.
+   *
+   * `bankAccount` is the number in clear on the way in; the server stores only ciphertext and
+   * never sends the number back except to the one route that reveals it, which is audited.
+   */
+  epfNo: z.union([z.null(), statutoryNoSchema]).optional(),
+  socsoNo: z.union([z.null(), statutoryNoSchema]).optional(),
+  taxNo: z.union([z.null(), statutoryNoSchema]).optional(),
+  bankName: z.union([z.null(), z.string().trim().min(1).max(80)]).optional(),
+  bankAccount: z.union([z.null(), bankAccountSchema]).optional(),
   validFrom: deviceValidityBound.optional(),
   validTo: deviceValidityBound.optional(),
   doorPin: doorPinSchema.optional(),

@@ -131,15 +131,22 @@ export {
 } from './schemas/agent.js';
 
 export {
+  CITIZENSHIP_VALUES,
   LINDUNG_STATUS_VALUES,
+  MARITAL_STATUS_VALUES,
+  bankAccountSchema,
   doorPinSchema,
   employeeNoSchema,
   staffInputSchema,
   staffNameSchema,
   staffQuerySchema,
   staffUpdateSchema,
+  type CitizenshipValue,
   type LindungStatusValue,
+  type MaritalStatusValue,
   type StaffInput,
   type StaffQuery,
   type StaffUpdate,
 } from './schemas/staff.js';
+
+export { MYKAD_MIN_WORKING_AGE, dateOfBirthFromMyKad, maskBankAccount } from './mykad.js';

@@ -3,9 +3,12 @@ import {
   CalendarClock,
   CalendarDays,
   ClipboardList,
+  Eye,
+  EyeOff,
   Fingerprint,
   History,
   IdCard,
+  Landmark,
   Loader2,
   Pencil,
   RefreshCw,
@@ -393,6 +396,22 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
             </ControlGrid>
           </SettingRow>
 
+          <SettingRow
+            label={<T k="staff.view.field.personal" />}
+            hint={<T k="staff.view.field.personal.hint" />}
+          >
+            <ControlGrid columns={2}>
+              <ControlCell caption={<T k="staffForm.dateOfBirth" />}>
+                <ReadOnly value={staff.dateOfBirth ? formatDateOnly(staff.dateOfBirth) : null} />
+              </ControlCell>
+              <ControlCell caption={<T k="staffForm.citizenship" />}>
+                <ReadOnly
+                  value={staff.citizenship ? t(`staff.citizenship.${staff.citizenship}`) : null}
+                />
+              </ControlCell>
+            </ControlGrid>
+          </SettingRow>
+
           <SettingRow label={<T k="staff.view.field.posting" />}>
             <ControlGrid columns={2}>
               <ControlCell caption={<T k="staff.detail.department" />}>
@@ -484,6 +503,73 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
             </SettingRow>
           )}
         </SettingsGroup>
+
+        {/*
+          The household PCB reads, the statutory numbers and the bank, under the wage's grant.
+          Without it the server sends none of these keys, so the group is not drawn.
+        */}
+        {staff.canReadSalary && (
+          <SettingsGroup
+            title={<T k="staff.view.group.payroll" />}
+            icon={<Landmark className="size-3.5" aria-hidden />}
+          >
+            <SettingRow label={<T k="staff.view.field.household" />} hint={<T k="staff.view.field.household.hint" />}>
+              <ControlGrid columns={3}>
+                <ControlCell caption={<T k="staffForm.maritalStatus" />}>
+                  <ReadOnly
+                    value={staff.maritalStatus ? t(`staff.marital.${staff.maritalStatus}`) : null}
+                  />
+                </ControlCell>
+                <ControlCell caption={<T k="staffForm.spouseWorking" />}>
+                  <ReadOnly
+                    value={
+                      staff.maritalStatus !== 'married' ||
+                      staff.spouseWorking === null ||
+                      staff.spouseWorking === undefined
+                        ? null
+                        : t(staff.spouseWorking ? 'staffForm.yes' : 'staffForm.no')
+                    }
+                  />
+                </ControlCell>
+                <ControlCell caption={<T k="staffForm.childrenCount" />}>
+                  <ReadOnly
+                    value={
+                      staff.childrenCount === null || staff.childrenCount === undefined
+                        ? null
+                        : String(staff.childrenCount)
+                    }
+                  />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+            <SettingRow label={<T k="staff.view.field.statutory" />}>
+              <ControlGrid columns={3}>
+                <ControlCell caption={<T k="staffForm.epfNo" />}>
+                  <ReadOnly value={staff.epfNo ?? null} mono />
+                </ControlCell>
+                <ControlCell caption={<T k="staffForm.socsoNo" />}>
+                  <ReadOnly value={staff.socsoNo ?? null} mono />
+                </ControlCell>
+                <ControlCell caption={<T k="staffForm.taxNo" />}>
+                  <ReadOnly value={staff.taxNo ?? null} mono />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+            <SettingRow
+              label={<T k="staff.view.field.bank" />}
+              hint={<T k="staff.view.field.bank.hint" />}
+            >
+              <ControlGrid columns={2}>
+                <ControlCell caption={<T k="staffForm.bankName" />}>
+                  <ReadOnly value={staff.bankName ?? null} />
+                </ControlCell>
+                <ControlCell caption={<T k="staffForm.bankAccount" />}>
+                  <BankAccountCell staffId={staff.id} masked={staff.bankAccountMasked ?? null} />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+          </SettingsGroup>
+        )}
 
         <SettingsGroup
           title={<T k="staff.view.group.contact" />}
@@ -1834,6 +1920,61 @@ function AuditTab({ staffId }: { staffId: number }): ReactNode {
  * worse than plain text. Editing happens through `StaffFormDialog`, which is where the HR
  * boundary is already enforced.
  */
+/**
+ * The bank account, masked, with a button that reads the full number.
+ *
+ * The full number comes from its own route, which writes the read to this person's audit trail, so
+ * it is fetched only on the click and dropped when hidden again rather than kept in the page.
+ */
+function BankAccountCell({ staffId, masked }: { staffId: number; masked: string | null }): ReactNode {
+  const { t } = useLabels();
+  const [full, setFull] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (masked === null) return <ReadOnly value={null} mono />;
+
+  async function reveal(): Promise<void> {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await staffApi.bankAccount(staffId);
+      setFull(result.accountNo);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('staff.view.bank.error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <ReadOnly value={full ?? masked} mono />
+        </div>
+        <Button
+          variant="ghost"
+          className="px-3"
+          disabled={busy}
+          onClick={() => (full === null ? void reveal() : setFull(null))}
+          aria-label={t(full === null ? 'staff.view.bank.show' : 'staff.view.bank.hide')}
+        >
+          {busy ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          ) : full === null ? (
+            <Eye className="size-3.5" aria-hidden />
+          ) : (
+            <EyeOff className="size-3.5" aria-hidden />
+          )}
+          <T k={full === null ? 'staff.view.bank.show' : 'staff.view.bank.hide'} />
+        </Button>
+      </div>
+      {error !== null && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
 function ReadOnly({ value, mono = false }: { value: ReactNode; mono?: boolean }): ReactNode {
   const empty = value === null || value === undefined || value === '';
   return (

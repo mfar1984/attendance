@@ -7,7 +7,13 @@
  * server also serves this bundle.
  */
 
-import type { DriverCapabilities, LabelKey, LindungStatusValue } from '@attendance/shared';
+import type {
+  CitizenshipValue,
+  DriverCapabilities,
+  LabelKey,
+  LindungStatusValue,
+  MaritalStatusValue,
+} from '@attendance/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -341,6 +347,23 @@ export interface StaffDetail extends StaffRow {
   lindungStatus?: LindungStatusValue;
   /** The date that standing took effect, `YYYY-MM-DD` or an ISO instant. Withheld with the wage. */
   lindungStatusFrom?: string | null;
+  /** As an administrator confirmed it. Never derived from the MyKad number on the server. */
+  dateOfBirth: string | null;
+  citizenship: CitizenshipValue | null;
+  /** The household PCB reads, withheld with the wage. */
+  maritalStatus?: MaritalStatusValue | null;
+  spouseWorking?: boolean | null;
+  childrenCount?: number | null;
+  /** Statutory numbers, withheld with the wage. */
+  epfNo?: string | null;
+  socsoNo?: string | null;
+  taxNo?: string | null;
+  bankName?: string | null;
+  /**
+   * Every digit but the last four hidden, or null when none is recorded. The full number is only
+   * ever read through `staffApi.bankAccount`, which writes the read to the audit trail.
+   */
+  bankAccountMasked?: string | null;
   validFrom: string | null;
   validTo: string | null;
   notes: string | null;
@@ -444,6 +467,19 @@ export interface StaffFormValues {
   /** Sent with the wage, under the same grant. */
   lindungStatus?: LindungStatusValue;
   lindungStatusFrom?: string | null;
+  /** `YYYY-MM-DD`; `null` clears. The form's MyKad date is a suggestion this only carries once saved. */
+  dateOfBirth?: string | null;
+  citizenship?: CitizenshipValue | null;
+  /** The household and statutory fields below go under the `salary` grant, like the wage. */
+  maritalStatus?: MaritalStatusValue | null;
+  spouseWorking?: boolean | null;
+  childrenCount?: number | null;
+  epfNo?: string | null;
+  socsoNo?: string | null;
+  taxNo?: string | null;
+  bankName?: string | null;
+  /** The number in clear, on the way in only. Omitted keeps the stored one; `null` clears it. */
+  bankAccount?: string | null;
   active: boolean;
   notes?: string;
   deviceIds: number[];
@@ -513,6 +549,9 @@ export const staffApi = {
     return api.get<EnrolmentStaffPage>(`/api/staff/biometrics?${params.toString()}`);
   },
   get: (id: number) => api.get<StaffDetail>(`/api/staff/${id}`),
+  /** The full bank account number. Each call is written to that person's audit trail. */
+  bankAccount: (id: number) =>
+    api.get<{ bankName: string | null; accountNo: string }>(`/api/staff/${id}/bank-account`),
   identities: (id: number) => api.get<StaffIdentities>(`/api/staff/${id}/identities`),
   scans: (id: number, query: { from?: string; to?: string; limit?: number }) => {
     const params = new URLSearchParams();

@@ -1,8 +1,14 @@
 import {
+  CITIZENSHIP_VALUES,
   DEVICE_LIMITS,
   LINDUNG_STATUS_VALUES,
+  MARITAL_STATUS_VALUES,
+  bankAccountSchema,
+  dateOfBirthFromMyKad,
+  type CitizenshipValue,
   type LabelKey,
   type LindungStatusValue,
+  type MaritalStatusValue,
 } from '@attendance/shared';
 import {
   CircleAlert,
@@ -25,7 +31,7 @@ import {
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
-import type { Lookups } from '../lib/operations-api';
+import { formatDateOnly, type Lookups } from '../lib/operations-api';
 import { T, useLabels, type LabelVars } from '../lib/translation';
 import { Dialog, DialogFooter, Feedback } from './Dialog';
 import { PanelNote } from './RecordPanel';
@@ -108,6 +114,78 @@ type FieldErrors = Partial<
   Record<keyof z.infer<ReturnType<typeof buildSchema>>, string>
 >;
 
+/**
+ * The household PCB reads, the statutory numbers and the bank account, as the boxes hold them.
+ *
+ * Strings while editing, `''` for "not recorded". All of it is under the `salary` grant, so it is
+ * kept apart from `values` and sent only when that grant is held, as the wage is.
+ */
+interface PayrollText {
+  maritalStatus: MaritalStatusValue | '';
+  spouseWorking: '' | 'yes' | 'no';
+  childrenCount: string;
+  epfNo: string;
+  socsoNo: string;
+  taxNo: string;
+  bankName: string;
+  /** A new number only. The stored one is never loaded into the form, masked or otherwise. */
+  bankAccount: string;
+}
+
+const EMPTY_PAYROLL: PayrollText = {
+  maritalStatus: '',
+  spouseWorking: '',
+  childrenCount: '',
+  epfNo: '',
+  socsoNo: '',
+  taxNo: '',
+  bankName: '',
+  bankAccount: '',
+};
+
+type PayrollErrors = Partial<
+  Record<'childrenCount' | 'epfNo' | 'socsoNo' | 'taxNo' | 'bankAccount' | 'lindungStatus', string>
+>;
+
+/** The checks the server makes on the same fields, so a typo is caught beside its box. */
+function checkPayrollText(
+  payroll: PayrollText,
+  citizenship: CitizenshipValue | '',
+  lindungStatus: LindungStatusValue,
+  t: (key: LabelKey, vars?: LabelVars) => string,
+): PayrollErrors {
+  const errors: PayrollErrors = {};
+  const children = payroll.childrenCount.trim();
+  if (children !== '' && (!/^\d{1,2}$/.test(children) || Number(children) > 30)) {
+    errors.childrenCount = t('staffForm.error.childrenCount');
+  }
+  for (const key of ['epfNo', 'socsoNo', 'taxNo'] as const) {
+    const value = payroll[key].trim();
+    if (value !== '' && !/^[A-Za-z0-9 -]{1,20}$/.test(value)) {
+      errors[key] = t('staffForm.error.statutoryNo');
+    }
+  }
+  if (payroll.bankAccount.trim() !== '' && !bankAccountSchema.safeParse(payroll.bankAccount).success) {
+    errors.bankAccount = t('staffForm.error.bankAccount');
+  }
+  // Refused by the server too: LINDUNG 24 Jam has no opt-out for a foreign worker.
+  if (citizenship === 'foreign' && lindungStatus === 'optedOut') {
+    errors.lindungStatus = t('staffForm.error.lindungForeign');
+  }
+  return errors;
+}
+
+/** Blank is "not recorded", sent as `null` because the box loaded with the stored value. */
+function blankToNull(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/** Today as `YYYY-MM-DD` in the browser's own calendar, for the date of birth's upper bound. */
+function todayKey(): string {
+  return new Date().toLocaleDateString('en-CA');
+}
+
 export function StaffFormDialog({
   staffId,
   lookups,
@@ -189,6 +267,20 @@ export function StaffFormDialog({
    */
   const [lindungStatus, setLindungStatus] = useState<LindungStatusValue>('participating');
   const [lindungFrom, setLindungFrom] = useState('');
+  /**
+   * Personal details under plain `edit`. `''` is "not recorded" and is sent as `null`: each box
+   * loaded with the stored value, so an emptied one is somebody clearing it.
+   *
+   * The date of birth is never filled in for anybody. The MyKad date is offered beside the box and
+   * only becomes the record when somebody accepts it and saves.
+   */
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [citizenship, setCitizenship] = useState<CitizenshipValue | ''>('');
+  const [payroll, setPayroll] = useState<PayrollText>(EMPTY_PAYROLL);
+  const [payrollErrors, setPayrollErrors] = useState<PayrollErrors>({});
+  /** The stored account, masked, so the box can say what leaving it blank keeps. */
+  const [bankMasked, setBankMasked] = useState<string | null>(null);
+  const [clearBank, setClearBank] = useState(false);
   const { t } = useLabels();
   const { can } = useAuth();
   // Gates the field entirely. The server does not return the wage without this grant, so
@@ -224,6 +316,23 @@ export function StaffFormDialog({
         );
         setLindungStatus(detail.lindungStatus ?? 'participating');
         setLindungFrom(detail.lindungStatusFrom ? detail.lindungStatusFrom.slice(0, 10) : '');
+        setDateOfBirth(detail.dateOfBirth ? detail.dateOfBirth.slice(0, 10) : '');
+        setCitizenship(detail.citizenship ?? '');
+        setPayroll({
+          maritalStatus: detail.maritalStatus ?? '',
+          spouseWorking:
+            detail.spouseWorking === true ? 'yes' : detail.spouseWorking === false ? 'no' : '',
+          childrenCount:
+            detail.childrenCount === null || detail.childrenCount === undefined
+              ? ''
+              : String(detail.childrenCount),
+          epfNo: detail.epfNo ?? '',
+          socsoNo: detail.socsoNo ?? '',
+          taxNo: detail.taxNo ?? '',
+          bankName: detail.bankName ?? '',
+          bankAccount: '',
+        });
+        setBankMasked(detail.bankAccountMasked ?? null);
       } catch (cause) {
         if (!cancelled) {
           setFormError(cause instanceof Error ? cause.message : t('staffForm.error.load'));
@@ -242,6 +351,10 @@ export function StaffFormDialog({
     setValues((current) => ({ ...current, [key]: value }));
   }
 
+  function setPay<K extends keyof PayrollText>(key: K, value: PayrollText[K]): void {
+    setPayroll((current) => ({ ...current, [key]: value }));
+  }
+
   function toggleDevice(deviceId: number): void {
     setValues((current) => ({
       ...current,
@@ -255,6 +368,8 @@ export function StaffFormDialog({
     setFormError(null);
     setSync(null);
 
+    const extra = maySetSalary ? checkPayrollText(payroll, citizenship, lindungStatus, t) : {};
+    setPayrollErrors(extra);
     const parsed = buildSchema(t).safeParse({ ...values, basicSalary: salaryText.trim() });
     if (!parsed.success) {
       const fields = z.flattenError(parsed.error).fieldErrors as Record<string, string[]>;
@@ -271,6 +386,7 @@ export function StaffFormDialog({
     }
 
     setErrors({});
+    if (Object.keys(extra).length > 0) return;
     setBusy(true);
 
     // Empty optional strings are dropped rather than sent, so a blank field means
@@ -296,6 +412,8 @@ export function StaffFormDialog({
       ...(values.departmentId !== undefined ? { departmentId: values.departmentId } : {}),
       ...(values.locationId !== undefined ? { locationId: values.locationId } : {}),
       ...(values.notes?.trim() ? { notes: values.notes.trim() } : {}),
+      dateOfBirth: dateOfBirth === '' ? null : dateOfBirth,
+      citizenship: citizenship === '' ? null : citizenship,
       /*
        * Only sent when the grant is held, because the server answers 403 to the key
        * itself. Blank sends `null` on purpose: the field loaded with the stored value, so
@@ -308,6 +426,27 @@ export function StaffFormDialog({
             // A participating person has no date to keep: the default needs no start.
             lindungStatusFrom:
               lindungStatus === 'participating' || lindungFrom === '' ? null : lindungFrom,
+            maritalStatus: payroll.maritalStatus === '' ? null : payroll.maritalStatus,
+            // Only asked while married; anything else has no spouse to record.
+            spouseWorking:
+              payroll.maritalStatus !== 'married' || payroll.spouseWorking === ''
+                ? null
+                : payroll.spouseWorking === 'yes',
+            childrenCount:
+              payroll.childrenCount.trim() === '' ? null : Number(payroll.childrenCount.trim()),
+            epfNo: blankToNull(payroll.epfNo),
+            socsoNo: blankToNull(payroll.socsoNo),
+            taxNo: blankToNull(payroll.taxNo),
+            bankName: blankToNull(payroll.bankName),
+            /*
+             * A new number replaces the stored one; a blank box keeps it, because the stored
+             * number is never loaded into the form. Clearing is its own button for that reason.
+             */
+            ...(payroll.bankAccount.trim() !== ''
+              ? { bankAccount: payroll.bankAccount.trim() }
+              : clearBank
+                ? { bankAccount: null }
+                : {}),
           }
         : {}),
       /*
@@ -504,6 +643,27 @@ export function StaffFormDialog({
           </div>
 
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <DateOfBirthField
+              value={dateOfBirth}
+              icNo={values.icNo}
+              onChange={setDateOfBirth}
+            />
+            <SelectField
+              label={<T k="staffForm.citizenship" />}
+              value={citizenship}
+              onChange={(event) => setCitizenship(event.target.value as CitizenshipValue | '')}
+              hint={<T k="staffForm.citizenship.hint" />}
+            >
+              <option value="">{t('staffForm.notRecorded')}</option>
+              {CITIZENSHIP_VALUES.map((value) => (
+                <option key={value} value={value}>
+                  {t(`staff.citizenship.${value}`)}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {/* "None" is a real answer for both, so it is written out rather than left to a facet. */}
             <SelectField
               label={<T k="staffForm.department" />}
@@ -573,7 +733,15 @@ export function StaffFormDialog({
                 label={<T k="staffForm.lindungStatus" />}
                 value={lindungStatus}
                 onChange={(event) => setLindungStatus(event.target.value as LindungStatusValue)}
-                hint={<T k={`staffForm.lindungStatus.hint.${lindungStatus}`} />}
+                hint={
+                  payrollErrors.lindungStatus ? (
+                    <span className="text-red-600">{payrollErrors.lindungStatus}</span>
+                  ) : citizenship === 'foreign' ? (
+                    <T k="staffForm.lindungStatus.hint.foreign" />
+                  ) : (
+                    <T k={`staffForm.lindungStatus.hint.${lindungStatus}`} />
+                  )
+                }
               >
                 {LINDUNG_STATUS_VALUES.map((value) => (
                   <option key={value} value={value}>
@@ -590,6 +758,138 @@ export function StaffFormDialog({
                   hint={<T k={`staffForm.lindungStatusFrom.hint.${lindungStatus}`} />}
                 />
               )}
+            </div>
+          )}
+
+          {/*
+            The household PCB reads, the statutory numbers and the bank, under the wage's grant.
+            Without it the server sends none of this, so the section is not drawn at all.
+          */}
+          {maySetSalary && (
+            <div className="space-y-3">
+              <div>
+                <p className="text-sm font-medium text-slate-700">
+                  <T k="staffForm.payroll" />
+                </p>
+                <p className="text-xs text-slate-500">
+                  <T k="staffForm.payroll.hint" />
+                </p>
+              </div>
+              <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <SelectField
+                  label={<T k="staffForm.maritalStatus" />}
+                  value={payroll.maritalStatus}
+                  onChange={(event) =>
+                    setPay('maritalStatus', event.target.value as MaritalStatusValue | '')
+                  }
+                >
+                  <option value="">{t('staffForm.notRecorded')}</option>
+                  {MARITAL_STATUS_VALUES.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`staff.marital.${value}`)}
+                    </option>
+                  ))}
+                </SelectField>
+                {payroll.maritalStatus === 'married' && (
+                  <SelectField
+                    label={<T k="staffForm.spouseWorking" />}
+                    value={payroll.spouseWorking}
+                    onChange={(event) =>
+                      setPay('spouseWorking', event.target.value as PayrollText['spouseWorking'])
+                    }
+                  >
+                    <option value="">{t('staffForm.notRecorded')}</option>
+                    <option value="yes">{t('staffForm.yes')}</option>
+                    <option value="no">{t('staffForm.no')}</option>
+                  </SelectField>
+                )}
+                <Field
+                  label={<T k="staffForm.childrenCount" />}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={30}
+                  step={1}
+                  value={payroll.childrenCount}
+                  onChange={(event) => setPay('childrenCount', event.target.value)}
+                  error={payrollErrors.childrenCount}
+                />
+              </div>
+              <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Field
+                  label={<T k="staffForm.epfNo" />}
+                  value={payroll.epfNo}
+                  onChange={(event) => setPay('epfNo', event.target.value)}
+                  error={payrollErrors.epfNo}
+                  maxLength={20}
+                />
+                <Field
+                  label={<T k="staffForm.socsoNo" />}
+                  value={payroll.socsoNo}
+                  onChange={(event) => setPay('socsoNo', event.target.value)}
+                  error={payrollErrors.socsoNo}
+                  hint={<T k="staffForm.socsoNo.hint" />}
+                  maxLength={20}
+                />
+                <Field
+                  label={<T k="staffForm.taxNo" />}
+                  value={payroll.taxNo}
+                  onChange={(event) => setPay('taxNo', event.target.value)}
+                  error={payrollErrors.taxNo}
+                  hint={<T k="staffForm.taxNo.hint" />}
+                  maxLength={20}
+                />
+              </div>
+              <div className="grid items-start gap-4 sm:grid-cols-2">
+                <Field
+                  label={<T k="staffForm.bankName" />}
+                  value={payroll.bankName}
+                  onChange={(event) => setPay('bankName', event.target.value)}
+                  maxLength={80}
+                />
+                <Field
+                  label={<T k="staffForm.bankAccount" />}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={payroll.bankAccount}
+                  placeholder={bankMasked !== null && !clearBank ? bankMasked : ''}
+                  onChange={(event) => {
+                    setPay('bankAccount', event.target.value);
+                    if (event.target.value.trim() !== '') setClearBank(false);
+                  }}
+                  error={payrollErrors.bankAccount}
+                  hint={
+                    bankMasked === null ? (
+                      <T k="staffForm.bankAccount.hint" />
+                    ) : clearBank ? (
+                      <>
+                        <T k="staffForm.bankAccount.willClear" />{' '}
+                        <button
+                          type="button"
+                          className="font-medium text-sky-700 hover:underline"
+                          onClick={() => setClearBank(false)}
+                        >
+                          <T k="staffForm.bankAccount.keep" />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <T k="staffForm.bankAccount.stored" vars={{ masked: bankMasked }} />{' '}
+                        <button
+                          type="button"
+                          className="font-medium text-red-700 hover:underline"
+                          onClick={() => {
+                            setClearBank(true);
+                            setPay('bankAccount', '');
+                          }}
+                        >
+                          <T k="staffForm.bankAccount.clear" />
+                        </button>
+                      </>
+                    )
+                  }
+                />
+              </div>
             </div>
           )}
 
@@ -743,5 +1043,49 @@ export function StaffFormDialog({
         </div>
       )}
     </Dialog>
+  );
+}
+
+/**
+ * The date of birth, with the MyKad date offered beside it.
+ *
+ * Offered, never filled in. The century is a guess (`dateOfBirthFromMyKad`), and the statutory age
+ * rules move on this date, so the record is what a person accepted and saved.
+ */
+function DateOfBirthField({
+  value,
+  icNo,
+  onChange,
+}: {
+  value: string;
+  icNo: string | undefined;
+  onChange: (value: string) => void;
+}): ReactNode {
+  const today = todayKey();
+  const suggested = dateOfBirthFromMyKad(icNo, today);
+  return (
+    <Field
+      label={<T k="staffForm.dateOfBirth" />}
+      type="date"
+      max={today}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      hint={
+        suggested !== null && suggested !== value ? (
+          <>
+            <T k="staffForm.dateOfBirth.suggest" vars={{ date: formatDateOnly(suggested) }} />{' '}
+            <button
+              type="button"
+              className="font-medium text-sky-700 hover:underline"
+              onClick={() => onChange(suggested)}
+            >
+              <T k="staffForm.dateOfBirth.use" />
+            </button>
+          </>
+        ) : (
+          <T k="staffForm.dateOfBirth.hint" />
+        )
+      }
+    />
   );
 }

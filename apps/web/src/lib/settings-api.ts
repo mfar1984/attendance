@@ -556,12 +556,14 @@ export const AUDIT_ACTION_LABELS: Record<string, LabelKey> = {
   create: 'auditAction.create',
   update: 'auditAction.update',
   delete: 'auditAction.delete',
+  view: 'auditAction.view',
 };
 
 export const ACTION_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
   create: 'success',
   update: 'warning',
   delete: 'danger',
+  view: 'neutral',
   login: 'neutral',
   export: 'neutral',
 };

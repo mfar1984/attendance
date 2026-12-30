@@ -121,7 +121,7 @@ interface StaffInput {
   loan: { id: number; label: string } | null;
   advance: { id: number; label: string } | null;
   /** LINDUNG 24 Jam standing, `statusFrom` as `YYYY-MM-DD`. */
-  lindung: { status: string; statusFrom: string | null };
+  lindung: { status: string; statusFrom: string | null; citizenship: string | null };
 }
 
 /**
@@ -151,7 +151,13 @@ export async function runPeriod(period: {
   const staff = await prisma.staff.findMany({
     where: { active: true },
     orderBy: [{ employeeNo: 'asc' }],
-    select: { id: true, basicSalary: true, lindungStatus: true, lindungStatusFrom: true },
+    select: {
+      id: true,
+      basicSalary: true,
+      lindungStatus: true,
+      lindungStatusFrom: true,
+      citizenship: true,
+    },
   });
 
   const inputs = await gather(staff, period);
@@ -285,6 +291,7 @@ async function gather(
     basicSalary: unknown;
     lindungStatus: string;
     lindungStatusFrom: Date | null;
+    citizenship: string | null;
   }>,
   period: { id: number; range: Period },
 ): Promise<StaffInput[]> {
@@ -423,6 +430,7 @@ async function gather(
       lindung: {
         status: person.lindungStatus,
         statusFrom: person.lindungStatusFrom === null ? null : dateOnlyKey(person.lindungStatusFrom),
+        citizenship: person.citizenship,
       },
     };
   });

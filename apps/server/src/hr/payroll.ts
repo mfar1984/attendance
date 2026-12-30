@@ -309,14 +309,21 @@ export function lindungRateFor(
  *
  *   - Before June 2026: never.
  *   - `optedOut`: charged until the opt-out takes effect, which is never before July 2026 —
- *     June 2026 is mandatory for everybody.
+ *     June 2026 is mandatory for everybody. Ignored for a foreign worker, for whom the scheme is
+ *     mandatory with no opt-out (FAQ 18): a recorded opt-out there is a data error, and charging
+ *     is the side of it that is refundable.
  *   - `otherEmployer`: charged until the date recorded, then not; null means from the start.
  *   - `participating`, or anything unrecognised: charged.
  */
 export function lindungDecision(
   monthKey: string,
   schedule: readonly LindungRateRow[],
-  staff: { status: string | null | undefined; statusFrom: string | null | undefined },
+  staff: {
+    status: string | null | undefined;
+    statusFrom: string | null | undefined;
+    /** `foreign` makes an opt-out ineffective. Null or absent is treated as local. */
+    citizenship?: string | null | undefined;
+  },
 ): LindungDecision {
   if (monthKey < LINDUNG_START_MONTH) return { skip: 'beforeStart' };
 
@@ -325,7 +332,7 @@ export function lindungDecision(
 
   const fromMonth = staff.statusFrom ? staff.statusFrom.slice(0, 7) : null;
 
-  if (staff.status === 'optedOut') {
+  if (staff.status === 'optedOut' && staff.citizenship !== 'foreign') {
     const takesEffect =
       fromMonth !== null && fromMonth > LINDUNG_OPT_OUT_FROM_MONTH
         ? fromMonth

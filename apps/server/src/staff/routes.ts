@@ -1,10 +1,10 @@
-import { staffInputSchema, staffUpdateSchema } from '@attendance/shared';
+import { maskBankAccount, staffInputSchema, staffUpdateSchema } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { requirePermission } from '../auth/plugin.js';
 import { can, type AuthenticatedUser } from '../auth/service.js';
-import { encryptSecret } from '../crypto.js';
+import { decryptSecret, encryptSecret } from '../crypto.js';
 import { db, jsonSafe } from '../db.js';
 import { conflict, forbidden, notFound, parseBody, unauthorized } from '../http.js';
 import {
@@ -106,8 +106,21 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     // The door PIN is never returned, not even encrypted. Nothing in the UI needs
     // to read it back, and the terminal already exposes it in cleartext on its own
     // search endpoint - one leak is enough.
-    const { doorPinEncrypted: _omitted, basicSalary, lindungStatus, lindungStatusFrom, ...rest } =
-      staff;
+    const {
+      doorPinEncrypted: _omitted,
+      bankAccountEncrypted,
+      basicSalary,
+      lindungStatus,
+      lindungStatusFrom,
+      epfNo,
+      socsoNo,
+      taxNo,
+      bankName,
+      maritalStatus,
+      spouseWorking,
+      childrenCount,
+      ...rest
+    } = staff;
 
     /*
      * The wage is dropped for a caller without the `salary` action rather than sent
@@ -127,6 +140,19 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
             // Payroll standing travels with the wage and is withheld with it.
             lindungStatus,
             lindungStatusFrom,
+            // The household PCB reads, which is why it sits with pay rather than with the name.
+            maritalStatus,
+            spouseWorking,
+            childrenCount,
+            epfNo,
+            socsoNo,
+            taxNo,
+            bankName,
+            /*
+             * Masked, always. The full number has its own route, which is audited; a field
+             * the screen is trusted to hide is a field the network tab shows.
+             */
+            bankAccountMasked: maskedAccount(bankAccountEncrypted),
           }
         : {}),
       canReadSalary,
@@ -148,6 +174,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     const body = parseBody(staffInputSchema.and(createAssignment), request.body);
     assertMaySetSalary(request.user, body.basicSalary);
     assertMaySetPayrollStanding(request.user, body);
+    assertLindungFitsCitizenship(body.lindungStatus, body.citizenship);
 
     const clash = await db().staff.findUnique({ where: { employeeNo: body.employeeNo } });
     if (clash) throw conflict(`No. Staf "${body.employeeNo}" sudah digunakan`);
@@ -178,6 +205,16 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
         basicSalary: body.basicSalary ?? null,
         ...(body.lindungStatus !== undefined ? { lindungStatus: body.lindungStatus } : {}),
         lindungStatusFrom: body.lindungStatusFrom ?? null,
+        dateOfBirth: body.dateOfBirth ?? null,
+        citizenship: body.citizenship ?? null,
+        maritalStatus: body.maritalStatus ?? null,
+        spouseWorking: body.spouseWorking ?? null,
+        childrenCount: body.childrenCount ?? null,
+        epfNo: body.epfNo ?? null,
+        socsoNo: body.socsoNo ?? null,
+        taxNo: body.taxNo ?? null,
+        bankName: body.bankName ?? null,
+        bankAccountEncrypted: body.bankAccount ? encryptSecret(body.bankAccount) : null,
         validFrom: body.validFrom ?? null,
         validTo: body.validTo ?? null,
         doorPinEncrypted: body.doorPin ? encryptSecret(body.doorPin) : null,
@@ -213,6 +250,8 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     await writeAudit(request.user, 'create', staff.id, {
       employeeNo: { before: null, after: staff.employeeNo },
       fullName: { before: null, after: staff.fullName },
+      // The number itself never reaches the trail, here or on an update.
+      ...(body.bankAccount ? { bankAccount: { before: null, after: maskBankAccount(body.bankAccount) } } : {}),
       /*
        * Each claimed identity in the person's own trail, keyed the way `auditMapping` keys one:
        * `Pintu A #680: — → dipetakan`. Without it the only record that this person's enrolment
@@ -241,6 +280,11 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
 
     const existing = await db().staff.findUnique({ where: { id } });
     if (!existing) throw notFound('Staf tidak dijumpai');
+
+    assertLindungFitsCitizenship(
+      body.lindungStatus ?? existing.lindungStatus,
+      body.citizenship === undefined ? existing.citizenship : body.citizenship,
+    );
 
     /**
      * Renaming the identifier is refused.
@@ -271,6 +315,21 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
         ...(body.lindungStatus !== undefined ? { lindungStatus: body.lindungStatus } : {}),
         ...(body.lindungStatusFrom !== undefined
           ? { lindungStatusFrom: body.lindungStatusFrom }
+          : {}),
+        ...(body.dateOfBirth !== undefined ? { dateOfBirth: body.dateOfBirth } : {}),
+        ...(body.citizenship !== undefined ? { citizenship: body.citizenship } : {}),
+        ...(body.maritalStatus !== undefined ? { maritalStatus: body.maritalStatus } : {}),
+        ...(body.spouseWorking !== undefined ? { spouseWorking: body.spouseWorking } : {}),
+        ...(body.childrenCount !== undefined ? { childrenCount: body.childrenCount } : {}),
+        ...(body.epfNo !== undefined ? { epfNo: body.epfNo } : {}),
+        ...(body.socsoNo !== undefined ? { socsoNo: body.socsoNo } : {}),
+        ...(body.taxNo !== undefined ? { taxNo: body.taxNo } : {}),
+        ...(body.bankName !== undefined ? { bankName: body.bankName } : {}),
+        ...(body.bankAccount !== undefined
+          ? {
+              bankAccountEncrypted:
+                body.bankAccount === null ? null : encryptSecret(body.bankAccount),
+            }
           : {}),
         ...(body.validFrom !== undefined ? { validFrom: body.validFrom } : {}),
         ...(body.validTo !== undefined ? { validTo: body.validTo } : {}),
@@ -307,6 +366,50 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
       const before = key(existing.lindungStatusFrom);
       const after = key(staff.lindungStatusFrom);
       if (before !== after) changes['lindungStatusFrom'] = { before, after };
+    }
+    /*
+     * The personal and statutory fields, by value. The bank account is the exception: its trail
+     * shows the masked form before and after, so a change is visible and the number is not.
+     */
+    const plain = [
+      'citizenship',
+      'maritalStatus',
+      'spouseWorking',
+      'childrenCount',
+      'epfNo',
+      'socsoNo',
+      'taxNo',
+      'bankName',
+    ] as const;
+    for (const field of plain) {
+      if (body[field] === undefined) continue;
+      if (existing[field] !== staff[field]) {
+        changes[field] = { before: existing[field], after: staff[field] };
+      }
+    }
+    if (body.dateOfBirth !== undefined) {
+      const key = (value: Date | null): string | null =>
+        value === null ? null : value.toISOString().slice(0, 10);
+      const before = key(existing.dateOfBirth);
+      const after = key(staff.dateOfBirth);
+      if (before !== after) changes['dateOfBirth'] = { before, after };
+    }
+    if (body.bankAccount !== undefined) {
+      let before: string | null = null;
+      if (existing.bankAccountEncrypted !== null) {
+        try {
+          before = decryptSecret(existing.bankAccountEncrypted);
+        } catch {
+          // An undecryptable old value is still a change worth recording; its digits are unknown.
+          before = '????';
+        }
+      }
+      if (before !== body.bankAccount) {
+        changes['bankAccount'] = {
+          before: maskBankAccount(before),
+          after: maskBankAccount(body.bankAccount),
+        };
+      }
     }
     if (Object.keys(changes).length > 0) {
       await writeAudit(request.user, 'update', staff.id, changes);
@@ -354,6 +457,34 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
 
     return jsonSafe({ id: staff.id, sync, removal });
   });
+
+  /**
+   * The full bank account number, for the one person who needs to read it.
+   *
+   * Its own route, under the `salary` grant, and every read is written to the person's audit
+   * trail with the masked number — so "who has looked at this account" has an answer, and the
+   * answer does not itself contain the account.
+   */
+  app.get(
+    '/api/staff/:id/bank-account',
+    { preHandler: requirePermission('staff.directory', 'salary') },
+    async (request) => {
+      if (!request.user) throw unauthorized();
+      const id = idParam(request.params);
+      const staff = await db().staff.findUnique({
+        where: { id },
+        select: { id: true, bankName: true, bankAccountEncrypted: true },
+      });
+      if (!staff) throw notFound('Staf tidak dijumpai');
+      if (staff.bankAccountEncrypted === null) throw notFound('Tiada nombor akaun direkodkan');
+
+      const accountNo = decryptSecret(staff.bankAccountEncrypted);
+      await writeAudit(request.user, 'view', staff.id, {
+        bankAccountViewed: { before: null, after: maskBankAccount(accountNo) },
+      });
+      return jsonSafe({ bankName: staff.bankName, accountNo });
+    },
+  );
 
   /**
    * Deactivates a staff member.
@@ -805,7 +936,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
  */
 async function writeAudit(
   user: { accountId: number; fullName: string },
-  action: 'create' | 'update' | 'delete',
+  action: 'create' | 'update' | 'delete' | 'view',
   staffId: number,
   changes: Record<string, { before: unknown; after: unknown }>,
 ): Promise<void> {
@@ -848,14 +979,64 @@ function assertMaySetSalary(
  */
 function assertMaySetPayrollStanding(
   user: AuthenticatedUser,
-  body: { lindungStatus?: unknown; lindungStatusFrom?: unknown },
+  body: {
+    lindungStatus?: unknown;
+    lindungStatusFrom?: unknown;
+    maritalStatus?: unknown;
+    spouseWorking?: unknown;
+    childrenCount?: unknown;
+    epfNo?: unknown;
+    socsoNo?: unknown;
+    taxNo?: unknown;
+    bankName?: unknown;
+    bankAccount?: unknown;
+  },
 ): void {
-  if (body.lindungStatus === undefined && body.lindungStatusFrom === undefined) return;
+  const touched = [
+    body.lindungStatus,
+    body.lindungStatusFrom,
+    body.maritalStatus,
+    body.spouseWorking,
+    body.childrenCount,
+    body.epfNo,
+    body.socsoNo,
+    body.taxNo,
+    body.bankName,
+    body.bankAccount,
+  ].some((value) => value !== undefined);
+  if (!touched) return;
   if (can(user, 'staff.directory', 'salary')) return;
   throw forbidden(
-    'Status LINDUNG 24 Jam memerlukan kebenaran "Gaji Bulanan" pada Direktori Staf, berasingan ' +
-      'daripada Ubah.',
+    'Status LINDUNG 24 Jam, taraf perkahwinan dan anak, nombor KWSP, PERKESO dan cukai, dan ' +
+      'akaun bank memerlukan kebenaran "Gaji Bulanan" pada Direktori Staf, berasingan daripada Ubah.',
   );
+}
+
+/**
+ * A foreign worker cannot be recorded as opted out of LINDUNG 24 Jam: for them the scheme is
+ * mandatory (PERKESO FAQ 18). Refused here so the record says what the run will do; the run also
+ * ignores such an opt-out, in case one reaches the database some other way.
+ */
+function assertLindungFitsCitizenship(
+  lindungStatus: string | null | undefined,
+  citizenship: string | null | undefined,
+): void {
+  if (lindungStatus === 'optedOut' && citizenship === 'foreign') {
+    throw conflict(
+      'Pekerja asing wajib mencarum LINDUNG 24 Jam dan tidak boleh ditanda menarik diri. ' +
+        'Pilih "Menyertai" atau "Dipotong majikan lain".',
+    );
+  }
+}
+
+/** The stored ciphertext as a masked number, or null. A value that will not decrypt says so. */
+function maskedAccount(encrypted: string | null): string | null {
+  if (encrypted === null) return null;
+  try {
+    return maskBankAccount(decryptSecret(encrypted));
+  } catch {
+    return '••••';
+  }
 }
 
 function idParam(params: unknown): number {

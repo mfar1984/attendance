@@ -84,7 +84,7 @@ export async function lindungAffectedPeriods(): Promise<LindungAffectedPeriod[]>
         where: { lindungEmployee: 0 },
         select: {
           contributoryWages: true,
-          staff: { select: { lindungStatus: true, lindungStatusFrom: true } },
+          staff: { select: { lindungStatus: true, lindungStatusFrom: true, citizenship: true } },
         },
       },
     },
@@ -103,6 +103,7 @@ export async function lindungAffectedPeriods(): Promise<LindungAffectedPeriod[]>
           payslip.staff.lindungStatusFrom === null
             ? null
             : dateOnlyKey(payslip.staff.lindungStatusFrom),
+        citizenship: payslip.staff.citizenship,
       });
       if (!('terms' in decision)) continue;
       const amount = lindungAmount(Number(payslip.contributoryWages), decision.terms);
