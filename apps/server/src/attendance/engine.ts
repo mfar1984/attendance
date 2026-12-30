@@ -4,6 +4,7 @@ import { db } from '../db.js';
 import { loadEnv } from '../env.js';
 import { logger } from '../logger.js';
 import { blocksForHalfDay } from './half-day.js';
+import { detectShift } from '../hr/shift-leave/detect.js';
 import { flexiForDay, measureFlexi, widenForFlexi, type FlexiDay } from '../hr/shift-leave/flexi.js';
 import {
   addDateOnlyDays,
@@ -156,7 +157,18 @@ export async function recomputeDay(
   // Falls back to the staff member's default pattern when the day is not
   // explicitly rostered, which is the normal case for office staff.
   let pattern = roster?.shift?.workPattern ?? null;
-  const shiftId = roster?.shiftId ?? null;
+  let shiftId = roster?.shiftId ?? null;
+  /*
+   * Automatic shift detection (`hr/shift-leave/detect.ts`): only for a day with no roster entry at
+   * all, and only while its switch is on. Off, it returns null and nothing here changes.
+   */
+  if (!roster) {
+    const detected = await detectShift(staffId, day, timeZone);
+    if (detected !== null) {
+      pattern = detected.workPattern;
+      shiftId = detected.shiftId;
+    }
+  }
   if (!pattern) {
     const person = await prisma.staff.findUnique({
       where: { id: staffId },
