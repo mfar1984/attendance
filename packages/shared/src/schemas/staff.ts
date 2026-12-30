@@ -128,6 +128,11 @@ const staffFieldsSchema = z.object({
   email: z.email('Emel tidak sah').max(190).optional(),
   departmentId: z.number().int().positive().optional(),
   locationId: z.number().int().positive().optional(),
+  /**
+   * The person's manager for the organisation chart. `null` clears; omitted leaves alone. The server
+   * refuses a choice that would make somebody report to themselves through a chain.
+   */
+  reportsToId: z.union([z.null(), z.coerce.number().int().positive()]).optional(),
   hireDate: z.coerce.date().optional(),
   /**
    * Monthly wage, and the only input the overtime hourly rate is derived from

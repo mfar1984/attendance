@@ -325,6 +325,8 @@ export interface StaffDetail extends StaffRow {
    */
   departmentId: number | null;
   locationId: number | null;
+  reportsToId: number | null;
+  reportsTo: { id: number; employeeNo: string; fullName: string } | null;
   position: string | null;
   addressLine1: string | null;
   addressLine2: string | null;
@@ -458,6 +460,8 @@ export interface StaffFormValues {
   email?: string;
   departmentId?: number;
   locationId?: number;
+  /** The manager for the organisation chart. Omitted leaves it alone; `null` clears it. */
+  reportsToId?: number | null;
   doorPin?: string;
   /**
    * Omitted leaves the stored wage alone; `null` clears it.

@@ -334,6 +334,8 @@ export const NAV_GROUPS: NavGroup[] = [
           // one, with "Directory" in both — two rows of tabs for one screen.
           { labelKey: 'staff.tab.terminal', to: '/staf/terminal', requiresAny: ['staff.mapping'] },
           { labelKey: 'nav.staff.import', to: '/staf/import', requiresAny: ['staff.import'] },
+          // Read from the directory's own grant: the chart is the same records drawn as a tree.
+          { labelKey: 'nav.tab.orgChart', to: '/staf/carta', requiresAny: ['staff.directory'] },
         ],
       },
       {

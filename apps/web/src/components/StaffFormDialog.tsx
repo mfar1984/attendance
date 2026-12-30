@@ -36,6 +36,7 @@ import { T, useLabels, type LabelVars } from '../lib/translation';
 import { Dialog, DialogFooter, Feedback } from './Dialog';
 import { PanelNote } from './RecordPanel';
 import { reportRemoval } from './StaffDeactivateDialog';
+import { StaffPicker, type PickedStaff } from './StaffPicker';
 import { Badge, CheckCard, Field, SelectField } from './ui';
 
 /**
@@ -249,6 +250,12 @@ export function StaffFormDialog({
   });
   // What the record was when it loaded, so the form can say what unticking "active" will do.
   const [wasActive, setWasActive] = useState(true);
+  /**
+   * The manager, apart from `values` because the picker holds a person rather than an id. Sent only
+   * once touched, so saving an unrelated field never re-runs the loop check on an old line.
+   */
+  const [reportsTo, setReportsTo] = useState<PickedStaff | null>(null);
+  const [reportsToTouched, setReportsToTouched] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -309,6 +316,7 @@ export function StaffFormDialog({
           ...(detail.notes !== null ? { notes: detail.notes } : {}),
           deviceIds: detail.enrolments.map((row) => row.deviceId),
         });
+        setReportsTo(detail.reportsTo ? { ...detail.reportsTo, department: null } : null);
         setSalaryText(
           detail.basicSalary === null || detail.basicSalary === undefined
             ? ''
@@ -411,6 +419,7 @@ export function StaffFormDialog({
       ...(values.doorPin?.trim() ? { doorPin: values.doorPin.trim() } : {}),
       ...(values.departmentId !== undefined ? { departmentId: values.departmentId } : {}),
       ...(values.locationId !== undefined ? { locationId: values.locationId } : {}),
+      ...(reportsToTouched ? { reportsToId: reportsTo?.id ?? null } : {}),
       ...(values.notes?.trim() ? { notes: values.notes.trim() } : {}),
       dateOfBirth: dateOfBirth === '' ? null : dateOfBirth,
       citizenship: citizenship === '' ? null : citizenship,
@@ -693,6 +702,23 @@ export function StaffFormDialog({
                 </option>
               ))}
             </SelectField>
+            <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
+              <span className="block text-sm font-medium text-slate-700">
+                <T k="staffForm.reportsTo" />
+              </span>
+              <StaffPicker
+                value={reportsTo}
+                onChange={(picked) => {
+                  setReportsTo(picked);
+                  setReportsToTouched(true);
+                }}
+                search={async (query) =>
+                  (await staffApi.list({ page: 1, pageSize: 20, search: query || undefined, active: true })).rows
+                }
+                hint={<T k="staffForm.reportsTo.hint" />}
+                unavailable={(candidate) => (staffId !== null && candidate.id === staffId ? '—' : undefined)}
+              />
+            </div>
             <Field
               label={<T k="staffForm.doorPin" />}
               inputMode="numeric"

@@ -269,3 +269,24 @@ export const checklistApi = {
   remove: (id: number) => api.delete<{ ok: true }>(`/api/checklists/${id}`),
 };
 
+// ---------------------------------------------------------------------------
+// Organisation chart
+// ---------------------------------------------------------------------------
+
+export interface OrgChartNode {
+  id: number;
+  employeeNo: string;
+  fullName: string;
+  reportsToId: number | null;
+  departmentId: number | null;
+  department: { id: number; name: string } | null;
+}
+
+export const orgChartApi = {
+  load: (departmentId?: number) =>
+    api.get<{ nodes: OrgChartNode[]; unlinked: number; total: number }>(
+      `/api/staff/org-chart${departmentId ? `?departmentId=${departmentId}` : ''}`,
+    ),
+  setManager: (staffId: number, reportsToId: number | null) =>
+    api.put<{ ok: true }>(`/api/staff/${staffId}/reports-to`, { reportsToId }),
+};

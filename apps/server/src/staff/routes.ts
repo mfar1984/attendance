@@ -13,6 +13,7 @@ import {
   type PlannedDeviceIdentity,
 } from '../identity/resolve.js';
 import { recordActivity } from '../logging/activity.js';
+import { assertReportingLine } from '../routes/org-chart.js';
 import { enrolFace, readEnrolledFace, removeFace } from './faces.js';
 import { getImportJob, importTemplate, previewImport, startImport } from './import.js';
 import {
@@ -94,6 +95,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
       include: {
         department: { select: { id: true, name: true } },
         location: { select: { id: true, name: true } },
+        reportsTo: { select: { id: true, employeeNo: true, fullName: true } },
         workPattern: { select: { id: true, name: true } },
         account: { select: { id: true, email: true, status: true, allowAppCheckIn: true } },
         enrolments: {
@@ -178,6 +180,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
 
     const clash = await db().staff.findUnique({ where: { employeeNo: body.employeeNo } });
     if (clash) throw conflict(`No. Staf "${body.employeeNo}" sudah digunakan`);
+    await assertReportingLine(null, body.reportsToId ?? null);
 
     /*
      * The terminals' own identifiers are checked here, before the record is written.
@@ -201,6 +204,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
         email: body.email ?? null,
         departmentId: body.departmentId ?? null,
         locationId: body.locationId ?? null,
+        reportsToId: body.reportsToId ?? null,
         hireDate: body.hireDate ?? null,
         basicSalary: body.basicSalary ?? null,
         ...(body.lindungStatus !== undefined ? { lindungStatus: body.lindungStatus } : {}),
@@ -280,6 +284,9 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
 
     const existing = await db().staff.findUnique({ where: { id } });
     if (!existing) throw notFound('Staf tidak dijumpai');
+    if (body.reportsToId !== undefined && body.reportsToId !== existing.reportsToId) {
+      await assertReportingLine(id, body.reportsToId);
+    }
 
     assertLindungFitsCitizenship(
       body.lindungStatus ?? existing.lindungStatus,
@@ -310,6 +317,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
         ...(body.email !== undefined ? { email: body.email } : {}),
         ...(body.departmentId !== undefined ? { departmentId: body.departmentId } : {}),
         ...(body.locationId !== undefined ? { locationId: body.locationId } : {}),
+        ...(body.reportsToId !== undefined ? { reportsToId: body.reportsToId } : {}),
         ...(body.hireDate !== undefined ? { hireDate: body.hireDate } : {}),
         ...(body.basicSalary !== undefined ? { basicSalary: body.basicSalary } : {}),
         ...(body.lindungStatus !== undefined ? { lindungStatus: body.lindungStatus } : {}),
@@ -393,6 +401,9 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
       const before = key(existing.dateOfBirth);
       const after = key(staff.dateOfBirth);
       if (before !== after) changes['dateOfBirth'] = { before, after };
+    }
+    if (body.reportsToId !== undefined && body.reportsToId !== existing.reportsToId) {
+      changes['reportsToId'] = { before: existing.reportsToId, after: staff.reportsToId };
     }
     if (body.bankAccount !== undefined) {
       let before: string | null = null;

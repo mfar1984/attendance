@@ -68,6 +68,7 @@ import { OfferTemplatesPage } from './pages/OfferTemplatesPage';
 import { OfferResponsePage } from './pages/OfferResponsePage';
 import { ChecklistsPage } from './pages/ChecklistsPage';
 import { ChecklistTemplatesPage } from './pages/ChecklistTemplatesPage';
+import { OrgChartPage } from './pages/OrgChartPage';
 import { UsersPage } from './pages/UsersPage';
 
 const router = createBrowserRouter([
@@ -105,6 +106,7 @@ const router = createBrowserRouter([
       { path: 'staf/biometrik', element: <BiometricsPage /> },
       { path: 'staf/pemetaan', element: <IdentityMappingPage /> },
       { path: 'staf/import', element: <BulkImportPage /> },
+      { path: 'staf/carta', element: <OrgChartPage /> },
       { path: 'staf/mula-berhenti', element: <ChecklistsPage /> },
       { path: 'staf/mula-berhenti/templat', element: <ChecklistTemplatesPage /> },
       { path: 'staf/jabatan', element: <OrgPage /> },
