@@ -1,14 +1,17 @@
-import type { LabelKey } from '@attendance/shared';
+import type { ApprovalQueue, LabelKey } from '@attendance/shared';
 import { ChevronDown, ChevronsLeft, ChevronsRight, ScanFace } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
 import type { DashboardPayload, SessionUser } from '../../lib/api';
+import { usePendingApprovals } from '../../lib/approvals-api';
 import { cn } from '../../lib/cn';
 import { groupByDomain } from '@attendance/shared';
 
 import { itemPaths, navOwner, visibleGroups, type NavGroup, type NavItem } from '../../lib/nav';
 import { T, useLabels } from '../../lib/translation';
+
+type PendingCounts = Partial<Record<ApprovalQueue, number>>;
 
 /**
  * Light rail rather than a dark one.
@@ -18,14 +21,17 @@ import { T, useLabels } from '../../lib/translation';
  * window one object, and it gives the active entry somewhere to stand out — on a dark rail
  * every row already looks emphasised, so the selected one has to shout.
  *
- * Groups collapse. An earlier version listed all twenty-two entries at once under six
- * headings, which meant the rail was a wall of rows and finding one was reading rather than
- * scanning. Each heading is now the row itself, so the closed rail is six rows and you open
- * the one you are working in.
+ * Groups collapse, and only one is open at a time: the one holding the screen you are on.
+ * Each heading is the row itself, so the closed rail is ten short rows under three headings,
+ * and the open group is the answer to "where am I". Opening another heading to look inside
+ * closes the one before; moving to a screen opens its group and closes the rest.
  *
- * This is the point the original "no expand chevrons" rule anticipated: a chevron that
- * opens nothing is a trap, and these open something. Every chevron here sits on a row that
- * genuinely has children, and no row carries one otherwise.
+ * It used to remember every group somebody had opened, in `localStorage`. For people who are
+ * not technical that grew into a rail with four groups open at once and the current screen
+ * somewhere in the middle of forty rows, which is the wall of rows grouping was meant to end.
+ *
+ * Every chevron here sits on a row that genuinely has children, and no row carries one
+ * otherwise: a chevron that opens nothing is a trap.
  */
 
 const BADGE_TONES = {
@@ -34,8 +40,8 @@ const BADGE_TONES = {
   live: 'bg-emerald-100 text-emerald-700',
 } as const;
 
-/** Survives navigation and reloads, so the rail does not reset while somebody works. */
-const STORAGE_KEY = 'sidebar.expanded';
+/** Where the open set used to be kept. Cleared once, so no stale state outlives the change. */
+const RETIRED_STORAGE_KEY = 'sidebar.expanded';
 
 export function Sidebar({
   collapsed,
@@ -56,55 +62,58 @@ export function Sidebar({
   const badges = liveBadges(data);
   const groups = visibleGroups(session.permissions);
 
+  /*
+    A fresh object whenever the path or the shell's data changes, so the waiting counts are
+    reloaded after somebody decides a request and moves on, or presses Refresh in the header.
+  */
+  const refreshKey = useMemo(() => ({}), [location.pathname, data]);
+  const pending = usePendingApprovals(session.permissions, refreshKey);
+
   /**
    * Partitioned into domains from the shared mapping, which the permission matrix reads too.
    *
-   * `ungrouped` is Dashboard: it belongs to no domain because it summarises all of them, and it
-   * sits above the first heading.
+   * Every group has a domain now, Utama included, so `ungrouped` is normally empty. It is still
+   * drawn above the first heading rather than dropped: a group added without a mapping should be
+   * visible somewhere, not quietly missing.
    */
   const { ungrouped: standalone, domains } = groupByDomain(groups, (group) => group.titleKey);
   const sections = domains.flatMap((domain) => domain.groups);
 
   /**
-   * The group holding the current route, which is always shown open.
+   * The group holding the current route.
    *
    * Identified by its registry key rather than its visible title. The key is stable across
-   * languages; the title is not, so keying the open set on the words would collapse every
-   * open group the moment somebody switched language.
+   * languages; the title is not, so keying on the words would close the open group the moment
+   * somebody switched language.
    */
   const activeKey = sections.find((group) =>
     group.items.some((item) => isCurrent(item, location.pathname)),
   )?.titleKey;
 
-  const [open, setOpen] = useState<Set<string>>(() => restore());
+  const [openKey, setOpenKey] = useState<string | null>(activeKey ?? null);
 
   /**
-   * Opens the group containing the current route.
+   * On every move, the group holding the new screen is the one open, and the rest close.
    *
-   * Without this, arriving on a deep link leaves every group shut and nothing on screen
-   * says where you are. Added to the set rather than replacing it, so a group somebody
-   * opened deliberately is not closed by navigating elsewhere.
+   * Keyed on the path as well as the group, so a heading somebody opened to look inside closes
+   * again once they go anywhere — including to a screen in the group they were already in.
+   * Utama and Laporan are flat rows with no group to open, so landing on them closes everything.
    */
   useEffect(() => {
-    if (activeKey === undefined) return;
-    setOpen((current) => (current.has(activeKey) ? current : new Set(current).add(activeKey)));
-  }, [activeKey]);
+    setOpenKey(activeKey ?? null);
+  }, [activeKey, location.pathname]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...open]));
+      window.localStorage.removeItem(RETIRED_STORAGE_KEY);
     } catch {
-      // A rail that cannot remember its state is still a working rail.
+      // Nothing depends on it any more; failing to clear it changes nothing.
     }
-  }, [open]);
+  }, []);
 
+  /** Opening a heading closes whichever was open; pressing the open one closes it. */
   const toggleSection = useCallback((key: string) => {
-    setOpen((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    setOpenKey((current) => (current === key ? null : key));
   }, []);
 
   return (
@@ -146,14 +155,14 @@ export function Sidebar({
             >
               <ScanFace className="size-4" />
             </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-800">
-                <T k="app.brand" />
-              </p>
-              <p className="truncate text-[11px] text-slate-500">
-                {t('shell.mode', { mode: data?.connectorMode ?? '—' })}
-              </p>
-            </div>
+            {/*
+              The brand alone. The connection mode used to sit under it on every screen; it is a
+              fact about how terminals are reached, so it now reads on Tetapan › Terminal, where
+              somebody looking into terminals will see it.
+            */}
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">
+              <T k="app.brand" />
+            </p>
             <button
               type="button"
               onClick={onToggle}
@@ -167,7 +176,7 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 py-2">
+      <div data-nav-scroll className="flex-1 overflow-y-auto px-2 py-1.5">
         {/* Dashboard and anything else ungrouped, then a rule. It is not one of the
             sections and should not read as the first item of one. */}
         {standalone.map((group, index) => (
@@ -176,7 +185,7 @@ export function Sidebar({
               <li key={item.to}>
                 <TopRow
                   item={item}
-                  badge={badgeFor(item, badges)}
+                  badge={badgeFor(item, badges, pending)}
                   collapsed={collapsed}
                   active={isCurrent(item, location.pathname)}
                 />
@@ -196,7 +205,7 @@ export function Sidebar({
               Less top margin when collapsed, because the rule below is doing the separating
               there and the two together would leave a gap wide enough to read as a missing row.
             */
-            className={cn(domainIndex > 0 && (collapsed ? 'mt-2' : 'mt-4'))}
+            className={cn(domainIndex > 0 && (collapsed ? 'mt-2' : 'mt-2.5'))}
           >
             {/*
               The heading is omitted entirely when the rail is collapsed.
@@ -210,7 +219,7 @@ export function Sidebar({
               use 500.
             */}
             {!collapsed && (
-              <p className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              <p className="px-2 pb-0.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                 <T k={domain.labelKey} />
               </p>
             )}
@@ -234,7 +243,7 @@ export function Sidebar({
                     <li key={key}>
                       <TopRow
                         item={only}
-                        badge={badgeFor(only, badges)}
+                        badge={badgeFor(only, badges, pending)}
                         collapsed={collapsed}
                         active={isCurrent(only, location.pathname)}
                       />
@@ -248,8 +257,9 @@ export function Sidebar({
                       group={group}
                       titleKey={key}
                       badges={badges}
+                      pending={pending}
                       collapsed={collapsed}
-                      expanded={open.has(key)}
+                      expanded={openKey === key}
                       onToggle={() => toggleSection(key)}
                       pathname={location.pathname}
                     />
@@ -262,12 +272,11 @@ export function Sidebar({
       </div>
 
       {/*
-        The sync cursor is shown permanently rather than buried in a settings page. Push
-        delivery from the terminal has no retry, so silence does not mean healthy: a serial
-        number that stops advancing while people are still scanning is the only visible
-        symptom.
+        No footer. It once held the sync cursor, which moved to Tetapan › Terminal, and then only
+        the name and role — which the account menu at the top right already shows, with the
+        email. On a 1366×768 laptop the browser leaves about 635px for the page, and those 56px
+        were the difference between Tetapan opening in view and opening below the fold.
       */}
-      {!collapsed && <Footer session={session} data={data} />}
     </nav>
   );
 }
@@ -295,7 +304,7 @@ function TopRow({
       end={item.to === '/'}
       title={collapsed ? t(item.labelKey) : undefined}
       className={cn(
-        'group relative flex items-center gap-2.5 rounded-lg py-2 text-sm',
+        'group relative flex items-center gap-2.5 rounded-lg py-1.5 text-sm max-md:py-2',
         collapsed ? 'justify-center px-0' : 'px-2.5',
         active
           ? 'bg-brand-100 text-brand-700 font-medium'
@@ -349,6 +358,7 @@ function Section({
   group,
   titleKey,
   badges,
+  pending,
   collapsed,
   expanded,
   onToggle,
@@ -357,6 +367,7 @@ function Section({
   group: NavGroup;
   titleKey: LabelKey;
   badges: Record<string, NavItem['badge']>;
+  pending: PendingCounts;
   collapsed: boolean;
   expanded: boolean;
   onToggle: () => void;
@@ -374,7 +385,40 @@ function Section({
    * are different kinds of thing — a count of exceptions, a ratio of terminals — and adding
    * them together would produce a figure that means nothing.
    */
-  const warns = group.items.some((item) => badgeFor(item, badges)?.tone === 'warning');
+  const warns = group.items.some((item) => badgeFor(item, badges, pending)?.tone === 'warning');
+
+  /**
+   * The one exception to the dot: a group whose rows are all approval queues.
+   *
+   * There the counts are the same kind of thing — requests waiting for a decision — so their
+   * sum means something, and it is the number a supervisor opens the rail to find. Shown while
+   * the group is closed; once open, each row carries its own.
+   */
+  const queueRows = group.items.filter((item) => item.pending !== undefined);
+  const waiting =
+    queueRows.length === group.items.length
+      ? queueRows.reduce((sum, item) => sum + pendingFor(item, pending), 0)
+      : 0;
+
+  /**
+   * Brings an opened group's rows on screen.
+   *
+   * The rows are sized so any one group fits open on a 1366×768 laptop, where the browser
+   * leaves about 633px for the page. On anything shorter — a bookmarks bar, 110% zoom — a group
+   * opened near the bottom, Tetapan above all, would push its rows out of sight, and the click
+   * would appear to do nothing until somebody thought to scroll the rail. Scrolled by hand on
+   * the rail's own box rather than with `scrollIntoView`, which would also scroll the clipped
+   * layout boxes around it.
+   */
+  const list = useRef<HTMLUListElement | null>(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const rows = list.current;
+    const box = rows?.closest<HTMLElement>('[data-nav-scroll]');
+    if (!rows || !box) return;
+    const hidden = rows.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+    if (hidden > 0) box.scrollTop += hidden + 8;
+  }, [expanded]);
 
   if (collapsed) {
     return (
@@ -382,6 +426,7 @@ function Section({
         group={group}
         titleKey={titleKey}
         badges={badges}
+        pending={pending}
         holdsCurrent={holdsCurrent}
         warns={warns}
         pathname={pathname}
@@ -396,7 +441,7 @@ function Section({
         onClick={onToggle}
         aria-expanded={expanded}
         className={cn(
-          'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm',
+          'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm max-md:py-2',
           holdsCurrent ? 'text-brand-700 font-medium' : 'text-slate-700 hover:bg-slate-100',
         )}
       >
@@ -411,11 +456,25 @@ function Section({
           <T k={titleKey} />
         </span>
 
-        {warns && !expanded && (
+        {waiting > 0 && !expanded ? (
           <span
-            aria-label={t('shell.sidebar.attention')}
-            className="size-1.5 shrink-0 rounded-full bg-amber-500"
-          />
+            aria-label={t('shell.sidebar.pending', { count: waiting })}
+            title={t('shell.sidebar.pending', { count: waiting })}
+            className={cn(
+              'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+              BADGE_TONES.warning,
+            )}
+          >
+            {formatCount(waiting)}
+          </span>
+        ) : (
+          warns &&
+          !expanded && (
+            <span
+              aria-label={t('shell.sidebar.attention')}
+              className="size-1.5 shrink-0 rounded-full bg-amber-500"
+            />
+          )
         )}
 
         <ChevronDown
@@ -428,9 +487,9 @@ function Section({
       </button>
 
       {expanded && (
-        <ul className="mt-0.5 mb-1 space-y-0.5">
+        <ul ref={list} className="mt-0.5 mb-0.5 md:space-y-0 max-md:space-y-0.5">
           {group.items.map((item) => {
-            const badge = badgeFor(item, badges);
+            const badge = badgeFor(item, badges, pending);
             const active = isCurrent(item, pathname);
 
             return (
@@ -453,7 +512,7 @@ function Section({
                   to={item.to}
                   end={item.to === '/'}
                   className={cn(
-                    'flex items-center gap-2 rounded-lg py-1.5 pr-2 pl-2 text-[13px]',
+                    'flex items-center gap-2 rounded-lg py-1 pr-2 pl-2 text-[13px] max-md:py-1.5',
                     active
                       ? 'bg-brand-100 text-brand-700 font-medium'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
@@ -494,6 +553,7 @@ function CollapsedSection({
   group,
   titleKey,
   badges,
+  pending,
   holdsCurrent,
   warns,
   pathname,
@@ -501,38 +561,71 @@ function CollapsedSection({
   group: NavGroup;
   titleKey: LabelKey;
   badges: Record<string, NavItem['badge']>;
+  pending: PendingCounts;
   holdsCurrent: boolean;
   warns: boolean;
   pathname: string;
 }): ReactNode {
   const Icon = group.icon;
   const { t } = useLabels();
-  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const open = place !== null;
   const container = useRef<HTMLDivElement | null>(null);
+  const button = useRef<HTMLButtonElement | null>(null);
+
+  /**
+   * Opens beside the icon, placed against the viewport rather than the rail.
+   *
+   * The rail's list is a scroll box, and a scroll box clips anything that leaves it sideways —
+   * `overflow-y: auto` forces `overflow-x` to clip as well. Positioned inside it, the flyout was
+   * rendered and never seen, which left the icon rail with no way into any group. Fixed
+   * positioning takes it out of that box.
+   *
+   * Lifted when the menu would run off the bottom of the screen, so the last icon on a short
+   * laptop still opens a menu that can be read.
+   */
+  function toggle(): void {
+    if (open) {
+      setPlace(null);
+      return;
+    }
+    const rect = button.current?.getBoundingClientRect();
+    if (!rect) return;
+    const estimated = 48 + group.items.length * 37;
+    const top = Math.max(8, Math.min(rect.top, window.innerHeight - estimated - 8));
+    setPlace({ top, left: rect.right + 4 });
+  }
 
   useEffect(() => {
     if (!open) return;
 
+    const close = (): void => setPlace(null);
     function onKey(event: KeyboardEvent): void {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') close();
     }
     function onPointer(event: MouseEvent): void {
-      if (container.current && !container.current.contains(event.target as Node)) setOpen(false);
+      if (container.current && !container.current.contains(event.target as Node)) close();
     }
 
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onPointer);
+    // A fixed menu does not follow the rail, so anything that moves the icon closes it.
+    window.addEventListener('resize', close);
+    document.addEventListener('scroll', close, true);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onPointer);
+      window.removeEventListener('resize', close);
+      document.removeEventListener('scroll', close, true);
     };
   }, [open]);
 
   return (
     <div ref={container} className="relative">
       <button
+        ref={button}
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={t(titleKey)}
@@ -551,17 +644,18 @@ function CollapsedSection({
         )}
       </button>
 
-      {open && (
+      {place !== null && (
         <div
           role="menu"
-          className="absolute top-0 left-full z-40 ml-1 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+          style={{ top: place.top, left: place.left, maxHeight: `calc(100dvh - ${String(place.top)}px - 8px)` }}
+          className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
         >
           <p className="border-b border-slate-200 px-3 py-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
             <T k={titleKey} />
           </p>
           <ul className="py-1">
             {group.items.map((item) => {
-              const badge = badgeFor(item, badges);
+              const badge = badgeFor(item, badges, pending);
               const active = isCurrent(item, pathname);
 
               return (
@@ -570,7 +664,7 @@ function CollapsedSection({
                     to={item.to}
                     end={item.to === '/'}
                     role="menuitem"
-                    onClick={() => setOpen(false)}
+                    onClick={() => setPlace(null)}
                     className={cn(
                       'flex items-center gap-2 px-3 py-2 text-sm',
                       active
@@ -602,42 +696,6 @@ function CollapsedSection({
   );
 }
 
-function Footer({
-  session,
-  data,
-}: {
-  session: SessionUser;
-  data: DashboardPayload | null;
-}): ReactNode {
-  const tip = (data?.devices ?? []).reduce((highest, device) => {
-    const serial = Number(device.lastSerialNo);
-    return serial > highest ? serial : highest;
-  }, 0);
-
-  const lastSync = (data?.devices ?? [])
-    .map((device) => device.lastSyncAt)
-    .filter((value): value is string => value !== null)
-    .sort()
-    .at(-1);
-
-  const { t } = useLabels();
-
-  return (
-    <footer className="shrink-0 border-t border-slate-200 bg-slate-50 px-3 py-3 text-xs">
-      <p className="truncate font-medium text-slate-700">{session.fullName}</p>
-      <p className="truncate text-[11px] text-slate-500">{session.roleName}</p>
-      <p className="mt-1.5 truncate font-mono text-[11px] text-slate-500">
-        {lastSync
-          ? t('shell.sync.at', { time: formatClock(lastSync) })
-          : t('shell.sync.never')}{' '}
-        · {t('shell.serial', { serial: tip })}
-      </p>
-    </footer>
-  );
-}
-
-// ---------------------------------------------------------------------------
-
 /**
  * Whether a nav entry owns the current path.
  *
@@ -656,10 +714,22 @@ function isCurrent(item: NavItem, pathname: string): boolean {
 /**
  * The live badge for an entry.
  *
- * Badges are keyed by route, and an entry with tabs answers for several: the count of open
- * exceptions belongs on the row that holds the exceptions tab, wherever that row points.
+ * An approval row shows what is waiting in its queues. Anything else is keyed by route, and an
+ * entry with tabs answers for several: the count of open exceptions belongs on the row that
+ * holds the exceptions tab, wherever that row points.
+ *
+ * A queue at zero draws nothing. The rail is glanced at, and a column of zeros is noise that
+ * hides the one row that has something in it.
  */
-function badgeFor(item: NavItem, badges: Record<string, NavItem['badge']>): NavItem['badge'] {
+function badgeFor(
+  item: NavItem,
+  badges: Record<string, NavItem['badge']>,
+  pending: PendingCounts,
+): NavItem['badge'] {
+  if (item.pending !== undefined) {
+    const waiting = pendingFor(item, pending);
+    return waiting > 0 ? { value: formatCount(waiting), tone: 'warning' } : undefined;
+  }
   for (const path of itemPaths(item)) {
     const badge = badges[path];
     if (badge !== undefined) return badge;
@@ -667,15 +737,13 @@ function badgeFor(item: NavItem, badges: Record<string, NavItem['badge']>): NavI
   return item.badge;
 }
 
-function restore(): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return new Set();
-    const parsed: unknown = JSON.parse(raw);
-    return new Set(Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === 'string') : []);
-  } catch {
-    return new Set();
-  }
+/** The waiting count of a row's queues, counting only those the server sent. */
+function pendingFor(item: NavItem, pending: PendingCounts): number {
+  return (item.pending ?? []).reduce((sum, queue) => sum + (pending[queue] ?? 0), 0);
+}
+
+function formatCount(value: number): string {
+  return new Intl.NumberFormat('ms-MY').format(value);
 }
 
 /** Derives badge values from live data instead of hardcoding them. */
@@ -712,8 +780,3 @@ function liveBadges(data: DashboardPayload | null): Record<string, NavItem['badg
   return badges;
 }
 
-function formatClock(iso: string): string {
-  const when = new Date(iso);
-  if (Number.isNaN(when.getTime())) return '—';
-  return `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
-}

@@ -30,14 +30,14 @@ export const LABEL_GROUPS: Record<string, string> = {
   filter: 'Penapis',
   dialog: 'Dialog',
   exception: 'Jenis Pengecualian',
-  exceptions: 'Skrin Pengecualian',
+  exceptions: 'Skrin Rekod Bermasalah',
   records: 'Rekod Kehadiran',
-  monitor: 'Monitor Langsung',
+  monitor: 'Siapa Masuk Hari Ini',
   rawlog: 'Log Imbasan',
   builder: 'Penjana Laporan',
-  staff: 'Direktori Staf',
+  staff: 'Senarai Staf',
   staffForm: 'Borang Staf',
-  biometrics: 'Pendaftaran Biometrik',
+  biometrics: 'Daftar Muka & Kad',
   import: 'Import Pukal',
   mapping: 'Pemetaan ID Terminal',
   // Not `roster` — that is the work calendar, and a translator opening one expecting the other is
@@ -235,23 +235,23 @@ export const LABELS = {
   // is deliberate — using the visible title would reset every open group the moment somebody
   // switched language.
   // -------------------------------------------------------------------------
-  'nav.dashboard': 'Dashboard',
+  'nav.dashboard': 'Utama',
 
   'nav.group.attendance': 'Kehadiran',
-  'nav.attendance.monitor': 'Monitor Langsung',
+  'nav.attendance.monitor': 'Siapa Masuk Hari Ini',
   'nav.attendance.records': 'Rekod Kehadiran',
   'nav.attendance.rawLog': 'Log Imbasan',
-  'nav.attendance.exceptions': 'Pengecualian',
+  'nav.attendance.exceptions': 'Rekod Bermasalah',
 
   'nav.group.staff': 'Staf',
-  'nav.staff.directory': 'Direktori Staf',
-  'nav.staff.biometrics': 'Pendaftaran Biometrik',
+  'nav.staff.directory': 'Senarai Staf',
+  'nav.staff.biometrics': 'Daftar Muka & Kad',
   'nav.staff.mapping': 'Pemetaan ID Terminal',
   'nav.staff.import': 'Import Pukal',
   'nav.staff.departments': 'Jabatan & Lokasi',
 
-  'nav.group.schedule': 'Jadual',
-  'nav.schedule.shifts': 'Shift & Waktu Kerja',
+  'nav.group.schedule': 'Jadual Kerja',
+  'nav.schedule.shifts': 'Syif',
   'nav.schedule.roster': 'Jadual Bertugas',
   'nav.schedule.holidays': 'Cuti Umum',
   /**
@@ -275,7 +275,7 @@ export const LABELS = {
    * The rail navigates screens; the matrix grants actions on keys. Their natural granularity
    * differs, and the domain heading above both is what keeps them aligned.
    */
-  'nav.group.requests': 'Permohonan',
+  'nav.group.requests': 'Kelulusan',
 
   'nav.group.leave': 'Cuti',
   'nav.group.claims': 'Tuntutan',
@@ -297,29 +297,32 @@ export const LABELS = {
   'nav.hr.overtimeSettings': 'Tetapan',
   'nav.hr.expenseSettings': 'Tetapan',
 
-  'nav.group.recruitment': 'Pengambilan',
+  'nav.group.recruitment': 'Ambil Pekerja',
   'nav.hr.career': 'Iklan Jawatan',
+  // The sidebar row. One word, because the group title Ambil Pekerja beside it names the module;
+  // `nav.hr.career` keeps the full name because it also reaches refusal prose.
+  'nav.hr.postings': 'Iklan',
   'nav.hr.applicants': 'Pemohon',
   'nav.hr.careerArchive': 'Arkib Pengambilan',
   // One word, for the reason the request modules' entries are: the group title already names it.
   'nav.hr.careerSettings': 'Tetapan',
 
-  'nav.group.kpi': 'KPI',
+  'nav.group.kpi': 'Prestasi',
   'nav.hr.kpiTemplates': 'Templat KPI',
   'nav.hr.kpiPeriods': 'Tempoh Penilaian',
   'nav.hr.kpiAssignments': 'Penugasan KPI',
   'nav.hr.kpiReviews': 'Semakan Penilaian',
   'nav.hr.kpiResults': 'Keputusan KPI',
-  'nav.hr.kpiSettings': 'Tetapan KPI',
+  'nav.hr.kpiSettings': 'Tetapan Prestasi',
 
   'nav.group.payroll': 'Gaji',
-  'nav.hr.payrollPeriods': 'Jana Gaji',
+  'nav.hr.payrollPeriods': 'Proses Gaji',
   'nav.hr.allowances': 'Elaun',
   'nav.hr.bonuses': 'Bonus',
   'nav.hr.commissions': 'Komisen',
   'nav.hr.loans': 'Pinjaman',
   'nav.hr.advances': 'Pendahuluan Gaji',
-  'nav.hr.payrollSettings': 'Tetapan Payroll',
+  'nav.hr.payrollSettings': 'Tetapan Gaji',
 
   'nav.group.reports': 'Laporan',
   'nav.reports.monthly': 'Ringkasan Bulanan',
@@ -344,9 +347,9 @@ export const LABELS = {
    * served by `/api/saya/*`. A four-entry REKOD SAYA group was added to the sidebar and removed
    * again; its labels went with it.
    */
-  'nav.attendance.justifications': 'Kelulusan Justifikasi',
+  'nav.attendance.justifications': 'Alasan Lewat/Tidak Hadir',
 
-  'justify.title': 'Kelulusan Justifikasi',
+  'justify.title': 'Alasan Lewat/Tidak Hadir',
   'justify.subtitle':
     'Sebab yang staf beri bagi hari yang direkodkan sebagai lewat, keluar awal, tidak lengkap atau tidak hadir. Keputusan di sini tidak mengubah mana-mana angka kehadiran — rekodnya betul, dan yang diputuskan ialah sama ada sebabnya diterima.',
   /** The queue's subtitle: how a decision travels, which is the one thing the heading cannot say. */
@@ -436,10 +439,10 @@ export const LABELS = {
 
   'nav.group.settings': 'Tetapan',
   'nav.settings.general': 'Umum',
-  'nav.settings.devices': 'Terminal & Connector',
+  'nav.settings.devices': 'Terminal',
   'nav.settings.integration': 'Integrasi',
-  'nav.settings.roles': 'Pengurusan Peranan',
-  'nav.settings.users': 'Pengurusan Pengguna',
+  'nav.settings.roles': 'Peranan',
+  'nav.settings.users': 'Pengguna',
   'nav.settings.logs': 'Log',
 
   /**
@@ -449,16 +452,15 @@ export const LABELS = {
    * "Cuti › Tetapan" reads where "Cuti › Tetapan Cuti" stutters. The two settings tabs under
    * Tuntutan are the exception — there are two of them, so each has to say whose it is.
    */
-  'nav.attendance.review': 'Perlu Tindakan',
-  'nav.staff.identity': 'Biometrik & ID Terminal',
-  'nav.hr.kpiAppraisal': 'Penilaian KPI',
-  'nav.hr.kpiSetup': 'Persediaan KPI',
-  'nav.hr.rewards': 'Elaun & Ganjaran',
+  'nav.staff.identity': 'Daftar Muka & Kad',
+  'nav.hr.kpiAppraisal': 'Penilaian',
+  'nav.hr.kpiSetup': 'Borang & Tempoh',
+  'nav.hr.rewards': 'Elaun & Bonus',
   'nav.hr.lending': 'Pinjaman & Pendahuluan',
-  'nav.settings.access': 'Pengguna & Peranan',
+  'nav.settings.access': 'Pengguna',
   'roles.editor.screen.menu': 'Menu:',
   'nav.tab.records': 'Rekod',
-  'nav.tab.directory': 'Direktori',
+  'nav.tab.directory': 'Senarai',
   'nav.tab.enrolment': 'Pendaftaran',
   'nav.tab.mapping': 'Pemetaan ID',
   'nav.tab.requests': 'Permohonan',
@@ -494,13 +496,10 @@ export const LABELS = {
   // Rangka aplikasi — sidebar, header, loceng amaran, sepanduk
   // -------------------------------------------------------------------------
   'shell.nav.aria': 'Navigasi utama',
-  'shell.mode': 'Mod {mode}',
   'shell.sidebar.open': 'Buka sidebar',
   'shell.sidebar.close': 'Tutup sidebar',
   'shell.sidebar.attention': 'Ada perkara perlu perhatian di dalam',
-  'shell.sync.never': 'Belum sync',
-  'shell.sync.at': 'Sync {time}',
-  'shell.serial': 'serial #{serial}',
+  'shell.sidebar.pending': '{count} menunggu kelulusan',
 
   'shell.skipLink': 'Terus ke kandungan',
   'shell.menu.open': 'Buka menu',
@@ -509,7 +508,7 @@ export const LABELS = {
   'notFound.body': 'Alamat ini tidak wujud dalam sistem. Mungkin ia sudah dipindahkan atau salah taip.',
   'notFound.broken.title': 'Halaman ini gagal dipaparkan',
   'notFound.broken.body': 'Sesuatu tidak kena semasa memaparkan halaman ini. Cuba muat semula; jika berulang, beritahu pentadbir sistem.',
-  'notFound.back': 'Kembali ke Dashboard',
+  'notFound.back': 'Kembali ke Utama',
   'shell.error.load': 'Gagal memuatkan data',
 
   'shell.drift.one': 'Jam terminal "{name}" tersasar {drift}',
@@ -518,7 +517,7 @@ export const LABELS = {
   'shell.drift.forward': 'ke hadapan',
   'shell.drift.backward': 'ke belakang',
   'shell.offline':
-    '{count} terminal offline: {names}. Scan semasa ini tidak akan diterima sehingga sambungan kembali.',
+    '{count} terminal offline: {names}. Imbasan semasa ini tidak akan diterima sehingga sambungan kembali.',
 
   'shell.alerts.none': 'Tiada amaran',
   'shell.alerts.aria': '{count} perkara perlu perhatian',
@@ -671,9 +670,9 @@ export const LABELS = {
    * Uppercase is applied in `className`, not here — `.toUpperCase()` is not safe in every
    * language, and these are the headings a translator reads while working.
    */
-  'nav.domain.operations': 'Operasi',
-  'nav.domain.humanResources': 'Sumber Manusia',
-  'nav.domain.system': 'Sistem',
+  'nav.domain.operations': 'Harian',
+  'nav.domain.humanResources': 'Staf & Gaji',
+  'nav.domain.system': 'Pengurusan',
 
   /** Scan direction and the dedup marker, shown as badges on three screens. */
   'scan.in': 'MASUK',
@@ -715,22 +714,22 @@ export const LABELS = {
   'dashboard.stat.absent': 'Tidak Hadir',
   'dashboard.stat.onLeave': 'Bercuti',
   'dashboard.stat.noBiometrics': 'Tiada Biometrik',
-  'dashboard.stat.noBiometrics.hint': 'tidak boleh scan sama sekali',
+  'dashboard.stat.noBiometrics.hint': 'tidak boleh mengimbas sama sekali',
 
-  'dashboard.scans.title': 'Scan Hari Ini',
-  'dashboard.scans.none': 'Belum ada scan hari ini',
-  'dashboard.scans.count': '{count} scan terkini',
+  'dashboard.scans.title': 'Imbasan Hari Ini',
+  'dashboard.scans.none': 'Belum ada imbasan hari ini',
+  'dashboard.scans.count': '{count} imbasan terkini',
   'dashboard.scans.subtitle':
     'Pendua yang ditapis turut dipaparkan supaya paparan ini tidak bercanggah dengan log terminal.',
-  'dashboard.scans.monitor': 'Monitor langsung',
-  'dashboard.scans.empty': 'Belum ada scan direkodkan hari ini.',
+  'dashboard.scans.monitor': 'Siapa Masuk Hari Ini',
+  'dashboard.scans.empty': 'Belum ada imbasan direkodkan hari ini.',
   'dashboard.scans.column.time': 'Masa',
   'dashboard.scans.column.staff': 'Staf',
   'dashboard.scans.column.terminal': 'Terminal',
   'dashboard.scans.column.status': 'Status',
 
-  'dashboard.exceptions.title': 'Pengecualian',
-  'dashboard.exceptions.none': 'Tiada pengecualian',
+  'dashboard.exceptions.title': 'Rekod Bermasalah',
+  'dashboard.exceptions.none': 'Tiada rekod bermasalah',
   'dashboard.exceptions.count': '{count} perlu semakan',
   'dashboard.exceptions.open': 'Buka barisan',
   'dashboard.exceptions.clear': 'Tiada pengecualian menunggu semakan.',
@@ -777,7 +776,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Kehadiran › Pengecualian
   // -------------------------------------------------------------------------
-  'exceptions.title': 'Pengecualian',
+  'exceptions.title': 'Rekod Bermasalah',
   'exceptions.subtitle':
     'Perkara yang enjin tidak dapat selesaikan sendiri dan memerlukan semakan manusia.',
   'exceptions.none': 'Tiada pengecualian terbuka',
@@ -817,7 +816,7 @@ export const LABELS = {
   'exceptions.detail.resolvedAt': 'Diselesaikan {when} — {note}',
   'exceptions.detail.noReason': 'tiada sebab direkodkan',
   'exceptions.detail.unmappedWarning':
-    'ID terminal ini belum dipetakan kepada sesiapa, jadi kehadiran orang itu tidak direkodkan. Selesaikan di Staf › Pemetaan ID Terminal — menutupnya di sini hanya menyembunyikan amaran, bukan membetulkan puncanya.',
+    'ID terminal ini belum dipetakan kepada sesiapa, jadi kehadiran orang itu tidak direkodkan. Selesaikan di Staf › Daftar Muka & Kad › Pemetaan ID — menutupnya di sini hanya menyembunyikan amaran, bukan membetulkan puncanya.',
 
   'exceptions.resolve.note': 'Sebab penyelesaian',
   'exceptions.resolve.placeholder':
@@ -909,7 +908,7 @@ export const LABELS = {
   'setup.schedule.partial': '{count} daripada {total} staf ada waktu kerja. Yang lain tidak dapat dinilai lewat atau tidak hadir.',
   'setup.schedule.done': 'Semua {total} staf ada waktu kerja.',
   'setup.scans': 'Imbasan pertama',
-  'setup.scans.why': 'Imbas di terminal dan lihat ia muncul di Monitor Langsung.',
+  'setup.scans.why': 'Imbas di terminal dan lihat ia muncul di Kehadiran › Siapa Masuk Hari Ini.',
   'setup.scans.partial': '{count} imbasan diterima.',
   'setup.scans.done': '{count} imbasan diterima.',
   'setup.exceptions': 'Selesaikan perkara yang perlu tindakan',
@@ -987,25 +986,25 @@ export const LABELS = {
   'records.block.column.worked': 'Bekerja',
 
   'records.incomplete.note':
-    'Hari ini tidak lengkap — biasanya scan keluar yang tiada. Semak Log Scan Mentah sebelum membetulkan: rekod ini dijana, jadi membetulkan puncanya dan mengira semula lebih tepat daripada menyunting hasilnya.',
+    'Hari ini tidak lengkap — biasanya imbasan keluar yang tiada. Semak Log Imbasan sebelum membetulkan: rekod ini dijana, jadi membetulkan puncanya dan mengira semula lebih tepat daripada menyunting hasilnya.',
 
   // -------------------------------------------------------------------------
   // Kehadiran › Monitor Hari Ini
   // -------------------------------------------------------------------------
-  'monitor.title': 'Monitor Langsung',
+  'monitor.title': 'Siapa Masuk Hari Ini',
   'monitor.subtitle':
-    'Scan hari ini, dan yang baharu sebaik terminal melaporkannya. Rekod kekal disimpan dalam Log Scan Mentah walaupun sambungan terputus.',
+    'Imbasan hari ini, dan yang baharu sebaik terminal melaporkannya. Rekod kekal disimpan dalam Log Imbasan walaupun sambungan terputus.',
   /** The heading is the count. `recent` once today goes back further than the list holds. */
-  'monitor.count': '{count} scan hari ini',
-  'monitor.count.recent': '{count} scan terkini hari ini',
+  'monitor.count': '{count} imbasan hari ini',
+  'monitor.count.recent': '{count} imbasan terkini hari ini',
   'monitor.connected': 'Bersambung',
   'monitor.disconnected': 'Sambungan terputus',
-  'monitor.connected.hint': 'Scan baharu muncul di atas sebaik terminal melaporkannya.',
+  'monitor.connected.hint': 'Imbasan baharu muncul di atas sebaik terminal melaporkannya.',
   'monitor.disconnected.hint':
-    'Pelayar akan mencuba semula sendiri, dan scan yang terlepas dimuatkan semula bila ia bersambung. Tiada rekod hilang.',
-  'monitor.waiting': 'menunggu scan',
+    'Pelayar akan mencuba semula sendiri, dan imbasan yang terlepas dimuatkan semula bila ia bersambung. Tiada rekod hilang.',
+  'monitor.waiting': 'menunggu imbasan',
   'monitor.lastAt': 'terakhir {time}',
-  'monitor.error.load': 'Gagal memuatkan scan hari ini',
+  'monitor.error.load': 'Gagal memuatkan imbasan hari ini',
   /** Why a scan did not become anybody's punch. The server sends the code, never the words. */
   'monitor.problem.unrecognisedFace': 'Muka tidak dikenali',
   'monitor.problem.unmappedId': 'ID terminal belum dipetakan',
@@ -1014,8 +1013,8 @@ export const LABELS = {
   'monitor.chip.suppressed': 'Pendua',
   'monitor.chip.problem': 'Perlu perhatian',
 
-  'monitor.idle': 'Menunggu scan. Berdiri depan terminal untuk menguji.',
-  'monitor.empty': 'Tiada scan sepadan dengan penapis ini.',
+  'monitor.idle': 'Menunggu imbasan. Berdiri depan terminal untuk menguji.',
+  'monitor.empty': 'Tiada imbasan sepadan dengan penapis ini.',
 
   'monitor.column.time': 'Masa',
   'monitor.column.staff': 'Staf',
@@ -1026,7 +1025,7 @@ export const LABELS = {
   'monitor.row.unknown': 'Tidak dikenali',
   'monitor.row.unmapped': 'ID terminal {employeeNo}, belum dipetakan',
   'monitor.row.recorded': 'DIREKOD',
-  'monitor.row.expand': 'butiran scan',
+  'monitor.row.expand': 'butiran imbasan',
 
   'monitor.detail.fullTime': 'Masa penuh',
   'monitor.detail.serial': 'Serial terminal',
@@ -1037,9 +1036,9 @@ export const LABELS = {
   'monitor.detail.punch.none': 'Tiada punch dijana',
   'monitor.detail.direction': 'Arah',
   'monitor.detail.unmappedWarning':
-    'ID {employeeNo} pada {device} belum dipetakan kepada sesiapa, jadi kehadiran orang ini tidak direkodkan. Selesaikan di Staf › Pemetaan ID Terminal.',
+    'ID {employeeNo} pada {device} belum dipetakan kepada sesiapa, jadi kehadiran orang ini tidak direkodkan. Selesaikan di Staf › Daftar Muka & Kad › Pemetaan ID.',
   'monitor.detail.noPunchWarning':
-    'Scan ini tidak menjadi punch. Semak Pengecualian untuk butirannya.',
+    'Imbasan ini tidak menjadi punch. Semak Rekod Bermasalah untuk butirannya.',
 
   /** Verification method, shared with the raw scan log. */
   'method.face': 'Muka',
@@ -1131,7 +1130,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Staf › Direktori Staf
   // -------------------------------------------------------------------------
-  'staff.title': 'Direktori Staf',
+  'staff.title': 'Senarai Staf',
   'staff.subtitle':
     'Rekod staf dan keupayaan mereka untuk scan. Menyahaktifkan seseorang membuangnya dari terminal tetapi mengekalkan rekod kehadirannya.',
 
@@ -1214,7 +1213,7 @@ export const LABELS = {
   'staff.detail.appCheckIn.denied': 'Tidak',
   'staff.detail.staffId': 'ID staf',
   'staff.detail.blockedWarning':
-    'Orang ini tiada muka, cap jari mahupun kad pada terminal, jadi mereka tidak boleh scan sama sekali — dan tiada apa yang melaporkan ralat apabila mereka mencuba. Daftarkan di Staf › Pendaftaran Biometrik.',
+    'Orang ini tiada muka, cap jari mahupun kad pada terminal, jadi mereka tidak boleh mengimbas sama sekali — dan tiada apa yang melaporkan ralat apabila mereka mencuba. Daftarkan di Staf › Daftar Muka & Kad.',
 
   'staff.deactivate.title': 'Nyahaktifkan {name}?',
   'staff.deactivate.body':
@@ -1313,7 +1312,7 @@ export const LABELS = {
   'staff.view.terminal.face.present':
     'Dibaca semula dari terminal. Ini bukan avatar — avatar ialah gambar di sebelah nama pada skrin, dan menukarnya tidak mendaftar semula muka.',
   'staff.view.terminal.face.absent':
-    'Tiada muka didaftar. Daftarkan di Staf › Pendaftaran Biometrik — terminal mesti tahu orang ini dahulu.',
+    'Tiada muka didaftar. Daftarkan di Staf › Daftar Muka & Kad — terminal mesti tahu orang ini dahulu.',
   'staff.view.terminal.credentialCounts': 'Kiraan kredensial',
   'staff.view.terminal.group.identities': 'Identiti per terminal',
   'staff.view.terminal.group.identities.subtitle':
@@ -1577,7 +1576,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Staf › Pendaftaran Biometrik
   // -------------------------------------------------------------------------
-  'biometrics.title': 'Pendaftaran Biometrik',
+  'biometrics.title': 'Daftar Muka & Kad',
   'biometrics.subtitle':
     'Gambar muka disimpan pada terminal, bukan dalam pangkalan data ini. Setiap terminal memadankan muka secara tempatan.',
   'biometrics.count.missing': '{count} staf belum boleh scan',
@@ -1762,7 +1761,7 @@ export const LABELS = {
   'import.failures.hint':
     'Guna butang segerak semula pada rekod staf selepas terminal dapat dihubungi.',
   'import.done':
-    'Import selesai. Langkah seterusnya: daftarkan muka di skrin Pendaftaran Biometrik — staf yang dicipta belum boleh scan sehingga itu.',
+    'Import selesai. Langkah seterusnya: daftarkan muka di skrin Daftar Muka & Kad — staf yang dicipta belum boleh mengimbas sehingga itu.',
 
   // -------------------------------------------------------------------------
   // Staf › Pemetaan ID Terminal
@@ -2220,7 +2219,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Jadual › Shift & Waktu Kerja
   // -------------------------------------------------------------------------
-  'shifts.title': 'Shift & Waktu Kerja',
+  'shifts.title': 'Syif',
   'shifts.subtitle':
     'Pola waktu kerja menentukan bila seseorang sepatutnya bekerja. Shift memberi pola itu satu kod untuk digunakan pada kalendar.',
   'shifts.tabs.aria': 'Definisi jadual',
@@ -2603,7 +2602,7 @@ export const LABELS = {
    */
   'monthly.unresolved.note':
     '{emphasis} dalam tempoh ini{kinds}. Jam bekerja bagi hari tersebut mungkin kurang daripada yang sebenar. Selesaikan di {link} sebelum menggunakan angka ini.',
-  'monthly.unresolved.link': 'Kehadiran › Pengecualian',
+  'monthly.unresolved.link': 'Kehadiran › Rekod Bermasalah',
 
   'monthly.column.staff': 'Staf',
   'monthly.column.department': 'Jabatan',
@@ -2978,24 +2977,24 @@ export const LABELS = {
   // queue is the same words as that screen's own title, and two labels holding the same
   // words would have to be translated twice.
   // -------------------------------------------------------------------------
-  'perm.screen.dashboard': 'Dashboard',
+  'perm.screen.dashboard': 'Utama',
   'perm.screen.staff.departments': 'Jabatan',
   'perm.screen.staff.locations': 'Lokasi',
   'perm.screen.schedule.workPatterns': 'Pola Waktu Kerja',
   'perm.screen.schedule.shifts': 'Shift',
-  'perm.screen.settings.general': 'Konfigurasi Umum: Umum',
-  'perm.screen.settings.translation': 'Konfigurasi Umum: Alih Bahasa',
-  'perm.screen.settings.backup': 'Konfigurasi Umum: Backup & Restore',
-  'perm.screen.settings.maintenance': 'Konfigurasi Umum: Maintenance & Cache',
+  'perm.screen.settings.general': 'Tetapan Umum: Umum',
+  'perm.screen.settings.translation': 'Tetapan Umum: Alih Bahasa',
+  'perm.screen.settings.backup': 'Tetapan Umum: Backup & Restore',
+  'perm.screen.settings.maintenance': 'Tetapan Umum: Maintenance & Cache',
   'perm.screen.settings.integration.email': 'Integrasi: Emel',
   'perm.screen.settings.integration.sms': 'Integrasi: SMS',
   'perm.screen.settings.integration.telegram': 'Integrasi: Telegram',
   'perm.screen.settings.integration.api': 'Integrasi: API & Webhook',
   'perm.screen.settings.security': 'Keselamatan',
   'perm.screen.settings.integration.holidays': 'Integrasi: Cuti Umum',
-  'perm.screen.settings.users.admin': 'Pengurusan Pengguna: Administrator',
-  'perm.screen.settings.users.staff': 'Pengurusan Pengguna: Staff',
-  'perm.screen.settings.users.apps': 'Pengurusan Pengguna: Apps',
+  'perm.screen.settings.users.admin': 'Pengguna: Administrator',
+  'perm.screen.settings.users.staff': 'Pengguna: Staff',
+  'perm.screen.settings.users.apps': 'Pengguna: Apps',
   'perm.screen.settings.logs.activity': 'Log: Aktiviti',
   'perm.screen.settings.logs.audit': 'Log: Audit',
 
@@ -3135,7 +3134,7 @@ export const LABELS = {
   'hr.approval.form.note': 'Catatan',
   'hr.approval.form.note.hint': 'Untuk aras yang tujuannya tidak jelas dari namanya.',
   'hr.approval.form.candidates.empty':
-    'Tiada pengguna atau peranan mempunyai kebenaran Luluskan untuk modul ini. Berikan kebenaran itu dahulu di Pengurusan Peranan — aras yang menamakan seseorang yang tidak boleh meluluskan akan menyekat setiap permohonan yang sampai kepadanya.',
+    'Tiada pengguna atau peranan mempunyai kebenaran Luluskan untuk modul ini. Berikan kebenaran itu dahulu di Tetapan › Pengguna › Peranan — aras yang menamakan seseorang yang tidak boleh meluluskan akan menyekat setiap permohonan yang sampai kepadanya.',
   'hr.approval.form.override':
     'Pemegang kebenaran Tetapan Modul boleh melangkau susunan ini. Itu jalan pulih apabila seorang pelulus berhenti — tanpanya permohonan tersekat selama-lamanya.',
 
@@ -3356,7 +3355,7 @@ export const LABELS = {
   'kpi.template.note.editable':
     'Borang boleh disunting walaupun sudah digunakan. Setiap penilaian menyimpan salinan soalan dan pemberatnya sendiri ketika dicipta, jadi menyunting borang tidak mengubah penilaian yang sudah ditandatangani — dan salah taip masih boleh dibetulkan.',
   'kpi.template.note.catalogue':
-    'Kompetensi dipilih dari katalog di Tetapan KPI, bukan ditaip. Itu yang membolehkan satu kompetensi dibandingkan merentas borang.',
+    'Kompetensi dipilih dari katalog di Tetapan Prestasi, bukan ditaip. Itu yang membolehkan satu kompetensi dibandingkan merentas borang.',
   'kpi.template.retiredItem':
     'Kompetensi ini sudah dinyahaktifkan dalam katalog. Perkataannya kekal di sini; ia tidak boleh dipilih pada borang baharu.',
 
@@ -3381,7 +3380,7 @@ export const LABELS = {
   'kpi.template.form.total': 'Jumlah: {total}%',
   'kpi.template.form.total.ok': 'Jumlah: {total}% — betul',
   'kpi.template.form.catalogueEmpty':
-    'Katalog kompetensi masih kosong. Tambah kompetensi di Tetapan KPI › Kompetensi dahulu — borang dibina daripada katalog, bukan daripada teks bebas.',
+    'Katalog kompetensi masih kosong. Tambah kompetensi di Tetapan Prestasi › Kompetensi dahulu — borang dibina daripada katalog, bukan daripada teks bebas.',
 
   /**
    * Form faults, keyed exactly as the server emits them.
@@ -3445,7 +3444,7 @@ export const LABELS = {
   'kpi.period.form.due.hint':
     'Selepas hujung tempoh — sebelum itu bermakna menilai kerja yang belum berlaku.',
 
-  'kpi.assignment.title': 'Penugasan KPI',
+  'kpi.assignment.title': 'Penugasan Penilaian',
   'kpi.assignment.subtitle':
     'Siapa dinilai, oleh siapa, atas borang yang mana. Seorang tidak boleh menilai dirinya sendiri, dan satu orang hanya boleh dinilai sekali dalam satu tempoh.',
   'kpi.assignment.status.pending': 'Belum Bermula',
@@ -3575,7 +3574,7 @@ export const LABELS = {
   'kpi.review.incomplete':
     '{scored} drpd {total} kompetensi diberi markah. Kompetensi yang belum dijawab tercicir dari pengiraan, jadi menghantar sekarang mengira jumlah atas borang yang separuh dibaca.',
 
-  'kpi.result.title': 'Keputusan KPI',
+  'kpi.result.title': 'Keputusan Penilaian',
   'kpi.result.subtitle':
     'Gred yang sudah dimuktamadkan sahaja. Skrin berasingan dengan kebenaran berasingan: gred membawa bonus, dan yang boleh membacanya bukan yang boleh membuka semula penilaian di belakangnya.',
   'kpi.result.column.period': 'Tempoh',
@@ -3602,7 +3601,7 @@ export const LABELS = {
   'kpi.result.bonusNone': 'Tiada bonus',
   'kpi.result.count': '{count} keputusan',
 
-  'kpi.grade.title': 'Tetapan KPI',
+  'kpi.grade.title': 'Tetapan Prestasi',
   'kpi.settings.tab.competencies': 'Kompetensi',
   'kpi.settings.tab.grades': 'Jalur Gred',
   /**
@@ -4225,7 +4224,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Tetapan › Peranan
   // -------------------------------------------------------------------------
-  'roles.title': 'Pengurusan Peranan',
+  'roles.title': 'Peranan',
   'roles.subtitle': 'Urus peranan pengguna dan kebenaran aksesnya.',
   'roles.count': '{count} peranan',
   'roles.section.subtitle':
@@ -4321,7 +4320,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Tetapan › Konfigurasi Umum
   // -------------------------------------------------------------------------
-  'settings.title': 'Konfigurasi Umum',
+  'settings.title': 'Tetapan Umum',
   'settings.subtitle':
     'Tetapan yang boleh diubah semasa sistem berjalan. Nilai yang ditetapkan semasa pemasangan dipaparkan sebagai baca-sahaja.',
   'settings.tabs.aria': 'Kumpulan tetapan',
@@ -4822,7 +4821,7 @@ export const LABELS = {
   // The four status words are `device.status.*`, up with the dashboard badges that share
   // them. Everything below is this screen's own.
   // -------------------------------------------------------------------------
-  'device.title': 'Terminal & Connector',
+  'device.title': 'Terminal',
   /*
    * The last sentence used to read that a terminal cannot be removed at all. That stopped being
    * true when the delete action arrived, and a subtitle that contradicts the control below it is
@@ -4832,6 +4831,16 @@ export const LABELS = {
   'device.subtitle':
     'Semua terminal kehadiran dan connector tapak: tambah, semak keadaannya, dan betulkan apabila bermasalah.',
   'device.tabs.aria': 'Tetapan peranti',
+  /*
+   * Moved here from the foot of the sidebar, where they sat on every screen. The serial is still
+   * worth a glance: push delivery has no retry, so a serial that stops rising while people are
+   * scanning is the only visible symptom of a terminal that has gone quiet.
+   */
+  'device.summary.aria': 'Ringkasan sambungan terminal',
+  'device.summary.mode': 'Mod sambungan: {mode}',
+  'device.summary.sync.at': 'Sync terakhir {time}',
+  'device.summary.sync.never': 'Belum pernah sync',
+  'device.summary.serial': 'serial terbaharu #{serial}',
   'device.tab.list':
     'Terminal',
   'device.tab.connection':
@@ -5215,7 +5224,7 @@ export const LABELS = {
   'device.ingest.callback.subtitle.viaAgent':
     'Kiraan di bawah mengukur pendengar pelayan ini sahaja. Setiap terminal dail-keluar di sini dicapai melalui connector tapak, jadi ia menghubungi connector dan bukan pelayan ini.',
   'device.ingest.callback.viaAgent.note':
-    'Dicapai melalui connector: {names}. Handshake dan rekod daripadanya mendarat pada pendengar connector di LAN tapak dan dihantar semula ke pelayan ini sebagai kelompok, jadi kiraan di atas tidak mengiranya. Scan yang sampai ada dalam Kehadiran › Log Scan Mentah, dan keadaan connector ada dalam tab Connector.',
+    'Dicapai melalui connector: {names}. Handshake dan rekod daripadanya mendarat pada pendengar connector di LAN tapak dan dihantar semula ke pelayan ini sebagai kelompok, jadi kiraan di atas tidak mengiranya. Imbasan yang sampai ada dalam Kehadiran › Rekod Kehadiran › Log Imbasan, dan keadaan connector ada dalam tab Connector.',
   /** The second sentence, only when nothing at all points at this server's own listener. */
   'device.ingest.callback.viaAgent.only':
     'Tiada terminal menuding ke alamat di bawah, jadi kiraan di atas kekal sifar — itu bukan kerosakan. Alamat yang terminal connector gunakan ialah alamat LAN connectornya sendiri, yang dipaparkan dalam tab Connector.',
@@ -5465,7 +5474,7 @@ export const LABELS = {
    * actionable.
    */
   'device.editor.readOnly':
-    'Tab ini baca-sahaja kerana peranan anda tiada kebenaran {action} pada Senarai Peranti. Mintanya di Tetapan › Pengurusan Peranan.',
+    'Tab ini baca-sahaja kerana peranan anda tiada kebenaran {action} pada Terminal. Mintanya di Tetapan › Pengguna › Peranan.',
 
   /**
    * Which tabs this terminal does not have, and that nothing is broken.
@@ -5617,7 +5626,7 @@ export const LABELS = {
    * instruction — nobody should wait for it or press reload.
    */
   'device.editor.identity.noCounts':
-    'Protokol ini tiada endpoint yang menyenaraikan pengguna terminal, jadi pecahan kredensial tidak boleh dibaca dari unit. Kiraan di Direktori Staf datang daripada pendaftaran yang sistem ini lakukan sendiri.',
+    'Protokol ini tiada endpoint yang menyenaraikan pengguna terminal, jadi pecahan kredensial tidak boleh dibaca dari unit. Kiraan di Senarai Staf datang daripada pendaftaran yang sistem ini lakukan sendiri.',
   'device.editor.identity.libraries': 'Pustaka',
   'device.editor.identity.libraries.caption': 'FDID:jenis',
   'device.editor.identity.libraries.hint':
@@ -6696,7 +6705,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Payroll › Tempoh Payroll
   // -------------------------------------------------------------------------
-  'pay.period.title': 'Tempoh Payroll',
+  'pay.period.title': 'Tempoh & Slip Gaji',
   'pay.period.subtitle':
     'Satu pusingan gaji, dan sejauh mana ia sudah bergerak. Jam datang daripada Export Payroll — tempoh ini tidak mengira jam sendiri, kerana dua enjin yang mengira jam yang sama menghasilkan dua jawapan yang tiada siapa rekonsil.',
   'pay.period.tab.periods': 'Tempoh',
@@ -6735,8 +6744,8 @@ export const LABELS = {
   'pay.period.note.oneWay':
     'Urutannya satu hala: draf → proses → lulus → bayar → tutup. Draf boleh diproses semula seberapa kali — itu yang membolehkan jam terminal yang dibetulkan atau pemetaan identiti yang diperbaiki masuk semula. Selepas diluluskan, angka itu ialah rekod, dan kesilapan dibetulkan sebagai pelarasan dalam tempoh berikutnya.',
   'pay.period.note.unreviewed':
-    'Kadar statutori (KWSP, PERKESO, SIP) belum disahkan terhadap jadual semasa. Setiap potongan dikira daripada nilai lalai. Sahkan di Tetapan Payroll sebelum tempoh dibayar.',
-  'pay.period.note.reviewLink': 'Buka Tetapan Payroll',
+    'Kadar statutori (KWSP, PERKESO, SIP) belum disahkan terhadap jadual semasa. Setiap potongan dikira daripada nilai lalai. Sahkan di Tetapan Gaji sebelum tempoh dibayar.',
+  'pay.period.note.reviewLink': 'Buka Tetapan Gaji',
 
   'pay.period.form.title': 'Tempoh payroll baharu',
   'pay.period.form.edit': 'Sunting tempoh',
@@ -7070,7 +7079,7 @@ export const LABELS = {
   'pay.bonus.generate.none':
     'Tiada tempoh KPI yang ditutup. Bonus dijana daripada gred yang dimuktamadkan dalam kitaran yang sudah ditutup.',
   'pay.bonus.generate.noOpenPeriod':
-    'Tiada tempoh payroll yang masih draf untuk membayarnya. Cipta satu di Tempoh Payroll dahulu.',
+    'Tiada tempoh gaji yang masih draf untuk membayarnya. Cipta satu di Proses Gaji dahulu.',
 
   // -------------------------------------------------------------------------
   // Payroll › Pinjaman dan Pendahuluan Gaji
@@ -7168,7 +7177,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Payroll › Tetapan Payroll
   // -------------------------------------------------------------------------
-  'pay.settings.title': 'Tetapan Payroll',
+  'pay.settings.title': 'Tetapan Gaji',
   'pay.settings.subtitle':
     'Kadar statutori, notifikasi dan wording emel. Kadar adalah data yang boleh disunting, bukan pemalar dalam kod: siling SIP sudah berubah dua kali melalui pengumuman kerajaan, dan kadar di dalam fail sumber bermakna satu keluaran untuk mematuhi undang-undang.',
   /**
@@ -7593,7 +7602,7 @@ export const LABELS = {
    * yang diberitahu bahasa boleh ditukar tanpa tempat untuk menukarnya.
    */
   'profile.language.onlyOne':
-    'Hanya satu bahasa ditawarkan pada pemasangan ini, jadi tiada apa untuk dipilih. Bahasa ditambah di Tetapan › Konfigurasi Umum › Alih Bahasa.',
+    'Hanya satu bahasa ditawarkan pada pemasangan ini, jadi tiada apa untuk dipilih. Bahasa ditambah di Tetapan › Umum › Alih Bahasa.',
 
   'profile.group.managed': 'Diuruskan oleh HR',
   'profile.group.managed.subtitle': 'Hubungi HR jika ada yang salah di sini.',
@@ -7915,7 +7924,7 @@ export const LABELS = {
   // a staff app login are the same table row and completely different operational concerns, and
   // mixing a dozen administrators into five thousand app logins makes neither usable.
   // -------------------------------------------------------------------------
-  'users.title': 'Pengurusan Pengguna',
+  'users.title': 'Pengguna',
   'users.subtitle': 'Urus akaun sistem dan peranan yang diberikan kepadanya.',
   'users.tabs.label': 'Jenis akaun',
   'users.tab.admin': 'Administrator',
@@ -7934,7 +7943,7 @@ export const LABELS = {
     'Log masuk panel admin. Apa yang setiap satu boleh buat datang dari peranan yang diberikan.',
   'users.count.staff': '{count} akaun staf',
   'users.section.staff.subtitle':
-    'Log masuk layan-diri untuk staf. Data peribadi diuruskan di bawah Direktori Staf.',
+    'Log masuk layan-diri untuk staf. Data peribadi diuruskan di bawah Staf › Senarai Staf.',
   'users.action.newAdmin': 'Administrator Baharu',
   'users.action.newStaff': 'Akaun Staf Baharu',
   'users.search': 'Cari emel, nama staf atau no. staf…',

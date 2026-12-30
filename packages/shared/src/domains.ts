@@ -11,10 +11,15 @@ import type { LabelKey } from './labels.js';
  * Recruitment, KPI and Payroll after that decision. The original reasoning did not become
  * wrong; it expired. Ten rows is a list that has to be read.
  *
- * These headings are the partition, and they follow a real division of labour rather than
- * a wish for tidiness. Attendance, Staff and Schedule are the operations side. Requests,
- * Recruitment, KPI and Payroll are HR. An HR clerk never opens the raw scan log, and
- * whoever settles a disputed punch never sets a bonus rate.
+ * These headings are the partition, and they follow how often the work is done rather than
+ * which department owns it. Harian is what somebody opens every day: who came in, what is
+ * waiting for approval, who is on duty. Staf & Gaji is the people records and what is paid
+ * to them, opened when somebody joins, at month end, or at appraisal time. Pengurusan is
+ * reading the result and configuring the system.
+ *
+ * It used to be Operasi / Sumber Manusia / Sistem, a partition by department. That put leave
+ * approval beside payroll setup and asked a supervisor who only approves leave to know it was
+ * an "HR" thing. Ordering by frequency puts the rows most people need in the first heading.
  *
  * ## Why this lives in `shared`
  *
@@ -28,11 +33,16 @@ import type { LabelKey } from './labels.js';
  * both read it.
  */
 export const NavDomain = {
-  /** Recording and correcting what happened: attendance, people, schedules. */
+  /**
+   * Harian: the daily work — home, attendance, approvals, the work schedule.
+   *
+   * The identifiers predate the regrouping and are kept: they are stable strings other code may
+   * hold, and only the label a person reads changed.
+   */
   operations: 'operations',
-  /** Deciding and paying: applications, hiring, appraisal, payroll. */
+  /** Staf & Gaji: the people records, pay, appraisal and hiring. */
   humanResources: 'humanResources',
-  /** Reading the result, and configuring the thing that produced it. */
+  /** Pengurusan: reading the result, and configuring the thing that produced it. */
   system: 'system',
 } as const;
 export type NavDomain = (typeof NavDomain)[keyof typeof NavDomain];
@@ -61,24 +71,38 @@ export const NAV_DOMAINS: ReadonlyArray<{ key: NavDomain; labelKey: LabelKey }> 
  * group that silently renders outside every heading.
  *
  * Deliberately not exhaustive over `LabelKey` — it maps group titles only, and a group whose
- * title is absent renders above the headings. That is the Dashboard case, which belongs to no
- * domain because it summarises all of them.
+ * title is absent renders above the headings.
+ *
+ * **The order of the keys is the order the groups render in**, inside each domain, in both the
+ * sidebar and the permission matrix. `groupByDomain` sorts by it, for the same reason the domain
+ * order lives in `NAV_DOMAINS`: two arrays that each carried their own sequence presented the
+ * same groups in two orders.
  */
 export const GROUP_DOMAIN = {
+  /**
+   * Utama, the home screen, as the first row of Harian.
+   *
+   * It used to sit above every heading as a domain of its own. It is where the day starts, so it
+   * belongs at the top of the daily heading rather than floating above it.
+   */
+  'nav.dashboard': NavDomain.operations,
   'nav.group.attendance': NavDomain.operations,
-  'nav.group.staff': NavDomain.operations,
+  /**
+   * Leave, overtime, claims and the reasons staff give for lateness or absence: one sidebar
+   * group, and the same section in the permission matrix.
+   *
+   * In Harian, not with Staf & Gaji, because approving is daily work for supervisors who never
+   * open payroll. The reasons queue joined it from Kehadiran: it is decided exactly like a leave
+   * request, by the same people.
+   */
+  'nav.group.requests': NavDomain.operations,
   'nav.group.schedule': NavDomain.operations,
 
-  /**
-   * Leave, overtime and claims: one sidebar group, and the same section in the permission
-   * matrix. They were four groups in the rail against this one section in the matrix; the
-   * rail now matches it.
-   */
-  'nav.group.requests': NavDomain.humanResources,
-
-  'nav.group.recruitment': NavDomain.humanResources,
-  'nav.group.kpi': NavDomain.humanResources,
+  /** With pay rather than with attendance: a staff record is opened when somebody joins. */
+  'nav.group.staff': NavDomain.humanResources,
   'nav.group.payroll': NavDomain.humanResources,
+  'nav.group.kpi': NavDomain.humanResources,
+  'nav.group.recruitment': NavDomain.humanResources,
 
   'nav.group.reports': NavDomain.system,
   /**
@@ -99,6 +123,9 @@ export const GROUP_DOMAIN = {
  * renders outside every heading.
  */
 export type NavGroupTitleKey = keyof typeof GROUP_DOMAIN;
+
+/** Group titles in render order. Object keys keep insertion order for string keys. */
+const GROUP_ORDER: readonly LabelKey[] = Object.keys(GROUP_DOMAIN) as LabelKey[];
 
 export function domainForGroup(titleKey: LabelKey | undefined): NavDomain | undefined {
   if (titleKey === undefined) return undefined;
@@ -134,7 +161,9 @@ export function groupByDomain<T>(
 
   const domains = NAV_DOMAINS.map((domain) => ({
     ...domain,
-    groups: groups.filter((group) => domainForGroup(titleKeyOf(group)) === domain.key),
+    groups: groups
+      .filter((group) => domainForGroup(titleKeyOf(group)) === domain.key)
+      .sort((a, b) => GROUP_ORDER.indexOf(titleKeyOf(a)!) - GROUP_ORDER.indexOf(titleKeyOf(b)!)),
   })).filter((domain) => domain.groups.length > 0);
 
   return { ungrouped, domains };

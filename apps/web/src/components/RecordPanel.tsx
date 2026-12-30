@@ -853,6 +853,9 @@ const NOTE_TONES = {
  * Used wherever a control needs a caveat that must not be hidden behind a tooltip. A
  * setting whose consequence only appears on hover is a setting that gets changed
  * without the consequence being read.
+ *
+ * A `div`, not a `p`: a note may hold a list (the payroll caveats do), and a list inside a
+ * paragraph is invalid HTML that React reports on every render of the page.
  */
 export function PanelNote({
   tone = 'info',
@@ -866,7 +869,7 @@ export function PanelNote({
   className?: string;
 }): ReactNode {
   return (
-    <p
+    <div
       className={cn(
         'flex items-start gap-2 rounded-lg border px-3 py-2 text-xs',
         NOTE_TONES[tone],
@@ -874,8 +877,8 @@ export function PanelNote({
       )}
     >
       {icon !== undefined && <span className="mt-0.5 shrink-0">{icon}</span>}
-      <span className="min-w-0">{children}</span>
-    </p>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }
 

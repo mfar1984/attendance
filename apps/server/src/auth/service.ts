@@ -334,8 +334,17 @@ function toAuthenticatedUser(account: AccountWithRelations): AuthenticatedUser {
   };
 }
 
-/** True when the role grants an action on a module. */
-export function can(user: AuthenticatedUser, module: string, action: string): boolean {
+/**
+ * True when the role grants an action on a module.
+ *
+ * Takes only the permissions it reads, so a caller holding just those — a count computed for the
+ * sidebar, tested without a session — does not have to invent the rest of an account.
+ */
+export function can(
+  user: Pick<AuthenticatedUser, 'permissions'>,
+  module: string,
+  action: string,
+): boolean {
   const granted = user.permissions[module];
   return Array.isArray(granted) && granted.includes(action);
 }

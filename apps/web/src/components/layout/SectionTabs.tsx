@@ -121,13 +121,20 @@ function useTabs(): { label: string; tabs: ReturnType<typeof visibleTabs> } | nu
   return { label: t(owner.item.labelKey), tabs };
 }
 
-/** The strip itself: the same underlined tabs as `PanelTabs`, as links. */
+/**
+ * The strip itself: the same underlined tabs as `PanelTabs`, as links.
+ *
+ * `overflow-y-hidden` is not decoration. Each tab is pulled down a pixel (`-mb-px`) so its
+ * underline sits on the strip's border, and a box that scrolls sideways also scrolls up and
+ * down — so that one pixel gave every strip a vertical scrollbar, drawn as a pair of arrows
+ * at its right end on Windows.
+ */
 function TabStrip({ className }: { className: string }): ReactNode {
   const found = useTabs();
   if (found === null) return null;
 
   return (
-    <nav aria-label={found.label} className={cn('flex gap-1 overflow-x-auto', className)}>
+    <nav aria-label={found.label} className={cn('flex gap-1 overflow-x-auto overflow-y-hidden', className)}>
       {found.tabs.map((tab) => {
         const Icon = TAB_ICONS[tab.labelKey];
         return (

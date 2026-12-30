@@ -18,7 +18,9 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useOutletContext } from 'react-router';
+
+import type { ShellContext } from '../components/layout/AppShell';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
 import { SettingRow, TextControl } from '../components/ChannelForm';
@@ -66,6 +68,7 @@ import {
   REACHABILITY_LABELS,
   VENDOR_LABELS,
   formatDateTime,
+  formatTime,
   lookupsApi,
 } from '../lib/operations-api';
 import {
@@ -343,6 +346,56 @@ function effectiveStatus(device: { status: string; active: boolean }): string {
   return device.active ? device.status : 'inactive';
 }
 
+/**
+ * How terminals reach this server, when one last delivered, and the highest serial seen.
+ *
+ * Moved here from the foot of the sidebar, where it sat on every screen for everybody. It is a
+ * diagnostic for whoever looks after terminals: push delivery has no retry, so a serial that stops
+ * rising while people are still scanning is the visible symptom of a unit that answers but has
+ * stopped sending. The per-terminal serial is in the list below; this is the summary across all.
+ *
+ * Read from the shell's dashboard load rather than fetched again, so it is the same reading the
+ * offline banner and the drift banner above the page are drawn from.
+ */
+function ConnectionSummary(): ReactNode {
+  const { t } = useLabels();
+  const { data } = useOutletContext<ShellContext>();
+  if (data === null) return null;
+
+  const serial = data.devices.reduce((highest, device) => {
+    const value = Number(device.lastSerialNo);
+    return Number.isFinite(value) && value > highest ? value : highest;
+  }, 0);
+
+  const lastSync = data.devices
+    .map((device) => device.lastSyncAt)
+    .filter((value): value is string => value !== null)
+    .sort()
+    .at(-1);
+
+  const mode =
+    data.connectorMode === 'direct'
+      ? t('settings.env.connectorMode.direct')
+      : data.connectorMode === 'agent'
+        ? t('settings.env.connectorMode.agent')
+        : String(data.connectorMode);
+
+  return (
+    <span
+      aria-label={t('device.summary.aria')}
+      className="mt-1 block font-mono text-[11px] text-slate-500"
+    >
+      {t('device.summary.mode', { mode })}
+      {' · '}
+      {lastSync === undefined
+        ? t('device.summary.sync.never')
+        : t('device.summary.sync.at', { time: formatTime(lastSync) })}
+      {' · '}
+      {t('device.summary.serial', { serial })}
+    </span>
+  );
+}
+
 /** The chips, in the order a reader scans them: working, then not, then switched off. */
 const STATUS_CHIPS = ['online', 'degraded', 'offline', 'unknown', 'inactive'] as const;
 
@@ -361,7 +414,15 @@ export function DevicesPage(): ReactNode {
   useEffect(reloadCount, [reloadCount]);
 
   return (
-    <PanelCard title={<T k="device.title" />} subtitle={<T k="device.subtitle" />}>
+    <PanelCard
+      title={<T k="device.title" />}
+      subtitle={
+        <>
+          <T k="device.subtitle" />
+          <ConnectionSummary />
+        </>
+      }
+    >
       <PanelTabs
         label={t('device.tabs.aria')}
         active={tab}

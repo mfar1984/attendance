@@ -5,13 +5,17 @@ import {
   CalendarDays,
   CalendarOff,
   CalendarPlus,
-  Clock,
+  ClipboardCheck,
   ClipboardList,
+  Clock,
+  Contact,
   FileBarChart,
   Gift,
   History,
+  House,
   Landmark,
-  LayoutDashboard,
+  Megaphone,
+  MessageSquareText,
   Plug,
   ReceiptText,
   Router,
@@ -27,7 +31,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-import type { LabelKey, NavGroupTitleKey } from '@attendance/shared';
+import type { ApprovalQueue, LabelKey, NavGroupTitleKey } from '@attendance/shared';
 
 /** Shape lucide icons satisfy, kept local so nav does not depend on the library type. */
 export type NavIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
@@ -36,7 +40,7 @@ export type NavIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolea
  * One tab of a sidebar entry that holds several screens.
  *
  * Each tab is still its own route and its own permission key. The rail lists the job
- * ("Perlu Tindakan"); the tabs are the screens that job is done on.
+ * ("Rekod Kehadiran"); the tabs are the screens that job is done on.
  */
 export interface NavTab {
   labelKey: LabelKey;
@@ -63,6 +67,13 @@ export interface NavItem {
   /** Rendered as a count or warning pill. */
   badge?: { value: string; tone: 'neutral' | 'warning' | 'live' };
   /**
+   * The approval queues whose waiting count this row shows, summed.
+   *
+   * Tuntutan names two, because claims and expenses share the row. The server only sends a
+   * queue the caller may view, so a row never counts something its own tabs would refuse.
+   */
+  pending?: readonly ApprovalQueue[];
+  /**
    * Screen keys that make this entry reachable, any one of which is enough.
    *
    * Used to hide the entry, not to protect it — the server checks every request
@@ -86,53 +97,64 @@ export interface NavItem {
 
 export interface NavGroup {
   /**
-   * Undefined for the ungrouped top entry.
+   * The group's identity, and its heading.
    *
-   * Doubles as the group's identity in the expanded-set the sidebar keeps in
-   * `localStorage`. A key is a stable string; the visible title is not, so storing that
-   * instead would collapse every open group the moment somebody switched language.
+   * Doubles as the key the sidebar uses to know which group is open. A key is a stable string;
+   * the visible title is not, so keying on the words would close the open group the moment
+   * somebody switched language.
    *
    * Typed against the domain map rather than the whole registry, so a group added without a
-   * domain is a compile error. Otherwise it would render above the headings beside Dashboard —
-   * visible, but only to somebody who knew where it was supposed to be.
+   * domain is a compile error. Otherwise it would render above every heading — visible, but
+   * only to somebody who knew where it was supposed to be.
    */
-  titleKey?: NavGroupTitleKey;
+  titleKey: NavGroupTitleKey;
   /** Stands in for the heading when the sidebar is collapsed to icons. */
   icon: NavIcon;
   /**
    * Rendered as one row that navigates, with no heading to open.
    *
-   * For a group whose screens all became tabs of a single entry. A heading that opened to
-   * reveal one row named the same thing would be a click that goes nowhere.
+   * For a group that is a single entry: Utama, and Laporan whose screens are tabs of one row.
+   * A heading that opened to reveal one row named the same thing would be a click that goes
+   * nowhere.
    */
   flat?: boolean;
   items: NavItem[];
 }
 
 /**
- * Sidebar structure.
+ * Sidebar structure, in three headings by how often the work is done.
  *
- * One row per job, and the screens a job is done on are tabs of that row. It was one row per
- * screen — forty-eight of them, five reading only "Tetapan" — which made the rail a list to
- * be read rather than scanned, and asked somebody to know which of two neighbouring rows held
- * the thing they came for.
+ * ```
+ * HARIAN        Utama · Kehadiran · Kelulusan · Jadual Kerja
+ * STAF & GAJI   Staf · Gaji · Prestasi · Ambil Pekerja
+ * PENGURUSAN    Laporan · Tetapan
+ * ```
  *
- * Tabs are routes, so nothing moved: every address still opens the screen it always did, and
- * every screen is still gated by its own permission key.
+ * The headings come from `GROUP_DOMAIN` in `@attendance/shared`, which also fixes the order the
+ * groups render in, so the permission matrix presents the same groups in the same sequence.
+ *
+ * Written for somebody who is not technical: rows are named by the question they answer
+ * ("Siapa Masuk Hari Ini", "Rekod Bermasalah") rather than by the mechanism behind them
+ * ("Monitor Langsung", "Pengecualian"). Screens that are used less often — the raw scan log, bulk
+ * import, terminal ID mapping, the archive, commissions, roles, each module's settings — stay
+ * reachable as tabs of the row they belong to, not as rows of their own.
+ *
+ * One row per job, and the screens a job is done on are tabs of that row. Tabs are routes, so
+ * nothing moved: every address still opens the screen it always did, and every screen is still
+ * gated by its own permission key. `scripts/test-nav-structure.mts` holds the list of addresses
+ * and keys that existed before this regrouping and fails if any is lost.
  *
  * There is no self-service group, deliberately. This application is the back office; a
  * person's own attendance and applications are the Android client's screens, served by
  * `/api/saya/*`. `Profil Saya` stays in the header avatar menu.
- *
- * All device management sits under Tetapan. An earlier draft also had a separate Terminal
- * group, which meant two routes owning the same records.
  */
 export const NAV_GROUPS: NavGroup[] = [
+  // ---------------------------------------------------------------- HARIAN
   {
-    icon: LayoutDashboard,
-    items: [
-      { labelKey: 'nav.dashboard', to: '/', icon: LayoutDashboard, requiresAny: ['dashboard'] },
-    ],
+    titleKey: 'nav.dashboard',
+    icon: House,
+    flat: true,
+    items: [{ labelKey: 'nav.dashboard', to: '/', icon: House, requiresAny: ['dashboard'] }],
   },
   {
     titleKey: 'nav.group.attendance',
@@ -165,63 +187,107 @@ export const NAV_GROUPS: NavGroup[] = [
         ],
       },
       /*
-       * The two review queues under one row, still as two screens.
-       *
-       * Exceptions are what the engine could not resolve; justifications are what it resolved
-       * and somebody wants to account for. Different jobs, often the same person, and both are
-       * "things waiting on me" — which is the question the row answers.
+       * What the engine could not resolve on its own: an unmatched face, a missing check-out, a
+       * terminal whose clock drifted. Resolving one corrects data, which is why it stays under
+       * Kehadiran while the reasons staff give moved to Kelulusan — deciding a reason changes no
+       * figure anywhere.
        */
       {
-        labelKey: 'nav.attendance.review',
+        labelKey: 'nav.attendance.exceptions',
         to: '/kehadiran/pengecualian',
         icon: TriangleAlert,
-        tabs: [
-          {
-            labelKey: 'nav.attendance.exceptions',
-            to: '/kehadiran/pengecualian',
-            requiresAny: ['attendance.exceptions'],
-          },
-          {
-            labelKey: 'nav.attendance.justifications',
-            to: '/kehadiran/justifikasi',
-            requiresAny: ['attendance.justifications'],
-          },
-        ],
+        requiresAny: ['attendance.exceptions'],
       },
     ],
   },
+  /**
+   * Everything somebody else is waiting on a decision for, one row per queue, each with its count.
+   *
+   * Settings stay as each row's last tab. They were split into rows of their own once, so that
+   * "approve Siti's leave" and "change who approves leave" were not behind one door — but the
+   * permission model already keeps those apart, with `approve` against `configure` on the
+   * controls themselves, and the cost of the split was five rows in the rail all reading
+   * "Tetapan".
+   *
+   * The settings tab is gated on viewing the module, not on `configure`: an approver has a
+   * legitimate reason to see who signs after them. The write controls inside are what
+   * `configure` gates.
+   *
+   * Claims and expenses share a row because they are the same act — money asked back.
+   *
+   * Leave keeps `/jadual/permohonan` and the reasons queue keeps `/kehadiran/justifikasi` from
+   * where they used to live, so saved links work.
+   */
   {
-    titleKey: 'nav.group.staff',
-    icon: Users,
+    titleKey: 'nav.group.requests',
+    icon: ClipboardCheck,
     items: [
       {
-        labelKey: 'nav.staff.directory',
-        to: '/staf',
-        icon: Users,
+        labelKey: 'nav.group.leave',
+        to: '/jadual/permohonan',
+        icon: CalendarPlus,
+        pending: ['leave'],
         tabs: [
-          { labelKey: 'nav.tab.directory', to: '/staf', requiresAny: ['staff.directory'] },
-          // The terminal's own user list. It was a second strip inside the page, under this
-          // one, with "Directory" in both — two rows of tabs for one screen.
-          { labelKey: 'staff.tab.terminal', to: '/staf/terminal', requiresAny: ['staff.mapping'] },
-          { labelKey: 'nav.staff.import', to: '/staf/import', requiresAny: ['staff.import'] },
-        ],
-      },
-      // Under Staf rather than Tetapan because the question both answer is "who is this
-      // person on the terminal", not "how is this device configured".
-      {
-        labelKey: 'nav.staff.identity',
-        to: '/staf/biometrik',
-        icon: ScanFace,
-        tabs: [
-          { labelKey: 'nav.tab.enrolment', to: '/staf/biometrik', requiresAny: ['staff.biometrics'] },
-          { labelKey: 'nav.tab.mapping', to: '/staf/pemetaan', requiresAny: ['staff.mapping'] },
+          { labelKey: 'nav.tab.requests', to: '/jadual/permohonan', requiresAny: ['schedule.leave'] },
+          {
+            labelKey: 'nav.tab.settings',
+            to: '/jadual/permohonan/tetapan',
+            requiresAny: ['schedule.leave'],
+          },
         ],
       },
       {
-        labelKey: 'nav.staff.departments',
-        to: '/staf/jabatan',
-        icon: Building2,
-        requiresAny: ['staff.departments', 'staff.locations'],
+        labelKey: 'nav.group.overtime',
+        to: '/hr/permohonan/lebih-masa',
+        icon: Timer,
+        pending: ['overtime'],
+        tabs: [
+          {
+            labelKey: 'nav.tab.requests',
+            to: '/hr/permohonan/lebih-masa',
+            requiresAny: ['hr.overtime'],
+          },
+          {
+            labelKey: 'nav.tab.settings',
+            to: '/hr/permohonan/lebih-masa/tetapan',
+            requiresAny: ['hr.overtime'],
+          },
+        ],
+      },
+      {
+        labelKey: 'nav.group.claims',
+        to: '/hr/permohonan/tuntutan',
+        icon: ReceiptText,
+        pending: ['claims', 'expenses'],
+        tabs: [
+          {
+            labelKey: 'nav.tab.staffClaims',
+            to: '/hr/permohonan/tuntutan',
+            requiresAny: ['hr.claims'],
+          },
+          {
+            labelKey: 'nav.tab.expenses',
+            to: '/hr/permohonan/perbelanjaan',
+            requiresAny: ['hr.expenses'],
+          },
+          {
+            labelKey: 'nav.tab.claimSettings',
+            to: '/hr/permohonan/tuntutan/tetapan',
+            requiresAny: ['hr.claims'],
+          },
+          {
+            labelKey: 'nav.tab.expenseSettings',
+            to: '/hr/permohonan/perbelanjaan/tetapan',
+            requiresAny: ['hr.expenses'],
+          },
+        ],
+      },
+      {
+        labelKey: 'nav.attendance.justifications',
+        to: '/kehadiran/justifikasi',
+        icon: MessageSquareText,
+        pending: ['justifications'],
+        requiresAny: ['attendance.justifications'],
       },
     ],
   },
@@ -249,157 +315,39 @@ export const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
-  /**
-   * The three request modules, one row each, with settings as that row's last tab.
-   *
-   * Settings is a tab again, having once been split out into a row of its own. The split was
-   * made so that "approve Siti's leave" and "change who approves leave" were not behind one
-   * door — but the permission model already keeps those apart, with `approve` against
-   * `configure` on the controls themselves, and the cost of the split was five rows in the
-   * rail all reading "Tetapan".
-   *
-   * The settings tab is gated on viewing the module, not on `configure`: an approver has a
-   * legitimate reason to see who signs after them. The write controls inside are what
-   * `configure` gates.
-   *
-   * Claims and expenses share a row because they are the same act — money asked back — and
-   * were two neighbouring rows nobody could tell apart by name.
-   *
-   * Leave keeps `/jadual/permohonan` from when it lived under Jadual, so saved links work.
-   */
+
+  // ----------------------------------------------------------- STAF & GAJI
   {
-    titleKey: 'nav.group.requests',
-    icon: CalendarPlus,
+    titleKey: 'nav.group.staff',
+    icon: Users,
     items: [
       {
-        labelKey: 'nav.group.leave',
-        to: '/jadual/permohonan',
-        icon: CalendarPlus,
+        labelKey: 'nav.staff.directory',
+        to: '/staf',
+        icon: Users,
         tabs: [
-          { labelKey: 'nav.tab.requests', to: '/jadual/permohonan', requiresAny: ['schedule.leave'] },
-          {
-            labelKey: 'nav.tab.settings',
-            to: '/jadual/permohonan/tetapan',
-            requiresAny: ['schedule.leave'],
-          },
+          { labelKey: 'nav.tab.directory', to: '/staf', requiresAny: ['staff.directory'] },
+          // The terminal's own user list. It was a second strip inside the page, under this
+          // one, with "Directory" in both — two rows of tabs for one screen.
+          { labelKey: 'staff.tab.terminal', to: '/staf/terminal', requiresAny: ['staff.mapping'] },
+          { labelKey: 'nav.staff.import', to: '/staf/import', requiresAny: ['staff.import'] },
         ],
       },
       {
-        labelKey: 'nav.group.overtime',
-        to: '/hr/permohonan/lebih-masa',
-        icon: Timer,
-        tabs: [
-          {
-            labelKey: 'nav.tab.requests',
-            to: '/hr/permohonan/lebih-masa',
-            requiresAny: ['hr.overtime'],
-          },
-          {
-            labelKey: 'nav.tab.settings',
-            to: '/hr/permohonan/lebih-masa/tetapan',
-            requiresAny: ['hr.overtime'],
-          },
-        ],
+        labelKey: 'nav.staff.departments',
+        to: '/staf/jabatan',
+        icon: Building2,
+        requiresAny: ['staff.departments', 'staff.locations'],
       },
+      // Under Staf rather than Tetapan because the question both answer is "who is this
+      // person on the terminal", not "how is this device configured".
       {
-        labelKey: 'nav.group.claims',
-        to: '/hr/permohonan/tuntutan',
-        icon: ReceiptText,
+        labelKey: 'nav.staff.identity',
+        to: '/staf/biometrik',
+        icon: ScanFace,
         tabs: [
-          {
-            labelKey: 'nav.tab.staffClaims',
-            to: '/hr/permohonan/tuntutan',
-            requiresAny: ['hr.claims'],
-          },
-          {
-            labelKey: 'nav.tab.expenses',
-            to: '/hr/permohonan/perbelanjaan',
-            requiresAny: ['hr.expenses'],
-          },
-          {
-            labelKey: 'nav.tab.claimSettings',
-            to: '/hr/permohonan/tuntutan/tetapan',
-            requiresAny: ['hr.claims'],
-          },
-          {
-            labelKey: 'nav.tab.expenseSettings',
-            to: '/hr/permohonan/perbelanjaan/tetapan',
-            requiresAny: ['hr.expenses'],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.group.recruitment',
-    icon: UserPlus,
-    flat: true,
-    items: [
-      {
-        labelKey: 'nav.group.recruitment',
-        to: '/hr/pengambilan/iklan',
-        icon: UserPlus,
-        tabs: [
-          { labelKey: 'nav.hr.career', to: '/hr/pengambilan/iklan', requiresAny: ['hr.career'] },
-          {
-            labelKey: 'nav.hr.applicants',
-            to: '/hr/pengambilan/pemohon',
-            requiresAny: ['hr.applicants'],
-          },
-          {
-            labelKey: 'nav.tab.archive',
-            to: '/hr/pengambilan/arkib',
-            requiresAny: ['hr.careerArchive'],
-          },
-          {
-            labelKey: 'nav.tab.settings',
-            to: '/hr/pengambilan/tetapan',
-            requiresAny: ['hr.careerSettings'],
-          },
-        ],
-      },
-    ],
-  },
-  /*
-   * Two rows, split by how often they are opened.
-   *
-   * Appraisal is the cycle somebody works through every period: assign, review, read the
-   * result. Setup is what is prepared before a cycle and then left alone.
-   */
-  {
-    titleKey: 'nav.group.kpi',
-    icon: Target,
-    items: [
-      {
-        labelKey: 'nav.hr.kpiAppraisal',
-        to: '/hr/kpi/penugasan',
-        icon: Target,
-        tabs: [
-          {
-            labelKey: 'nav.tab.kpiAssignments',
-            to: '/hr/kpi/penugasan',
-            requiresAny: ['hr.kpiAssignments'],
-          },
-          { labelKey: 'nav.tab.kpiReviews', to: '/hr/kpi/semakan', requiresAny: ['hr.kpiReviews'] },
-          {
-            labelKey: 'nav.tab.kpiResults',
-            to: '/hr/kpi/keputusan',
-            requiresAny: ['hr.kpiResults'],
-          },
-        ],
-      },
-      {
-        labelKey: 'nav.hr.kpiSetup',
-        to: '/hr/kpi/templat',
-        icon: SlidersHorizontal,
-        tabs: [
-          {
-            labelKey: 'nav.tab.kpiTemplates',
-            to: '/hr/kpi/templat',
-            requiresAny: ['hr.kpiTemplates'],
-          },
-          { labelKey: 'nav.tab.kpiPeriods', to: '/hr/kpi/tempoh', requiresAny: ['hr.kpiPeriods'] },
-          { labelKey: 'nav.tab.settings', to: '/hr/kpi/tetapan', requiresAny: ['hr.kpiSettings'] },
+          { labelKey: 'nav.tab.enrolment', to: '/staf/biometrik', requiresAny: ['staff.biometrics'] },
+          { labelKey: 'nav.tab.mapping', to: '/staf/pemetaan', requiresAny: ['staff.mapping'] },
         ],
       },
     ],
@@ -454,6 +402,86 @@ export const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
+  /*
+   * Two rows, split by how often they are opened.
+   *
+   * Penilaian is the cycle somebody works through every period: assign, review, read the
+   * result. Borang & Tempoh is what is prepared before a cycle and then left alone.
+   */
+  {
+    titleKey: 'nav.group.kpi',
+    icon: Target,
+    items: [
+      {
+        labelKey: 'nav.hr.kpiAppraisal',
+        to: '/hr/kpi/penugasan',
+        icon: Target,
+        tabs: [
+          {
+            labelKey: 'nav.tab.kpiAssignments',
+            to: '/hr/kpi/penugasan',
+            requiresAny: ['hr.kpiAssignments'],
+          },
+          { labelKey: 'nav.tab.kpiReviews', to: '/hr/kpi/semakan', requiresAny: ['hr.kpiReviews'] },
+          {
+            labelKey: 'nav.tab.kpiResults',
+            to: '/hr/kpi/keputusan',
+            requiresAny: ['hr.kpiResults'],
+          },
+        ],
+      },
+      {
+        labelKey: 'nav.hr.kpiSetup',
+        to: '/hr/kpi/templat',
+        icon: SlidersHorizontal,
+        tabs: [
+          {
+            labelKey: 'nav.tab.kpiTemplates',
+            to: '/hr/kpi/templat',
+            requiresAny: ['hr.kpiTemplates'],
+          },
+          { labelKey: 'nav.tab.kpiPeriods', to: '/hr/kpi/tempoh', requiresAny: ['hr.kpiPeriods'] },
+          { labelKey: 'nav.tab.settings', to: '/hr/kpi/tetapan', requiresAny: ['hr.kpiSettings'] },
+        ],
+      },
+    ],
+  },
+  /*
+   * The archive and the module's settings sit as tabs of Iklan: the archive opens on closed
+   * postings, and the settings are mostly about how postings are published.
+   */
+  {
+    titleKey: 'nav.group.recruitment',
+    icon: UserPlus,
+    items: [
+      {
+        labelKey: 'nav.hr.postings',
+        to: '/hr/pengambilan/iklan',
+        icon: Megaphone,
+        tabs: [
+          { labelKey: 'nav.hr.career', to: '/hr/pengambilan/iklan', requiresAny: ['hr.career'] },
+          {
+            labelKey: 'nav.tab.archive',
+            to: '/hr/pengambilan/arkib',
+            requiresAny: ['hr.careerArchive'],
+          },
+          {
+            labelKey: 'nav.tab.settings',
+            to: '/hr/pengambilan/tetapan',
+            requiresAny: ['hr.careerSettings'],
+          },
+        ],
+      },
+      {
+        labelKey: 'nav.hr.applicants',
+        to: '/hr/pengambilan/pemohon',
+        icon: Contact,
+        requiresAny: ['hr.applicants'],
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------ PENGURUSAN
   {
     titleKey: 'nav.group.reports',
     icon: FileBarChart,
@@ -475,6 +503,10 @@ export const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
+  /*
+   * All device management sits here. An earlier draft also had a separate Terminal group, which
+   * meant two routes owning the same records.
+   */
   {
     titleKey: 'nav.group.settings',
     icon: Settings,

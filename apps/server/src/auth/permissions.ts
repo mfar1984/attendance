@@ -120,7 +120,8 @@ export function actionLabel(action: string): string {
 export const PERMISSION_SECTIONS: PermissionSection[] = [
   {
     key: 'dashboard',
-    labelKey: 'perm.screen.dashboard',
+    // The sidebar's own key, so the matrix files it under Harian as the rail does.
+    labelKey: 'nav.dashboard',
     screens: [{ key: 'dashboard', labelKey: 'perm.screen.dashboard', path: '/', actions: ['view'] }],
   },
   {
@@ -159,38 +160,12 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'attendance.exceptions',
-        menuKey: 'nav.attendance.review',
+        menuKey: 'nav.attendance.exceptions',
         labelKey: 'exceptions.title',
         path: '/kehadiran/pengecualian',
         actions: ['view', 'approve'],
         custom: [{ id: 'export', labelKey: 'action.export' }],
         noteKey: 'perm.note.attendance.exceptions',
-      },
-      /*
-       * Deciding the explanations staff file for their own attendance.
-       *
-       * Its own screen, separate from `attendance.exceptions`, and the separation is the point.
-       * Exceptions are the eight conditions the engine could not resolve — an unmatched face, a
-       * terminal whose clock drifted — and resolving one corrects data. This is the four states the
-       * engine resolved with confidence and that somebody wants to account for; deciding one changes
-       * no attendance figure anywhere.
-       *
-       * One screen for both would ask the same person to decide "this terminal's clock drifted by
-       * eight minutes" and "Siti was late because her child was ill" through one form, with nothing
-       * saying which kind of thing they were looking at.
-       *
-       * No `create`: a justification is filed by the person it is about, through `/api/saya/*`,
-       * which is reached with a session and no screen permission. No `edit` either — a supervisor
-       * decides an explanation, they do not rewrite it.
-       */
-      {
-        key: 'attendance.justifications',
-        menuKey: 'nav.attendance.review',
-        labelKey: 'justify.title',
-        noteKey: 'perm.note.attendance.justifications',
-        path: '/kehadiran/justifikasi',
-        actions: ['view', 'approve'],
-        custom: [{ id: 'export', labelKey: 'action.export' }],
       },
     ],
   },
@@ -294,8 +269,8 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     ],
   },
   /**
-   * The four request types, in one section because they are one idiom: somebody files, a
-   * supervisor decides. A role that approves is usually allowed to approve all four.
+   * The approval queues, in one section because they are one idiom: somebody files, a
+   * supervisor decides. A role that approves is usually allowed to approve all of them.
    *
    * `schedule.leave` keeps its key. It is what stored role rows hold and what
    * `requireScreen` is called with across the leave routes, so renaming it to `hr.leave`
@@ -374,6 +349,36 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         ],
         noteKey: 'perm.note.hr.expenses',
       },
+      /*
+       * Deciding the explanations staff file for their own attendance.
+       *
+       * Its own screen, separate from `attendance.exceptions`, and the separation is the point.
+       * Exceptions are the eight conditions the engine could not resolve — an unmatched face, a
+       * terminal whose clock drifted — and resolving one corrects data. This is the four states the
+       * engine resolved with confidence and that somebody wants to account for; deciding one changes
+       * no attendance figure anywhere.
+       *
+       * One screen for both would ask the same person to decide "this terminal's clock drifted by
+       * eight minutes" and "Siti was late because her child was ill" through one form, with nothing
+       * saying which kind of thing they were looking at.
+       *
+       * Displayed with the other approval queues rather than under Kehadiran, matching the sidebar:
+       * it is decided the way a leave request is, by the same people. Its key keeps the
+       * `attendance.` prefix because stored roles hold it.
+       *
+       * No `create`: a justification is filed by the person it is about, through `/api/saya/*`,
+       * which is reached with a session and no screen permission. No `edit` either — a supervisor
+       * decides an explanation, they do not rewrite it.
+       */
+      {
+        key: 'attendance.justifications',
+        menuKey: 'nav.attendance.justifications',
+        labelKey: 'justify.title',
+        noteKey: 'perm.note.attendance.justifications',
+        path: '/kehadiran/justifikasi',
+        actions: ['view', 'approve'],
+        custom: [{ id: 'export', labelKey: 'action.export' }],
+      },
     ],
   },
   {
@@ -382,6 +387,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     screens: [
       {
         key: 'hr.career',
+        menuKey: 'nav.hr.postings',
         labelKey: 'nav.hr.career',
         path: '/hr/pengambilan/iklan',
         actions: ['create', 'view', 'edit', 'delete'],
@@ -396,6 +402,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.careerArchive',
+        menuKey: 'nav.hr.postings',
         labelKey: 'nav.hr.careerArchive',
         path: '/hr/pengambilan/arkib',
         actions: ['view', 'delete'],
@@ -403,6 +410,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
       {
         key: 'hr.careerSettings',
+        menuKey: 'nav.hr.postings',
         /*
          * The screen's full name, not the sidebar's. The sidebar entry is one word because the group
          * title beside it names the module, but this label also reaches refusal prose, where

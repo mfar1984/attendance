@@ -115,47 +115,48 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Navigation
   // ---------------------------------------------------------------------------
-  'nav.dashboard': 'Dashboard',
+  'nav.dashboard': 'Home',
 
   'nav.group.attendance': 'Attendance',
-  'nav.attendance.monitor': 'Live Monitor',
+  'nav.attendance.monitor': 'Who’s In Today',
   'nav.attendance.records': 'Attendance Records',
   'nav.attendance.rawLog': 'Scan Log',
-  'nav.attendance.exceptions': 'Exceptions',
-  'nav.attendance.justifications': 'Justification Approvals',
+  'nav.attendance.exceptions': 'Problem Records',
+  'nav.attendance.justifications': 'Late & Absence Reasons',
 
   'nav.group.staff': 'Staff',
-  'nav.staff.directory': 'Staff Directory',
-  'nav.staff.biometrics': 'Biometric Enrolment',
+  'nav.staff.directory': 'Staff List',
+  'nav.staff.biometrics': 'Face & Card Enrolment',
   'nav.staff.mapping': 'Terminal ID Mapping',
   'nav.staff.import': 'Bulk Import',
   'nav.staff.departments': 'Departments & Locations',
   'nav.staff.detail': 'Staff Detail',
 
-  'nav.group.schedule': 'Schedule',
-  'nav.schedule.shifts': 'Shifts & Working Hours',
+  'nav.group.schedule': 'Work Schedule',
+  'nav.schedule.shifts': 'Shifts',
   'nav.schedule.roster': 'Duty Roster',
   'nav.schedule.holidays': 'Public Holidays',
   'nav.schedule.leave': 'Leave Applications',
 
-  'nav.group.requests': 'Applications',
+  'nav.group.requests': 'Approvals',
   'nav.hr.claims': 'Claim Applications',
   'nav.hr.overtime': 'Overtime Applications',
   'nav.hr.expenses': 'Expense Applications',
 
-  'nav.group.recruitment': 'Recruitment',
+  'nav.group.recruitment': 'Hiring',
   'nav.hr.career': 'Job Postings',
+  'nav.hr.postings': 'Postings',
   'nav.hr.applicants': 'Applicants',
   'nav.hr.careerArchive': 'Recruitment Archive',
   'nav.hr.careerSettings': 'Settings',
 
-  'nav.group.kpi': 'KPI',
+  'nav.group.kpi': 'Performance',
   'nav.hr.kpiTemplates': 'KPI Forms',
   'nav.hr.kpiPeriods': 'Appraisal Periods',
   'nav.hr.kpiAssignments': 'KPI Assignments',
   'nav.hr.kpiReviews': 'Appraisal Reviews',
   'nav.hr.kpiResults': 'KPI Results',
-  'nav.hr.kpiSettings': 'KPI Settings',
+  'nav.hr.kpiSettings': 'Performance Settings',
 
   'nav.group.payroll': 'Payroll',
   'nav.hr.payrollPeriods': 'Run Payroll',
@@ -173,22 +174,21 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
 
   'nav.group.settings': 'Settings',
   'nav.settings.general': 'General',
-  'nav.settings.devices': 'Terminals & Connectors',
+  'nav.settings.devices': 'Terminals',
   'nav.settings.integration': 'Integrations',
-  'nav.settings.roles': 'Role Management',
-  'nav.settings.users': 'User Management',
+  'nav.settings.roles': 'Roles',
+  'nav.settings.users': 'Users',
   'nav.settings.logs': 'Logs',
 
-  'nav.attendance.review': 'Needs Action',
-  'nav.staff.identity': 'Biometrics & Terminal IDs',
-  'nav.hr.kpiAppraisal': 'KPI Appraisal',
-  'nav.hr.kpiSetup': 'KPI Setup',
-  'nav.hr.rewards': 'Allowances & Rewards',
+  'nav.staff.identity': 'Face & Card Enrolment',
+  'nav.hr.kpiAppraisal': 'Appraisal',
+  'nav.hr.kpiSetup': 'Forms & Periods',
+  'nav.hr.rewards': 'Allowances & Bonuses',
   'nav.hr.lending': 'Loans & Advances',
-  'nav.settings.access': 'Users & Roles',
+  'nav.settings.access': 'Users',
   'roles.editor.screen.menu': 'Menu:',
   'nav.tab.records': 'Records',
-  'nav.tab.directory': 'Directory',
+  'nav.tab.directory': 'List',
   'nav.tab.enrolment': 'Enrolment',
   'nav.tab.mapping': 'ID Mapping',
   'nav.tab.requests': 'Requests',
@@ -216,13 +216,10 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   // Application shell
   // ---------------------------------------------------------------------------
   'shell.nav.aria': 'Main navigation',
-  'shell.mode': '{mode} mode',
   'shell.sidebar.open': 'Open sidebar',
   'shell.sidebar.close': 'Close sidebar',
   'shell.sidebar.attention': 'Something inside needs attention',
-  'shell.sync.never': 'Not synced yet',
-  'shell.sync.at': 'Synced {time}',
-  'shell.serial': 'serial #{serial}',
+  'shell.sidebar.pending': '{count} awaiting approval',
   'shell.skipLink': 'Skip to content',
   'shell.menu.open': 'Open menu',
   'shell.menu.close': 'Close menu',
@@ -230,7 +227,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'notFound.body': 'This address does not exist in the system. It may have moved, or been mistyped.',
   'notFound.broken.title': 'This page could not be shown',
   'notFound.broken.body': 'Something went wrong while showing this page. Try reloading; if it keeps happening, tell the system administrator.',
-  'notFound.back': 'Back to Dashboard',
+  'notFound.back': 'Back to Home',
   'shell.error.load': 'Could not load data',
   'shell.drift.one': 'Terminal “{name}” has a clock drift of {drift}',
   'shell.drift.many': '{count} terminals have a drifted clock',
@@ -273,15 +270,15 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'dashboard.scans.count': '{count} most recent scans',
   'dashboard.scans.subtitle':
     'Filtered duplicates are shown too, so this view does not contradict the terminal log.',
-  'dashboard.scans.monitor': 'Live monitor',
+  'dashboard.scans.monitor': 'Who’s In Today',
   'dashboard.scans.empty': 'No scans recorded today yet.',
   'dashboard.scans.column.time': 'Time',
   'dashboard.scans.column.staff': 'Staff',
   'dashboard.scans.column.terminal': 'Terminal',
   'dashboard.scans.column.status': 'Status',
 
-  'dashboard.exceptions.title': 'Exceptions',
-  'dashboard.exceptions.none': 'No exceptions',
+  'dashboard.exceptions.title': 'Problem Records',
+  'dashboard.exceptions.none': 'No problem records',
   'dashboard.exceptions.count': '{count} need review',
   'dashboard.exceptions.open': 'Open the queue',
   'dashboard.exceptions.clear': 'No exceptions waiting for review.',
@@ -625,7 +622,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'setup.schedule.partial': '{count} of {total} staff have working hours. The rest cannot be judged late or absent.',
   'setup.schedule.done': 'All {total} staff have working hours.',
   'setup.scans': 'First scan',
-  'setup.scans.why': 'Scan at a terminal and watch it appear in the Live Monitor.',
+  'setup.scans.why': 'Scan at a terminal and watch it appear under Attendance › Who’s In Today.',
   'setup.scans.partial': '{count} scans received.',
   'setup.scans.done': '{count} scans received.',
   'setup.exceptions': 'Clear what needs action',
@@ -705,12 +702,12 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
    * the record, which destroys the only link between the figure and its evidence.
    */
   'records.incomplete.note':
-    'This day is incomplete — usually a missing scan out. Check the Raw Scan Log before correcting it: this record is generated, so fixing the cause and recomputing is more accurate than editing the result.',
+    'This day is incomplete — usually a missing scan out. Check the Scan Log before correcting it: this record is generated, so fixing the cause and recomputing is more accurate than editing the result.',
 
   // ---------------------------------------------------------------------------
   // Exceptions
   // ---------------------------------------------------------------------------
-  'exceptions.title': 'Exceptions',
+  'exceptions.title': 'Problem Records',
   'exceptions.subtitle':
     'Things the engine could not resolve on its own and that need a human to review.',
   'exceptions.none': 'No open exceptions',
@@ -745,7 +742,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'exceptions.detail.resolvedAt': 'Resolved {when} — {note}',
   'exceptions.detail.noReason': 'no reason recorded',
   'exceptions.detail.unmappedWarning':
-    'This terminal ID is not mapped to anybody, so that person’s attendance is not being recorded. Fix it under Staff › Terminal ID Mapping — closing it here only hides the warning, it does not fix the cause.',
+    'This terminal ID is not mapped to anybody, so that person’s attendance is not being recorded. Fix it under Staff › Face & Card Enrolment › ID Mapping — closing it here only hides the warning, it does not fix the cause.',
   'exceptions.resolve.note': 'Resolution reason',
   'exceptions.resolve.placeholder':
     'Required. This record becomes the evidence if the attendance is disputed.',
@@ -760,7 +757,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Justification approvals
   // ---------------------------------------------------------------------------
-  'justify.title': 'Justification Approvals',
+  'justify.title': 'Late & Absence Reasons',
   'justify.subtitle':
     'The reasons staff gave for days recorded as late, left early, incomplete or absent. A decision here does not change any attendance figure — the record is correct, and what is being decided is whether the reason is accepted.',
   'justify.note.noChain':
@@ -824,9 +821,9 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Live monitor
   // ---------------------------------------------------------------------------
-  'monitor.title': 'Live Monitor',
+  'monitor.title': 'Who’s In Today',
   'monitor.subtitle':
-    'Today’s scans, and new ones as soon as a terminal reports them. Records are still stored in the Raw Scan Log even if the connection drops.',
+    'Today’s scans, and new ones as soon as a terminal reports them. Records are still stored in the Scan Log even if the connection drops.',
   'monitor.count': '{count} scans today',
   'monitor.count.recent': '{count} most recent scans today',
   'monitor.connected': 'Connected',
@@ -861,9 +858,9 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'monitor.detail.punch.none': 'No punch generated',
   'monitor.detail.direction': 'Direction',
   'monitor.detail.unmappedWarning':
-    'ID {employeeNo} on {device} is not mapped to anybody, so this person’s attendance is not being recorded. Fix it under Staff › Terminal ID Mapping.',
+    'ID {employeeNo} on {device} is not mapped to anybody, so this person’s attendance is not being recorded. Fix it under Staff › Face & Card Enrolment › ID Mapping.',
   'monitor.detail.noPunchWarning':
-    'This scan did not become a punch. Check Exceptions for the detail.',
+    'This scan did not become a punch. Check Problem Records for the detail.',
 
   // ---------------------------------------------------------------------------
   // Raw scan log
@@ -1089,7 +1086,7 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Staff directory
   // ---------------------------------------------------------------------------
-  'staff.title': 'Staff Directory',
+  'staff.title': 'Staff List',
   'staff.subtitle':
     'Staff records and their ability to scan. Deactivating somebody removes them from the terminals but keeps their attendance records.',
   'staff.count': '{count} staff',
@@ -1139,7 +1136,7 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'staff.detail.appCheckIn.denied': 'No',
   'staff.detail.staffId': 'Staff ID',
   'staff.detail.blockedWarning':
-    'This person has no face, fingerprint or card on the terminals, so they cannot scan at all — and nothing reports an error when they try. Enrol them under Staff › Biometric Enrolment.',
+    'This person has no face, fingerprint or card on the terminals, so they cannot scan at all — and nothing reports an error when they try. Enrol them under Staff › Face & Card Enrolment.',
 
   'staff.deactivate.title': 'Deactivate {name}?',
   'staff.deactivate.body': 'They will be removed from every terminal so they can no longer scan.',
@@ -1240,7 +1237,7 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'staff.view.terminal.face.present':
     'Re-read from the terminal. This is not the avatar — the avatar is the picture beside the name on screen, and changing it does not re-enrol a face.',
   'staff.view.terminal.face.absent':
-    'No face enrolled. Enrol one under Staff › Biometric Enrolment — the terminal has to know this person first.',
+    'No face enrolled. Enrol one under Staff › Face & Card Enrolment — the terminal has to know this person first.',
   'staff.view.terminal.credentialCounts': 'Credential counts',
   'staff.view.terminal.group.identities': 'Per-terminal identities',
   'staff.view.terminal.group.identities.subtitle':
@@ -1397,7 +1394,7 @@ export const EN_LABELS_ENROLMENT: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Biometric enrolment
   // ---------------------------------------------------------------------------
-  'biometrics.title': 'Biometric Enrolment',
+  'biometrics.title': 'Face & Card Enrolment',
   'biometrics.subtitle':
     'Face pictures are stored on the terminals, not in this database. Each terminal matches faces locally.',
   'biometrics.count.missing': '{count} staff cannot scan yet',
@@ -1661,7 +1658,7 @@ export const EN_LABELS_ENROLMENT: Partial<Record<LabelKey, string>> = {
   'import.failures.hint':
     'Use the resync button on the staff record once the terminal can be reached.',
   'import.done':
-    'Import finished. Next step: enrol faces on the Biometric Enrolment screen — the staff created cannot scan until then.',
+    'Import finished. Next step: enrol faces on the Face & Card Enrolment screen — the staff created cannot scan until then.',
 };
 
 /**
@@ -1740,7 +1737,7 @@ export const EN_LABELS_SCHEDULE: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Working-hour patterns
   // ---------------------------------------------------------------------------
-  'shifts.title': 'Shifts & Working Hours',
+  'shifts.title': 'Shifts',
   'shifts.subtitle':
     'A working-hour pattern decides when somebody is supposed to be at work. A shift gives that pattern a code to use on the calendar.',
   'shifts.tabs.aria': 'Schedule definitions',
@@ -2266,24 +2263,24 @@ export const EN_LABELS_PERMISSIONS: Partial<Record<LabelKey, string>> = {
   // These are read inside the role matrix, where the prefix before the colon is the page and the part
   // after it is the tab. Keeping that shape is what lets forty rows be scanned by section.
   // ---------------------------------------------------------------------------
-  'perm.screen.dashboard': 'Dashboard',
+  'perm.screen.dashboard': 'Home',
   'perm.screen.staff.departments': 'Departments',
   'perm.screen.staff.locations': 'Locations',
   'perm.screen.schedule.workPatterns': 'Working-Hour Patterns',
   'perm.screen.schedule.shifts': 'Shifts',
-  'perm.screen.settings.general': 'General Configuration: General',
-  'perm.screen.settings.translation': 'General Configuration: Translation',
-  'perm.screen.settings.backup': 'General Configuration: Backup & Restore',
-  'perm.screen.settings.maintenance': 'General Configuration: Maintenance & Cache',
+  'perm.screen.settings.general': 'General Settings: General',
+  'perm.screen.settings.translation': 'General Settings: Translation',
+  'perm.screen.settings.backup': 'General Settings: Backup & Restore',
+  'perm.screen.settings.maintenance': 'General Settings: Maintenance & Cache',
   'perm.screen.settings.integration.email': 'Integrations: Email',
   'perm.screen.settings.integration.sms': 'Integrations: SMS',
   'perm.screen.settings.integration.telegram': 'Integrations: Telegram',
   'perm.screen.settings.integration.api': 'Integrations: API & Webhooks',
   'perm.screen.settings.integration.holidays': 'Integrations: Public Holidays',
   'perm.screen.settings.security': 'Security',
-  'perm.screen.settings.users.admin': 'User Management: Administrators',
-  'perm.screen.settings.users.staff': 'User Management: Staff',
-  'perm.screen.settings.users.apps': 'User Management: Apps',
+  'perm.screen.settings.users.admin': 'Users: Administrators',
+  'perm.screen.settings.users.staff': 'Users: Staff',
+  'perm.screen.settings.users.apps': 'Users: Apps',
   'perm.screen.settings.logs.activity': 'Logs: Activity',
   'perm.screen.settings.logs.audit': 'Logs: Audit',
 
@@ -2463,7 +2460,7 @@ export const EN_LABELS_PERMISSIONS: Partial<Record<LabelKey, string>> = {
     'export file headers and notification emails do not change',
   'profile.language.appliesOnSave': 'Takes effect once you press save below.',
   'profile.language.onlyOne':
-    'Only one language is on offer on this installation, so there is nothing to choose. Languages are added under Settings › General Configuration › Translation.',
+    'Only one language is on offer on this installation, so there is nothing to choose. Languages are added under Settings › General › Translation.',
 
   'profile.group.managed': 'Managed by HR',
   'profile.group.managed.subtitle': 'Contact HR if anything here is wrong.',
@@ -2535,7 +2532,7 @@ export const EN_LABELS_PERMISSIONS: Partial<Record<LabelKey, string>> = {
 
 /** Batch 5b: role management and the permission matrix editor. */
 export const EN_LABELS_ROLES: Partial<Record<LabelKey, string>> = {
-  'roles.title': 'Role Management',
+  'roles.title': 'Roles',
   'roles.subtitle': 'Manage user roles and their access permissions.',
   'roles.count': '{count} roles',
   'roles.section.subtitle':
@@ -2625,7 +2622,7 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
     'Record this secret now — it is stored as a hash and cannot be shown again.',
   'users.apps.secret.rotated': 'The old secret is no longer valid. Record this new one now.',
 
-  'users.title': 'User Management',
+  'users.title': 'Users',
   'users.subtitle': 'Manage system accounts and the roles given to them.',
   'users.tabs.label': 'Account type',
   'users.tab.admin': 'Administrators',
@@ -2642,7 +2639,7 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
     'Admin panel logins. What each one can do comes from the role assigned to it.',
   'users.count.staff': '{count} staff accounts',
   'users.section.staff.subtitle':
-    'Self-service logins for staff. Personal data is managed under the Staff Directory.',
+    'Self-service logins for staff. Personal data is managed under Staff › Staff List.',
   'users.action.newAdmin': 'New Administrator',
   'users.action.newStaff': 'New Staff Account',
   'users.search': 'Search email, staff name or staff no.…',
@@ -2814,7 +2811,7 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // General configuration
   // ---------------------------------------------------------------------------
-  'settings.title': 'General Configuration',
+  'settings.title': 'General Settings',
   'settings.subtitle':
     'Settings that can be changed while the system is running. Values fixed at installation are shown read-only.',
   'settings.tabs.aria': 'Setting groups',
@@ -4149,7 +4146,7 @@ export const EN_LABELS_HR: Partial<Record<LabelKey, string>> = {
   'hr.approval.form.note': 'Note',
   'hr.approval.form.note.hint': 'For a level whose purpose is not obvious from its name.',
   'hr.approval.form.candidates.empty':
-    'No user or role holds the Approve permission for this module. Grant that permission in Role Management first — a level naming somebody who cannot approve will block every request that reaches them.',
+    'No user or role holds the Approve permission for this module. Grant that permission under Settings › Users › Roles first — a level naming somebody who cannot approve will block every request that reaches them.',
   'hr.approval.form.override':
     'Holders of the Module Settings permission can bypass this order. That is the recovery path when an approver leaves — without it, requests stall forever.',
   'hr.approval.trail.title': 'Decision History',
@@ -4414,7 +4411,7 @@ export const EN_LABELS_PAYROLL: Partial<Record<LabelKey, string>> = {
   // `{emphasis}` and `{kinds}` are mid-sentence slots; `{link}` carries the navigation link.
   'monthly.unresolved.note':
     '{emphasis} in this period{kinds}. Hours worked for those days may be lower than they really are. Resolve them under {link} before using these figures.',
-  'monthly.unresolved.link': 'Attendance › Exceptions',
+  'monthly.unresolved.link': 'Attendance › Problem Records',
   'monthly.column.staff': 'Staff',
   'monthly.column.department': 'Department',
   'monthly.column.present': 'Present',
@@ -4592,7 +4589,7 @@ export const EN_LABELS_KPI: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Assignments
   // ---------------------------------------------------------------------------
-  'kpi.assignment.title': 'KPI Assignments',
+  'kpi.assignment.title': 'Appraisal Assignments',
   'kpi.assignment.subtitle':
     'Who is appraised, by whom, on which form. Nobody can appraise themselves, and one person can only be appraised once in a period.',
   'kpi.assignment.status.pending': 'Not Started',
@@ -4645,7 +4642,7 @@ export const EN_LABELS_KPI: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Results
   // ---------------------------------------------------------------------------
-  'kpi.result.title': 'KPI Results',
+  'kpi.result.title': 'Appraisal Results',
   /*
    * The reason this is a separate screen with a separate permission: a grade carries a bonus, and the
    * people who may read one are not the people who may reopen the appraisal behind it.
@@ -4671,7 +4668,7 @@ export const EN_LABELS_KPI_SETTINGS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Grade bands
   // ---------------------------------------------------------------------------
-  'kpi.grade.title': 'KPI Settings',
+  'kpi.grade.title': 'Performance Settings',
   /*
    * Both failure modes are named because they are what the coverage check exists to prevent: a gap
    * leaves a score with no grade, an overlap gives the same score different grades.
@@ -4742,7 +4739,7 @@ export const EN_LABELS_KPI_SETTINGS: Partial<Record<LabelKey, string>> = {
   'kpi.template.note.editable':
     'A form can be edited even after it has been used. Each appraisal stores its own copy of the questions and weights at the moment it is created, so editing a form does not change appraisals that are already signed off — and a typo can still be fixed.',
   'kpi.template.note.catalogue':
-    'Competencies are picked from the catalogue under KPI Settings, not typed. That is what lets one competency be compared across forms.',
+    'Competencies are picked from the catalogue under Performance Settings, not typed. That is what lets one competency be compared across forms.',
   'kpi.template.retiredItem':
     'This competency has been deactivated in the catalogue. Its wording stays here; it cannot be picked on a new form.',
   'kpi.template.form.item.competency': 'Competency',
@@ -4751,7 +4748,7 @@ export const EN_LABELS_KPI_SETTINGS: Partial<Record<LabelKey, string>> = {
   'kpi.template.form.equalise.hint':
     'The remainder is rounded onto the last row, so the total is exactly 100.',
   'kpi.template.form.catalogueEmpty':
-    'The competency catalogue is still empty. Add competencies under KPI Settings › Competencies first — forms are built from the catalogue, not from free text.',
+    'The competency catalogue is still empty. Add competencies under Performance Settings › Competencies first — forms are built from the catalogue, not from free text.',
   'kpi.audit.noItems': 'This form has no competencies, so there is nothing to score.',
   'kpi.audit.weightOver':
     'The weights total {total}% — {difference}% too much. Two people are only on the same scale if both forms are read over the same total.',
@@ -4873,7 +4870,7 @@ export const EN_LABELS_PAY: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Payroll periods
   // ---------------------------------------------------------------------------
-  'pay.period.title': 'Payroll Periods',
+  'pay.period.title': 'Periods & Payslips',
   /*
    * The argument for consuming hours rather than counting them: two engines computing the same hours
    * produce two answers nobody reconciles.
@@ -5388,10 +5385,15 @@ export const EN_LABELS_DEVICE: Partial<Record<LabelKey, string>> = {
   'device.status.unknown': 'NOT CHECKED',
 
   // Matches `nav.settings.devices`.
-  'device.title': 'Terminals & Connectors',
+  'device.title': 'Terminals',
   'device.subtitle':
     'Every attendance terminal and site connector: add one, check how it is doing, and fix it when something is wrong.',
   'device.tabs.aria': 'Device settings',
+  'device.summary.aria': 'Terminal connection summary',
+  'device.summary.mode': 'Connection mode: {mode}',
+  'device.summary.sync.at': 'Last synced {time}',
+  'device.summary.sync.never': 'Never synced',
+  'device.summary.serial': 'latest serial #{serial}',
   'device.tab.list':
     'Terminals',
   'device.tab.connection':
@@ -5600,7 +5602,7 @@ export const EN_LABELS_DEVICE: Partial<Record<LabelKey, string>> = {
   'device.ingest.callback.subtitle.viaAgent':
     'The counts below measure this server’s listener only. Every dial-out terminal here is reached through a site connector, so it contacts the connector rather than this server.',
   'device.ingest.callback.viaAgent.note':
-    'Reached through a connector: {names}. Their handshakes and records land on the connector’s listener on the site LAN and are forwarded here in batches, so the counts above do not include them. The scans that arrived are in Attendance › Raw Scan Log, and the connector’s own state is on the Connector tab.',
+    'Reached through a connector: {names}. Their handshakes and records land on the connector’s listener on the site LAN and are forwarded here in batches, so the counts above do not include them. The scans that arrived are in Attendance › Attendance Records › Scan Log, and the connector’s own state is on the Connector tab.',
   'device.ingest.callback.viaAgent.only':
     'Nothing points at the address below, so the counts above stay at zero — that is not a fault. The address a connector terminal uses is its own connector’s LAN address, shown on the Connector tab.',
 
@@ -5847,7 +5849,7 @@ export const EN_LABELS_DEVICE_CLOCK: Partial<Record<LabelKey, string>> = {
   'device.editor.identity.noCredentials':
     '{count} people exist on this terminal with no face, fingerprint or card. They cannot scan at all, and the terminal reports no error when they try.',
   'device.editor.identity.noCounts':
-    'This protocol has no endpoint that lists the terminal’s users, so the credential breakdown cannot be read from the unit. The counts in the Staff Directory come from enrolments this system performed itself.',
+    'This protocol has no endpoint that lists the terminal’s users, so the credential breakdown cannot be read from the unit. The counts in the Staff List come from enrolments this system performed itself.',
   'device.editor.identity.libraries': 'Libraries',
   // The ISAPI field name stays; only the word after the colon is translated.
   'device.editor.identity.libraries.caption': 'FDID:type',
@@ -6223,7 +6225,7 @@ export const EN_LABELS_DEVICE_DIAG: Partial<Record<LabelKey, string>> = {
   'device.editor.verify.cardAndPw': 'Card and PIN',
   // Names the screen and the permission page, matching `device.title` and the nav.
   'device.editor.readOnly':
-    'This tab is read-only because your role does not hold the {action} permission on the Device List. Ask for it under Settings › Role Management.',
+    'This tab is read-only because your role does not hold the {action} permission on Terminals. Ask for it under Settings › Users › Roles.',
 
   'device.editor.scope.limited':
     'The {tabs} tabs are not shown: the {protocol} protocol has no concept of those settings, so there is nothing there to read or write. Nothing is broken — empty tabs would read as a terminal that is not answering.',
@@ -6273,9 +6275,9 @@ export const EN_LABELS_DEVICE_DIAG: Partial<Record<LabelKey, string>> = {
  * would leave somebody comparing two different names for one thing.
  */
 export const EN_LABELS_NAV_DRIVERS: Partial<Record<LabelKey, string>> = {
-  'nav.domain.operations': 'Operations',
-  'nav.domain.humanResources': 'Human Resources',
-  'nav.domain.system': 'System',
+  'nav.domain.operations': 'Daily',
+  'nav.domain.humanResources': 'Staff & Pay',
+  'nav.domain.system': 'Management',
 
   'nav.group.leave': 'Leave',
   'nav.group.claims': 'Claims',
@@ -6987,7 +6989,7 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'pay.bonus.generate.none':
     'There is no closed KPI period. Bonuses are generated from grades finalised in a cycle that has closed.',
   'pay.bonus.generate.noOpenPeriod':
-    'No payroll period is still a draft to pay them. Create one under Payroll Periods first.',
+    'No payroll period is still a draft to pay them. Create one under Run Payroll first.',
   // Payroll — loans and advances
   'pay.loan.count': '{count} loans',
   'pay.advance.count': '{count} advances',

@@ -7,6 +7,7 @@ import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { AGENT_PATH, agentRoutes } from './agent/routes.js';
 import { agentAdminRoutes } from './devices/agent-admin.js';
 import { alertRoutes } from './routes/alerts.js';
+import { approvalRoutes } from './routes/approvals.js';
 import { authRoutes } from './auth/routes.js';
 import { registerAuthHooks } from './auth/plugin.js';
 import { deviceRoutes } from './devices/routes.js';
@@ -190,6 +191,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(backupRoutes);
   await app.register(maintenanceRoutes);
   await app.register(alertRoutes);
+  await app.register(approvalRoutes);
   await app.register(translationRoutes);
 
   /**

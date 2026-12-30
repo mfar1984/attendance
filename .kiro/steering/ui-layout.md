@@ -188,34 +188,83 @@ terbuka untuk entri yang benar-benar ada anak, dan sekarang ia terpakai: **tajuk
 menjadi baris itu sendiri**, dengan anaknya di bawah.
 
 Sebabnya bukan gaya. Dua puluh dua entri di bawah enam tajuk bermakna rel itu dinding baris,
-dan mencari satu menjadi kerja membaca dan bukan memandang. Ditutup, rel itu enam baris.
+dan mencari satu menjadi kerja membaca dan bukan memandang.
+
+**Tiga tajuk, ikut kekerapan kerja, bukan ikut jabatan.** Pengguna sasaran bukan orang
+teknikal: penyelia yang membuka sistem setiap pagi, dan kerani gaji yang membukanya hujung
+bulan. Tajuk dan susunannya datang dari `GROUP_DOMAIN` dalam `packages/shared/src/domains.ts`,
+yang juga dibaca oleh matriks kebenaran, jadi editor peranan menunjukkan kumpulan yang sama
+dalam susunan yang sama.
 
 ```
-Dashboard
-──────────────
-Kehadiran        ⌄
-Staf             ⌄
-Jadual           ⌄
-Laporan          ⌄
-──────────────
-Tetapan          ⌃
-  │ ● Konfigurasi Umum      ← aktif
-  │ ○ Senarai Peranti
-  │ ○ Integrasi
+HARIAN
+  Utama
+  Kehadiran        ⌄   Siapa Masuk Hari Ini · Rekod Kehadiran · Rekod Bermasalah
+  Kelulusan     [7] ⌄   Cuti · Lebih Masa · Tuntutan · Alasan Lewat/Tidak Hadir
+  Jadual Kerja     ⌄   Syif · Jadual Bertugas · Cuti Umum
+STAF & GAJI
+  Staf             ⌄   Senarai Staf · Jabatan & Lokasi · Daftar Muka & Kad
+  Gaji             ⌄   Proses Gaji · Elaun & Bonus · Pinjaman & Pendahuluan
+  Prestasi         ⌄   Penilaian · Borang & Tempoh
+  Ambil Pekerja    ⌄   Iklan · Pemohon
+PENGURUSAN
+  Laporan
+  Tetapan          ⌃
+    │ ● Umum               ← aktif
+    │ ○ Terminal
+    │ ○ Integrasi · Pengguna · Log
 ```
 
-**Chevron hanya pada baris yang ada anak.** Dashboard tiada chevron dan menavigasi terus.
+**Nama baris menjawab soalan, bukan menamakan mekanisme.** "Siapa Masuk Hari Ini", bukan
+"Monitor Langsung"; "Rekod Bermasalah", bukan "Pengecualian"; "Utama", "Imbasan", "Syif",
+bukan "Dashboard", "Scan", "Shift". Skrin yang jarang dibuka — log imbasan mentah, import
+pukal, pemetaan ID terminal, arkib, komisen, peranan, tetapan setiap modul — kekal sebagai
+tab baris yang memilikinya, bukan baris sendiri. Tiada skrin hilang: setiap alamat dan kunci
+kebenaran lama disemak oleh `scripts/test-nav-structure.mts`.
+
+**Jangan tambah baris untuk modul yang belum siap.** Baris yang membawa ke skrin kosong
+mengajar pengguna bahawa menu itu tidak boleh dipercayai.
+
+**Chevron hanya pada baris yang ada anak.** Utama dan Laporan ialah baris rata (`flat`) tanpa
+chevron dan menavigasi terus.
 
 **Tajuk kumpulan ialah butang, bukan pautan.** Ia tiada halaman sendiri, dan memberinya satu
 bermakna meneka anak mana yang jadi pintu depan.
 
-**Kumpulan yang mengandungi laluan semasa sentiasa dibuka.** Tanpa itu, mendarat pada pautan
-dalam meninggalkan setiap kumpulan tertutup dan tiada apa di skrin berkata di mana anda
-berada. Ditambah ke set, bukan menggantikannya — kumpulan yang dibuka sengaja tidak ditutup
-kerana anda menavigasi ke tempat lain.
+**Hanya satu kumpulan terbuka: yang memegang skrin semasa.** Setiap kali laluan berubah,
+kumpulan skrin itu dibuka dan yang lain ditutup. Membuka tajuk lain untuk melihat ke dalam
+menutup yang sebelumnya. Tanpa itu, mendarat pada pautan dalam meninggalkan setiap kumpulan
+tertutup dan tiada apa di skrin berkata di mana anda berada.
 
-**Set yang dibuka disimpan dalam `localStorage`** (`sidebar.expanded`), jadi rel tidak reset
-di tengah kerja.
+Set terbuka pernah disimpan dalam `localStorage` (`sidebar.expanded`) dan tidak pernah
+ditutup sendiri. Bagi pengguna bukan teknikal itu menjadi rel dengan empat kumpulan terbuka
+dan skrin semasa di tengah empat puluh baris — dinding baris yang pengelompokan sepatutnya
+tamatkan. Kunci itu dipadam sekali semasa sidebar dimuatkan.
+
+**Rel mesti muat pada laptop 1366×768 sebenar dengan mana-mana satu kumpulan terbuka.**
+Chrome yang dimaksimumkan dengan taskbar Windows hanya memberi halaman kira-kira 633px, bukan
+768. Kumpulan paling panjang ialah Tetapan, lima baris di bawah tajuk terakhir; pada 633px
+ia berbaki kira-kira 15px, jadi rel muat sehingga lebih kurang 618px. Ukuran yang
+membolehkannya, pada `md` ke atas:
+
+| Bahagian | Ukuran | Sebelum |
+| --- | --- | --- |
+| Baris utama dan tajuk kumpulan | 32px (`py-1.5`, `text-sm`) | 36px |
+| Baris anak | 28px (`py-1`, `text-[13px]`), tanpa jarak antara baris | 32px |
+| Jarak antara tiga tajuk domain | `mt-2.5` | `mt-4` |
+| Kaki sidebar | tiada | 56px |
+
+Saiz teks tidak berubah. Baris 32px dan 28px masih sasaran klik yang selesa untuk tetikus
+(minimum WCAG ialah 24px). **Telefon kekal saiz asal** (`max-md:py-2`, `max-md:py-1.5`):
+laci ada ketinggian penuh skrin, dan jari perlukan sasaran yang lebih besar daripada tetikus.
+
+Sebelum menambah baris pada mana-mana kumpulan, ukur semula pada 1366×633 dengan kumpulan itu
+terbuka. Satu baris anak lagi pada Tetapan memakan 28px — lebih daripada baki yang ada.
+
+**Kumpulan yang dibuka digulung ke dalam pandangan,** untuk skrin yang lebih pendek daripada
+itu (bar penanda halaman Chrome terbuka, atau zum 110%). Kotak skrol rel
+(`data-nav-scroll`) digulung sendiri, bukan dengan `scrollIntoView`, yang turut menggulung
+kotak susun atur yang dipotong di sekelilingnya.
 
 **Lencana amaran digulung ke tajuk kumpulan bila ditutup** — sebagai titik ambar, bukan
 nombor. Kumpulan yang tertutup menyembunyikan lencana anaknya, jadi amaran akan hilang
@@ -223,10 +272,34 @@ sebaik seseorang mengemaskan rel. Bukan nombor sebab kiraan di dalam adalah bend
 kiraan pengecualian, nisbah terminal — dan menjumlahkannya menghasilkan angka yang tidak
 bermakna.
 
+**Kecuali Kelulusan, yang menunjukkan jumlah.** Setiap barisnya ialah baris giliran
+(`NavItem.pending`), jadi kiraannya benda yang sama — permohonan yang menunggu keputusan —
+dan jumlahnya bermakna. Itulah nombor yang penyelia buka rel untuk cari. Ditutup, tajuk
+menunjukkan jumlah; dibuka, setiap baris menunjukkan kiraannya sendiri, dan giliran yang
+kosong tidak menunjukkan apa-apa.
+
+Kiraan datang dari `GET /api/approvals/pending`, yang hanya menghantar giliran yang pengguna
+itu boleh `view`. Giliran yang tidak boleh dilihat **tiada**, bukan sifar, jadi lencana tidak
+pernah membawa ke 403. Ia kiraan seluruh organisasi berstatus `pending`, sama dengan cip
+senarai di sebalik baris itu — bukan "menunggu saya". Dimuat semula setiap 60 saat, setiap
+kali laluan berubah, dan bila header dimuat semula.
+
+**Sidebar tiada kaki.** Mod sambungan dan baris sync/serial pernah duduk di kepala dan kaki
+rel pada setiap skrin. Ia diagnostik untuk orang yang menjaga terminal, jadi sekarang ia di
+Tetapan › Terminal, di bawah tajuk kad. Nama dan peranan yang tinggal kemudiannya dibuang
+juga: menu akaun di penjuru kanan atas sudah menunjukkannya, bersama emel, dan 56px itu
+yang menentukan sama ada Tetapan terbuka dalam pandangan atau di bawahnya.
+
 **Bila dikuncupkan, ikon kumpulan membuka flyout,** bukan mengembang di tempatnya. Tiada
 ruang untuk label pada rel 64px. Tanpa flyout, rel yang dikuncupkan hanya hiasan: anda kena
 membuka semula rel penuh untuk sampai ke mana-mana, dan itu bukan rel yang diminimumkan, itu
 rel yang disembunyikan. Escape dan klik luar menutupnya.
+
+Flyout diletak `fixed` mengikut kedudukan ikon, bukan `absolute` di dalam rel. Senarai rel
+ialah kotak skrol, dan `overflow-y: auto` memaksa `overflow-x` memotong juga — flyout yang
+diletak di dalamnya dirender tetapi tidak pernah kelihatan. Ia diangkat bila akan terkeluar
+dari bawah skrin, dan ditutup bila tetingkap diubah saiz atau digulung, sebab ia tidak
+mengikut ikon.
 
 **`isCurrent()` memadan subtree,** bukan laluan tepat. Entri Peranan kekal ditanda semasa
 editor peranan terbuka pada `/tetapan/peranan/3`.
@@ -350,8 +423,8 @@ berhenti membaca.
 sebelum setiap kiraan. Lencana yang membawa ke 403 mengajar orang mengabaikan lencana.
 
 **Tajuk luar-nav** ada dalam `OFF_NAV_TITLES` dalam `AppShell.tsx`. Tanpanya header jatuh
-kembali ke "Dashboard", jadi orang yang berada di halaman profil sendiri diberitahu mereka
-sedang melihat dashboard.
+kembali ke "Utama", jadi orang yang berada di halaman profil sendiri diberitahu mereka
+sedang melihat halaman Utama.
 
 ## Borang layan-diri
 

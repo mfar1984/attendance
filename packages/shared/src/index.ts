@@ -23,6 +23,13 @@ export {
 } from './labels.js';
 
 export {
+  APPROVAL_QUEUES,
+  APPROVAL_QUEUE_SCREEN,
+  type ApprovalQueue,
+  type PendingApprovals,
+} from './approvals.js';
+
+export {
   GROUP_DOMAIN,
   NAV_DOMAINS,
   NavDomain,
