@@ -21,10 +21,11 @@
  *
  * ## Foreign workers
  *
- *   - SOCSO: the Employment Injury Scheme only, "1.25% daripada gaji yang diinsuranskan dan dibayar
- *     setiap bulan oleh majikan sahaja" (PERKESO, "Perlindungan Keselamatan Sosial kepada Pekerja
- *     Asing", Jan 2022). That is the Jenis Kedua column, so a foreign worker is priced as Jenis
- *     Kedua whatever their age.
+ *   - SOCSO: the same two categories as a local worker. Since 1 July 2024 the Invalidity Scheme
+ *     covers foreign workers too, so Jenis Pertama is employer 1.25% + 0.5% and worker 0.5%, and
+ *     Jenis Kedua (employer only) is for one who first entered the scheme at 55 or has reached 60
+ *     (perkeso.gov.my, "Foreign Workers (LINDUNG PEKERJA)"). The 2022 leaflet that showed the
+ *     Employment Injury Scheme alone, employer 1.25%, predates the extension.
  *   - EIS: not covered. Act 800, First Schedule, paragraph 10 (P.U. (A) 355/2018) takes "mana-mana
  *     pekerja asing" out of the Act, except a permanent resident and the holders of the identity
  *     cards in reg. 5(3)(c) of the National Registration Regulations 1990; PERKESO's "Clarification
@@ -138,7 +139,7 @@ export function statutoryStanding(
 
   if (person.dateOfBirth === null) {
     notes.unshift('noDob');
-    return { socso: foreign ? 'second' : 'first', eis: !foreign, notes, age: null };
+    return { socso: 'first', eis: !foreign, notes, age: null };
   }
 
   const age = ageOn(person.dateOfBirth, periodFromKey);
@@ -146,7 +147,7 @@ export function statutoryStanding(
   const joinedAt =
     person.hireDate === null ? null : ageOn(person.dateOfBirth, person.hireDate);
 
-  const socso: SocsoCategory = age >= 60 || foreign ? 'second' : 'first';
+  const socso: SocsoCategory = age >= 60 ? 'second' : 'first';
   if (socso === 'first' && joinedAt !== null && joinedAt >= 55) notes.push('joinedAfter55');
 
   const eis = !foreign && age < 60 && ageAtEnd >= 18;

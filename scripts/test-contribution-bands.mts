@@ -166,9 +166,10 @@ check('mula kerja pada umur 55: kekal Jenis Pertama, amaran', stand('1970-01-01'
 check('mula kerja pada umur 57: SIP kekal, dua amaran', stand('1968-01-01', '2025-06-01'), { socso: 'first', eis: true, notes: ['joinedAfter55', 'joinedAfter57'], age: 58 });
 check('mula kerja pada 54: tiada amaran', stand('1971-12-01', '2025-06-01').notes, []);
 check('pemastautin tetap: Jenis Pertama dan SIP seperti warganegara', stand('1990-01-01', null, 'pr'), { socso: 'first', eis: true, notes: [], age: 36 });
-check('pekerja asing 36 tahun: Jenis Kedua (Skim Bencana Kerja), tiada SIP', stand('1990-01-01', null, 'foreign'), { socso: 'second', eis: false, notes: ['foreignNoEis'], age: 36 });
-check('pekerja asing tanpa tarikh lahir: tetap Jenis Kedua, tiada SIP', stand(null, null, 'foreign'), { socso: 'second', eis: false, notes: ['noDob', 'foreignNoEis'], age: null });
-check('pekerja asing mula kerja pada 57: tiada amaran 55/57', stand('1968-01-01', '2025-06-01', 'foreign').notes, ['foreignNoEis']);
+check('pekerja asing 36 tahun: Jenis Pertama (Bencana Kerja + Keilatan), tiada SIP', stand('1990-01-01', null, 'foreign'), { socso: 'first', eis: false, notes: ['foreignNoEis'], age: 36 });
+check('pekerja asing 60 tahun: Jenis Kedua, tiada SIP', stand('1966-07-01', null, 'foreign'), { socso: 'second', eis: false, notes: ['foreignNoEis'], age: 60 });
+check('pekerja asing tanpa tarikh lahir: Jenis Pertama, tiada SIP', stand(null, null, 'foreign'), { socso: 'first', eis: false, notes: ['noDob', 'foreignNoEis'], age: null });
+check('pekerja asing mula kerja pada 57: amaran 55 (Jenis Kedua mungkin), tiada amaran SIP', stand('1968-01-01', '2025-06-01', 'foreign').notes, ['foreignNoEis', 'joinedAfter55']);
 check('kod amaran: simpan dan baca semula, kod tidak dikenali dibuang', [notesText(['noDob', 'noDob', 'noCitizenship']), parseNotes('noDob, bogus,noCitizenship'), notesText([])], ['noDob,noCitizenship', ['noDob', 'noCitizenship'], null]);
 
 console.log('\nAmaun dari jadual (Julai 2026)');
@@ -193,6 +194,10 @@ console.log('\nContoh slip RM1,700, RM3,000, RM6,500 (warganegara bawah 60, LIND
 const schedule = await loadLindungSchedule();
 const decision = lindungDecision('2026-07', schedule, { status: 'participating', statusFrom: null, citizenship: 'citizen' });
 const lindungTerms = 'terms' in decision ? decision.terms : null;
+const charged = (month: string, status: string, citizenship: string) => 'terms' in lindungDecision(month, schedule, { status, statusFrom: '2026-07-10', citizenship });
+check('LINDUNG: pekerja asing yang memilih keluar tetap dipotong (wajib)', [charged('2026-06', 'optedOut', 'foreign'), charged('2026-08', 'optedOut', 'foreign')], [true, true]);
+check('LINDUNG: pekerja tempatan memilih keluar: Jun 2026 tetap dipotong, mulai Julai 2026 tidak (sukarela mulai 8 Julai 2026)', [charged('2026-06', 'optedOut', 'citizen'), charged('2026-07', 'optedOut', 'citizen'), charged('2026-08', 'optedOut', 'pr')], [true, false, false]);
+check('LINDUNG: pekerja tempatan yang menyertai dipotong', charged('2026-08', 'participating', 'citizen'), true);
 const examples = Object.fromEntries(
   [1700, 3000, 6500].map((wages) => [wages, compareOne({ basicSalary: wages, allowanceEpfLiable: 0, allowanceExempt: 0 }, firstEis, lindungTerms, STATUTORY_DEFAULTS, monthRows)]),
 );
@@ -314,7 +319,7 @@ try {
   check('HIDUP: C RM6,500, 66 tahun: Jenis Kedua (majikan 74.40), tiada SIP, LINDUNG 44.65', [onC.socso, onC.eis, onC.lindung, onC.basis, onC.notes], [[0, 74.4], [0, 0], 44.65, 'bands', null]);
   check('HIDUP: C gaji bersih seimbang', onC.balanced, true);
   const onD = await slipOf(people.d.id);
-  check('HIDUP: D pekerja asing RM3,000: PERKESO majikan sahaja 36.90, tiada SIP, LINDUNG 22.15', [onD.socso, onD.eis, onD.lindung, onD.basis, onD.notes], [[0, 36.9], [0, 0], 22.15, 'bands', 'foreignNoEis']);
+  check('HIDUP: D pekerja asing RM3,000: PERKESO Jenis Pertama 14.75/51.65, tiada SIP, LINDUNG 22.15', [onD.socso, onD.eis, onD.lindung, onD.basis, onD.notes], [[14.75, 51.65], [0, 0], 22.15, 'bands', 'foreignNoEis']);
   check('HIDUP: D gaji bersih seimbang', onD.balanced, true);
 
   // The comparison payload.
