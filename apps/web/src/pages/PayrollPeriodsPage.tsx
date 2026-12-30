@@ -1,6 +1,7 @@
 import { payslipDays, type LabelKey } from '@attendance/shared';
 import {
   Banknote,
+  Calculator,
   CircleCheck,
   Download,
   Eye,
@@ -57,6 +58,7 @@ import {
   type RunResult,
 } from '../lib/payroll-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { OtAllowancePreviewPanel } from './OtAllowancePages';
 
 const SCREEN = 'hr.payrollPeriods';
 
@@ -72,7 +74,7 @@ const SCREEN = 'hr.payrollPeriods';
  * onwards the figures are the record. Each transition says so in the dialog that makes it.
  */
 export function PayrollPeriodsPage(): ReactNode {
-  const [tab, setTab] = useState<'periods' | 'payslips'>('periods');
+  const [tab, setTab] = useState<'periods' | 'payslips' | 'otPreview'>('periods');
   const { t } = useLabels();
 
   return (
@@ -80,7 +82,7 @@ export function PayrollPeriodsPage(): ReactNode {
       <PanelTabs
         label={t('pay.period.title')}
         active={tab}
-        onChange={(next) => setTab(next as 'periods' | 'payslips')}
+        onChange={(next) => setTab(next as 'periods' | 'payslips' | 'otPreview')}
         tabs={[
           {
             id: 'periods',
@@ -94,9 +96,17 @@ export function PayrollPeriodsPage(): ReactNode {
             labelText: t('pay.period.tab.payslips'),
             icon: <FileText className="size-4" aria-hidden />,
           },
+          {
+            id: 'otPreview',
+            label: <T k="otAllow.tab.preview" />,
+            labelText: t('otAllow.tab.preview'),
+            icon: <Calculator className="size-4" aria-hidden />,
+          },
         ]}
       />
-      {tab === 'periods' ? <PeriodsTab /> : <PayslipsTab />}
+      {tab === 'periods' && <PeriodsTab />}
+      {tab === 'payslips' && <PayslipsTab />}
+      {tab === 'otPreview' && <OtAllowancePreviewPanel />}
     </PanelCard>
   );
 }

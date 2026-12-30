@@ -1,4 +1,4 @@
-import { Bell, GitBranch, Mail, Percent } from 'lucide-react';
+import { Bell, Calculator, GitBranch, Mail, Percent } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { ApprovalWorkflow } from '../components/ApprovalWorkflow';
@@ -6,6 +6,7 @@ import { EmailTemplates } from '../components/EmailTemplates';
 import { ModuleNotifications } from '../components/ModuleNotifications';
 import { PanelCard, PanelTabs } from '../components/RecordPanel';
 import { T, useLabels } from '../lib/translation';
+import { OtRulesPanel } from './OtAllowancePages';
 import { OvertimeRatesPanel } from './OvertimePage';
 
 const SCREEN = 'hr.overtime';
@@ -40,6 +41,12 @@ export function OvertimeSettingsPage(): ReactNode {
             icon: <Percent className="size-4" aria-hidden />,
           },
           {
+            id: 'rules',
+            label: <T k="otAllow.tab.rules" />,
+            labelText: t('otAllow.tab.rules'),
+            icon: <Calculator className="size-4" aria-hidden />,
+          },
+          {
             id: 'approval',
             label: <T k="hr.approval.tab" />,
             labelText: t('hr.approval.tab'),
@@ -61,6 +68,7 @@ export function OvertimeSettingsPage(): ReactNode {
       />
 
       {tab === 'rates' && <OvertimeRatesPanel />}
+      {tab === 'rules' && <OtRulesPanel />}
       {tab === 'approval' && <ApprovalWorkflow module="overtime" screen={SCREEN} />}
       {tab === 'notify' && <ModuleNotifications module="overtime" screen={SCREEN} />}
       {tab === 'templates' && <EmailTemplates module="overtime" screen={SCREEN} />}

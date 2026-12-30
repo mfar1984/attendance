@@ -4,6 +4,7 @@ import {
   Pencil,
   Plus,
   Receipt,
+  Sparkles,
   Tags,
   Trash2,
   TriangleAlert,
@@ -43,6 +44,7 @@ import {
   type StaffAllowanceRow,
 } from '../lib/payroll-api';
 import { T, useLabels } from '../lib/translation';
+import { AutoAllowancePanel } from './OtAllowancePages';
 
 const SCREEN = 'hr.allowances';
 
@@ -57,7 +59,7 @@ const SCREEN = 'hr.allowances';
  * it is configured, not applied for.
  */
 export function AllowancesPage(): ReactNode {
-  const [tab, setTab] = useState<'staff' | 'types'>('staff');
+  const [tab, setTab] = useState<'staff' | 'types' | 'auto'>('staff');
   const { t } = useLabels();
 
   return (
@@ -65,7 +67,7 @@ export function AllowancesPage(): ReactNode {
       <PanelTabs
         label={t('pay.allowance.title')}
         active={tab}
-        onChange={(next) => setTab(next as 'staff' | 'types')}
+        onChange={(next) => setTab(next as 'staff' | 'types' | 'auto')}
         tabs={[
           {
             id: 'staff',
@@ -79,9 +81,17 @@ export function AllowancesPage(): ReactNode {
             labelText: t('pay.allowance.tab.types'),
             icon: <Tags className="size-4" aria-hidden />,
           },
+          {
+            id: 'auto',
+            label: <T k="otAllow.tab.auto" />,
+            labelText: t('otAllow.tab.auto'),
+            icon: <Sparkles className="size-4" aria-hidden />,
+          },
         ]}
       />
-      {tab === 'staff' ? <StaffTab /> : <TypesTab />}
+      {tab === 'staff' && <StaffTab />}
+      {tab === 'types' && <TypesTab />}
+      {tab === 'auto' && <AutoAllowancePanel />}
     </PanelCard>
   );
 }

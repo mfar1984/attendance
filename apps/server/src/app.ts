@@ -53,6 +53,8 @@ import { roomRoutes } from './routes/rooms.js';
 import { trainingRoutes } from './routes/training.js';
 import { leaveRoutes } from './routes/leave.js';
 import { overtimeRoutes } from './routes/overtime.js';
+// Agent 1: overtime rules, automatic allowances and their payroll preview.
+import { otAllowanceRoutes } from './routes/ot-allowance.js';
 import { reportsRoutes } from './routes/reports.js';
 import { scheduleRoutes } from './routes/schedule.js';
 import { selfRoutes } from './routes/self.js';
@@ -181,6 +183,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(complaintRoutes);
   await app.register(trainingRoutes);
   await app.register(roomRoutes);
+  await app.register(otAllowanceRoutes);
   await app.register(kpiRoutes);
   await app.register(justificationRoutes);
   // Reached with a session and no screen permission: the subject is the caller. Same rule as
