@@ -24,6 +24,7 @@ import type { Prisma } from '@prisma/client';
 
 import { db } from '../db.js';
 import { loadEnv } from '../env.js';
+import { conflict } from '../http.js';
 import { approvedOvertime, summarise } from '../reports/aggregate.js';
 import type { Period, StaffSummary } from '../reports/aggregate.js';
 import { dateOnlyKey, zonedDateOnly } from '../time.js';
@@ -38,6 +39,7 @@ import {
   monthKeyOf,
   parseAttendancePolicy,
   parseStatutory,
+  reimbursementPayable,
   type AttendancePolicy,
   type LindungRateRow,
   type PayrollSettings,
@@ -57,7 +59,7 @@ function closedToday(): Date {
 
 /** A line as it will be written, before it has a payslip id. */
 interface DraftLine {
-  kind: 'earning' | 'deduction';
+  kind: 'earning' | 'deduction' | 'reimburse';
   source: string;
   sourceId: number | null;
   label: string;
@@ -75,6 +77,17 @@ export interface RunResult {
   withoutSalary: number;
   /** LINDUNG 24 Jam deducted across the period, for the activity log. */
   totalLindung: number;
+  /** Claims and expenses paid back across the period, and how many. */
+  totalReimbursement: number;
+  reimbursementCount: number;
+}
+
+/** One approved claim or expense a payslip may pay back. */
+interface Reimbursement {
+  source: 'claim' | 'expense';
+  id: number;
+  label: string;
+  amount: number;
 }
 
 /** Settings rows for the payroll module, defaults applied by the caller's parse. */
@@ -122,6 +135,11 @@ interface StaffInput {
   advance: { id: number; label: string } | null;
   /** LINDUNG 24 Jam standing, `statusFrom` as `YYYY-MM-DD`. */
   lindung: { status: string; statusFrom: string | null; citizenship: string | null };
+  /**
+   * Candidates only, like the loan. Whether each is still unpaid is settled inside the
+   * transaction, after `unwind` has handed back the ones this period's previous run had taken.
+   */
+  reimbursements: Reimbursement[];
 }
 
 /**
@@ -170,6 +188,8 @@ export async function runPeriod(period: {
     totalEmployerCost: 0,
     withoutSalary: staff.length - inputs.length,
     totalLindung: 0,
+    totalReimbursement: 0,
+    reimbursementCount: 0,
   };
 
   /*
@@ -185,13 +205,30 @@ export async function runPeriod(period: {
       // The previous run's rows, and the balance movements they caused, both unwound.
       await unwind(tx, period.id);
 
+      /*
+       * Which candidate claims are still unpaid, read after `unwind`: deleting the old payslips
+       * set their claims' `payslipId` back to null (the foreign key does it), so they are free
+       * again here and nowhere else.
+       */
+      const free = await unpaidReimbursements(tx, inputs);
+
       let sequence = 0;
       for (const input of inputs) {
         sequence += 1;
-        const written = await writePayslip(tx, period, input, rates, policy, sequence, {
-          monthKey,
-          schedule: lindungSchedule,
-        });
+        const written = await writePayslip(
+          tx,
+          period,
+          {
+            ...input,
+            reimbursements: input.reimbursements.filter((row) =>
+              free.has(`${row.source}:${String(row.id)}`),
+            ),
+          },
+          rates,
+          policy,
+          sequence,
+          { monthKey, schedule: lindungSchedule },
+        );
 
         totals.staffCount += 1;
         totals.totalGross = toSen(totals.totalGross + written.gross);
@@ -199,6 +236,8 @@ export async function runPeriod(period: {
         totals.totalNet = toSen(totals.totalNet + written.netPay);
         totals.totalEmployerCost = toSen(totals.totalEmployerCost + written.employerCost);
         totals.totalLindung = toSen(totals.totalLindung + written.lindungEmployee);
+        totals.totalReimbursement = toSen(totals.totalReimbursement + written.reimbursementAmount);
+        totals.reimbursementCount += written.reimbursementCount;
       }
 
       await tx.payrollPeriod.update({
@@ -284,6 +323,43 @@ async function unwind(tx: Prisma.TransactionClient, periodId: number): Promise<v
   await tx.payslip.deleteMany({ where: { periodId } });
 }
 
+/**
+ * The candidate claims and expenses that no payslip has taken, as `source:id` keys.
+ *
+ * Read inside the run's transaction and after `unwind`, so this period's own previous run no
+ * longer holds any of them. A claim another period's payslip holds is not here, which is the
+ * "paid once" rule; the claim step in `writePayslip` checks it again under the row lock.
+ */
+async function unpaidReimbursements(
+  tx: Prisma.TransactionClient,
+  inputs: StaffInput[],
+): Promise<Set<string>> {
+  const claimIds = inputs.flatMap((input) =>
+    input.reimbursements.filter((row) => row.source === 'claim').map((row) => row.id),
+  );
+  const expenseIds = inputs.flatMap((input) =>
+    input.reimbursements.filter((row) => row.source === 'expense').map((row) => row.id),
+  );
+  const [claims, expenses] = await Promise.all([
+    claimIds.length === 0
+      ? []
+      : tx.claimRequest.findMany({
+          where: { id: { in: claimIds }, status: 'approved', payslipId: null },
+          select: { id: true },
+        }),
+    expenseIds.length === 0
+      ? []
+      : tx.expenseRequest.findMany({
+          where: { id: { in: expenseIds }, status: 'approved', payslipId: null },
+          select: { id: true },
+        }),
+  ]);
+  return new Set([
+    ...claims.map((row) => `claim:${String(row.id)}`),
+    ...expenses.map((row) => `expense:${String(row.id)}`),
+  ]);
+}
+
 /** Gathers the inputs for every person with a recorded salary. */
 async function gather(
   staff: Array<{
@@ -299,6 +375,86 @@ async function gather(
   const withSalary = staff.filter((row) => row.basicSalary !== null && Number(row.basicSalary) > 0);
   const ids = withSalary.map((row) => row.id);
   if (ids.length === 0) return [];
+
+  /*
+   * Approved claims and expenses, unpaid or held by this period's own previous run.
+   *
+   * Approved by the end of the period: approved on the day it was decided, or on filing for a
+   * category that needs no approval. The cut-off makes a rebuild take the same claims as the run
+   * before it, and a claim approved after the month closes waits for next month's payroll instead
+   * of joining a period that was already being checked.
+   */
+  const approvedBy = {
+    OR: [
+      { decidedAt: { lt: period.range.endsAt } },
+      { decidedAt: null, createdAt: { lt: period.range.endsAt } },
+    ],
+  };
+  const takeable = { OR: [{ payslipId: null }, { payslip: { periodId: period.id } }] };
+  const [claimRows, expenseRows] = await Promise.all([
+    prisma.claimRequest.findMany({
+      where: { staffId: { in: ids }, status: 'approved', AND: [approvedBy, takeable] },
+      orderBy: [{ id: 'asc' }],
+      select: {
+        id: true,
+        staffId: true,
+        requestNo: true,
+        status: true,
+        decidedAt: true,
+        amount: true,
+        approvedAmount: true,
+        claimType: { select: { name: true } },
+      },
+    }),
+    prisma.expenseRequest.findMany({
+      where: { staffId: { in: ids }, status: 'approved', AND: [approvedBy, takeable] },
+      orderBy: [{ id: 'asc' }],
+      select: {
+        id: true,
+        staffId: true,
+        requestNo: true,
+        status: true,
+        decidedAt: true,
+        amount: true,
+        approvedAmount: true,
+        category: { select: { name: true } },
+      },
+    }),
+  ]);
+  const reimbursementsByStaff = new Map<number, Reimbursement[]>();
+  const offer = (staffId: number, row: Reimbursement): void => {
+    if (row.amount <= 0) return;
+    const list = reimbursementsByStaff.get(staffId) ?? [];
+    list.push(row);
+    reimbursementsByStaff.set(staffId, list);
+  };
+  for (const row of claimRows) {
+    offer(row.staffId, {
+      source: 'claim',
+      id: row.id,
+      // Source words, kept as the record, like every other payslip line.
+      label: `Tuntutan ${row.requestNo}: ${row.claimType.name}`,
+      amount: reimbursementPayable({
+        status: row.status,
+        decidedAt: row.decidedAt,
+        approvedAmount: Number(row.approvedAmount),
+        amount: Number(row.amount),
+      }),
+    });
+  }
+  for (const row of expenseRows) {
+    offer(row.staffId, {
+      source: 'expense',
+      id: row.id,
+      label: `Perbelanjaan ${row.requestNo}: ${row.category.name}`,
+      amount: reimbursementPayable({
+        status: row.status,
+        decidedAt: row.decidedAt,
+        approvedAmount: Number(row.approvedAmount),
+        amount: Number(row.amount),
+      }),
+    });
+  }
 
   const [summaries, overtime, allowanceRows, bonusRows, commissionRows, loanRows, advanceRows] =
     await Promise.all([
@@ -432,6 +588,7 @@ async function gather(
         statusFrom: person.lindungStatusFrom === null ? null : dateOnlyKey(person.lindungStatusFrom),
         citizenship: person.citizenship,
       },
+      reimbursements: reimbursementsByStaff.get(person.id) ?? [],
     };
   });
 }
@@ -458,6 +615,8 @@ async function writePayslip(
   netPay: number;
   employerCost: number;
   lindungEmployee: number;
+  reimbursementAmount: number;
+  reimbursementCount: number;
 }> {
   const epfLiableAllowance = input.allowances
     .filter((row) => row.epfLiable)
@@ -507,6 +666,8 @@ async function writePayslip(
   const decision = lindungDecision(lindung.monthKey, lindung.schedule, input.lindung);
   const lindungTerms = 'terms' in decision ? decision.terms : null;
 
+  const reimbursement = input.reimbursements.reduce((sum, row) => toSen(sum + row.amount), 0);
+
   const math = computePayslip(
     {
       basicSalary: input.basicSalary,
@@ -529,6 +690,7 @@ async function writePayslip(
     },
     rates,
     lindungTerms,
+    reimbursement,
   );
 
   const lines: DraftLine[] = [];
@@ -579,7 +741,11 @@ async function writePayslip(
     add('deduction', 'other', null, `Potongan kehadiran (${parts.join(', ')})`, docked.total);
   }
 
-  await tx.payslip.create({
+  for (const row of input.reimbursements) {
+    add('reimburse', row.source, row.id, row.label, row.amount);
+  }
+
+  const created = await tx.payslip.create({
     data: {
       payslipNo: payslipNo(period.periodYear, period.periodMonth, sequence),
       periodId: period.id,
@@ -601,6 +767,7 @@ async function writePayslip(
       advanceDeduction,
       otherDeductions: docked.total,
       totalDeductions: math.totalDeductions,
+      reimbursementAmount: math.reimbursementAmount,
       netPay: math.netPay,
       epfEmployer: math.epfEmployer,
       socsoEmployer: math.socsoEmployer,
@@ -613,7 +780,32 @@ async function writePayslip(
       status: 'draft',
       lines: { create: lines },
     },
+    select: { id: true },
   });
+
+  /*
+   * Each claim taken by this payslip, guarded on `payslipId: null`.
+   *
+   * The UPDATE is a locking read, so a second run that read the same claim as free waits here and
+   * then finds it taken. Fewer rows than expected means exactly that, and the whole run is
+   * abandoned rather than written with a reimbursement no claim stands behind.
+   */
+  for (const source of ['claim', 'expense'] as const) {
+    const ids = input.reimbursements.filter((row) => row.source === source).map((row) => row.id);
+    if (ids.length === 0) continue;
+    const where = { id: { in: ids }, status: 'approved', payslipId: null };
+    const data = { payslipId: created.id };
+    const taken =
+      source === 'claim'
+        ? await tx.claimRequest.updateMany({ where, data })
+        : await tx.expenseRequest.updateMany({ where, data });
+    if (taken.count !== ids.length) {
+      throw conflict(
+        'Satu tuntutan atau perbelanjaan baru sahaja dibayar oleh larian gaji lain. Tiada apa ' +
+          'ditulis; jalankan proses sekali lagi.',
+      );
+    }
+  }
 
   /*
    * The balances move inside the same transaction as the payslip that deducted the money.
@@ -653,5 +845,7 @@ async function writePayslip(
     netPay: math.netPay,
     employerCost: math.employerCost,
     lindungEmployee: math.lindungEmployee,
+    reimbursementAmount: math.reimbursementAmount,
+    reimbursementCount: input.reimbursements.length,
   };
 }

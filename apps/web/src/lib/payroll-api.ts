@@ -162,6 +162,9 @@ export interface RunResult {
   withoutSalary: number;
   /** LINDUNG 24 Jam deducted across the period. */
   totalLindung: number;
+  /** Claims and expenses paid back across the period, and how many. */
+  totalReimbursement: number;
+  reimbursementCount: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,6 +184,8 @@ export interface PayslipRow {
   commissionAmount: number;
   gross: number;
   totalDeductions: number;
+  /** Claims and expenses paid back. Outside gross; added to net pay. */
+  reimbursementAmount: number;
   netPay: number;
   status: RecordState;
 }
@@ -196,7 +201,8 @@ export interface PayslipPage {
 
 export interface PayslipLine {
   id: number;
-  kind: 'earning' | 'deduction';
+  /** `reimburse` is a claim or expense paid back: neither a wage nor a deduction. */
+  kind: 'earning' | 'deduction' | 'reimburse';
   source: string;
   sourceId: number | null;
   /** Written in source words at the time. Never translated afterwards: it is a record. */
@@ -228,6 +234,8 @@ export interface PayslipDetail {
   advanceDeduction: number;
   otherDeductions: number;
   totalDeductions: number;
+  /** Claims and expenses paid back. No EPF, SOCSO, EIS or LINDUNG on it. */
+  reimbursementAmount: number;
   netPay: number;
   epfEmployer: number;
   socsoEmployer: number;

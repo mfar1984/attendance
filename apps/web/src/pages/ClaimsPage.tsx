@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
 import { DraftReceipt } from '../components/DraftReceipt';
+import { ReimbursementState } from '../components/ReimbursementState';
 import { StaffPicker, type PickedStaff } from '../components/StaffPicker';
 import {
   BoolMark,
@@ -307,7 +308,7 @@ function ClaimRowView({
   const { can } = useAuth();
   const waiting = row.status === 'pending';
   // Approved for less than claimed is a decision worth seeing without opening the row.
-  const trimmed = row.status === 'approved' && row.approvedAmount < row.amount;
+  const trimmed = row.status === 'approved' && row.payableAmount < row.amount;
 
   useEffect(() => {
     if (!expanded || trail !== null) return;
@@ -362,7 +363,7 @@ function ClaimRowView({
             trimmed ? 'font-medium text-amber-700' : 'text-slate-700',
           )}
         >
-          {row.status === 'approved' ? formatRinggit(row.approvedAmount) : '—'}
+          {row.status === 'approved' ? formatRinggit(row.payableAmount) : '—'}
         </td>
         {/*
           A count, not a link. Receipts hang off lines now, so one cell cannot open "the" receipt —
@@ -400,6 +401,7 @@ function ClaimRowView({
               <T k={CLAIM_STATUS_LABELS[row.status]} />
             </span>
           </Badge>
+          <ReimbursementState status={row.status} payroll={row.payroll} compact />
           {chainLength > 1 && waiting && row.currentLevel > 0 && (
             <span className="mt-0.5 block text-[10px] text-slate-500">
               <T
@@ -461,7 +463,11 @@ function ClaimRowView({
               <Detail label={<T k="claim.decide.claimed" />} value={formatRinggit(row.amount)} />
               <Detail
                 label={<T k="claim.column.approved" />}
-                value={row.status === 'approved' ? formatRinggit(row.approvedAmount) : '—'}
+                value={row.status === 'approved' ? formatRinggit(row.payableAmount) : '—'}
+              />
+              <Detail
+                label={<T k="pay.reimbursement.label" />}
+                value={<ReimbursementState status={row.status} payroll={row.payroll} />}
               />
               <Detail
                 label={<T k="claim.decide.note" />}

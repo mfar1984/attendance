@@ -2253,7 +2253,8 @@ export const EN_LABELS_REQUESTS: Partial<Record<LabelKey, string>> = {
    */
   'claim.note.receipt':
     'A category that requires a receipt cannot be approved without one. A claim can be filed first and the receipt attached afterwards — a failed upload should not discard everything already typed.',
-  'claim.note.notPaid': 'Approved does not mean paid. Nothing in this system pays anybody yet.',
+  'claim.note.notPaid':
+    'Approved does not mean paid. Approved items are paid back by the next payroll run, with no EPF, SOCSO, EIS or LINDUNG, and marked paid once that period is paid.',
 
   'claim.new.title': 'Record Claim',
   'claim.new.description':
@@ -5027,6 +5028,12 @@ export const EN_LABELS_PAY: Partial<Record<LabelKey, string>> = {
   'pay.period.process.submit': 'Process now',
   'pay.period.process.done':
     '{staff} payslips built. Gross RM{gross}, deductions RM{deductions}, net RM{net}.',
+  'pay.period.process.reimbursed':
+    'Includes {count} claims and expenses paid back, RM{amount}, with no contributions.',
+  'pay.reimbursement.label': 'Payment',
+  'pay.reimbursement.waiting': 'Waiting for a payroll run',
+  'pay.reimbursement.held': 'On payslip {no} ({period}), not yet paid',
+  'pay.reimbursement.paid': 'Paid on payslip {no} ({period})',
   'pay.period.process.skipped':
     '{count} active staff have no basic salary and were skipped. They will not get a payslip until a basic salary is recorded on their staff record.',
   'pay.period.approve.title': 'Approve period {code}',
@@ -5099,6 +5106,11 @@ export const EN_LABELS_PAY_SLIPS: Partial<Record<LabelKey, string>> = {
   'pay.payslip.detail.gross': 'Gross pay',
   'pay.payslip.detail.totalDeductions': 'Total deductions',
   'pay.payslip.detail.net': 'Net pay',
+  'pay.payslip.detail.reimbursements': 'Claims paid back',
+  'pay.payslip.list.reimbursed': 'incl. claims +{amount}',
+  'pay.payslip.detail.totalReimbursements': 'Total paid back',
+  'pay.payslip.detail.reimbursements.hint':
+    'Not wages: no EPF, SOCSO, EIS or LINDUNG is charged. Net pay = gross − deductions + paid back.',
   'pay.payslip.detail.epfWages': 'EPF contributory wages',
   'pay.payslip.detail.contributoryWages': 'Ordinary monthly wages',
   'pay.payslip.detail.wages.hint':

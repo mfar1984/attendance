@@ -401,6 +401,9 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           `${period.code}: ${String(result.staffCount)} slip, bersih RM` +
           `${result.totalNet.toFixed(2)}` +
           (result.totalLindung > 0 ? ` · LINDUNG RM${result.totalLindung.toFixed(2)}` : '') +
+          (result.reimbursementCount > 0
+            ? ` · ${String(result.reimbursementCount)} tuntutan dibayar balik RM${result.totalReimbursement.toFixed(2)}`
+            : '') +
           (result.withoutSalary > 0
             ? ` · ${String(result.withoutSalary)} staf tanpa gaji asas dilangkau`
             : ''),
@@ -450,6 +453,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           advanceDeduction: true,
           otherDeductions: true,
           totalDeductions: true,
+          reimbursementAmount: true,
           netPay: true,
         },
       });
@@ -479,6 +483,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
             advanceDeduction: Number(row.advanceDeduction),
             otherDeductions: Number(row.otherDeductions),
             totalDeductions: Number(row.totalDeductions),
+            reimbursementAmount: Number(row.reimbursementAmount),
             netPay: Number(row.netPay),
           }),
         }))
@@ -744,6 +749,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           commissionAmount: Number(row.commissionAmount),
           gross: Number(row.gross),
           totalDeductions: Number(row.totalDeductions),
+          reimbursementAmount: Number(row.reimbursementAmount),
           netPay: Number(row.netPay),
           status: row.status,
         })),
@@ -798,6 +804,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           advanceDeduction: Number(row.advanceDeduction),
           otherDeductions: Number(row.otherDeductions),
           totalDeductions: Number(row.totalDeductions),
+          reimbursementAmount: Number(row.reimbursementAmount),
           netPay: Number(row.netPay),
         }),
       });
@@ -856,7 +863,8 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
             taxDeduction,
             otherDeductions,
             totalDeductions,
-            netPay: toSen(Number(row.gross) - totalDeductions),
+            // The claims paid back are not touched by a deduction, but they are still paid.
+            netPay: toSen(Number(row.gross) - totalDeductions + Number(row.reimbursementAmount)),
             ...(body.note !== undefined ? { note: body.note ? body.note : null } : {}),
           },
         });
@@ -959,6 +967,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         'Pendahuluan',
         'Potongan lain',
         'Jumlah potongan',
+        'Bayaran balik tuntutan',
         'Gaji bersih',
         'KWSP (majikan)',
         'PERKESO (majikan)',
@@ -991,6 +1000,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         Number(row.advanceDeduction).toFixed(2),
         Number(row.otherDeductions).toFixed(2),
         Number(row.totalDeductions).toFixed(2),
+        Number(row.reimbursementAmount).toFixed(2),
         Number(row.netPay).toFixed(2),
         Number(row.epfEmployer).toFixed(2),
         Number(row.socsoEmployer).toFixed(2),
@@ -1023,6 +1033,8 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         '# NOTA: LINDUNG 24 Jam dikira sebagai peratusan bersiling mengikut kadar bertarikh, ' +
           'bukan jadual caruman PERKESO. Tempoh sebelum Jun 2026 tidak dipotong.',
         '# NOTA: PCB tidak dikira oleh sistem. Ia dimasukkan sendiri pada setiap slip.',
+        '# NOTA: Bayaran balik tuntutan dan perbelanjaan bukan gaji: tidak dikenakan KWSP, ' +
+          'PERKESO, SIP atau LINDUNG. Gaji bersih = kasar - potongan + bayaran balik.',
         '#',
       ];
 

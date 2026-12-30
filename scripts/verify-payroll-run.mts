@@ -237,6 +237,7 @@ try {
     advanceDeduction: Number(payslip.advanceDeduction),
     otherDeductions: Number(payslip.otherDeductions),
     totalDeductions: Number(payslip.totalDeductions),
+    reimbursementAmount: Number(payslip.reimbursementAmount),
     netPay: Number(payslip.netPay),
   });
   check('slip seimbang', fault === null, fault ?? '');

@@ -855,6 +855,18 @@ function ActionDialog({
                     net: result.totalNet.toFixed(2),
                   }}
                 />
+                {result.reimbursementCount > 0 && (
+                  <>
+                    {' '}
+                    <T
+                      k="pay.period.process.reimbursed"
+                      vars={{
+                        count: result.reimbursementCount,
+                        amount: result.totalReimbursement.toFixed(2),
+                      }}
+                    />
+                  </>
+                )}
               </PanelNote>
             </div>
             <DialogFooter
@@ -1062,6 +1074,15 @@ function PayslipsTab(): ReactNode {
                 </td>
                 <td className="px-2 py-2 text-right text-xs font-medium tabular-nums text-slate-900">
                   {row.netPay.toFixed(2)}
+                  {/* Said here because gross minus deductions no longer equals net on this row. */}
+                  {row.reimbursementAmount > 0 && (
+                    <span className="block text-[10px] font-normal text-sky-700">
+                      <T
+                        k="pay.payslip.list.reimbursed"
+                        vars={{ amount: row.reimbursementAmount.toFixed(2) }}
+                      />
+                    </span>
+                  )}
                 </td>
                 <td className="px-2 py-2">
                   {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
@@ -1179,6 +1200,7 @@ function PayslipDialog({
 
   const earnings = (row?.lines ?? []).filter((line) => line.kind === 'earning');
   const deductions = (row?.lines ?? []).filter((line) => line.kind === 'deduction');
+  const reimbursements = (row?.lines ?? []).filter((line) => line.kind === 'reimburse');
   const titleVars = { no: row?.payslipNo ?? '' };
 
   return (
@@ -1255,6 +1277,38 @@ function PayslipDialog({
                 </div>
               </div>
             </div>
+
+            {/*
+              Claims and expenses paid back, on their own and after the deductions: they are not
+              pay, so they sit outside gross and outside every statutory base, and are added to net.
+            */}
+            {reimbursements.length > 0 && (
+              <div className="overflow-hidden rounded-lg border border-sky-200">
+                <p className="border-b border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] font-medium tracking-wide text-sky-800 uppercase">
+                  <T k="pay.payslip.detail.reimbursements" />
+                </p>
+                {reimbursements.map((line) => (
+                  <div
+                    key={line.id}
+                    className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-sm"
+                  >
+                    <span className="text-slate-700">{line.label}</span>
+                    <span className="tabular-nums text-sky-800">{line.amount.toFixed(2)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between px-3 py-2 text-sm font-medium">
+                  <span className="text-slate-700">
+                    <T k="pay.payslip.detail.totalReimbursements" />
+                  </span>
+                  <span className="tabular-nums text-sky-800">
+                    {row.reimbursementAmount.toFixed(2)}
+                  </span>
+                </div>
+                <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+                  <T k="pay.payslip.detail.reimbursements.hint" />
+                </p>
+              </div>
+            )}
 
             {/* The figure that is paid, on a tinted strip of its own. */}
             <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-emerald-900">

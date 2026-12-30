@@ -83,7 +83,20 @@ export interface ClaimRow {
   currentLevel: number;
   decidedAt: string | null;
   decisionNote: string | null;
+  /** What the payslip pays back. 0 until approved. */
+  payableAmount: number;
+  /** The payslip paying it back, or null while none has taken it. */
+  payroll: ReimbursementPayroll | null;
   createdAt: string;
+}
+
+/** Where an approved claim or expense is paid back. */
+export interface ReimbursementPayroll {
+  payslipNo: string;
+  periodCode: string;
+  periodStatus: string;
+  /** True once that period is paid or closed. Before that the payslip holds it, unpaid. */
+  paid: boolean;
 }
 
 /** One line of a claim: one cost, on one date, with its own receipt. */

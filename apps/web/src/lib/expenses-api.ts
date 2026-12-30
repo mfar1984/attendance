@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { ClaimStatus } from './claims-api';
+import type { ClaimStatus, ReimbursementPayroll } from './claims-api';
 import type { ApprovalTrailEntry } from './hr-api';
 
 /**
@@ -44,6 +44,10 @@ export interface ExpenseRow {
   currentLevel: number;
   decidedAt: string | null;
   decisionNote: string | null;
+  /** What the payslip pays back. 0 until approved. */
+  payableAmount: number;
+  /** The payslip paying it back, or null while none has taken it. */
+  payroll: ReimbursementPayroll | null;
   createdAt: string;
 }
 

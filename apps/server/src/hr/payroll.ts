@@ -450,6 +450,8 @@ export interface PayslipMath {
   /** LINDUNG 24 Jam. The employee's alone: there is no employer share to this scheme. */
   lindungEmployee: number;
   totalDeductions: number;
+  /** Claims and expenses paid back. Outside `gross` and every statutory base. */
+  reimbursementAmount: number;
   netPay: number;
   /** Employer EPF + SOCSO + EIS. Deducted from nobody; it is what the person costs. */
   employerCost: number;
@@ -474,6 +476,14 @@ export function computePayslip(
   rates: StatutoryRates = STATUTORY_DEFAULTS,
   /** Null when this payslip is not charged LINDUNG; see `lindungDecision`. */
   lindung: LindungTerms | null = null,
+  /**
+   * Approved claims and expenses paid back on this payslip.
+   *
+   * A separate argument, not an earning, so no base below can reach it: it is money the employee
+   * already spent for the employer, not pay, and charging EPF, SOCSO, EIS or LINDUNG on it would
+   * take a contribution out of somebody's own receipt. It moves net pay and nothing else.
+   */
+  reimbursement = 0,
 ): PayslipMath {
   const basic = finite(earnings.basicSalary);
   const epfAllowance = finite(earnings.allowanceEpfLiable);
@@ -535,9 +545,33 @@ export function computePayslip(
     eisEmployer,
     lindungEmployee,
     totalDeductions,
-    netPay: toSen(gross - totalDeductions),
+    reimbursementAmount: toSen(finite(reimbursement)),
+    netPay: toSen(gross - totalDeductions + finite(reimbursement)),
     employerCost: toSen(epfEmployer + socsoEmployer + eisEmployer),
   };
+}
+
+/**
+ * What an approved claim or expense pays back, or 0 when it pays nothing yet.
+ *
+ * Two shapes of "approved", and they carry the amount in different columns:
+ *   - decided by somebody: `approvedAmount`, which may be less than was claimed (a receipt over a
+ *     category's cap is allowed at the cap);
+ *   - a category that needs no approval: recorded `approved` on filing with `decidedAt` null and
+ *     `approvedAmount` still zero, because nobody decided anything — the claimed `amount` is what
+ *     was allowed.
+ *
+ * Anything not `approved` pays nothing, whatever its columns hold.
+ */
+export function reimbursementPayable(row: {
+  status: string;
+  decidedAt: Date | string | null;
+  approvedAmount: number;
+  amount: number;
+}): number {
+  if (row.status !== 'approved') return 0;
+  const value = row.decidedAt === null ? row.amount : row.approvedAmount;
+  return Number.isFinite(value) && value > 0 ? toSen(value) : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -748,6 +782,8 @@ export function payslipBalances(row: {
   advanceDeduction: number;
   otherDeductions: number;
   totalDeductions: number;
+  /** Required for the same reason `lindungEmployee` is: forgetting it would fail every claim. */
+  reimbursementAmount: number;
   netPay: number;
 }): string | null {
   const earnings = toSen(
@@ -771,7 +807,7 @@ export function payslipBalances(row: {
   );
   if (deductions !== toSen(row.totalDeductions)) return 'pay.payslip.fault.deductions';
 
-  if (toSen(row.gross - row.totalDeductions) !== toSen(row.netPay)) {
+  if (toSen(row.gross - row.totalDeductions + row.reimbursementAmount) !== toSen(row.netPay)) {
     return 'pay.payslip.fault.net';
   }
   return null;

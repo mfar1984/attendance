@@ -154,6 +154,7 @@ const row = (math: ReturnType<typeof computePayslip>, lindung: number) => ({
   advanceDeduction: 0,
   otherDeductions: 0,
   totalDeductions: math.totalDeductions,
+  reimbursementAmount: 0,
   netPay: math.netPay,
 });
 check('slip dengan LINDUNG seimbang', payslipBalances(row(after, after.lindungEmployee)), null);
@@ -261,7 +262,7 @@ try {
       epfEmployee: n(slip.epfEmployee), socsoEmployee: n(slip.socsoEmployee), eisEmployee: n(slip.eisEmployee),
       lindungEmployee: n(slip.lindungEmployee), taxDeduction: n(slip.taxDeduction), loanDeduction: n(slip.loanDeduction),
       advanceDeduction: n(slip.advanceDeduction), otherDeductions: n(slip.otherDeductions),
-      totalDeductions: n(slip.totalDeductions), netPay: n(slip.netPay),
+      totalDeductions: n(slip.totalDeductions), reimbursementAmount: n(slip.reimbursementAmount), netPay: n(slip.netPay),
     }),
   );
   check('setiap slip ujian seimbang', balanced.every((fault) => fault === null), true);

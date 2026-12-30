@@ -2037,13 +2037,20 @@ model ClaimRequest {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  /// The payslip that pays this claim back, once one has. A run only takes claims where this is
+  /// null, so none is paid twice. `SetNull` on delete: a draft payslip that is rebuilt or deleted
+  /// with its period hands the claim back as unpaid, by the database rather than by remembering.
+  payslipId Int?
+
   staff     Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
   claimType ClaimType   @relation(fields: [claimTypeId], references: [id], onDelete: Restrict)
   items     ClaimItem[]
+  payslip   Payslip?    @relation(fields: [payslipId], references: [id], onDelete: SetNull)
 
   @@index([staffId, incurredOn])
   @@index([status])
   @@index([incurredOn])
+  @@index([payslipId])
   @@map("claim_requests")
 }
 
@@ -2152,12 +2159,17 @@ model ExpenseRequest {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  /// The payslip that pays this back, as on `ClaimRequest.payslipId`.
+  payslipId Int?
+
   staff    Staff           @relation(fields: [staffId], references: [id], onDelete: Cascade)
   category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  payslip  Payslip?        @relation(fields: [payslipId], references: [id], onDelete: SetNull)
 
   @@index([staffId, incurredOn])
   @@index([status])
   @@index([incurredOn])
+  @@index([payslipId])
   @@map("expense_requests")
 }
 
@@ -2901,6 +2913,9 @@ model Payslip {
   advanceDeduction Decimal @default(0) @db.Decimal(12, 2)
   otherDeductions Decimal @default(0) @db.Decimal(12, 2)
   totalDeductions Decimal @default(0) @db.Decimal(12, 2)
+  /// Approved claims and expenses paid back on this payslip. Not a wage: outside `gross`, so no
+  /// EPF, SOCSO, EIS or LINDUNG is charged on it. `netPay` = gross − deductions + this.
+  reimbursementAmount Decimal @default(0) @db.Decimal(12, 2)
   netPay          Decimal @default(0) @db.Decimal(12, 2)
 
   // ── Paid by the employer, on top ──
@@ -2929,6 +2944,8 @@ model Payslip {
   period PayrollPeriod  @relation(fields: [periodId], references: [id], onDelete: Cascade)
   staff  Staff          @relation(fields: [staffId], references: [id], onDelete: Restrict)
   lines  PayslipLine[]
+  claims   ClaimRequest[]
+  expenses ExpenseRequest[]
 
   @@unique([periodId, staffId])
   @@index([staffId])
@@ -2949,11 +2966,12 @@ model PayslipLine {
   id        Int @id @default(autoincrement())
   payslipId Int
 
-  /// `earning` or `deduction`. Which side of the payslip this sits on.
+  /// `earning`, `deduction` or `reimburse` (a claim or expense paid back; 12 characters fit). Which side of the payslip this sits on; a
+  /// reimbursement is neither a wage nor a deduction and is added to net pay on its own.
   kind String @db.VarChar(12)
 
   /// What produced it: `basic`, `allowance`, `overtime`, `bonus`, `commission`, `epf`,
-  /// `socso`, `eis`, `tax`, `loan`, `advance` or `other`.
+  /// `socso`, `eis`, `lindung`, `tax`, `loan`, `advance`, `other`, `claim` or `expense`.
   source String @db.VarChar(16)
 
   /// The row it came from, where there is one. Null for `basic` and the statutory lines,

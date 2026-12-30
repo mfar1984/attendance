@@ -32,6 +32,7 @@ import {
   RowAction,
   RowActions,
 } from '../components/RecordPanel';
+import { ReimbursementState } from '../components/ReimbursementState';
 import { StaffPicker, type PickedStaff } from '../components/StaffPicker';
 import { Badge, Button, Field, SelectField, TextArea } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -297,7 +298,7 @@ function ExpenseRowView({
   const { t } = useLabels();
   const { can } = useAuth();
   const waiting = row.status === 'pending';
-  const trimmed = row.status === 'approved' && row.approvedAmount < row.amount;
+  const trimmed = row.status === 'approved' && row.payableAmount < row.amount;
   /*
    * A pending expense with no receipt cannot be approved at all, so it is toned as broken
    * rather than merely waiting. The eye should find it before it reads the receipt column.
@@ -351,7 +352,7 @@ function ExpenseRowView({
             trimmed ? 'font-medium text-amber-700' : 'text-slate-700',
           )}
         >
-          {row.status === 'approved' ? formatRinggit(row.approvedAmount) : '—'}
+          {row.status === 'approved' ? formatRinggit(row.payableAmount) : '—'}
         </td>
         <td className="px-2 py-2">
           {row.hasReceipt ? (
@@ -389,6 +390,7 @@ function ExpenseRowView({
           >
             <T k={CLAIM_STATUS_LABELS[row.status]} />
           </Badge>
+          <ReimbursementState status={row.status} payroll={row.payroll} compact />
           {chainLength > 1 && waiting && row.currentLevel > 0 && (
             <span className="mt-0.5 block text-[10px] text-slate-500">
               <T k="hr.approval.progress" vars={{ level: row.currentLevel, total: chainLength }} />
@@ -477,7 +479,11 @@ function ExpenseRowView({
               <Detail label={<T k="claim.decide.claimed" />} value={formatRinggit(row.amount)} />
               <Detail
                 label={<T k="claim.column.approved" />}
-                value={row.status === 'approved' ? formatRinggit(row.approvedAmount) : '—'}
+                value={row.status === 'approved' ? formatRinggit(row.payableAmount) : '—'}
+              />
+              <Detail
+                label={<T k="pay.reimbursement.label" />}
+                value={<ReimbursementState status={row.status} payroll={row.payroll} />}
               />
               <Detail label={<T k="claim.decide.note" />} value={row.decisionNote ?? '—'} />
             </DetailGrid>

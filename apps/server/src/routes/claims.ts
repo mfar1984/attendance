@@ -21,6 +21,7 @@ import {
   type Refusal,
 } from '../hr/claim.js';
 import { toSen } from '../hr/money.js';
+import { reimbursementPayable } from '../hr/payroll.js';
 import { REQUEST_PREFIX, highestSequence, nextRequestNo, yearMonthOf } from '../hr/request-number.js';
 import { conflict, forbidden, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
@@ -339,6 +340,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               },
             },
             claimType: { select: { code: true, name: true, unitLabel: true } },
+            payslip: { select: { payslipNo: true, period: { select: { code: true, status: true } } } },
             /*
              * Lines come with the list, not on a second request per row.
              *
@@ -845,6 +847,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
             },
           },
           claimType: { select: { code: true, name: true, unitLabel: true } },
+          payslip: { select: { payslipNo: true, period: { select: { code: true, status: true } } } },
           /*
            * The same lines the list carries, in the same order.
            *
@@ -889,6 +892,11 @@ type ClaimRow = {
   currentLevel: number;
   decidedAt: Date | null;
   decisionNote: string | null;
+  /**
+   * The payslip paying this back, or null while none has. Required so a query that forgets it no
+   * longer compiles: a claim shown as unpaid when a payslip holds it is a claim somebody pays twice.
+   */
+  payslip: { payslipNo: string; period: { code: string; status: string } } | null;
   createdAt: Date;
   staff: {
     id: number;
@@ -944,6 +952,16 @@ function serialiseClaim(row: ClaimRow): Record<string, unknown> {
     ratePerUnit: row.ratePerUnit === null ? null : Number(row.ratePerUnit),
     amount: Number(row.amount),
     approvedAmount: Number(row.approvedAmount),
+    /**
+     * What the payslip pays back: the approved figure, or the claimed one for a category that needs
+     * no approval (approved on filing, `approvedAmount` still zero). 0 while not approved.
+     */
+    payableAmount: reimbursementPayable({
+      status: row.status,
+      decidedAt: row.decidedAt,
+      approvedAmount: Number(row.approvedAmount),
+      amount: Number(row.amount),
+    }),
     description: row.description,
     itemCount: row.items.length,
     /** What tells an approver the claim cannot be approved yet. */
@@ -962,6 +980,19 @@ function serialiseClaim(row: ClaimRow): Record<string, unknown> {
     currentLevel: row.currentLevel,
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionNote: row.decisionNote,
+    /**
+     * Where it is paid back. `paid` only once that period is paid or closed: a payslip in a period
+     * still being checked holds the claim (so no other run takes it) but has not paid it.
+     */
+    payroll:
+      row.payslip === null
+        ? null
+        : {
+            payslipNo: row.payslip.payslipNo,
+            periodCode: row.payslip.period.code,
+            periodStatus: row.payslip.period.status,
+            paid: row.payslip.period.status === 'paid' || row.payslip.period.status === 'closed',
+          },
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -1149,6 +1180,7 @@ export async function expenseRoutes(app: FastifyInstance): Promise<void> {
               },
             },
             category: { select: { code: true, name: true } },
+            payslip: { select: { payslipNo: true, period: { select: { code: true, status: true } } } },
           },
         }),
         db().expenseRequest.count({ where }),
@@ -1475,6 +1507,7 @@ export async function expenseRoutes(app: FastifyInstance): Promise<void> {
             },
           },
           category: { select: { code: true, name: true } },
+          payslip: { select: { payslipNo: true, period: { select: { code: true, status: true } } } },
         },
       });
       if (!row) throw notFound('Permohonan perbelanjaan tidak dijumpai');
@@ -1499,6 +1532,11 @@ type ExpenseRow = {
   currentLevel: number;
   decidedAt: Date | null;
   decisionNote: string | null;
+  /**
+   * The payslip paying this back, or null while none has. Required so a query that forgets it no
+   * longer compiles: a claim shown as unpaid when a payslip holds it is a claim somebody pays twice.
+   */
+  payslip: { payslipNo: string; period: { code: string; status: string } } | null;
   createdAt: Date;
   staff: {
     id: number;
@@ -1524,6 +1562,16 @@ function serialiseExpense(row: ExpenseRow): Record<string, unknown> {
     incurredOn: dateOnlyKey(row.incurredOn),
     amount: Number(row.amount),
     approvedAmount: Number(row.approvedAmount),
+    /**
+     * What the payslip pays back: the approved figure, or the claimed one for a category that needs
+     * no approval (approved on filing, `approvedAmount` still zero). 0 while not approved.
+     */
+    payableAmount: reimbursementPayable({
+      status: row.status,
+      decidedAt: row.decidedAt,
+      approvedAmount: Number(row.approvedAmount),
+      amount: Number(row.amount),
+    }),
     payee: row.payee,
     description: row.description,
     hasReceipt: row.receiptPath !== null,
@@ -1531,6 +1579,19 @@ function serialiseExpense(row: ExpenseRow): Record<string, unknown> {
     currentLevel: row.currentLevel,
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionNote: row.decisionNote,
+    /**
+     * Where it is paid back. `paid` only once that period is paid or closed: a payslip in a period
+     * still being checked holds the claim (so no other run takes it) but has not paid it.
+     */
+    payroll:
+      row.payslip === null
+        ? null
+        : {
+            payslipNo: row.payslip.payslipNo,
+            periodCode: row.payslip.period.code,
+            periodStatus: row.payslip.period.status,
+            paid: row.payslip.period.status === 'paid' || row.payslip.period.status === 'closed',
+          },
     createdAt: row.createdAt.toISOString(),
   };
 }

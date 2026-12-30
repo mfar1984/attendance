@@ -4068,7 +4068,7 @@ export const LABELS = {
   'claim.note.receipt':
     'Kategori yang memerlukan resit tidak boleh diluluskan tanpa satu. Tuntutan boleh difailkan dahulu, kemudian resit dilampirkan — muat naik yang gagal tidak patut membuang segala yang sudah ditaip.',
   'claim.note.notPaid':
-    'Diluluskan bukan bermakna dibayar. Tiada apa dalam sistem ini membayar lagi.',
+    'Diluluskan bukan bermakna dibayar. Yang diluluskan dibayar balik melalui larian gaji yang berikutnya, tanpa KWSP, PERKESO, SIP atau LINDUNG, dan ditanda dibayar apabila tempoh itu dibayar.',
 
   'claim.new.title': 'Rekod Tuntutan',
   'claim.new.description':
@@ -6861,6 +6861,12 @@ export const LABELS = {
   'pay.period.process.submit': 'Proses sekarang',
   'pay.period.process.done':
     '{staff} slip gaji dibina. Kasar RM{gross}, potongan RM{deductions}, bersih RM{net}.',
+  'pay.period.process.reimbursed':
+    'Termasuk {count} tuntutan dan perbelanjaan dibayar balik, RM{amount}, tanpa caruman.',
+  'pay.reimbursement.label': 'Bayaran',
+  'pay.reimbursement.waiting': 'Menunggu larian gaji',
+  'pay.reimbursement.held': 'Dalam slip {no} ({period}), belum dibayar',
+  'pay.reimbursement.paid': 'Dibayar dalam slip {no} ({period})',
   'pay.period.process.skipped':
     '{count} staf aktif tiada gaji asas dan dilangkau. Mereka tidak akan mendapat slip sampai gaji asas direkodkan pada rekod staf.',
 
@@ -6939,6 +6945,11 @@ export const LABELS = {
   'pay.payslip.detail.gross': 'Gaji kasar',
   'pay.payslip.detail.totalDeductions': 'Jumlah potongan',
   'pay.payslip.detail.net': 'Gaji bersih',
+  'pay.payslip.detail.reimbursements': 'Bayaran balik tuntutan',
+  'pay.payslip.list.reimbursed': 'termasuk tuntutan +{amount}',
+  'pay.payslip.detail.totalReimbursements': 'Jumlah bayaran balik',
+  'pay.payslip.detail.reimbursements.hint':
+    'Bukan gaji: tidak dikenakan KWSP, PERKESO, SIP atau LINDUNG. Gaji bersih = kasar − potongan + bayaran balik.',
   'pay.payslip.detail.epfWages': 'Upah bercarum KWSP',
   'pay.payslip.detail.contributoryWages': 'Upah bulanan biasa',
   'pay.payslip.detail.wages.hint':
