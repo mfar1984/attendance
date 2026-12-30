@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { db } from '../db.js';
+import { loadEnv } from '../env.js';
 import { clientIp, parseBody, unauthorized, userAgent } from '../http.js';
 import { SESSION_COOKIE, requireAuth, sessionCookieOptions } from './plugin.js';
 import { login, revokeSession } from './service.js';
@@ -46,6 +47,18 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
+  /**
+   * Whether this is the demo copy, for the login screen, which has no session to carry it.
+   *
+   * Public on purpose and saying nothing else: outside the demo it answers `{ demo: false }` and
+   * no organisation name, so it tells an anonymous caller nothing the login page does not.
+   */
+  app.get('/api/auth/demo', async () => {
+    if (!loadEnv().DEMO_MODE) return { demo: false, organisationName: null };
+    const row = await db().setting.findUnique({ where: { key: 'organisation.name' } });
+    return { demo: true, organisationName: typeof row?.value === 'string' ? row.value : null };
+  });
+
   /** Lets the web client restore state on reload without storing anything itself. */
   app.get('/api/auth/me', { preHandler: requireAuth }, async (request) => {
     if (!request.user) throw unauthorized();
@@ -76,6 +89,7 @@ async function displayPreferences(chosen: string | null): Promise<{
   organisationName: string | null;
   logoUrl: string | null;
   locale: string;
+  demo: boolean;
 }> {
   const rows = await db().setting.findMany({
     where: {
@@ -128,5 +142,7 @@ async function displayPreferences(chosen: string | null): Promise<{
     // The URL, never the filename. Absent rather than broken when nothing is uploaded.
     logoUrl: text('organisation.logoPath') === null ? null : '/api/branding/logo',
     locale: picked?.code ?? fallback?.code ?? 'ms',
+    // Drives the DATA DEMO strip on every screen. See `DEMO_MODE`.
+    demo: loadEnv().DEMO_MODE,
   };
 }

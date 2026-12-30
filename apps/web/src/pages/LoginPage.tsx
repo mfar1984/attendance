@@ -1,11 +1,12 @@
 import type { LabelKey } from '@attendance/shared';
 import { CalendarCheck, Eye, EyeOff, Loader2, Radio, ScanFace, ShieldCheck } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 
+import { DemoBanner } from '../components/DemoBanner';
 import { Button, Field } from '../components/ui';
-import { ApiError } from '../lib/api';
+import { ApiError, authApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { T, useLabels } from '../lib/translation';
 
@@ -54,6 +55,23 @@ export function LoginPage(): ReactNode {
   const [reveal, setReveal] = useState(false);
   // The organisation's own logo where one was uploaded; the mark otherwise.
   const [logo, setLogo] = useState(true);
+  /**
+   * The demo copy names its made-up organisation instead of this deployment's, and carries the
+   * DATA DEMO strip. Anything but a clear yes leaves the page as it always was.
+   */
+  const [demo, setDemo] = useState<{ organisationName: string | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    authApi
+      .demo()
+      .then((answer) => {
+        if (live && answer.demo) setDemo({ organisationName: answer.organisationName });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -128,6 +146,12 @@ export function LoginPage(): ReactNode {
   ];
 
   return (
+    <>
+    {demo !== null && (
+      <div className="fixed inset-x-0 top-0 z-50">
+        <DemoBanner />
+      </div>
+    )}
     <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/*
         The side that says what this is. Hidden on a phone, where the form is the whole job
@@ -178,7 +202,7 @@ export function LoginPage(): ReactNode {
               <T k="app.brand" />
             </p>
             <p className="text-xs text-white/70">
-              <T k="login.organisation" />
+              {demo?.organisationName ?? <T k="login.organisation" />}
             </p>
           </div>
         </div>
@@ -228,7 +252,7 @@ export function LoginPage(): ReactNode {
                 <T k="app.brand" />
               </p>
               <p className="text-xs text-slate-500">
-                <T k="login.organisation" />
+                {demo?.organisationName ?? <T k="login.organisation" />}
               </p>
             </div>
           </div>
@@ -323,5 +347,6 @@ export function LoginPage(): ReactNode {
         </div>
       </main>
     </div>
+    </>
   );
 }

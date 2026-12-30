@@ -101,6 +101,8 @@ export interface DisplayPreferences {
    * code, so it is the single answer to which words render — the client never picks.
    */
   locale: string;
+  /** The demo copy (`npm run demo`): every screen carries the DATA DEMO strip. */
+  demo?: boolean;
 }
 
 export interface DashboardDevice {
@@ -170,6 +172,8 @@ export const authApi = {
     ),
   me: () => api.get<{ user: SessionUser; display: DisplayPreferences }>('/api/auth/me'),
   logout: () => api.post<{ ok: boolean }>('/api/auth/logout'),
+  /** For the login screen, which has no session to carry `display.demo`. */
+  demo: () => api.get<{ demo: boolean; organisationName: string | null }>('/api/auth/demo'),
 };
 
 export const dashboardApi = {

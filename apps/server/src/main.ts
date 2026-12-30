@@ -1,4 +1,5 @@
 import { buildApp } from './app.js';
+import { assertDemoDatabase, installOutboundGuard } from './demo/guard.js';
 import { loadDotEnvIfNeeded } from './bootstrap.js';
 import { disconnectDb } from './db.js';
 import { releaseAllClients } from './devices/registry.js';
@@ -13,11 +14,23 @@ loadDotEnvIfNeeded();
 const env = loadEnv();
 const log = logger();
 
+/*
+ * The demo copy: refuse any database but its own, and close every outbound connection before
+ * the first module gets a chance to open one. Background workers stay off whatever RUN_WORKERS
+ * says, because their whole job is talking to terminals.
+ */
+if (env.DEMO_MODE) {
+  assertDemoDatabase(env.DATABASE_URL);
+  installOutboundGuard((message) => log.warn(message));
+  log.warn('DATA DEMO: sambungan keluar disekat; pekerja latar dimatikan');
+}
+const runWorkers = env.RUN_WORKERS && !env.DEMO_MODE;
+
 const app = await buildApp();
 
 await app.listen({ port: env.PORT, host: env.HOST });
 log.info(
-  { port: env.PORT, mode: env.CONNECTOR_MODE, workers: env.RUN_WORKERS },
+  { port: env.PORT, mode: env.CONNECTOR_MODE, workers: runWorkers, demo: env.DEMO_MODE },
   'Attendance server listening',
 );
 
@@ -34,7 +47,7 @@ log.info(
  * Where this is off, the same work runs from cron against the one-shot scripts. Nothing
  * here is skipped; it is moved to a scheduler that is actually allowed to schedule.
  */
-if (env.RUN_WORKERS) {
+if (runWorkers) {
   startSyncWorker();
   // Checks hourly and does nothing unless retention has been switched on. An
   // installation that has made no retention decision keeps everything.

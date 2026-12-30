@@ -113,6 +113,18 @@ const schema = z.object({
 
   /** Built web bundle to serve. Absent in development, where Vite serves it. */
   WEB_DIST_DIR: z.string().optional(),
+
+  /**
+   * A presentation copy, started by `npm run demo` against `attendance_demo` only.
+   *
+   * Two effects. Every outbound connection to a host that is not this machine is refused at
+   * the socket (see `demo/guard.ts`), so a demo cannot send an email, SMS, Telegram message,
+   * webhook or push, nor reach a terminal, whatever its settings say. And every screen carries a
+   * DATA DEMO strip, so a screenshot of it is never mistaken for a real organisation's records.
+   *
+   * The server refuses to start in this mode against any other database name.
+   */
+  DEMO_MODE: z.stringbool().default(false),
 });
 
 export type Env = z.infer<typeof schema>;

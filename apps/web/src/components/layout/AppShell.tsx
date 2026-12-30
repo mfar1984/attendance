@@ -5,6 +5,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { dashboardApi, type DashboardPayload } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { DemoBanner } from '../DemoBanner';
 import { navOwner, staffNavOwner } from '../../lib/nav';
 import { SectionTabsProvider } from './SectionTabs';
 import { T, useLabels } from '../../lib/translation';
@@ -44,7 +45,7 @@ function isStaffPath(pathname: string): boolean {
 }
 
 export function AppShell(): ReactNode {
-  const { session, loading: authLoading } = useAuth();
+  const { session, display, loading: authLoading } = useAuth();
   const { t } = useLabels();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -148,6 +149,7 @@ export function AppShell(): ReactNode {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {display?.demo === true && <DemoBanner />}
         <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 md:px-6">
           <button
             type="button"
