@@ -51,6 +51,10 @@ const BEFORE: Array<[string, string[]]> = [
   ['/staf/biometrik', ['staff.biometrics']],
   ['/staf/pemetaan', ['staff.mapping']],
   ['/staf/jabatan', ['staff.departments', 'staff.locations']],
+  // Pusingan 3B: the chart reads the directory's grant; checklists have screens of their own.
+  ['/staf/carta', ['staff.directory']],
+  ['/staf/mula-berhenti', ['staff.checklists']],
+  ['/staf/mula-berhenti/templat', ['staff.checklistTemplates']],
   ['/jadual/shift', ['schedule.workPatterns', 'schedule.shifts']],
   ['/jadual/kalendar', ['schedule.roster']],
   ['/jadual/cuti-umum', ['schedule.holidays']],
@@ -66,6 +70,8 @@ const BEFORE: Array<[string, string[]]> = [
   ['/hr/pengambilan/pemohon', ['hr.applicants']],
   ['/hr/pengambilan/arkib', ['hr.careerArchive']],
   ['/hr/pengambilan/tetapan', ['hr.careerSettings']],
+  ['/hr/pengambilan/surat-tawaran', ['hr.offerLetters']],
+  ['/hr/pengambilan/surat-tawaran/templat', ['hr.offerTemplates']],
   ['/hr/kpi/penugasan', ['hr.kpiAssignments']],
   ['/hr/kpi/semakan', ['hr.kpiReviews']],
   ['/hr/kpi/keputusan', ['hr.kpiResults']],
@@ -205,9 +211,14 @@ check(
     ]),
 );
 check(
-  'Staf holds Senarai Staf, Jabatan & Lokasi, Daftar Muka & Kad',
+  'Staf holds Senarai Staf, Jabatan & Lokasi, Daftar Muka & Kad, Mula & Berhenti Kerja',
   JSON.stringify(rows('nav.group.staff')) ===
-    JSON.stringify(['nav.staff.directory', 'nav.staff.departments', 'nav.staff.identity']),
+    JSON.stringify(['nav.staff.directory', 'nav.staff.departments', 'nav.staff.identity', 'nav.staff.checklists']),
+);
+check(
+  'Ambil Pekerja holds Iklan, Pemohon, Surat Tawaran',
+  JSON.stringify(rows('nav.group.recruitment')) ===
+    JSON.stringify(['nav.hr.postings', 'nav.hr.applicants', 'nav.hr.offerLetters']),
 );
 check(
   'Tetapan holds Umum, Terminal, Integrasi, Pengguna, Log',
