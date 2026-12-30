@@ -30,6 +30,7 @@ import type { Period, StaffSummary } from '../reports/aggregate.js';
 import { dateOnlyKey, zonedDateOnly } from '../time.js';
 import { loadLindungSchedule } from './lindung.js';
 import { toSen } from './money.js';
+import { withOtAllowance } from './ot-rules/period.js';
 import { unpaidLeaveAmount, unpaidLeaveDays } from './unpaid-leave.js';
 import {
   bandFigures,
@@ -135,8 +136,10 @@ interface StaffInput {
   staffId: number;
   basicSalary: number;
   summary: StaffSummary;
-  overtime: { minutes: number; amount: number };
-  allowances: Array<{ id: number; label: string; amount: number; epfLiable: boolean }>;
+  /** `lines`: set only by the overtime rules (`ot-rules/period.ts`) when they changed the figure. */
+  overtime: { minutes: number; amount: number; lines?: Array<{ label: string; amount: number }> };
+  /** `source`: `autoAllowance` for an automatic allowance; absent for a standing one. */
+  allowances: Array<{ id: number; label: string; amount: number; epfLiable: boolean; source?: string }>;
   bonuses: Array<{ id: number; label: string; amount: number }>;
   commissions: Array<{ id: number; label: string; amount: number }>;
   /** Candidate only. The amount is resolved inside the transaction, after `unwind`. */
@@ -233,7 +236,8 @@ export async function runPeriod(period: {
     },
   });
 
-  const inputs = await gather(staff, period);
+  // Overtime rules and automatic allowances: returns `gather`'s result untouched while both are off.
+  const inputs = await withOtAllowance(await gather(staff, period), period.range);
 
   const totals: RunResult = {
     staffCount: 0,
@@ -824,8 +828,12 @@ async function writePayslip(
   };
 
   add('earning', 'basic', null, 'Gaji asas', input.basicSalary);
-  for (const row of input.allowances) add('earning', 'allowance', row.id, row.label, row.amount);
-  if (input.overtime.amount > 0) {
+  for (const row of input.allowances) {
+    add('earning', row.source ?? 'allowance', row.id, row.label, row.amount);
+  }
+  if (input.overtime.lines !== undefined) {
+    for (const row of input.overtime.lines) add('earning', 'overtime', null, row.label, row.amount);
+  } else if (input.overtime.amount > 0) {
     add(
       'earning',
       'overtime',

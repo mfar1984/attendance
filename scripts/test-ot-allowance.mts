@@ -272,11 +272,16 @@ const { loadOtAllowSettings } = await import('../apps/server/src/hr/ot-rules/sto
 const { approvedOvertime, parsePeriod } = await import('../apps/server/src/reports/aggregate.js');
 const { HttpError, sendError } = await import('../apps/server/src/http.js');
 const { otAllowanceRoutes } = await import('../apps/server/src/routes/ot-allowance.js');
+const { payrollRoutes } = await import('../apps/server/src/routes/payroll.js');
+const { runPeriod } = await import('../apps/server/src/hr/payroll-run.js');
 const prisma = db();
 const zone = loadEnv().ORG_TIMEZONE;
 const stamp = String(Date.now()).slice(-6);
 const startedAt = new Date();
 const priorSettings = await prisma.hrModuleSetting.findMany({ where: { module: 'otAllow' } });
+// A payroll run moves every active loan and advance; put them back afterwards, as test-overtime-pay does.
+const loans = await prisma.staffLoan.findMany({ select: { id: true, remainingBalance: true, paidInstalments: true, status: true, closedOn: true } });
+const advances = await prisma.staffAdvance.findMany({ select: { id: true, remainingBalance: true, paidMonths: true, status: true, closedOn: true } });
 const created = {
   staff: [] as number[],
   roles: [] as number[],
@@ -481,6 +486,7 @@ try {
     allowAdmin: { 'hr.allowances': crud },
     allowViewer: { 'hr.allowances': ['view'] },
     payViewer: { 'hr.payrollPeriods': ['view'] },
+    payAdmin: { 'hr.payrollPeriods': ['view', 'approve'] },
     staff: {},
   };
   type Who = keyof typeof roleDefs;
@@ -520,6 +526,7 @@ try {
       : reply.status((error as { statusCode?: number }).statusCode ?? 500).send({ error: String(error) }),
   );
   await app.register(otAllowanceRoutes);
+  await app.register(payrollRoutes);
   await app.ready();
   type Reply = { status: number; body: Record<string, any> };
   const call = async (who: Who | null, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown): Promise<Reply> => {
@@ -594,6 +601,76 @@ try {
   check('pratonton Q: kehadiran penuh RM100', previewRow(Q.id).allowances.map((line: { amount: number }) => line.amount), [100]);
   check('pratonton tidak menulis slip gaji', await prisma.payslip.count({ where: { periodId: period.id } }), 0);
 
+  // ------------------------------------------------------------------ payroll run
+  /** Every payslip of the period, as the figures and lines a person would read. */
+  const snapshot = async () =>
+    (
+      await prisma.payslip.findMany({
+        where: { periodId: period.id },
+        orderBy: { staffId: 'asc' },
+        include: { lines: { orderBy: { sortOrder: 'asc' } } },
+      })
+    ).map((slip) => ({
+      staffId: slip.staffId,
+      money: [slip.gross, slip.allowanceAmount, slip.overtimeAmount, slip.epfWages, slip.epfEmployee, slip.socsoEmployee, slip.totalDeductions, slip.netPay, slip.epfEmployer].map(Number),
+      overtimeMinutes: slip.overtimeMinutes,
+      lines: slip.lines.map((line) => [line.kind, line.source, line.sourceId, line.label, Number(line.amount)]),
+    }));
+  const run = () => runPeriod({ ...period, range });
+  const slipOf = (rows: Awaited<ReturnType<typeof snapshot>>, staffId: number) => rows.find((row) => row.staffId === staffId)!;
+
+  section('  Larian gaji: MATI sama seperti sebelum (semua slip dalam tempoh)');
+  await setRules({});
+  await run();
+  const baseline = await snapshot();
+  check('P: lebih masa RM194.68, 540 minit, satu baris lama', [slipOf(baseline, P.id).money[2], slipOf(baseline, P.id).overtimeMinutes, slipOf(baseline, P.id).lines.filter((line) => line[1] === 'overtime')], [194.68, 540, [['earning', 'overtime', null, 'Kerja lebih masa diluluskan (9.00 jam)', 194.68]]]);
+  check('P: tiada baris elaun automatik walaupun peraturan aktif wujud', slipOf(baseline, P.id).lines.filter((line) => line[1] === 'autoAllowance'), []);
+  await setRules({ ...RULES_ON, otRulesEnabled: '0', allowancesEnabled: '0' });
+  await run();
+  check('peraturan ditetapkan tetapi suis induk MATI: setiap slip sama', await snapshot(), baseline);
+  await prisma.attendanceAllowanceRule.updateMany({ where: { id: { in: created.rules } }, data: { active: false } });
+  await setRules({ otRulesEnabled: '1', allowancesEnabled: '1' });
+  await run();
+  check('suis induk HIDUP tanpa peraturan berkesan: setiap slip sama', await snapshot(), baseline);
+  await prisma.attendanceAllowanceRule.updateMany({ where: { id: { in: [shiftRule.id, mealRule.id, fullRule.id] } }, data: { active: true } });
+
+  section('  Larian gaji: HIDUP');
+  await setRules({ ...RULES_ON, allowancesEnabled: '1' });
+  await run();
+  const applied = await snapshot();
+  const slipP = slipOf(applied, P.id);
+  check(
+    'P: baris lebih masa ikut peraturan dan selepas tengah malam (jumlah RM169.44)',
+    slipP.lines.filter((line) => line[1] === 'overtime'),
+    [
+      ['earning', 'overtime', null, 'Kerja lebih masa diluluskan (6.50 jam ikut peraturan; 9.00 jam diluluskan)', 140.6],
+      ['earning', 'overtime', null, 'Kerja lebih masa selepas tengah malam (1.00 jam, 2×)', 28.84],
+    ],
+  );
+  check(
+    'P: baris elaun automatik dengan peraturan sebagai sumber',
+    slipP.lines.filter((line) => line[1] === 'autoAllowance'),
+    [
+      ['earning', 'autoAllowance', mealRule.id, 'Elaun Makan (1 hari × RM8.50)', 8.5],
+      ['earning', 'autoAllowance', shiftRule.id, 'Elaun Syif Petang (1 hari × RM20.00)', 20],
+    ],
+  );
+  check('P: kasar 3000 + 28.50 + 169.44 = RM3,197.94; lebih masa 450 minit', [slipP.money[0], slipP.money[1], slipP.money[2], slipP.overtimeMinutes], [3197.94, 28.5, 169.44, 450]);
+  check('P: gaji KWSP = asas + elaun syif sahaja (makan dikecualikan) = RM3,020', slipP.money[3], 3020);
+  check('P: kasar − potongan = bersih', Math.round((slipP.money[0]! - slipP.money[6]!) * 100) / 100, slipP.money[7]);
+  const slipQ = slipOf(applied, Q.id);
+  check('Q: kehadiran penuh RM100, lebih masa tidak berubah (label lama)', [slipQ.lines.filter((line) => line[1] === 'autoAllowance').map((line) => [line[3], line[4]]), slipQ.lines.filter((line) => line[1] === 'overtime').map((line) => line[3]), slipQ.money[0]], [[['Elaun Kehadiran Penuh', 100]], ['Kerja lebih masa diluluskan (1.00 jam)'], 3121.63]);
+  check('peraturan tidak aktif RM999 tidak dibayar kepada sesiapa', applied.some((slip) => slip.lines.some((line) => line[4] === 999)), false);
+  check('peraturan yang sudah dalam slip tidak boleh dibuang: 409', (await call('allowAdmin', 'DELETE', `/api/ot-allowance/rules/${String(shiftRule.id)}`)).status, 409);
+
+  section('  Tempoh dikunci: slip tidak disentuh');
+  await prisma.payrollPeriod.update({ where: { id: period.id }, data: { status: 'approved' } });
+  check('proses semula tempoh diluluskan: 409', (await call('payAdmin', 'POST', `/api/payroll/periods/${String(period.id)}/process`)).status, 409);
+  await setRules({});
+  const lockedPreview = await call('payViewer', 'GET', `/api/ot-allowance/preview?periodId=${String(period.id)}`);
+  check('pratonton tempoh dikunci: tidak boleh dibina semula', [lockedPreview.status, lockedPreview.body.period?.rebuildable], [200, false]);
+  check('tetapan dimatikan selepas dikunci: slip kekal seperti dibayar', await snapshot(), applied);
+
   await app.close();
 } finally {
   await prisma.hrModuleSetting.deleteMany({ where: { module: 'otAllow' } });
@@ -602,6 +679,12 @@ try {
   }
   const accountIds = (await prisma.userAccount.findMany({ where: { staffId: { in: created.staff } }, select: { id: true } })).map((row) => row.id);
   await prisma.payslip.deleteMany({ where: { periodId: { in: created.periods } } });
+  for (const loan of loans) {
+    await prisma.staffLoan.update({ where: { id: loan.id }, data: { remainingBalance: loan.remainingBalance, paidInstalments: loan.paidInstalments, status: loan.status, closedOn: loan.closedOn } });
+  }
+  for (const advance of advances) {
+    await prisma.staffAdvance.update({ where: { id: advance.id }, data: { remainingBalance: advance.remainingBalance, paidMonths: advance.paidMonths, status: advance.status, closedOn: advance.closedOn } });
+  }
   await prisma.payrollPeriod.deleteMany({ where: { id: { in: created.periods } } });
   await prisma.attendanceAllowanceRule.deleteMany({ where: { id: { in: created.rules } } });
   await prisma.overtimeRequest.deleteMany({ where: { staffId: { in: created.staff } } });
