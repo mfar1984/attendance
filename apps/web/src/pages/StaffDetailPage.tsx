@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Fingerprint,
+  FolderOpen,
   History,
   IdCard,
   Landmark,
@@ -90,6 +91,7 @@ import {
 } from '../lib/settings-api';
 import { T, TEnum, useLabels } from '../lib/translation';
 import { useDuration } from '../lib/duration';
+import { StaffRecordTab, useStaffRecordTabVisible } from './staff-records/StaffRecordTab';
 
 /**
  * One staff member, in full.
@@ -106,6 +108,7 @@ export function StaffDetailPage(): ReactNode {
   const navigate = useNavigate();
   const { t } = useLabels();
   const { can } = useAuth();
+  const recordTab = useStaffRecordTabVisible();
   const staffId = Number(params.id);
 
   const [tab, setTab] = useState('details');
@@ -285,6 +288,17 @@ export function StaffDetailPage(): ReactNode {
                 },
               ]
             : []),
+          // Agent 4: documents, expiry dates, assets and history, each section by its own grant.
+          ...(recordTab
+            ? [
+                {
+                  id: 'records',
+                  label: <T k="staffRec.tab" />,
+                  labelText: t('staffRec.tab'),
+                  icon: <FolderOpen className="size-4" aria-hidden />,
+                },
+              ]
+            : []),
           {
             id: 'audit',
             label: <T k="staff.view.tab.audit" />,
@@ -307,6 +321,7 @@ export function StaffDetailPage(): ReactNode {
       {tab === 'roster' && <RosterTab staffId={staff.id} shifts={lookups?.shifts ?? []} />}
       {tab === 'leave' && <LeaveTab staffId={staff.id} />}
       {tab === 'scans' && can('attendance.rawLog', 'view') && <ScansTab staffId={staff.id} />}
+      {tab === 'records' && recordTab && <StaffRecordTab staffId={staff.id} />}
       {tab === 'audit' && <AuditTab staffId={staff.id} />}
 
       {editing !== null && (

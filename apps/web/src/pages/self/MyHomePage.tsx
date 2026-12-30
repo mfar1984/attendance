@@ -17,6 +17,7 @@ import { useAuth } from '../../lib/auth';
 import { formatDateOnly } from '../../lib/operations-api';
 import { selfApi, type LeaveBalance, type OwnAppraisalRow, type OwnPayslipRow } from '../../lib/self-api';
 import { T, useLabels } from '../../lib/translation';
+import { AnnouncementsHomeCard } from './MyAnnouncementsPage';
 import { LoadState, SelfCard, SelfPage, ringgit, useLoad } from './shared';
 
 interface MonthSummary {
@@ -88,6 +89,8 @@ export function MyHomePage(): ReactNode {
       {data !== null && (
         <>
           {data.appraisals.length > 0 && <AppraisalCard rows={data.appraisals} />}
+
+          <AnnouncementsHomeCard />
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile label={<T k="my.home.present" />} value={String(data.summary?.presentDays ?? 0)} hint={<T k="my.home.thisMonth" />} />

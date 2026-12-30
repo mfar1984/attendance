@@ -241,6 +241,79 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    // Agent 4: staff-record expiry dates (passport, permit, visa, probation, insurance). Counts only,
+    // never names; certificates stay with the training alerts above.
+    {
+      const { expiryCounts } = await import('./staff-records/expiry.js');
+      if (can(user, 'staff.records', 'view')) {
+        const { expired, expiring } = await expiryCounts({ withCertificates: false, includeProbation: true });
+        if (expired > 0) {
+          alerts.push({
+            id: 'staffRec.expired',
+            tone: 'danger',
+            title: `${String(expired)} rekod staf telah tamat tempoh`,
+            detail: 'Pasport, permit, visa, tempoh percubaan atau insurans staf aktif.',
+            count: expired,
+            to: '/staf/rekod/tarikh-tamat?keadaan=expired',
+          });
+        }
+        if (expiring > 0) {
+          alerts.push({
+            id: 'staffRec.expiring',
+            tone: 'warn',
+            title: `${String(expiring)} rekod staf hampir tamat tempoh`,
+            detail: 'Tarikh tamat dalam tempoh peringatan yang ditetapkan.',
+            count: expiring,
+            to: '/staf/rekod/tarikh-tamat?keadaan=expiring',
+          });
+        }
+      }
+      const mine = await expiryCounts({ staffId: user.staffId, withCertificates: false, includeProbation: false });
+      if (mine.expired + mine.expiring > 0) {
+        alerts.push({
+          id: 'staffRec.mine',
+          tone: mine.expired > 0 ? 'danger' : 'warn',
+          title: `${String(mine.expired + mine.expiring)} dokumen anda hampir atau telah tamat tempoh`,
+          detail: 'Pasport, permit, visa atau insurans. Semak dalam Rekod Saya.',
+          count: mine.expired + mine.expiring,
+          to: '/saya/rekod',
+        });
+      }
+    }
+
+    // Agent 4: company assets still out with somebody who has left or is leaving. A count only.
+    if (can(user, 'staff.assets', 'view')) {
+      const { outstandingForLeaversCount } = await import('./staff-records/assets.js');
+      const outstanding = await outstandingForLeaversCount();
+      if (outstanding > 0) {
+        alerts.push({
+          id: 'staffRec.assetsLeavers',
+          tone: 'warn',
+          title: `${String(outstanding)} aset syarikat belum dipulangkan oleh staf yang berhenti`,
+          detail: 'Staf tidak aktif atau dengan senarai semak berhenti kerja yang masih terbuka.',
+          count: outstanding,
+          to: '/staf/rekod/aset?paparan=berhenti',
+        });
+      }
+    }
+
+    // Agent 4: announcements, memos and policies this person has still to acknowledge. In the app
+    // only — nothing is emailed or pushed.
+    {
+      const { unacknowledgedCount } = await import('./staff-records/announcements.js');
+      const unread = await unacknowledgedCount(user.staffId);
+      if (unread > 0) {
+        alerts.push({
+          id: 'staffRec.announcements',
+          tone: 'info',
+          title: `${String(unread)} pengumuman menunggu pengesahan anda`,
+          detail: 'Baca dan tekan "Saya sudah baca".',
+          count: unread,
+          to: '/saya/pengumuman',
+        });
+      }
+    }
+
     if (can(user, 'settings.backup', 'view')) {
       const { listBackups } = await import('./backup.js');
       const files = await listBackups().catch(() => []);

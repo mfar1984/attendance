@@ -12,6 +12,7 @@ import {
   DoorOpen,
   FileBarChart,
   FilePen,
+  FolderOpen,
   Gift,
   GraduationCap,
   ListChecks,
@@ -402,6 +403,23 @@ export const NAV_GROUPS: NavGroup[] = [
           { labelKey: 'nav.tab.settings', to: '/staf/aduan/tetapan', requiresAny: ['staff.complaintSettings'] },
         ],
       },
+      /*
+       * Agent 4: what the company keeps on each person besides the directory row — documents,
+       * expiry dates, insurance, assets lent out — and what it tells everybody. One row, a tab
+       * per screen; the same sections for one person sit in the "Rekod" tab of their page.
+       */
+      {
+        labelKey: 'nav.staffRec',
+        to: '/staf/rekod',
+        icon: FolderOpen,
+        tabs: [
+          { labelKey: 'nav.staffRec.documents', to: '/staf/rekod', requiresAny: ['staff.documents'] },
+          { labelKey: 'nav.staffRec.expiry', to: '/staf/rekod/tarikh-tamat', requiresAny: ['staff.records'] },
+          { labelKey: 'nav.staffRec.insurance', to: '/staf/rekod/insurans', requiresAny: ['staff.records'] },
+          { labelKey: 'nav.staffRec.assets', to: '/staf/rekod/aset', requiresAny: ['staff.assets'] },
+          { labelKey: 'nav.staffRec.announcements', to: '/staf/rekod/pengumuman', requiresAny: ['staff.announcements'] },
+        ],
+      },
     ],
   },
   {
@@ -698,7 +716,7 @@ export function visibleGroups(permissions: Permissions): NavGroup[] {
 }
 
 /**
- * The staff menu: eight rows, for an account whose role grants no back-office screen.
+ * The staff menu: nine rows, for an account whose role grants no back-office screen.
  *
  * Everything on it is about the person signed in, served by `/api/saya/*` and `/api/profile`,
  * none of which needs a screen permission. No row here can show anybody else's data, which is why
@@ -709,6 +727,7 @@ export const STAFF_NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.self.attendance', to: '/saya/kehadiran', icon: Clock },
   { labelKey: 'nav.self.requests', to: '/saya/permohonan', icon: ClipboardList },
   { labelKey: 'nav.self.payslips', to: '/saya/slip-gaji', icon: Banknote },
+  { labelKey: 'nav.self.records', to: '/saya/rekod', icon: FolderOpen },
   { labelKey: 'nav.self.training', to: '/saya/latihan', icon: GraduationCap },
   { labelKey: 'nav.self.rooms', to: '/saya/bilik', icon: DoorOpen },
   { labelKey: 'nav.self.complaints', to: '/saya/aduan', icon: MessageSquareWarning },

@@ -76,6 +76,13 @@ import { RoomBookingsPage, RoomsPage } from './pages/RoomPages';
 import { LeaveCalendarPage, LeaveDelegationPage, ShiftRulesPage, StaffBulkPage } from './pages/ShiftLeavePages';
 import { CertificatesPage, TrainingCoursesPage, TrainingReportPage, TrainingSessionsPage } from './pages/TrainingPages';
 import { MyComplaintsPage } from './pages/self/MyComplaintsPage';
+import { MyAnnouncementsPage } from './pages/self/MyAnnouncementsPage';
+import { MyRecordsPage } from './pages/self/MyRecordsPage';
+import { StaffAnnouncementsPage } from './pages/staff-records/announcements';
+import { StaffAssetsPage } from './pages/staff-records/assets';
+import { StaffDocumentsPage } from './pages/staff-records/documents';
+import { StaffExpiryPage } from './pages/staff-records/expiry';
+import { StaffInsurancePage } from './pages/staff-records/insurance';
 import { MyRoomsPage } from './pages/self/MyRoomsPage';
 import { MyTrainingPage } from './pages/self/MyTrainingPage';
 import { ChecklistTemplatesPage } from './pages/ChecklistTemplatesPage';
@@ -109,6 +116,8 @@ const router = createBrowserRouter([
       { path: 'saya/latihan', element: <MyTrainingPage /> },
       { path: 'saya/bilik', element: <MyRoomsPage /> },
       { path: 'saya/aduan', element: <MyComplaintsPage /> },
+      { path: 'saya/rekod', element: <MyRecordsPage /> },
+      { path: 'saya/pengumuman', element: <MyAnnouncementsPage /> },
       { path: 'saya/penilaian', element: <MyAppraisalPage /> },
       { path: 'saya/penilaian/:id', element: <MyAppraisalPage /> },
       { path: 'kehadiran/monitor', element: <LiveMonitorPage /> },
@@ -126,6 +135,11 @@ const router = createBrowserRouter([
       { path: 'staf/mula-berhenti/templat', element: <ChecklistTemplatesPage /> },
       { path: 'staf/aduan', element: <ComplaintsPage /> },
       { path: 'staf/aduan/tetapan', element: <ComplaintSettingsPage /> },
+      { path: 'staf/rekod', element: <StaffDocumentsPage /> },
+      { path: 'staf/rekod/tarikh-tamat', element: <StaffExpiryPage /> },
+      { path: 'staf/rekod/insurans', element: <StaffInsurancePage /> },
+      { path: 'staf/rekod/aset', element: <StaffAssetsPage /> },
+      { path: 'staf/rekod/pengumuman', element: <StaffAnnouncementsPage /> },
       { path: 'hr/latihan', element: <TrainingSessionsPage /> },
       { path: 'hr/latihan/sijil', element: <CertificatesPage /> },
       { path: 'hr/latihan/kursus', element: <TrainingCoursesPage /> },

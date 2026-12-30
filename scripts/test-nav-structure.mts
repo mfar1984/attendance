@@ -58,6 +58,12 @@ const BEFORE: Array<[string, string[]]> = [
   // Pusingan 4A: complaints, room booking and training, each in an existing group.
   ['/staf/aduan', ['staff.complaints']],
   ['/staf/aduan/tetapan', ['staff.complaintSettings']],
+  // Agent 4: staff records, one row under Staf with a tab per screen.
+  ['/staf/rekod', ['staff.documents']],
+  ['/staf/rekod/tarikh-tamat', ['staff.records']],
+  ['/staf/rekod/insurans', ['staff.records']],
+  ['/staf/rekod/aset', ['staff.assets']],
+  ['/staf/rekod/pengumuman', ['staff.announcements']],
   ['/jadual/bilik', ['schedule.roomBookings']],
   ['/jadual/bilik/senarai', ['schedule.rooms']],
   ['/hr/latihan', ['hr.training']],
@@ -228,9 +234,9 @@ check(
     ]),
 );
 check(
-  'Staf holds Senarai Staf, Jabatan & Lokasi, Daftar Muka & Kad, Mula & Berhenti Kerja, Aduan',
+  'Staf holds Senarai Staf, Jabatan & Lokasi, Daftar Muka & Kad, Mula & Berhenti Kerja, Aduan, Rekod Staf',
   JSON.stringify(rows('nav.group.staff')) ===
-    JSON.stringify(['nav.staff.directory', 'nav.staff.departments', 'nav.staff.identity', 'nav.staff.checklists', 'nav.staff.complaints']),
+    JSON.stringify(['nav.staff.directory', 'nav.staff.departments', 'nav.staff.identity', 'nav.staff.checklists', 'nav.staff.complaints', 'nav.staffRec']),
 );
 check(
   'Ambil Pekerja holds Iklan, Pemohon, Surat Tawaran',

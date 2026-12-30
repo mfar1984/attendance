@@ -219,6 +219,14 @@ model Staff {
   trainingSessions  TrainingAttendee[]
   certificates      StaffCertificate[]
   roomBookings      RoomBooking[]
+  // Agent 4, staff records (migration 018)
+  staffDocuments    StaffDocument[]
+  permits           StaffPermit[]
+  probation         StaffProbation?
+  assetLoans        AssetLoan[]
+  insurances        StaffInsurance[]
+  careerEntries     StaffCareerEntry[]
+  announcementAcks  AnnouncementAck[]
 
   @@index([departmentId])
   @@index([locationId])
@@ -4030,4 +4038,258 @@ model StatutoryFileLog {
 
   @@index([kind, generatedAt], map: "statutory_file_logs_kind_idx")
   @@map("statutory_file_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Agent 4 (Gelombang 1): staff records — documents, expiry dates, company assets,
+// insurance, rank and salary history, announcements (migration 018)
+// ---------------------------------------------------------------------------
+
+/// A file kept on a person's record. The type is decided from the bytes and the original file
+/// name is never stored. `visibleToStaff` lets the person see this one document in Saya.
+model StaffDocument {
+  id              Int      @id @default(autoincrement())
+  staffId         Int
+  /// `ic`, `passport`, `permit`, `contract`, `certificate`, `letter`, `medical` or `other`.
+  category        String   @db.VarChar(24)
+  title           String   @db.VarChar(190)
+  storedName      String   @unique @db.VarChar(80)
+  mime            String   @db.VarChar(40)
+  sizeBytes       Int
+  sha256          String   @db.Char(64)
+  visibleToStaff  Boolean  @default(false)
+  note            String?  @db.VarChar(500)
+  uploadedBy      Int?
+  uploadedByLabel String   @db.VarChar(190)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  staff      Staff                    @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  accessLogs StaffDocumentAccessLog[]
+  permits    StaffPermit[]
+
+  @@index([staffId])
+  @@map("staff_documents")
+}
+
+/// Who uploaded, changed, viewed, downloaded or removed a document. Kept after the document goes.
+model StaffDocumentAccessLog {
+  id            Int      @id @default(autoincrement())
+  documentId    Int?
+  staffId       Int
+  documentLabel String   @db.VarChar(190)
+  accountId     Int?
+  actorLabel    String   @db.VarChar(190)
+  /// `upload`, `update`, `view`, `download`, `delete` or `selfView`.
+  action        String   @db.VarChar(16)
+  createdAt     DateTime @default(now())
+
+  document StaffDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([documentId])
+  @@index([staffId, createdAt])
+  @@map("staff_document_access_logs")
+}
+
+/// A passport, work permit or visa. The number is encrypted with `crypto.ts`.
+model StaffPermit {
+  id              Int       @id @default(autoincrement())
+  staffId         Int
+  /// `passport`, `workPermit`, `visa` or `other`.
+  kind            String    @db.VarChar(16)
+  numberEncrypted String?   @db.Text
+  issuer          String?   @db.VarChar(120)
+  issuedOn        DateTime? @db.Date
+  expiresOn       DateTime? @db.Date
+  documentId      Int?
+  note            String?   @db.VarChar(500)
+  createdBy       Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  staff    Staff          @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  document StaffDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@index([staffId])
+  @@index([expiresOn])
+  @@map("staff_permits")
+}
+
+/// One per person. `status`: `onProbation`, `extended`, `confirmed` or `ended`.
+model StaffProbation {
+  id             Int       @id @default(autoincrement())
+  staffId        Int       @unique
+  startsOn       DateTime? @db.Date
+  endsOn         DateTime  @db.Date
+  /// The end date before the first extension.
+  originalEndsOn DateTime? @db.Date
+  status         String    @default("onProbation") @db.VarChar(16)
+  confirmedOn    DateTime? @db.Date
+  note           String?   @db.VarChar(500)
+  updatedBy      Int?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([status, endsOn])
+  @@map("staff_probations")
+}
+
+/// Something the company lends: a laptop, a phone, a key, a uniform. `status`: `active`,
+/// `retired` or `lost`; whether it is out on loan comes from `asset_loans`.
+model CompanyAsset {
+  id        Int      @id @default(autoincrement())
+  assetType String   @db.VarChar(60)
+  tag       String   @unique @db.VarChar(60)
+  name      String   @db.VarChar(190)
+  serialNo  String?  @db.VarChar(80)
+  condition String   @default("good") @map("assetCondition") @db.VarChar(16)
+  status    String   @default("active") @db.VarChar(16)
+  note      String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  loans AssetLoan[]
+
+  @@index([status])
+  @@map("company_assets")
+}
+
+/// One lending of one asset to one person. Open while `returnedOn` is null; at most one open per asset.
+model AssetLoan {
+  id              Int       @id @default(autoincrement())
+  assetId         Int
+  staffId         Int
+  lentOn          DateTime  @db.Date
+  dueOn           DateTime? @db.Date
+  lentCondition   String    @db.VarChar(16)
+  lentNote        String?   @db.VarChar(500)
+  lentBy          Int?
+  lentByLabel     String    @db.VarChar(190)
+  returnedOn      DateTime? @db.Date
+  returnCondition String?   @db.VarChar(16)
+  returnNote      String?   @db.VarChar(500)
+  receivedBy      Int?
+  receivedByLabel String?   @db.VarChar(190)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  asset CompanyAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  staff Staff        @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, returnedOn])
+  @@index([staffId, returnedOn])
+  @@map("asset_loans")
+}
+
+/// An insurance policy covering one person. `beneficiaries` is a list of `{ name, relationship, role }`.
+model StaffInsurance {
+  id            Int       @id @default(autoincrement())
+  staffId       Int
+  insurer       String    @db.VarChar(120)
+  policyNo      String    @db.VarChar(80)
+  /// `medical`, `hospitalisation`, `life`, `personalAccident`, `workerCompensation` or `other`.
+  kind          String    @db.VarChar(24)
+  coverage      String?   @db.VarChar(300)
+  startsOn      DateTime  @db.Date
+  endsOn        DateTime? @db.Date
+  beneficiaries Json?
+  note          String?   @db.VarChar(500)
+  createdBy     Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([staffId])
+  @@index([endsOn])
+  @@map("staff_insurances")
+}
+
+/// A change of position, grade or basic salary from a date. History only: writing one never
+/// changes the staff record, a payslip or a payroll period. `source`: `auto` (the staff form
+/// changed the salary) or `manual`.
+model StaffCareerEntry {
+  id             Int      @id @default(autoincrement())
+  staffId        Int
+  effectiveOn    DateTime @db.Date
+  /// `start`, `promotion`, `increment`, `transfer`, `regrade`, `demotion`, `correction` or `other`.
+  kind           String   @db.VarChar(16)
+  position       String?  @db.VarChar(120)
+  grade          String?  @db.VarChar(40)
+  basicSalary    Decimal? @db.Decimal(10, 2)
+  previousSalary Decimal? @db.Decimal(10, 2)
+  source         String   @default("manual") @db.VarChar(8)
+  note           String?  @db.VarChar(500)
+  createdBy      Int?
+  createdByLabel String   @db.VarChar(190)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@index([staffId, effectiveOn])
+  @@map("staff_career_entries")
+}
+
+/// An announcement, memo or company policy. `status`: `draft`, `published` or `archived`;
+/// a published one is not edited, it is archived and written again.
+model Announcement {
+  id                   Int       @id @default(autoincrement())
+  /// `announcement`, `memo` or `policy`.
+  kind                 String    @default("announcement") @db.VarChar(12)
+  title                String    @db.VarChar(190)
+  body                 String    @db.Text
+  /// `all`, or `selected` for the departments and locations in `announcement_targets`.
+  audience             String    @default("all") @db.VarChar(12)
+  requiresAck          Boolean   @default(true)
+  status               String    @default("draft") @db.VarChar(12)
+  expiresOn            DateTime? @db.Date
+  attachmentStoredName String?   @unique @db.VarChar(80)
+  attachmentName       String?   @db.VarChar(120)
+  attachmentBytes      Int?
+  attachmentSha256     String?   @db.Char(64)
+  publishedAt          DateTime?
+  publishedBy          Int?
+  publishedByLabel     String?   @db.VarChar(190)
+  archivedAt           DateTime?
+  createdBy            Int?
+  createdByLabel       String    @db.VarChar(190)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  targets AnnouncementTarget[]
+  acks    AnnouncementAck[]
+
+  @@index([status, publishedAt])
+  @@map("announcements")
+}
+
+/// One department or one location an announcement is for. A person matches when either matches.
+model AnnouncementTarget {
+  id             Int  @id @default(autoincrement())
+  announcementId Int
+  departmentId   Int?
+  locationId     Int?
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@index([announcementId])
+  @@map("announcement_targets")
+}
+
+/// "Saya sudah baca": who, and when. One per person per announcement.
+model AnnouncementAck {
+  id             Int      @id @default(autoincrement())
+  announcementId Int
+  staffId        Int
+  acknowledgedAt DateTime @default(now())
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  staff        Staff        @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@unique([announcementId, staffId], map: "announcement_acks_announcement_staff_key")
+  @@index([staffId])
+  @@map("announcement_acks")
 }
