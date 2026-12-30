@@ -15,10 +15,13 @@
  *
  *   1. place    the approved minutes on the clock: from the end of the shift onward, then (when
  *               early overtime is on) the time just before the shift started
- *   2. round    to the configured block
- *   3. day cap  at most so many minutes counted for one day
- *   4. period   at most so many minutes counted across the payroll period, in date order
- *   5. price    the counted minutes
+ *   2. late     the day's late minutes come off the earliest overtime minutes: the first minutes
+ *               after the shift make up for the time missed at its start
+ *   3. minimum  a day below the minimum counts as none
+ *   4. round    to the configured block
+ *   5. day cap  at most so many minutes counted for one day
+ *   6. period   at most so many minutes counted across the payroll period, in date order
+ *   7. price    the counted minutes
  *
  * Each step that moves anything records itself with the minutes it moved, so the preview can say
  * why a figure is what it is.
@@ -33,6 +36,7 @@ import {
   FLOATING_START,
   extendEnd,
   normalise,
+  removeFirst,
   removeLast,
   takeFirst,
   takeLast,
@@ -70,6 +74,7 @@ export type OtStepCode =
   | 'early'
   | 'beyondRecord'
   | 'noTimes'
+  | 'late'
   | 'belowMinimum'
   | 'round'
   | 'dailyCap'
@@ -153,9 +158,16 @@ function place(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[
   return normalise([...early, ...after, ...floating]);
 }
 
-/** Steps 2 and 3 (and the minimum): one day's minutes after the daily rules. */
+/** Steps 2 to 5: one day's minutes after the daily rules. */
 function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[]): Interval[] {
   let remaining = place(facts, settings, steps);
+
+  const late = Math.max(0, Math.floor(facts.lateMinutes));
+  if (settings.lateOffsetEnabled && late > 0 && total(remaining) > 0) {
+    const taken = Math.min(late, total(remaining));
+    remaining = removeFirst(remaining, taken);
+    steps.push({ code: 'late', minutes: -taken, vars: { late } });
+  }
 
   const worked = total(remaining);
   if (settings.minDailyMinutes > 0 && worked > 0 && worked < settings.minDailyMinutes) {
@@ -192,7 +204,7 @@ function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[
 }
 
 /**
- * Step 5: what the counted minutes come to.
+ * Step 7: what the counted minutes come to.
  *
  * Unchanged minutes are paid the stored amount itself, so a day no rule touched is paid exactly
  * what was approved. Otherwise the stored hourly rate × the approved multiplier × the counted

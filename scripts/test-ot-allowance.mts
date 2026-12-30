@@ -161,6 +161,15 @@ check('awal HIDUP: 60 selepas syif + 40 awal, amaun diluluskan', one(earlyDay, o
 check('awal MATI: minit lebihan diteruskan selepas syif', one(earlyDay, on()).steps, [['beyondRecord', 40]]);
 check('awal diambil paling hampir dengan mula syif', overtimeForPeriod([day({ approvedMinutes: 70, approvedAmount: 26.25, afterShift: [[1020, 1080]], early: [440, 480] })], on({ earlyEnabled: true, roundBlock: 1 }))[0]!.steps, [{ code: 'early', minutes: 10 }]);
 
+section('4. Lebih masa ditolak dengan masa lewat');
+check('lewat 15: 100 → 85, RM31.88 (31.875 naik)', one(day({ lateMinutes: 15 }), on({ lateOffsetEnabled: true })), { minutes: 85, amount: 31.88, steps: [['late', -15]] });
+check('lewat MATI: tidak ditolak', one(day({ lateMinutes: 15 }), on()).minutes, 100);
+check('lewat melebihi lebih masa: 0, RM0.00', one(day({ lateMinutes: 150 }), on({ lateOffsetEnabled: true })), { minutes: 0, amount: 0, steps: [['late', -100]] });
+check('lewat kemudian bundar 15: 100 → 85 → 75, RM28.13', one(day({ lateMinutes: 15 }), on({ lateOffsetEnabled: true, roundBlock: 15 })), { minutes: 75, amount: 28.13, steps: [['late', -15], ['round', -10]] });
+check('lewat kemudian minimum 90: 100 → 85 → 0', one(day({ lateMinutes: 15 }), on({ lateOffsetEnabled: true, minDailyMinutes: 90 })).steps, [['late', -15], ['belowMinimum', -85]]);
+const lateEarly = overtimeForPeriod([day({ lateMinutes: 10, afterShift: [[1020, 1080]], early: [440, 480] })], on({ earlyEnabled: true, lateOffsetEnabled: true }))[0]!;
+check('lewat ditolak dari minit terawal (masa awal dahulu): 90 minit', [lateEarly.countedMinutes, lateEarly.steps.map((step) => step.code)], [90, ['early', 'late']]);
+
 // ===========================================================================
 section('Pangkalan data (DB ujian dalam .env)');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
