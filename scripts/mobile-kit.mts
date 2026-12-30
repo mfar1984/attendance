@@ -9,6 +9,8 @@
  * No message leaves this machine: the push tests use a recording transport.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
+import { unlink } from 'node:fs/promises';
+import { resolve } from 'node:path';
 
 import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -20,6 +22,7 @@ const { hashPassword } = await import('../apps/server/src/auth/service.js');
 const { hashSessionToken, newSessionToken } = await import('../apps/server/src/crypto.js');
 const { invalidateMobileSettings } = await import('../apps/server/src/mobile/settings.js');
 const { invalidateAppClients } = await import('../apps/server/src/mobile/tokens.js');
+const { selfieDirectory } = await import('../apps/server/src/mobile/selfie.js');
 
 export let passes = 0;
 export let failures = 0;
@@ -245,6 +248,15 @@ export async function createKit(options: {
     },
     async cleanup() {
       await app.close();
+      // Selfie files of the run's punches: the rows go with the punches, the files would not.
+      const photos = await prisma.appPunch.findMany({
+        where: { staffId: { in: created.staff }, photoName: { not: null } },
+        select: { photoName: true },
+      });
+      for (const photo of photos) {
+        await unlink(resolve(selfieDirectory(), photo.photoName!)).catch(() => undefined);
+      }
+      await prisma.appPhotoAccessLog.deleteMany({ where: { staffId: { in: created.staff } } });
       // Accounts first (their tokens, sessions and push devices cascade), then staff (punches cascade).
       await prisma.userAccount.deleteMany({ where: { staffId: { in: created.staff } } });
       await prisma.attendanceException.deleteMany({ where: { staffId: { in: created.staff } } });

@@ -21,6 +21,7 @@ import {
   type MobileSettings,
 } from '../mobile/settings.js';
 import { assertPunchPace, recordAppPunch } from '../mobile/punch.js';
+import { SELFIE_MAX_BYTES, openSelfie, storeSelfie } from '../mobile/selfie.js';
 import {
   appLogin,
   deviceMismatch,
@@ -114,7 +115,34 @@ const appTokenRequired = (): HttpError =>
 const checkInNotAllowed = (): HttpError =>
   new HttpError(403, 'Punch dari aplikasi belum dibenarkan untuk akaun anda. Hubungi pentadbir.', 'checkin_not_allowed');
 
+/**
+ * The caller of a punch-side route: the bound app, the app switched on, check-in allowed.
+ * Checked on every call, so switching any of them off takes effect on the next request.
+ */
+async function appPuncher(request: FastifyRequest) {
+  const user = userOf(request);
+  const appAuth = request.appAuth;
+  if (appAuth === undefined) throw appTokenRequired();
+  const settings = await mobileSettings();
+  if (!settings.enabled) throw mobileDisabled();
+  const account = await db().userAccount.findUnique({
+    where: { id: user.accountId },
+    select: { allowAppCheckIn: true, boundDeviceId: true },
+  });
+  if (account === null || !account.allowAppCheckIn) throw checkInNotAllowed();
+  if (account.boundDeviceId !== appAuth.installationId) throw deviceMismatch();
+  return { user, appAuth, settings };
+}
+
 export async function mobileRoutes(app: FastifyInstance): Promise<void> {
+  /*
+   * The selfie arrives as the request body itself, image/jpeg or image/png. The parser is local to
+   * this plugin, so no other route accepts a raw image. The type is checked again from the bytes.
+   */
+  app.addContentTypeParser(['image/jpeg', 'image/png'], { parseAs: 'buffer', bodyLimit: SELFIE_MAX_BYTES + 1024 * 1024 }, (_request, body, done) => {
+    done(null, body);
+  });
+
   // -------------------------------------------------------------------------
   // The app: configuration and sign-in (no session)
   // -------------------------------------------------------------------------
@@ -257,18 +285,7 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
     '/api/saya/punch',
     { preHandler: requireAuth, config: { rateLimit: { max: 600, timeWindow: '1 minute' } } },
     async (request) => {
-      const user = userOf(request);
-      const appAuth = request.appAuth;
-      if (appAuth === undefined) throw appTokenRequired();
-      const settings = await mobileSettings();
-      if (!settings.enabled) throw mobileDisabled();
-
-      const account = await db().userAccount.findUnique({
-        where: { id: user.accountId },
-        select: { allowAppCheckIn: true, boundDeviceId: true },
-      });
-      if (account === null || !account.allowAppCheckIn) throw checkInNotAllowed();
-      if (account.boundDeviceId !== appAuth.installationId) throw deviceMismatch();
+      const { user, appAuth, settings } = await appPuncher(request);
       assertPunchPace(user.accountId);
 
       const body = parseBody(punchSchema, request.body);
@@ -298,6 +315,42 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
         },
       });
       return jsonSafe({ ...result, selfie: { ...result.selfie, enabled: settings.selfieEnabled } });
+    },
+  );
+
+  /**
+   * The optional selfie for a punch already sent, as the raw body (image/jpeg or image/png, at most
+   * 2 MB). Sent after the punch, so a punch never waits for a photo; a punch without one is
+   * complete. Refused when selfies are off.
+   */
+  app.post(
+    '/api/saya/punch/:clientPunchId/foto',
+    {
+      preHandler: requireAuth,
+      bodyLimit: SELFIE_MAX_BYTES + 1024 * 1024,
+      config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
+    },
+    async (request) => {
+      const { user, appAuth, settings } = await appPuncher(request);
+      assertPunchPace(user.accountId);
+      const { clientPunchId } = z
+        .object({ clientPunchId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/) })
+        .catch({ clientPunchId: '' })
+        .parse(request.params);
+      if (clientPunchId === '') throw notFound('Punch tidak dijumpai');
+      if (!Buffer.isBuffer(request.body)) {
+        throw new HttpError(415, 'Swafoto mesti dihantar sebagai image/jpeg atau image/png.', 'selfie_type');
+      }
+      return storeSelfie({
+        staffId: user.staffId,
+        accountId: user.accountId,
+        installationId: appAuth.installationId,
+        clientPunchId,
+        bytes: request.body,
+        actorLabel: user.fullName,
+        ipAddress: ipOf(request),
+        settings,
+      });
     },
   );
 
@@ -514,6 +567,128 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
       }),
     });
   });
+
+  // -------------------------------------------------------------------------
+  // Administration: punches from the app, and their selfies
+  // -------------------------------------------------------------------------
+
+  app.get('/api/mobile/punches', { preHandler: requirePermission(MOBILE_SCREEN, 'view') }, async (request) => {
+    const query = z
+      .object({
+        search: z.string().trim().max(128).optional(),
+        flagged: z.enum(['1', '0']).optional(),
+        page: z.coerce.number().int().min(1).default(1),
+        pageSize: z.coerce.number().int().min(1).max(200).default(30),
+      })
+      .parse(request.query);
+    const where = {
+      ...(query.flagged === '1' ? { flags: { not: '' } } : query.flagged === '0' ? { flags: '' } : {}),
+      ...(query.search
+        ? {
+            punch: {
+              staff: {
+                OR: [{ fullName: { contains: query.search } }, { employeeNo: { contains: query.search } }],
+              },
+            },
+          }
+        : {}),
+    };
+    const [total, rows] = await Promise.all([
+      db().appPunch.count({ where }),
+      db().appPunch.findMany({
+        where,
+        orderBy: { id: 'desc' },
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        select: {
+          id: true,
+          receivedAt: true,
+          timeBasis: true,
+          ageSeconds: true,
+          clockDriftS: true,
+          accuracyM: true,
+          isMock: true,
+          radiusM: true,
+          flags: true,
+          photoName: true,
+          photoAt: true,
+          photoDeletedAt: true,
+          punch: {
+            select: {
+              punchAt: true,
+              direction: true,
+              suppressed: true,
+              distanceM: true,
+              staff: { select: { id: true, employeeNo: true, fullName: true } },
+            },
+          },
+        },
+      }),
+    ]);
+    return jsonSafe({
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      generatedAt: new Date().toISOString(),
+      rows: rows.map((row) => ({
+        id: row.id,
+        staff: row.punch.staff,
+        punchAt: row.punch.punchAt,
+        receivedAt: row.receivedAt,
+        timeBasis: row.timeBasis,
+        ageSeconds: row.ageSeconds,
+        clockDriftS: row.clockDriftS,
+        counted: !row.punch.suppressed,
+        distanceM: row.punch.distanceM,
+        radiusM: row.radiusM,
+        accuracyM: row.accuracyM,
+        isMock: row.isMock,
+        flags: row.flags === '' ? [] : row.flags.split(','),
+        // The stored name never leaves the server: only whether there is a photo to open.
+        selfie: row.photoName !== null ? 'stored' : row.photoDeletedAt !== null ? 'deleted' : 'none',
+        selfieAt: row.photoAt,
+      })),
+    });
+  });
+
+  /** The selfie itself. The permission is its own action, and every opening is logged. */
+  app.get(
+    '/api/mobile/punches/:id/selfie',
+    { preHandler: requirePermission(MOBILE_SCREEN, 'selfie') },
+    async (request, reply) => {
+      const user = userOf(request);
+      const photo = await openSelfie({
+        appPunchId: idParam(request.params),
+        accountId: user.accountId,
+        actorLabel: user.fullName,
+        ipAddress: ipOf(request),
+      });
+      return reply
+        .header('content-type', photo.mime)
+        .header('cache-control', 'no-store, private')
+        .header('x-content-type-options', 'nosniff')
+        .header('content-disposition', 'inline')
+        .send(photo.bytes);
+    },
+  );
+
+  /** Who uploaded, opened and deleted one punch's selfie. */
+  app.get(
+    '/api/mobile/punches/:id/selfie-log',
+    { preHandler: requirePermission(MOBILE_SCREEN, 'selfie') },
+    async (request) => {
+      const id = idParam(request.params);
+      const exists = await db().appPunch.findUnique({ where: { id }, select: { id: true } });
+      if (exists === null) throw notFound('Punch tidak dijumpai');
+      const rows = await db().appPhotoAccessLog.findMany({
+        where: { appPunchId: id },
+        orderBy: { id: 'desc' },
+        take: 200,
+        select: { action: true, actorLabel: true, ipAddress: true, createdAt: true },
+      });
+      return jsonSafe({ rows });
+    },
+  );
 
   /** Signs one account out of the app on every installation, without releasing its binding. */
   app.post(
