@@ -19,6 +19,18 @@
  *     contributed before 57.
  *   - LINDUNG 24 Jam: no age limit (FAQ Ver2.3, s.4); who is charged is `lindungDecision`'s call.
  *
+ * ## Foreign workers
+ *
+ *   - SOCSO: the Employment Injury Scheme only, "1.25% daripada gaji yang diinsuranskan dan dibayar
+ *     setiap bulan oleh majikan sahaja" (PERKESO, "Perlindungan Keselamatan Sosial kepada Pekerja
+ *     Asing", Jan 2022). That is the Jenis Kedua column, so a foreign worker is priced as Jenis
+ *     Kedua whatever their age.
+ *   - EIS: not covered. Act 800, First Schedule, paragraph 10 (P.U. (A) 355/2018) takes "mana-mana
+ *     pekerja asing" out of the Act, except a permanent resident and the holders of the identity
+ *     cards in reg. 5(3)(c) of the National Registration Regulations 1990; PERKESO's "Clarification
+ *     on Coverage for Foreign Workers" (24 Dec 2018) says the same. `pr` keeps EIS. A foreign worker
+ *     holding a 5(3)(c) card is not told apart by the staff record and gets a note.
+ *
  * Contribution history before this employer is not on record, so a person who joined at 55 or 57
  * stays on the side that contributes (Jenis Pertama; EIS charged) and the payslip says so. Paying
  * more can be refunded; paying less carries a penalty. The same reasoning places the month a
@@ -53,6 +65,7 @@ export const STATUTORY_NOTES = [
   'noCitizenship',
   'joinedAfter55',
   'joinedAfter57',
+  'foreignNoEis',
   'categoryNotApplied',
   'noBandsSocso',
   'noBandsEis',
@@ -120,10 +133,12 @@ export function statutoryStanding(
 ): StatutoryStanding {
   const notes: StatutoryNote[] = [];
   if (person.citizenship === null || person.citizenship === '') notes.push('noCitizenship');
+  const foreign = person.citizenship === 'foreign';
+  if (foreign) notes.push('foreignNoEis');
 
   if (person.dateOfBirth === null) {
     notes.unshift('noDob');
-    return { socso: 'first', eis: true, notes, age: null };
+    return { socso: foreign ? 'second' : 'first', eis: !foreign, notes, age: null };
   }
 
   const age = ageOn(person.dateOfBirth, periodFromKey);
@@ -131,10 +146,10 @@ export function statutoryStanding(
   const joinedAt =
     person.hireDate === null ? null : ageOn(person.dateOfBirth, person.hireDate);
 
-  const socso: SocsoCategory = age >= 60 ? 'second' : 'first';
+  const socso: SocsoCategory = age >= 60 || foreign ? 'second' : 'first';
   if (socso === 'first' && joinedAt !== null && joinedAt >= 55) notes.push('joinedAfter55');
 
-  const eis = age < 60 && ageAtEnd >= 18;
+  const eis = !foreign && age < 60 && ageAtEnd >= 18;
   if (eis && joinedAt !== null && joinedAt >= 57) notes.push('joinedAfter57');
 
   return { socso, eis, notes, age };

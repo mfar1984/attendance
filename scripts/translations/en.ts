@@ -5586,8 +5586,10 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
     'Joined at age 55 or over: kept on First Category because earlier contribution history is not on record. Check with PERKESO.',
   'pay.bands.note.joinedAfter57':
     'Joined at age 57 or over: EIS still charged because earlier contribution history is not on record. Check with PERKESO.',
+  'pay.bands.note.foreignNoEis':
+    'Foreign worker: SOCSO Employment Injury Scheme only (paid by the employer, Second Category rate) and no EIS (Act 800, First Schedule paragraph 10). If this person holds a Malaysian identity card under reg. 5(3)(c) of the National Registration Regulations 1990, EIS still applies: check with PERKESO.',
   'pay.bands.note.categoryNotApplied':
-    'This person\'s age (60 or over, or under 18) changes the category in the official tables, but the tables are not on yet, so the usual percentages were used.',
+    'This person\'s age or citizenship (60 or over, under 18, or a foreign worker) changes the category in the official tables, but the tables are not on yet, so the usual percentages were used.',
   'pay.bands.note.noBandsSocso':
     'No SOCSO table for this month: percentages used.',
   'pay.bands.note.noBandsEis':

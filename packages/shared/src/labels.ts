@@ -7505,8 +7505,10 @@ export const LABELS = {
     'Mula bekerja pada umur 55 atau lebih: kekal Jenis Pertama kerana sejarah caruman sebelum ini tidak direkodkan. Semak dengan PERKESO.',
   'pay.bands.note.joinedAfter57':
     'Mula bekerja pada umur 57 atau lebih: SIP kekal dikenakan kerana sejarah caruman sebelum ini tidak direkodkan. Semak dengan PERKESO.',
+  'pay.bands.note.foreignNoEis':
+    'Pekerja asing: PERKESO Skim Bencana Kerja sahaja (dibayar majikan, kadar Jenis Kedua) dan tiada SIP (Akta 800, Jadual Pertama perenggan 10). Jika staf ini memegang kad pengenalan Malaysia di bawah perenggan 5(3)(c) Peraturan-Peraturan Pendaftaran Negara 1990, SIP masih terpakai: semak dengan PERKESO.',
   'pay.bands.note.categoryNotApplied':
-    'Umur staf ini (60 ke atas atau bawah 18) mengubah kategori dalam jadual rasmi, tetapi jadual belum dihidupkan, jadi kiraan peratus biasa digunakan.',
+    'Umur atau kewarganegaraan staf ini (60 ke atas, bawah 18, atau pekerja asing) mengubah kategori dalam jadual rasmi, tetapi jadual belum dihidupkan, jadi kiraan peratus biasa digunakan.',
   'pay.bands.note.noBandsSocso':
     'Tiada jadual PERKESO bagi bulan ini: kiraan peratus digunakan.',
   'pay.bands.note.noBandsEis':

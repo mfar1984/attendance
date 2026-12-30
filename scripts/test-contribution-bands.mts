@@ -165,6 +165,10 @@ check('genap 18 pada 1 Ogos: tiada SIP bagi Julai', stand('2008-08-01').eis, fal
 check('mula kerja pada umur 55: kekal Jenis Pertama, amaran', stand('1970-01-01', '2025-06-01'), { socso: 'first', eis: true, notes: ['joinedAfter55'], age: 56 });
 check('mula kerja pada umur 57: SIP kekal, dua amaran', stand('1968-01-01', '2025-06-01'), { socso: 'first', eis: true, notes: ['joinedAfter55', 'joinedAfter57'], age: 58 });
 check('mula kerja pada 54: tiada amaran', stand('1971-12-01', '2025-06-01').notes, []);
+check('pemastautin tetap: Jenis Pertama dan SIP seperti warganegara', stand('1990-01-01', null, 'pr'), { socso: 'first', eis: true, notes: [], age: 36 });
+check('pekerja asing 36 tahun: Jenis Kedua (Skim Bencana Kerja), tiada SIP', stand('1990-01-01', null, 'foreign'), { socso: 'second', eis: false, notes: ['foreignNoEis'], age: 36 });
+check('pekerja asing tanpa tarikh lahir: tetap Jenis Kedua, tiada SIP', stand(null, null, 'foreign'), { socso: 'second', eis: false, notes: ['noDob', 'foreignNoEis'], age: null });
+check('pekerja asing mula kerja pada 57: tiada amaran 55/57', stand('1968-01-01', '2025-06-01', 'foreign').notes, ['foreignNoEis']);
 check('kod amaran: simpan dan baca semula, kod tidak dikenali dibuang', [notesText(['noDob', 'noDob', 'noCitizenship']), parseNotes('noDob, bogus,noCitizenship'), notesText([])], ['noDob,noCitizenship', ['noDob', 'noCitizenship'], null]);
 
 console.log('\nAmaun dari jadual (Julai 2026)');
@@ -215,6 +219,7 @@ const people = {
   a: await prisma.staff.create({ data: { employeeNo: `CB-A-${stamp}`, fullName: 'Ujian Jadual A', basicSalary: 3000, citizenship: 'citizen', dateOfBirth: dateOnlyFromKey('1990-01-01'), hireDate: dateOnlyFromKey('2020-01-01') } }),
   b: await prisma.staff.create({ data: { employeeNo: `CB-B-${stamp}`, fullName: 'Ujian Jadual B', basicSalary: 1700 } }),
   c: await prisma.staff.create({ data: { employeeNo: `CB-C-${stamp}`, fullName: 'Ujian Jadual C', basicSalary: 6500, citizenship: 'citizen', dateOfBirth: dateOnlyFromKey('1960-01-01'), hireDate: dateOnlyFromKey('2010-01-01') } }),
+  d: await prisma.staff.create({ data: { employeeNo: `CB-D-${stamp}`, fullName: 'Ujian Jadual D', basicSalary: 3000, citizenship: 'foreign', dateOfBirth: dateOnlyFromKey('1995-03-01'), hireDate: dateOnlyFromKey('2024-01-01') } }),
 };
 const setSetting = async (key: string, value: string) =>
   prisma.hrModuleSetting.upsert({ where: { module_key: { module: 'payroll', key } }, create: { module: 'payroll', key, value }, update: { value } });
@@ -274,6 +279,8 @@ try {
   check('MATI: B tanpa tarikh lahir dan warganegara: amaran pada slip', [offB.basis, offB.notes], ['percent', 'noDob,noCitizenship']);
   const offC = await slipOf(people.c.id);
   check('MATI: C 66 tahun: kiraan tidak berubah, amaran kategori belum digunakan', [offC.basis, offC.notes, offC.eis[0] > 0], ['percent', 'categoryNotApplied', true]);
+  const offD = await slipOf(people.d.id);
+  check('MATI: D pekerja asing: kiraan peratus tidak berubah, dengan amaran', [offD.basis, offD.notes, offD.socso, offD.eis], ['percent', 'foreignNoEis,categoryNotApplied', [expectedA.socsoEmployee, expectedA.socsoEmployer], [expectedA.eisEmployee, expectedA.eisEmployer]]);
 
   // The state route: administrator only, reviewed by hand before on.
   const put = (payload: Record<string, unknown>) => app.inject({ method: 'PUT', url: '/api/payroll/contribution-bands/state', payload });
@@ -306,6 +313,9 @@ try {
   const onC = await slipOf(people.c.id);
   check('HIDUP: C RM6,500, 66 tahun: Jenis Kedua (majikan 74.40), tiada SIP, LINDUNG 44.65', [onC.socso, onC.eis, onC.lindung, onC.basis, onC.notes], [[0, 74.4], [0, 0], 44.65, 'bands', null]);
   check('HIDUP: C gaji bersih seimbang', onC.balanced, true);
+  const onD = await slipOf(people.d.id);
+  check('HIDUP: D pekerja asing RM3,000: PERKESO majikan sahaja 36.90, tiada SIP, LINDUNG 22.15', [onD.socso, onD.eis, onD.lindung, onD.basis, onD.notes], [[0, 36.9], [0, 0], 22.15, 'bands', 'foreignNoEis']);
+  check('HIDUP: D gaji bersih seimbang', onD.balanced, true);
 
   // The comparison payload.
   const compared = (await app.inject({ method: 'GET', url: '/api/payroll/contribution-bands?month=2026-07' })).json() as Record<string, any>;
@@ -348,7 +358,7 @@ try {
   for (const advance of advances) {
     await prisma.staffAdvance.update({ where: { id: advance.id }, data: { remainingBalance: advance.remainingBalance, paidMonths: advance.paidMonths, status: advance.status, closedOn: advance.closedOn } });
   }
-  await prisma.staff.deleteMany({ where: { id: { in: [people.a.id, people.b.id, people.c.id] } } });
+  await prisma.staff.deleteMany({ where: { id: { in: [people.a.id, people.b.id, people.c.id, people.d.id] } } });
   await disconnectDb();
 }
 

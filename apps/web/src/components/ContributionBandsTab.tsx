@@ -21,6 +21,7 @@ export const STATUTORY_NOTE_LABELS: Record<string, LabelKey> = {
   noCitizenship: 'pay.bands.note.noCitizenship',
   joinedAfter55: 'pay.bands.note.joinedAfter55',
   joinedAfter57: 'pay.bands.note.joinedAfter57',
+  foreignNoEis: 'pay.bands.note.foreignNoEis',
   categoryNotApplied: 'pay.bands.note.categoryNotApplied',
   noBandsSocso: 'pay.bands.note.noBandsSocso',
   noBandsEis: 'pay.bands.note.noBandsEis',
