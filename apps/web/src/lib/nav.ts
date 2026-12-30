@@ -406,6 +406,7 @@ export const NAV_GROUPS: NavGroup[] = [
         tabs: [
           { labelKey: 'nav.staffRec.documents', to: '/staf/rekod', requiresAny: ['staff.documents'] },
           { labelKey: 'nav.staffRec.expiry', to: '/staf/rekod/tarikh-tamat', requiresAny: ['staff.records'] },
+          { labelKey: 'nav.staffRec.assets', to: '/staf/rekod/aset', requiresAny: ['staff.assets'] },
         ],
       },
     ],

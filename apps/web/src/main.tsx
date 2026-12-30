@@ -73,6 +73,7 @@ import { RoomBookingsPage, RoomsPage } from './pages/RoomPages';
 import { CertificatesPage, TrainingCoursesPage, TrainingReportPage, TrainingSessionsPage } from './pages/TrainingPages';
 import { MyComplaintsPage } from './pages/self/MyComplaintsPage';
 import { MyRecordsPage } from './pages/self/MyRecordsPage';
+import { StaffAssetsPage } from './pages/staff-records/assets';
 import { StaffDocumentsPage } from './pages/staff-records/documents';
 import { StaffExpiryPage } from './pages/staff-records/expiry';
 import { MyRoomsPage } from './pages/self/MyRoomsPage';
@@ -127,6 +128,7 @@ const router = createBrowserRouter([
       { path: 'staf/aduan/tetapan', element: <ComplaintSettingsPage /> },
       { path: 'staf/rekod', element: <StaffDocumentsPage /> },
       { path: 'staf/rekod/tarikh-tamat', element: <StaffExpiryPage /> },
+      { path: 'staf/rekod/aset', element: <StaffAssetsPage /> },
       { path: 'hr/latihan', element: <TrainingSessionsPage /> },
       { path: 'hr/latihan/sijil', element: <CertificatesPage /> },
       { path: 'hr/latihan/kursus', element: <TrainingCoursesPage /> },

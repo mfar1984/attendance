@@ -61,6 +61,7 @@ const BEFORE: Array<[string, string[]]> = [
   // Agent 4: staff records, one row under Staf with a tab per screen.
   ['/staf/rekod', ['staff.documents']],
   ['/staf/rekod/tarikh-tamat', ['staff.records']],
+  ['/staf/rekod/aset', ['staff.assets']],
   ['/jadual/bilik', ['schedule.roomBookings']],
   ['/jadual/bilik/senarai', ['schedule.rooms']],
   ['/hr/latihan', ['hr.training']],

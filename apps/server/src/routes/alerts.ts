@@ -281,6 +281,22 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    // Agent 4: company assets still out with somebody who has left or is leaving. A count only.
+    if (can(user, 'staff.assets', 'view')) {
+      const { outstandingForLeaversCount } = await import('./staff-records/assets.js');
+      const outstanding = await outstandingForLeaversCount();
+      if (outstanding > 0) {
+        alerts.push({
+          id: 'staffRec.assetsLeavers',
+          tone: 'warn',
+          title: `${String(outstanding)} aset syarikat belum dipulangkan oleh staf yang berhenti`,
+          detail: 'Staf tidak aktif atau dengan senarai semak berhenti kerja yang masih terbuka.',
+          count: outstanding,
+          to: '/staf/rekod/aset?paparan=berhenti',
+        });
+      }
+    }
+
     if (can(user, 'settings.backup', 'view')) {
       const { listBackups } = await import('./backup.js');
       const files = await listBackups().catch(() => []);
