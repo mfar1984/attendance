@@ -1,0 +1,29 @@
+/**
+ * Saya › Rekod Saya: what the company keeps about the person signed in, read-only.
+ *
+ * Scoped to `request.user.staffId` and nothing else; no id in the URL picks whose record it is.
+ * Each part is only what HR chose to share or what the person needs to act on:
+ *
+ *  - documents HR marked "visible to staff" (never the rest, and not that others exist);
+ */
+import type { FastifyInstance } from 'fastify';
+
+import { requireAuth } from '../../auth/plugin.js';
+import { db, jsonSafe } from '../../db.js';
+import { userOf } from './shared.js';
+
+export async function ownDocuments(staffId: number) {
+  return db().staffDocument.findMany({
+    where: { staffId, visibleToStaff: true },
+    select: { id: true, category: true, title: true, mime: true, sizeBytes: true, createdAt: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+}
+
+export async function selfRecordRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/api/saya/rekod', { preHandler: requireAuth }, async (request) => {
+    const user = userOf(request);
+    const documents = await ownDocuments(user.staffId);
+    return jsonSafe({ documents });
+  });
+}

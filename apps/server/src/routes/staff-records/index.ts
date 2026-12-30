@@ -1,0 +1,25 @@
+/**
+ * Staff records (Agent 4): documents, expiry dates, company assets, insurance, rank and salary
+ * history, and announcements with read acknowledgement.
+ *
+ * Two plugins, because uploads need a multipart scope of their own (see `app.ts`):
+ *
+ *  - `staffRecordRoutes`: every JSON route, back office (`/api/rekod-staf/*`) and self service
+ *    (`/api/saya/rekod*`, `/api/saya/pengumuman*`);
+ *  - `staffRecordUploadRoutes`: the document upload and the announcement attachment.
+ *
+ * Nothing here changes pay, leave or attendance, and nothing sends a message to anybody.
+ */
+import type { FastifyInstance } from 'fastify';
+
+import { documentRoutes, documentUploadRoutes } from './documents.js';
+import { selfRecordRoutes } from './self.js';
+
+export async function staffRecordRoutes(app: FastifyInstance): Promise<void> {
+  await app.register(documentRoutes);
+  await app.register(selfRecordRoutes);
+}
+
+export async function staffRecordUploadRoutes(app: FastifyInstance): Promise<void> {
+  await app.register(documentUploadRoutes);
+}
