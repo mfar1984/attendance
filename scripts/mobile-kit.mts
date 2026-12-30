@@ -257,6 +257,10 @@ export async function createKit(options: {
         await unlink(resolve(selfieDirectory(), photo.photoName!)).catch(() => undefined);
       }
       await prisma.appPhotoAccessLog.deleteMany({ where: { staffId: { in: created.staff } } });
+      // What the run's own accounts wrote to the audit and activity logs.
+      const accountIds = Object.values(people).map((person) => person.accountId);
+      await prisma.auditLog.deleteMany({ where: { accountId: { in: accountIds } } });
+      await prisma.activityLog.deleteMany({ where: { accountId: { in: accountIds } } });
       // Accounts first (their tokens, sessions and push devices cascade), then staff (punches cascade).
       await prisma.userAccount.deleteMany({ where: { staffId: { in: created.staff } } });
       await prisma.attendanceException.deleteMany({ where: { staffId: { in: created.staff } } });

@@ -21,6 +21,14 @@ import {
   type MobileSettings,
 } from '../mobile/settings.js';
 import { assertPunchPace, recordAppPunch } from '../mobile/punch.js';
+import {
+  PUSH_PROVIDERS,
+  PROVIDER_FIELDS,
+  describeProviders,
+  forgetPushToken,
+  registerPushToken,
+  saveProvider,
+} from '../mobile/push.js';
 import { SELFIE_MAX_BYTES, openSelfie, storeSelfie } from '../mobile/selfie.js';
 import {
   appLogin,
@@ -353,6 +361,64 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
       });
     },
   );
+
+  // -------------------------------------------------------------------------
+  // The app: push token for this installation (app token only)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Registers or replaces this installation's push token. Sent on every app start, since providers
+   * rotate tokens. Refused while push is off, so no token is kept for a feature nobody turned on.
+   */
+  app.put(
+    '/api/saya/peranti/push',
+    { preHandler: requireAuth, config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+    async (request) => {
+      const user = userOf(request);
+      const appAuth = request.appAuth;
+      if (appAuth === undefined) throw appTokenRequired();
+      const settings = await mobileSettings();
+      if (!settings.enabled) throw mobileDisabled();
+      if (!settings.pushEnabled) {
+        throw new HttpError(403, 'Notifikasi push tidak dihidupkan oleh organisasi.', 'push_disabled');
+      }
+      const account = await db().userAccount.findUnique({
+        where: { id: user.accountId },
+        select: { boundDeviceId: true },
+      });
+      if (account?.boundDeviceId !== appAuth.installationId) throw deviceMismatch();
+      const body = parseBody(
+        z
+          .object({
+            provider: z.enum(PUSH_PROVIDERS),
+            token: z.string().trim().regex(/^[A-Za-z0-9:_\-.]{16,4096}$/, 'Token push tidak sah'),
+          })
+          .strict(),
+        request.body,
+      );
+      if (body.provider === 'apns' && appAuth.platform !== 'ios') {
+        throw new HttpError(400, 'APNs hanya untuk aplikasi iOS.', 'provider_platform');
+      }
+      if (body.provider !== 'apns' && appAuth.platform === 'ios') {
+        throw new HttpError(400, 'Aplikasi iOS menggunakan APNs.', 'provider_platform');
+      }
+      await registerPushToken({
+        accountId: user.accountId,
+        installationId: appAuth.installationId,
+        provider: body.provider,
+        token: body.token,
+      });
+      return { ok: true, provider: body.provider };
+    },
+  );
+
+  /** Stops pushes to this installation, for a person who turned notifications off in the app. */
+  app.delete('/api/saya/peranti/push', { preHandler: requireAuth }, async (request) => {
+    const user = userOf(request);
+    if (request.appAuth === undefined) throw appTokenRequired();
+    const removed = await forgetPushToken(user.accountId, request.appAuth.installationId);
+    return { ok: true, removed };
+  });
 
   /**
    * Today for the app's home screen: the person's work location, today's punches and record, and
@@ -687,6 +753,59 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
         select: { action: true, actorLabel: true, ipAddress: true, createdAt: true },
       });
       return jsonSafe({ rows });
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // Administration: push providers
+  // -------------------------------------------------------------------------
+
+  /** Which providers are on and which fields are filled. Secrets are reported as set or not, never shown. */
+  app.get('/api/mobile/push', { preHandler: requirePermission(MOBILE_SCREEN, 'view') }, async () => {
+    const settings = await mobileSettings();
+    const devices = await db().pushDevice.groupBy({ by: ['provider'], _count: { _all: true } });
+    return {
+      pushEnabled: settings.pushEnabled,
+      fields: PROVIDER_FIELDS,
+      providers: await describeProviders(),
+      devices: Object.fromEntries(devices.map((row) => [row.provider, row._count._all])),
+    };
+  });
+
+  app.put(
+    '/api/mobile/push/:provider',
+    { preHandler: requirePermission(MOBILE_SCREEN, 'edit') },
+    async (request) => {
+      const user = userOf(request);
+      const parsed = z.object({ provider: z.enum(PUSH_PROVIDERS) }).safeParse(request.params);
+      if (!parsed.success) throw notFound('Penyedia push tidak dikenali');
+      const provider = parsed.data.provider;
+      const body = parseBody(
+        z
+          .object({
+            enabled: z.boolean().optional(),
+            values: z.record(z.string(), z.union([z.string().max(8_000), z.boolean(), z.null()])).optional(),
+          })
+          .strict(),
+        request.body,
+      );
+      const result = await saveProvider(provider, body, user.accountId);
+      if (result.changed.length > 0) {
+        await db().auditLog.create({
+          data: {
+            accountId: user.accountId,
+            actorLabel: user.fullName,
+            action: 'update',
+            entityType: 'PushProvider',
+            entityId: provider,
+            // Names of the fields only: a value here could be a private key.
+            changes: { fields: result.changed, enabled: result.enabled },
+            reason: `Tetapan push ${provider} dikemas kini`,
+            ipAddress: ipOf(request),
+          },
+        });
+      }
+      return { ok: true, changed: result.changed, providers: await describeProviders() };
     },
   );
 
