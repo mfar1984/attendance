@@ -35,6 +35,7 @@ export async function loadLindungSchedule(): Promise<LindungRateRow[]> {
     effectiveFrom: dateOnlyKey(row.effectiveFrom),
     employeeRate: Number(row.employeeRate),
     wageCeiling: Number(row.wageCeiling),
+    phaseEndsOn: row.phaseEndsOn === null ? null : dateOnlyKey(row.phaseEndsOn),
   }));
 }
 
@@ -48,6 +49,22 @@ export interface LindungAffectedPeriod {
   payslipCount: number;
   /** What those payslips would have deducted, on today's rate rows and today's standing. */
   estimatedShortfall: number;
+  /**
+   * One line per person, so the adjustment is decided name by name. Nothing is deducted from
+   * this list: finance checks it with PERKESO and decides each one.
+   */
+  staff: LindungAffectedStaff[];
+}
+
+export interface LindungAffectedStaff {
+  staffId: number;
+  employeeNo: string;
+  fullName: string;
+  payslipNo: string;
+  /** The wages the payslip recorded for SOCSO, which LINDUNG shares. */
+  contributoryWages: number;
+  /** What it would have deducted, on today's rate rows and today's standing. */
+  amount: number;
 }
 
 /**
@@ -82,9 +99,20 @@ export async function lindungAffectedPeriods(): Promise<LindungAffectedPeriod[]>
       periodMonth: true,
       payslips: {
         where: { lindungEmployee: 0 },
+        orderBy: { payslipNo: 'asc' },
         select: {
+          payslipNo: true,
           contributoryWages: true,
-          staff: { select: { lindungStatus: true, lindungStatusFrom: true, citizenship: true } },
+          staff: {
+            select: {
+              id: true,
+              employeeNo: true,
+              fullName: true,
+              lindungStatus: true,
+              lindungStatusFrom: true,
+              citizenship: true,
+            },
+          },
         },
       },
     },
@@ -95,6 +123,7 @@ export async function lindungAffectedPeriods(): Promise<LindungAffectedPeriod[]>
     const monthKey = monthKeyOf(period.periodYear, period.periodMonth);
     let payslipCount = 0;
     let estimatedShortfall = 0;
+    const staff: LindungAffectedStaff[] = [];
 
     for (const payslip of period.payslips) {
       const decision = lindungDecision(monthKey, schedule, {
@@ -110,6 +139,14 @@ export async function lindungAffectedPeriods(): Promise<LindungAffectedPeriod[]>
       if (amount <= 0) continue;
       payslipCount += 1;
       estimatedShortfall = toSen(estimatedShortfall + amount);
+      staff.push({
+        staffId: payslip.staff.id,
+        employeeNo: payslip.staff.employeeNo,
+        fullName: payslip.staff.fullName,
+        payslipNo: payslip.payslipNo,
+        contributoryWages: Number(payslip.contributoryWages),
+        amount,
+      });
     }
 
     if (payslipCount > 0) {
@@ -121,6 +158,7 @@ export async function lindungAffectedPeriods(): Promise<LindungAffectedPeriod[]>
         status: period.status,
         payslipCount,
         estimatedShortfall,
+        staff,
       });
     }
   }

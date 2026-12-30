@@ -5508,6 +5508,12 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
   'pay.lindung.col.rate': 'Employee rate',
   'pay.lindung.col.ceiling': 'Wage ceiling',
   'pay.lindung.col.note': 'Note',
+  'pay.lindung.col.phaseEnd': 'Phase ends',
+  'pay.lindung.staff.wages': 'SOCSO wages recorded on the payslip',
+  'pay.lindung.phase.soon':
+    'The current LINDUNG phase ({rate}%) ends on {endsOn}, in {days} days, and the next phase\'s rate has not been entered. After that date payroll keeps deducting {rate}%. Enter the new rate only once PERKESO has officially set it.',
+  'pay.lindung.phase.ended':
+    'The LINDUNG phase at {rate}% ended on {endsOn} ({days} days ago) and no new rate has been entered, so payroll still deducts {rate}%. Check PERKESO\'s official rate and enter the next phase.',
   'pay.lindung.col.actions': 'Actions',
   'pay.lindung.col.period': 'Period',
   'pay.lindung.col.month': 'Month',
@@ -5532,6 +5538,8 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
   'pay.lindung.form.ceiling': 'Wage ceiling (RM)',
   'pay.lindung.form.note': 'Note',
   'pay.lindung.form.note.hint': 'Where this figure came from, for whoever checks it next.',
+  'pay.lindung.form.phaseEnd': 'Phase ends (optional)',
+  'pay.lindung.form.phaseEnd.hint': 'The last day of this phase, when the law states one. The screens warn about six months before it.',
   'pay.lindung.remove.title': 'Remove LINDUNG rate',
   'pay.lindung.remove.body':
     'Remove the {rate}% rate starting {month}? Draft periods from now on will use the rate before it. Payslips already approved do not change.',
@@ -5542,6 +5550,8 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
   'pay.lindung.fault.beforeStart': 'A rate cannot start before June 2026.',
   'pay.lindung.fault.rate': 'The rate has to be above 0 and no more than 10%.',
   'pay.lindung.fault.ceiling': 'The wage ceiling has to be above 0.',
+  'pay.lindung.fault.phaseEnd': 'The phase end date is not valid.',
+  'pay.lindung.fault.phaseEndBefore': 'The phase cannot end before the month its rate starts.',
   'pay.settings.tab.rates': 'Statutory Rates',
 };
 

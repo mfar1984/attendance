@@ -261,6 +261,55 @@ export interface LindungRateRow {
   effectiveFrom: string;
   employeeRate: number;
   wageCeiling: number;
+  /** `YYYY-MM-DD`: the last day of this rate's phase, when the law states one. */
+  phaseEndsOn?: string | null;
+}
+
+/** How many days ahead of a phase's end the screens start warning. About six months. */
+export const LINDUNG_PHASE_WARN_DAYS = 183;
+
+/** A phase that is about to end, or has ended, with no rate row entered after it. */
+export interface LindungPhaseNotice {
+  state: 'soon' | 'ended';
+  /** `YYYY-MM-DD` */
+  endsOn: string;
+  /** Days from today to the end; negative once it has passed. */
+  daysLeft: number;
+  /** `YYYY-MM` of the row whose phase it is. */
+  rateFrom: string;
+  employeeRate: number;
+}
+
+/**
+ * Whether the last rate row's phase is about to end, or already has.
+ *
+ * Only the last row matters: a row entered after it means the next phase is in, and the run moves
+ * to it on its own. Without one the run keeps charging the last row's rate after its phase, which
+ * under-deducts if the next phase is higher — so this is said before it happens, not after.
+ * Nothing here enters a rate: the next phase's figure comes from PERKESO, typed in by a person.
+ */
+export function lindungPhaseNotice(
+  schedule: readonly LindungRateRow[],
+  todayKey: string,
+  warnDays = LINDUNG_PHASE_WARN_DAYS,
+): LindungPhaseNotice | null {
+  let last: LindungRateRow | null = null;
+  for (const row of schedule) {
+    if (last === null || row.effectiveFrom > last.effectiveFrom) last = row;
+  }
+  if (last === null || !last.phaseEndsOn) return null;
+  const day = 86_400_000;
+  const daysLeft = Math.round(
+    (Date.parse(`${last.phaseEndsOn}T00:00:00Z`) - Date.parse(`${todayKey}T00:00:00Z`)) / day,
+  );
+  if (!Number.isFinite(daysLeft) || daysLeft > warnDays) return null;
+  return {
+    state: daysLeft < 0 ? 'ended' : 'soon',
+    endsOn: last.phaseEndsOn,
+    daysLeft,
+    rateFrom: last.effectiveFrom.slice(0, 7),
+    employeeRate: last.employeeRate,
+  };
 }
 
 /** What one payslip is charged, once it is decided that it is charged. */
@@ -379,8 +428,16 @@ export function checkLindungRate(input: {
   effectiveFrom: string;
   employeeRate: number;
   wageCeiling: number;
+  phaseEndsOn?: string | null;
 }): Record<string, string> {
   const faults: Record<string, string> = {};
+  if (input.phaseEndsOn) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(input.phaseEndsOn)) {
+      faults.phaseEndsOn = 'pay.lindung.fault.phaseEnd';
+    } else if (input.phaseEndsOn.slice(0, 7) < input.effectiveFrom) {
+      faults.phaseEndsOn = 'pay.lindung.fault.phaseEndBefore';
+    }
+  }
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.effectiveFrom)) {
     faults.effectiveFrom = 'pay.lindung.fault.month';
   } else if (input.effectiveFrom < LINDUNG_START_MONTH) {

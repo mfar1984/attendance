@@ -7416,6 +7416,12 @@ export const LABELS = {
   'pay.lindung.col.rate': 'Kadar pekerja',
   'pay.lindung.col.ceiling': 'Siling gaji',
   'pay.lindung.col.note': 'Catatan',
+  'pay.lindung.col.phaseEnd': 'Fasa tamat',
+  'pay.lindung.staff.wages': 'Gaji PERKESO yang direkod pada slip',
+  'pay.lindung.phase.soon':
+    'Fasa LINDUNG semasa ({rate}%) tamat pada {endsOn}, {days} hari lagi, dan kadar fasa seterusnya belum dimasukkan. Selepas tarikh itu larian gaji terus memotong {rate}%. Masukkan kadar baharu hanya selepas PERKESO menetapkannya secara rasmi.',
+  'pay.lindung.phase.ended':
+    'Fasa LINDUNG {rate}% tamat pada {endsOn} ({days} hari lalu) dan tiada kadar baharu dimasukkan, jadi larian gaji masih memotong {rate}%. Semak kadar rasmi PERKESO dan masukkan kadar fasa seterusnya.',
   'pay.lindung.col.actions': 'Tindakan',
   'pay.lindung.col.period': 'Tempoh',
   'pay.lindung.col.month': 'Bulan',
@@ -7440,6 +7446,8 @@ export const LABELS = {
   'pay.lindung.form.ceiling': 'Siling gaji (RM)',
   'pay.lindung.form.note': 'Catatan',
   'pay.lindung.form.note.hint': 'Dari mana angka ini, untuk orang yang menyemak seterusnya.',
+  'pay.lindung.form.phaseEnd': 'Fasa tamat (pilihan)',
+  'pay.lindung.form.phaseEnd.hint': 'Hari terakhir fasa ini jika undang-undang menyatakannya. Skrin memberi amaran kira-kira enam bulan sebelum tarikh ini.',
   'pay.lindung.remove.title': 'Buang kadar LINDUNG',
   'pay.lindung.remove.body':
     'Buang kadar {rate}% yang bermula {month}? Tempoh draf selepas ini akan menggunakan kadar sebelumnya. Slip yang sudah diluluskan tidak berubah.',
@@ -7451,6 +7459,8 @@ export const LABELS = {
   'pay.lindung.fault.rate': 'Kadar mesti lebih daripada 0 dan tidak melebihi 10%.',
   'pay.lindung.fault.ceiling': 'Siling gaji mesti lebih daripada 0.',
 
+  'pay.lindung.fault.phaseEnd': 'Tarikh tamat fasa tidak sah.',
+  'pay.lindung.fault.phaseEndBefore': 'Tarikh tamat fasa tidak boleh sebelum bulan kadar itu bermula.',
   // -------------------------------------------------------------------------
   // Integrasi › SMS melalui Infobip
   // -------------------------------------------------------------------------

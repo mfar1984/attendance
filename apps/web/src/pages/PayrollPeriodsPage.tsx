@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link } from 'react-router';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { LindungPhaseNote } from '../components/LindungSettings';
 import {
   ChipBar,
   CodePill,
@@ -229,7 +230,9 @@ function PeriodsTab(): ReactNode {
         />
       </FilterRow>
 
-      {(error !== null || notice !== null || (data !== null && !data.ratesReviewed)) && (
+      {(error !== null ||
+        notice !== null ||
+        (data !== null && (!data.ratesReviewed || data.lindungPhase !== null))) && (
         <PanelBody className="space-y-2 pb-0">
           <Feedback error={error} notice={notice} />
           {/*
@@ -245,6 +248,7 @@ function PeriodsTab(): ReactNode {
               </Link>
             </PanelNote>
           )}
+          <LindungPhaseNote phase={data?.lindungPhase ?? null} />
         </PanelBody>
       )}
 

@@ -1581,6 +1581,9 @@ model PayrollLindungRate {
   /// Percent of capped wages. 0.75 means 0.75%.
   employeeRate  Decimal  @db.Decimal(5, 2)
   wageCeiling   Decimal  @db.Decimal(12, 2)
+  /// Last day of the phase this rate belongs to, when the law states one. The screen warns
+  /// before it passes; the run keeps using the last row after it, so the warning matters.
+  phaseEndsOn   DateTime? @db.Date
   note          String?  @db.VarChar(255)
 
   createdAt DateTime @default(now())

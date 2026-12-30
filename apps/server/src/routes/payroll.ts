@@ -20,13 +20,14 @@ import {
   isRebuildable,
   isWritable,
   kpiBonusAmount,
+  lindungPhaseNotice,
   monthlyRecovery,
   parseStatutory,
   payslipBalances,
   type PayrollSettingKey,
 } from '../hr/payroll.js';
 import { runPeriod, payrollSettings } from '../hr/payroll-run.js';
-import { lindungAffectedPeriods } from '../hr/lindung.js';
+import { lindungAffectedPeriods, loadLindungSchedule } from '../hr/lindung.js';
 import { moduleSettings, settingIsOn } from '../hr/approval.js';
 import { conflict, notFound, parseBody } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
@@ -34,7 +35,7 @@ import { notify } from '../notify/dispatch.js';
 import { parsePeriod } from '../reports/aggregate.js';
 import { registerStaffSearch } from '../staff/search.js';
 import { hours, sendCsv, toCsvRow } from '../reports/csv.js';
-import { asDateOnly, dateOnlyKey, zonedDateOnly } from '../time.js';
+import { asDateOnly, dateOnlyFromKey, dateOnlyKey, zonedDateOnly } from '../time.js';
 
 /**
  * Payroll: periods, payslips, and the five things that add to or subtract from one.
@@ -213,6 +214,11 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         /** So the list can carry the unverified-rates warning without a second request. */
         ratesReviewed:
           (settings.ratesReviewed ?? PAYROLL_SETTING_DEFAULTS.ratesReviewed) === '1',
+        /** A LINDUNG phase about to end with no next rate entered; null when there is nothing to say. */
+        lindungPhase: lindungPhaseNotice(
+          await loadLindungSchedule(),
+          dateOnlyKey(zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE)),
+        ),
         payDay: Number(settings.payDay ?? PAYROLL_SETTING_DEFAULTS.payDay),
         generatedAt: new Date().toISOString(),
       });
@@ -1169,8 +1175,14 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
     effectiveFrom: z.string().trim(),
     employeeRate: z.coerce.number(),
     wageCeiling: z.coerce.number(),
+    /** `YYYY-MM-DD`, the phase's last day. Empty or null clears it; absent leaves it as it was. */
+    phaseEndsOn: z.union([z.literal(''), z.string().trim().max(10)]).nullable().optional(),
     note: z.union([z.literal(''), z.string().trim().max(255)]).optional(),
   });
+
+  /** The phase end as the table stores it: a date, null to clear, undefined to leave alone. */
+  const phaseEndOf = (value: string | null | undefined): Date | null | undefined =>
+    value === undefined ? undefined : value === null || value === '' ? null : dateOnlyFromKey(value);
 
   function lindungRefusal(faults: Record<string, string>): string {
     const first = Object.values(faults)[0];
@@ -1186,6 +1198,10 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         return 'Kadar mesti lebih daripada 0 dan tidak melebihi 10%. Fasa tertinggi Akta ialah 1.25%.';
       case 'pay.lindung.fault.ceiling':
         return 'Siling gaji mesti lebih daripada 0 dan tidak melebihi 1,000,000.';
+      case 'pay.lindung.fault.phaseEnd':
+        return 'Tarikh tamat fasa mesti dalam bentuk TTTT-BB-HH, contohnya 2028-05-31.';
+      case 'pay.lindung.fault.phaseEndBefore':
+        return 'Tarikh tamat fasa tidak boleh sebelum bulan kadar itu bermula.';
       default:
         return 'Kadar LINDUNG tidak sah';
     }
@@ -1212,9 +1228,14 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           effectiveFrom: dateOnlyKey(row.effectiveFrom).slice(0, 7),
           employeeRate: Number(row.employeeRate),
           wageCeiling: Number(row.wageCeiling),
+          phaseEndsOn: row.phaseEndsOn === null ? null : dateOnlyKey(row.phaseEndsOn),
           note: row.note,
           updatedAt: row.updatedAt,
         })),
+        phase: lindungPhaseNotice(
+          await loadLindungSchedule(),
+          dateOnlyKey(zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE)),
+        ),
         affected: await lindungAffectedPeriods(),
       });
     },
@@ -1239,6 +1260,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           effectiveFrom,
           employeeRate: body.employeeRate,
           wageCeiling: body.wageCeiling,
+          ...(phaseEndOf(body.phaseEndsOn) === undefined ? {} : { phaseEndsOn: phaseEndOf(body.phaseEndsOn) ?? null }),
           note: body.note ? body.note : null,
           updatedBy: request.user?.accountId ?? null,
         },
@@ -1278,6 +1300,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           effectiveFrom,
           employeeRate: body.employeeRate,
           wageCeiling: body.wageCeiling,
+          ...(phaseEndOf(body.phaseEndsOn) === undefined ? {} : { phaseEndsOn: phaseEndOf(body.phaseEndsOn) ?? null }),
           note: body.note ? body.note : null,
           updatedBy: request.user?.accountId ?? null,
         },

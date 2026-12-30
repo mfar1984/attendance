@@ -138,6 +138,8 @@ export interface PeriodPage {
   counts: Record<string, number>;
   /** False until finance has confirmed the statutory rates. Every screen says so while it is. */
   ratesReviewed: boolean;
+  /** A LINDUNG phase about to end, or ended, with no next rate entered. */
+  lindungPhase: LindungPhaseNotice | null;
   payDay: number;
   generatedAt: string;
 }
@@ -298,6 +300,8 @@ export interface LindungRate {
   effectiveFrom: string;
   employeeRate: number;
   wageCeiling: number;
+  /** `YYYY-MM-DD`: the last day of this rate's phase, when the law states one. */
+  phaseEndsOn: string | null;
   note: string | null;
   updatedAt: string;
 }
@@ -306,7 +310,28 @@ export interface LindungRateInput {
   effectiveFrom: string;
   employeeRate: number;
   wageCeiling: number;
+  /** Empty clears it. */
+  phaseEndsOn?: string;
   note?: string;
+}
+
+/** The last rate's phase ends within about six months, or has ended, with no next rate entered. */
+export interface LindungPhaseNotice {
+  state: 'soon' | 'ended';
+  endsOn: string;
+  daysLeft: number;
+  rateFrom: string;
+  employeeRate: number;
+}
+
+/** One person on a period that went out without LINDUNG. */
+export interface LindungAffectedStaff {
+  staffId: number;
+  employeeNo: string;
+  fullName: string;
+  payslipNo: string;
+  contributoryWages: number;
+  amount: number;
 }
 
 /** A period past draft from June 2026 whose payslips went out without LINDUNG. */
@@ -318,6 +343,7 @@ export interface LindungAffectedPeriod {
   status: PeriodStatus;
   payslipCount: number;
   estimatedShortfall: number;
+  staff: LindungAffectedStaff[];
 }
 
 export interface LindungPayload {
@@ -326,6 +352,7 @@ export interface LindungPayload {
   /** `YYYY-MM`: the first month an opt-out reaches. */
   optOutFromMonth: string;
   rates: LindungRate[];
+  phase: LindungPhaseNotice | null;
   affected: LindungAffectedPeriod[];
 }
 

@@ -1,11 +1,22 @@
 import type { LabelKey } from '@attendance/shared';
-import { CircleCheck, Info, Pencil, Plus, ShieldPlus, Trash2, TriangleAlert } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  Info,
+  Pencil,
+  Plus,
+  ShieldPlus,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { useAuth } from '../lib/auth';
 import {
   payrollApi,
   type LindungPayload,
+  type LindungPhaseNotice,
   type LindungRate,
   type PeriodStatus,
 } from '../lib/payroll-api';
@@ -33,6 +44,28 @@ const ringgit = (value: number): string =>
   `RM${value.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
+ * The warning that a LINDUNG phase is about to end, or has, with no next rate entered.
+ *
+ * Shown here and on the payroll periods list. It says what to do and what not to: the next
+ * phase's rate is typed in from PERKESO's own announcement, never guessed ahead of it.
+ */
+export function LindungPhaseNote({ phase }: { phase: LindungPhaseNotice | null }): ReactNode {
+  if (phase === null) return null;
+  return (
+    <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+      <T
+        k={phase.state === 'ended' ? 'pay.lindung.phase.ended' : 'pay.lindung.phase.soon'}
+        vars={{
+          endsOn: phase.endsOn,
+          days: Math.abs(phase.daysLeft),
+          rate: phase.employeeRate.toFixed(2),
+        }}
+      />
+    </PanelNote>
+  );
+}
+
+/**
  * LINDUNG 24 Jam on the payroll settings screen: who is charged, at what rate from which month,
  * and which periods went out before this system deducted it.
  *
@@ -48,6 +81,8 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<LindungRate | 'new' | null>(null);
   const [removing, setRemoving] = useState<LindungRate | null>(null);
+  /** Periods whose staff lines are open. */
+  const [open, setOpen] = useState<Set<number>>(new Set());
   const { t } = useLabels();
   const { can } = useAuth();
   const mayEdit = can(screen, 'edit');
@@ -88,6 +123,7 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
 
       <PanelBody className="space-y-3">
         <Feedback error={error} notice={notice} />
+        <LindungPhaseNote phase={payload?.phase ?? null} />
 
         {/* Who is charged, in the order PERKESO states it. Read before the numbers below. */}
         <PanelNote icon={<Info className="size-3.5" aria-hidden />}>
@@ -141,6 +177,7 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
           { header: <T k="pay.lindung.col.from" />, width: 'w-40' },
           { header: <T k="pay.lindung.col.rate" />, width: 'w-32', align: 'right' },
           { header: <T k="pay.lindung.col.ceiling" />, width: 'w-36', align: 'right' },
+          { header: <T k="pay.lindung.col.phaseEnd" />, width: 'w-32' },
           { header: <T k="pay.lindung.col.note" /> },
           { header: <span className="sr-only">{t('pay.lindung.col.actions')}</span>, width: 'w-24' },
         ]}
@@ -150,6 +187,7 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
             <td className="px-5 py-2 font-medium tabular-nums text-slate-800">{row.effectiveFrom}</td>
             <td className="px-2 py-2 text-right tabular-nums">{`${row.employeeRate.toFixed(2)}%`}</td>
             <td className="px-2 py-2 text-right tabular-nums">{ringgit(row.wageCeiling)}</td>
+            <td className="px-2 py-2 tabular-nums text-slate-700">{row.phaseEndsOn ?? '—'}</td>
             <td className="px-2 py-2 text-slate-600">{row.note ?? '—'}</td>
             <td className="px-2 py-2 pr-4">
               {mayEdit && (
@@ -205,10 +243,31 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
             ]}
           >
             {affected.map((row) => (
-              <tr key={row.id} className="border-b border-slate-100">
+              <Fragment key={row.id}>
+              <tr className="border-b border-slate-100">
                 <td className="px-5 py-2">
-                  <span className="font-medium text-slate-800">{row.code}</span>
-                  <span className="ml-2 text-slate-500">{row.name}</span>
+                  {/* Opens the names and amounts: the adjustment is decided person by person. */}
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-left"
+                    aria-expanded={open.has(row.id)}
+                    onClick={() =>
+                      setOpen((current) => {
+                        const next = new Set(current);
+                        if (next.has(row.id)) next.delete(row.id);
+                        else next.add(row.id);
+                        return next;
+                      })
+                    }
+                  >
+                    {open.has(row.id) ? (
+                      <ChevronDown className="size-4 text-slate-400" aria-hidden />
+                    ) : (
+                      <ChevronRight className="size-4 text-slate-400" aria-hidden />
+                    )}
+                    <span className="font-medium text-slate-800">{row.code}</span>
+                    <span className="ml-1 text-slate-500">{row.name}</span>
+                  </button>
                 </td>
                 <td className="px-2 py-2 tabular-nums">{row.monthKey}</td>
                 <td className="px-2 py-2">
@@ -221,6 +280,25 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
                   {ringgit(row.estimatedShortfall)}
                 </td>
               </tr>
+              {open.has(row.id) &&
+                row.staff.map((person) => (
+                  <tr key={`${String(row.id)}-${person.payslipNo}`} className="border-b border-slate-100 bg-slate-50/60 text-xs">
+                    <td className="py-1.5 pr-2 pl-12">
+                      <span className="font-medium text-slate-800">{person.fullName}</span>
+                      <span className="ml-2 font-mono text-slate-400">{person.employeeNo}</span>
+                    </td>
+                    <td className="px-2 py-1.5 font-mono text-slate-500" colSpan={2}>
+                      {person.payslipNo}
+                    </td>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-slate-500" title={t('pay.lindung.staff.wages')}>
+                      {ringgit(person.contributoryWages)}
+                    </td>
+                    <td className="px-2 py-1.5 pr-5 text-right tabular-nums text-slate-800">
+                      {ringgit(person.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
             ))}
           </RecordTable>
         </>
@@ -259,6 +337,7 @@ function RateDialog({
   const [month, setMonth] = useState(target?.effectiveFrom ?? '');
   const [rate, setRate] = useState(target === null ? '' : String(target.employeeRate));
   const [ceiling, setCeiling] = useState(target === null ? '6000' : String(target.wageCeiling));
+  const [phaseEnd, setPhaseEnd] = useState(target?.phaseEndsOn ?? '');
   const [note, setNote] = useState(target?.note ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -272,6 +351,7 @@ function RateDialog({
       effectiveFrom: month,
       employeeRate: Number(rate),
       wageCeiling: Number(ceiling),
+      phaseEndsOn: phaseEnd,
       ...(note.trim() ? { note: note.trim() } : { note: '' }),
     };
     try {
@@ -325,6 +405,13 @@ function RateDialog({
             onChange={(event) => setCeiling(event.target.value)}
           />
         </div>
+        <Field
+          label={<T k="pay.lindung.form.phaseEnd" />}
+          type="date"
+          value={phaseEnd}
+          onChange={(event) => setPhaseEnd(event.target.value)}
+          hint={<T k="pay.lindung.form.phaseEnd.hint" />}
+        />
         <Field
           label={<T k="pay.lindung.form.note" />}
           value={note}
