@@ -233,6 +233,25 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         path: '/staf/jabatan',
         actions: ['create', 'view', 'edit', 'delete'],
       },
+      /*
+       * Joining and leaving checklists. Whoever a task is assigned to may tick it with `view`
+       * alone; `edit` is for re-assigning, moving dates and adding tasks.
+       */
+      {
+        key: 'staff.checklists',
+        menuKey: 'nav.staff.checklists',
+        labelKey: 'checklist.title',
+        path: '/staf/mula-berhenti',
+        actions: ['create', 'view', 'edit', 'delete'],
+        noteKey: 'perm.note.staff.checklists',
+      },
+      {
+        key: 'staff.checklistTemplates',
+        menuKey: 'nav.staff.checklists',
+        labelKey: 'checklist.templates.title',
+        path: '/staf/mula-berhenti/templat',
+        actions: ['create', 'view', 'edit', 'delete'],
+      },
     ],
   },
   {

@@ -66,6 +66,8 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { OfferLettersPage } from './pages/OfferLettersPage';
 import { OfferTemplatesPage } from './pages/OfferTemplatesPage';
 import { OfferResponsePage } from './pages/OfferResponsePage';
+import { ChecklistsPage } from './pages/ChecklistsPage';
+import { ChecklistTemplatesPage } from './pages/ChecklistTemplatesPage';
 import { UsersPage } from './pages/UsersPage';
 
 const router = createBrowserRouter([
@@ -103,6 +105,8 @@ const router = createBrowserRouter([
       { path: 'staf/biometrik', element: <BiometricsPage /> },
       { path: 'staf/pemetaan', element: <IdentityMappingPage /> },
       { path: 'staf/import', element: <BulkImportPage /> },
+      { path: 'staf/mula-berhenti', element: <ChecklistsPage /> },
+      { path: 'staf/mula-berhenti/templat', element: <ChecklistTemplatesPage /> },
       { path: 'staf/jabatan', element: <OrgPage /> },
       // After the named staff routes, so the intent is readable at a glance. React Router
       // ranks a static segment above a dynamic one regardless of order, but relying on that

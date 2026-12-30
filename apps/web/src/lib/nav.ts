@@ -12,6 +12,7 @@ import {
   FileBarChart,
   FilePen,
   Gift,
+  ListChecks,
   History,
   House,
   Landmark,
@@ -350,6 +351,19 @@ export const NAV_GROUPS: NavGroup[] = [
         tabs: [
           { labelKey: 'nav.tab.enrolment', to: '/staf/biometrik', requiresAny: ['staff.biometrics'] },
           { labelKey: 'nav.tab.mapping', to: '/staf/pemetaan', requiresAny: ['staff.mapping'] },
+        ],
+      },
+      {
+        labelKey: 'nav.staff.checklists',
+        to: '/staf/mula-berhenti',
+        icon: ListChecks,
+        tabs: [
+          { labelKey: 'nav.tab.checklists', to: '/staf/mula-berhenti', requiresAny: ['staff.checklists'] },
+          {
+            labelKey: 'nav.tab.checklistTemplates',
+            to: '/staf/mula-berhenti/templat',
+            requiresAny: ['staff.checklistTemplates'],
+          },
         ],
       },
     ],

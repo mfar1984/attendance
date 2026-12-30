@@ -148,3 +148,124 @@ export const offerApi = {
     }),
   publicPdfUrl: (token: string) => `/api/tawaran/${encodeURIComponent(token)}/pdf`,
 };
+
+// ---------------------------------------------------------------------------
+// Checklists
+// ---------------------------------------------------------------------------
+
+export type ChecklistKind = 'onboarding' | 'offboarding';
+export type ChecklistStatus = 'open' | 'completed' | 'cancelled';
+export type TaskStatus = 'pending' | 'done' | 'skipped';
+
+export interface AccountRef {
+  id: number;
+  email: string;
+  staff: { fullName: string; employeeNo: string };
+}
+
+export interface ChecklistTemplateItem {
+  id?: number;
+  title: string;
+  detail: string | null;
+  assigneeAccountId: number | null;
+  dueOffsetDays: number;
+  assignee?: AccountRef | null;
+}
+
+export interface ChecklistTemplate {
+  id: number;
+  name: string;
+  kind: ChecklistKind;
+  active: boolean;
+  items: ChecklistTemplateItem[];
+}
+
+export interface ChecklistTemplateInput {
+  name: string;
+  kind: ChecklistKind;
+  active: boolean;
+  items: Array<{ title: string; detail: string | null; assigneeAccountId: number | null; dueOffsetDays: number }>;
+}
+
+export interface ChecklistRow {
+  id: number;
+  kind: ChecklistKind;
+  title: string;
+  referenceDate: string;
+  status: ChecklistStatus;
+  note: string | null;
+  staff: { id: number; employeeNo: string; fullName: string; department: { name: string } | null };
+  progress: { done: number; total: number };
+  overdue: number;
+  myPending: number;
+}
+
+export interface ChecklistTask {
+  id: number;
+  sortOrder: number;
+  title: string;
+  detail: string | null;
+  assigneeAccountId: number | null;
+  dueOn: string | null;
+  status: TaskStatus;
+  note: string | null;
+  doneAt: string | null;
+  overdue: boolean;
+  assignee: AccountRef | null;
+}
+
+export interface ChecklistDetail {
+  id: number;
+  kind: ChecklistKind;
+  title: string;
+  referenceDate: string;
+  status: ChecklistStatus;
+  note: string | null;
+  completedAt: string | null;
+  staff: { id: number; employeeNo: string; fullName: string; active: boolean; department: { name: string } | null };
+  template: { id: number; name: string } | null;
+  tasks: ChecklistTask[];
+  progress: { done: number; total: number };
+}
+
+export interface ChecklistStaff {
+  id: number;
+  employeeNo: string;
+  fullName: string;
+  active: boolean;
+  hireDate: string | null;
+  department: { name: string } | null;
+}
+
+export const checklistApi = {
+  templates: () => api.get<{ items: ChecklistTemplate[] }>('/api/checklist-templates'),
+  createTemplate: (body: ChecklistTemplateInput) => api.post<{ id: number }>('/api/checklist-templates', body),
+  updateTemplate: (id: number, body: ChecklistTemplateInput) =>
+    api.put<{ ok: true }>(`/api/checklist-templates/${id}`, body),
+  deleteTemplate: (id: number) => api.delete<{ ok: true }>(`/api/checklist-templates/${id}`),
+  assignees: () =>
+    api.get<{ items: Array<AccountRef & { role: { name: string } }> }>('/api/checklists/assignees'),
+  searchStaff: (query: string) =>
+    api.get<ChecklistStaff[]>(`/api/checklists/staff-search?q=${encodeURIComponent(query)}`),
+
+  list: (query: { kind?: ChecklistKind; status?: ChecklistStatus; mine?: boolean; search?: string }) => {
+    const params = new URLSearchParams();
+    if (query.kind) params.set('kind', query.kind);
+    if (query.status) params.set('status', query.status);
+    if (query.mine) params.set('mine', '1');
+    if (query.search) params.set('search', query.search);
+    return api.get<{ items: ChecklistRow[] }>(`/api/checklists?${params.toString()}`);
+  },
+  get: (id: number) => api.get<ChecklistDetail>(`/api/checklists/${id}`),
+  start: (body: { staffId: number; templateId: number; referenceDate: string; note?: string }) =>
+    api.post<{ id: number }>('/api/checklists', body),
+  addTask: (id: number, body: { title: string; assigneeAccountId: number | null; dueOn: string | null }) =>
+    api.post<{ ok: true }>(`/api/checklists/${id}/tasks`, body),
+  updateTask: (
+    taskId: number,
+    body: { status?: TaskStatus; note?: string | null; assigneeAccountId?: number | null; dueOn?: string | null },
+  ) => api.patch<{ ok: true; checklistStatus: ChecklistStatus }>(`/api/checklists/tasks/${taskId}`, body),
+  cancel: (id: number) => api.post<{ ok: true }>(`/api/checklists/${id}/cancel`),
+  remove: (id: number) => api.delete<{ ok: true }>(`/api/checklists/${id}`),
+};
+

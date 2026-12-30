@@ -6,6 +6,7 @@ import { db, jsonSafe } from '../db.js';
 import { attendanceTuning } from '../attendance/tuning.js';
 import { loadEnv } from '../env.js';
 import { unauthorized } from '../http.js';
+import { zonedDateOnly } from '../time.js';
 
 /**
  * What currently needs somebody's attention.
@@ -150,6 +151,32 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
           detail: `Mereka belum boleh memohon ${limited.map((type) => type.name).join(', ')} sehingga jantina direkodkan.`,
           count: noGender,
           to: '/staf?jantina=tiada',
+        });
+      }
+    }
+
+    /*
+     * Checklist tasks assigned to this person. Only theirs: somebody else's overdue task is that
+     * person's alert, and a manager who wants the whole picture opens the screen.
+     */
+    if (can(user, 'staff.checklists', 'view')) {
+      const mine = await prisma.staffChecklistTask.findMany({
+        where: { assigneeAccountId: user.accountId, status: 'pending', checklist: { status: 'open' } },
+        select: { dueOn: true },
+      });
+      if (mine.length > 0) {
+        const todayKey = zonedDateOnly(new Date(), env.ORG_TIMEZONE).toISOString().slice(0, 10);
+        const late = mine.filter((task) => task.dueOn !== null && task.dueOn.toISOString().slice(0, 10) < todayKey).length;
+        alerts.push({
+          id: 'checklist.mine',
+          tone: late > 0 ? 'warn' : 'info',
+          title: `${String(mine.length)} tugasan senarai semak menunggu anda`,
+          detail:
+            late > 0
+              ? `${String(late)} daripadanya sudah lewat tarikh akhir.`
+              : 'Tugasan mula atau berhenti kerja yang diberikan kepada anda.',
+          count: mine.length,
+          to: '/staf/mula-berhenti?saya=1',
         });
       }
     }
