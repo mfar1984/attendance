@@ -4,6 +4,7 @@ import { db } from '../db.js';
 import { loadEnv } from '../env.js';
 import { logger } from '../logger.js';
 import { blocksForHalfDay } from './half-day.js';
+import { flexiForDay, measureFlexi, widenForFlexi, type FlexiDay } from '../hr/shift-leave/flexi.js';
 import {
   addDateOnlyDays,
   addMinutes,
@@ -155,6 +156,7 @@ export async function recomputeDay(
   // Falls back to the staff member's default pattern when the day is not
   // explicitly rostered, which is the normal case for office staff.
   let pattern = roster?.shift?.workPattern ?? null;
+  const shiftId = roster?.shiftId ?? null;
   if (!pattern) {
     const person = await prisma.staff.findUnique({
       where: { id: staffId },
@@ -169,7 +171,20 @@ export async function recomputeDay(
    */
   const leaveHalf = isHalfDay(roster?.leaveHalf) ? roster.leaveHalf : null;
   const fullDay = buildBlocks(day, pattern?.timeBlocks ?? [], timeZone);
-  const blocks = leaveHalf === null ? fullDay : blocksForHalfDay(fullDay, leaveHalf);
+  /*
+   * Flexible hours (`hr/shift-leave/flexi.ts`): null while its switch is off, so the blocks below
+   * are exactly the fixed ones. Never on a half-day leave day.
+   */
+  const flexi: FlexiDay | null =
+    leaveHalf === null && pattern !== null && fullDay.length === 1
+      ? await flexiForDay(pattern, day, timeZone)
+      : null;
+  const blocks =
+    leaveHalf !== null
+      ? blocksForHalfDay(fullDay, leaveHalf)
+      : flexi !== null
+        ? fullDay.map((block) => widenForFlexi(block, flexi))
+        : fullDay;
 
   /**
    * Punch collection deliberately reaches past local midnight.
@@ -252,7 +267,7 @@ export async function recomputeDay(
   }
 
   if (isHoliday && punches.length === 0) {
-    await writeRecord(staffId, day, AttendanceStatus.holiday, roster?.shiftId ?? null, [], undefined, 'auto', leaveHalf);
+    await writeRecord(staffId, day, AttendanceStatus.holiday, shiftId, [], undefined, 'auto', leaveHalf);
     return { written: true, exceptions };
   }
 
@@ -292,13 +307,25 @@ export async function recomputeDay(
 
     if (checkIn) anyAttendance = true;
 
-    const blockLate = checkIn && checkIn > block.start ? minutesBetween(block.start, checkIn) : 0;
-    const blockEarly = checkOut && checkOut < block.end ? minutesBetween(checkOut, block.end) : 0;
+    let blockLate = checkIn && checkIn > block.start ? minutesBetween(block.start, checkIn) : 0;
+    let blockEarly = checkOut && checkOut < block.end ? minutesBetween(checkOut, block.end) : 0;
     const overtimeFrom = block.overtimeFrom ?? block.end;
-    const blockOvertime =
+    let blockOvertime =
       checkOut && checkOut > overtimeFrom ? minutesBetween(overtimeFrom, checkOut) : 0;
     const blockWorked =
       checkIn && checkOut ? Math.max(0, minutesBetween(checkIn, checkOut) - block.breakMinutes) : 0;
+    if (flexi !== null) {
+      const measured = measureFlexi({
+        checkIn,
+        checkOut,
+        breakMinutes: block.breakMinutes,
+        nominalEnd: overtimeFrom,
+        flexi,
+      });
+      blockLate = measured.lateMinutes;
+      blockEarly = measured.earlyLeaveMinutes;
+      blockOvertime = measured.overtimeMinutes;
+    }
 
     late += blockLate;
     earlyLeave += blockEarly;
@@ -345,7 +372,7 @@ export async function recomputeDay(
     status = AttendanceStatus.onTime;
   }
 
-  await writeRecord(staffId, day, status, roster?.shiftId ?? null, blockRows, {
+  await writeRecord(staffId, day, status, shiftId, blockRows, {
     lateMinutes: late,
     earlyLeaveMinutes: earlyLeave,
     overtimeMinutes: overtime,
