@@ -1,0 +1,294 @@
+/**
+ * Overtime rules: how many approved minutes are counted for pay, and what they come to.
+ *
+ * Import-free apart from the money rounding, so every rule here runs without a database.
+ *
+ * ## Where these rules sit
+ *
+ * Overtime is still claimed and approved exactly as before: the engine measures it from scans, a
+ * claim may not exceed what was measured, and the approver picks the rate. These rules act on the
+ * *approved* minutes of each day when the payroll run (or its preview) prices them, and only when
+ * the administrator has turned them on. Off, every day is paid the amount stored at approval,
+ * to the sen, with no step recorded.
+ *
+ * ## The order, and why
+ *
+ *   1. place    the approved minutes on the clock: from the end of the shift onward
+ *   2. round    to the configured block
+ *   3. day cap  at most so many minutes counted for one day
+ *   4. period   at most so many minutes counted across the payroll period, in date order
+ *   5. price    the counted minutes
+ *
+ * Each step that moves anything records itself with the minutes it moved, so the preview can say
+ * why a figure is what it is.
+ *
+ * The minimum is checked on the minutes actually worked (after the deductions), before rounding:
+ * "45 minutes of overtime" meets a 40-minute minimum even if the block rounds it down to 30. The
+ * day cap applies after rounding, so a capped day is never rounded below its cap.
+ */
+import { toSen } from '../money.js';
+import type { OtRuleSettings } from './settings.js';
+import {
+  FLOATING_START,
+  extendEnd,
+  normalise,
+  removeLast,
+  takeFirst,
+  total,
+  type Interval,
+} from './timeline.js';
+
+/** One person's approved overtime on one day, with where it sits on the clock. */
+export interface OvertimeDayFacts {
+  staffId: number;
+  /** `YYYY-MM-DD` */
+  workDate: string;
+  /** Approved minutes for the day (every approved claim on it, summed). */
+  approvedMinutes: number;
+  /** What approval stored for those minutes, in ringgit. */
+  approvedAmount: number;
+  /** The hourly rate frozen at submission; null when the day's claims disagree on it. */
+  hourlyRate: number | null;
+  /**
+   * The multiplier the stored amount was priced at, or null when it cannot be relied on (no rate
+   * recorded, the rate edited since, or claims on the day priced differently). Null makes the
+   * rules price proportionally from the stored amount instead.
+   */
+  multiplier: number | null;
+  lateMinutes: number;
+  /** Overtime the engine measured after the end of the shift, minutes from local midnight. */
+  afterShift: Interval[];
+  /** Time before the start of the shift, when the person checked in early. */
+  early: Interval | null;
+  /** Where approved minutes past the measured ones continue from; null when no time is known. */
+  anchor: number | null;
+}
+
+export type OtStepCode =
+  | 'beyondRecord'
+  | 'noTimes'
+  | 'belowMinimum'
+  | 'round'
+  | 'dailyCap'
+  | 'periodCap';
+
+export interface OtStep {
+  code: OtStepCode;
+  /** Minutes the step moved: negative when it took minutes off, positive when it added. */
+  minutes: number;
+  vars?: Record<string, string | number>;
+}
+
+export interface OvertimeDayResult {
+  staffId: number;
+  workDate: string;
+  approvedMinutes: number;
+  approvedAmount: number;
+  /** After every daily rule, before the period cap. The meal allowance reads this. */
+  dailyMinutes: number;
+  /** Counted for pay. */
+  countedMinutes: number;
+  /** Of the counted minutes, those paid at the after-midnight multiplier. */
+  midnightMinutes: number;
+  /** The part of `amount` those minutes come to. */
+  midnightAmount: number;
+  amount: number;
+  steps: OtStep[];
+}
+
+/** A day as the rules were never applied: the approved minutes at the approved amount. */
+function asApproved(facts: OvertimeDayFacts): OvertimeDayResult {
+  const minutes = Math.max(0, Math.floor(facts.approvedMinutes));
+  return {
+    staffId: facts.staffId,
+    workDate: facts.workDate,
+    approvedMinutes: minutes,
+    approvedAmount: facts.approvedAmount,
+    dailyMinutes: minutes,
+    countedMinutes: minutes,
+    midnightMinutes: 0,
+    midnightAmount: 0,
+    amount: facts.approvedAmount,
+    steps: [],
+  };
+}
+
+/**
+ * Step 1: the approved minutes as time on the clock.
+ *
+ * From the end of the shift onward, through the overtime the engine measured. Approved minutes
+ * beyond what the record now shows (it was recomputed after approval) continue straight after it;
+ * with no time to continue from they are kept, but out of reach of every clock-window rule.
+ */
+function place(facts: OvertimeDayFacts, steps: OtStep[]): Interval[] {
+  const approved = Math.max(0, Math.floor(facts.approvedMinutes));
+  let after = takeFirst(facts.afterShift, approved);
+  const left = approved - total(after);
+  const floating: Interval[] = [];
+  if (left > 0) {
+    const anchor = after.at(-1)?.[1] ?? facts.anchor;
+    if (anchor === null) {
+      floating.push([FLOATING_START, FLOATING_START + left]);
+      steps.push({ code: 'noTimes', minutes: left });
+    } else {
+      after = extendEnd(after, left, anchor);
+      steps.push({ code: 'beyondRecord', minutes: left });
+    }
+  }
+  return normalise([...after, ...floating]);
+}
+
+/** Steps 2 and 3 (and the minimum): one day's minutes after the daily rules. */
+function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[]): Interval[] {
+  let remaining = place(facts, steps);
+
+  const worked = total(remaining);
+  if (settings.minDailyMinutes > 0 && worked > 0 && worked < settings.minDailyMinutes) {
+    steps.push({ code: 'belowMinimum', minutes: -worked, vars: { min: settings.minDailyMinutes } });
+    remaining = [];
+  }
+
+  const block = settings.roundBlock;
+  const counted = total(remaining);
+  if (block > 1 && counted > 0) {
+    const over = counted % block;
+    if (over > 0) {
+      const up = settings.roundMode === 'up' || (settings.roundMode === 'nearest' && over * 2 >= block);
+      if (up) {
+        remaining = extendEnd(remaining, block - over, remaining.at(-1)?.[1] ?? 0);
+        steps.push({ code: 'round', minutes: block - over, vars: { block, mode: settings.roundMode } });
+      } else {
+        remaining = removeLast(remaining, over);
+        steps.push({ code: 'round', minutes: -over, vars: { block, mode: settings.roundMode } });
+      }
+    }
+  }
+
+  const rounded = total(remaining);
+  if (settings.maxDailyMinutes > 0 && rounded > settings.maxDailyMinutes) {
+    remaining = removeLast(remaining, rounded - settings.maxDailyMinutes);
+    steps.push({
+      code: 'dailyCap',
+      minutes: settings.maxDailyMinutes - rounded,
+      vars: { cap: settings.maxDailyMinutes },
+    });
+  }
+  return remaining;
+}
+
+/**
+ * Step 5: what the counted minutes come to.
+ *
+ * Unchanged minutes are paid the stored amount itself, so a day no rule touched is paid exactly
+ * what was approved. Otherwise the stored hourly rate × the approved multiplier × the counted
+ * hours, rounded once. When the multiplier cannot be relied on, the stored amount is scaled to
+ * the counted minutes instead — never repriced at a rate somebody edited after approval.
+ */
+function price(
+  facts: OvertimeDayFacts,
+  remaining: Interval[],
+): { counted: number; midnight: number; midnightAmount: number; amount: number } {
+  const counted = total(remaining);
+  const approved = Math.max(0, Math.floor(facts.approvedMinutes));
+  if (counted === approved) {
+    return { counted, midnight: 0, midnightAmount: 0, amount: facts.approvedAmount };
+  }
+  if (facts.multiplier === null || facts.hourlyRate === null) {
+    const amount = approved > 0 ? toSen((facts.approvedAmount * counted) / approved) : 0;
+    return { counted, midnight: 0, midnightAmount: 0, amount };
+  }
+  return {
+    counted,
+    midnight: 0,
+    midnightAmount: 0,
+    amount: toSen(facts.hourlyRate * facts.multiplier * (counted / 60)),
+  };
+}
+
+/**
+ * Every day of a payroll period through the rules, in date order per person.
+ *
+ * With the master switch off every day comes back as approved, with no step.
+ */
+export function overtimeForPeriod(
+  days: readonly OvertimeDayFacts[],
+  settings: OtRuleSettings,
+): OvertimeDayResult[] {
+  const sorted = [...days].sort((a, b) =>
+    a.staffId === b.staffId ? a.workDate.localeCompare(b.workDate) : a.staffId - b.staffId,
+  );
+  if (!settings.enabled) return sorted.map(asApproved);
+
+  const used = new Map<number, number>();
+  return sorted.map((facts) => {
+    const steps: OtStep[] = [];
+    let remaining = daily(facts, settings, steps);
+    const dailyMinutes = total(remaining);
+
+    if (settings.maxPeriodMinutes > 0) {
+      const before = used.get(facts.staffId) ?? 0;
+      const room = Math.max(0, settings.maxPeriodMinutes - before);
+      if (dailyMinutes > room) {
+        remaining = removeLast(remaining, dailyMinutes - room);
+        steps.push({
+          code: 'periodCap',
+          minutes: room - dailyMinutes,
+          vars: { cap: settings.maxPeriodMinutes },
+        });
+      }
+      used.set(facts.staffId, before + total(remaining));
+    }
+
+    const priced = price(facts, remaining);
+    return {
+      staffId: facts.staffId,
+      workDate: facts.workDate,
+      approvedMinutes: Math.max(0, Math.floor(facts.approvedMinutes)),
+      approvedAmount: facts.approvedAmount,
+      dailyMinutes,
+      countedMinutes: priced.counted,
+      midnightMinutes: priced.midnight,
+      midnightAmount: priced.midnightAmount,
+      amount: priced.amount,
+      steps,
+    };
+  });
+}
+
+/** One person's days added up. Ringgit summed through `toSen` at each step, like the payslip. */
+export function overtimeTotals(days: readonly OvertimeDayResult[]): {
+  approvedMinutes: number;
+  approvedAmount: number;
+  countedMinutes: number;
+  midnightMinutes: number;
+  midnightAmount: number;
+  amount: number;
+} {
+  return days.reduce(
+    (sum, day) => ({
+      approvedMinutes: sum.approvedMinutes + day.approvedMinutes,
+      approvedAmount: toSen(sum.approvedAmount + day.approvedAmount),
+      countedMinutes: sum.countedMinutes + day.countedMinutes,
+      midnightMinutes: sum.midnightMinutes + day.midnightMinutes,
+      midnightAmount: toSen(sum.midnightAmount + day.midnightAmount),
+      amount: toSen(sum.amount + day.amount),
+    }),
+    {
+      approvedMinutes: 0,
+      approvedAmount: 0,
+      countedMinutes: 0,
+      midnightMinutes: 0,
+      midnightAmount: 0,
+      amount: 0,
+    },
+  );
+}
+
+/** Whether a day's result differs from what approval stored. */
+export function changedByRules(day: OvertimeDayResult): boolean {
+  return (
+    day.countedMinutes !== day.approvedMinutes ||
+    day.amount !== day.approvedAmount ||
+    day.midnightMinutes > 0
+  );
+}
