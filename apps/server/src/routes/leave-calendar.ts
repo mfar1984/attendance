@@ -1,5 +1,6 @@
 /**
- * The monthly leave calendar, and the staff view of their own department's calendar.
+ * The monthly leave calendar, the "who else is away" panel for a leave decision, and the staff
+ * view of their own department's calendar.
  *
  * ## Who sees what
  *
@@ -19,7 +20,7 @@ import { notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { clashSummary, dayKeys, leaveDays } from '../hr/shift-leave/calendar.js';
 import { parseCount, saveShiftLeaveSettings, shiftLeaveSettings } from '../hr/shift-leave/settings.js';
-import { dateOnlyKey } from '../time.js';
+import { addDateOnlyDays, dateOnlyKey } from '../time.js';
 
 const SCREEN = 'schedule.leave';
 const MONTH = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Bulan mesti YYYY-MM');
@@ -129,6 +130,65 @@ export async function leaveCalendarRoutes(app: FastifyInstance): Promise<void> {
       });
     }
     return jsonSafe(await calendarSettings());
+  });
+
+  /**
+   * Who else in the applicant's department is away on the requested days.
+   *
+   * Information for the person deciding, never a refusal: the decision route does not read it.
+   */
+  app.get('/api/cuti/rakan/:id', { preHandler: requirePermission(SCREEN, 'view') }, async (request) => {
+    const parsed = z.object({ id: z.coerce.number().int().positive() }).safeParse(request.params);
+    if (!parsed.success) throw notFound('Permohonan tidak dijumpai');
+    const leave = await db().leaveRequest.findUnique({
+      where: { id: parsed.data.id },
+      select: { id: true, staffId: true, fromDate: true, toDate: true, staff: { select: { departmentId: true, department: { select: { name: true } } } } },
+    });
+    if (!leave) throw notFound('Permohonan tidak dijumpai');
+    const settings = await calendarSettings();
+    const from = leave.fromDate;
+    // A very long request (maternity) is summarised over its first three months.
+    const cap = addDateOnlyDays(from, 92);
+    const to = leave.toDate < cap ? leave.toDate : cap;
+    const days = dayKeys(from, to);
+
+    if (leave.staff.departmentId === null) {
+      return jsonSafe({ department: null, days, colleagues: [], perDay: clashSummary(days, [], 0).perDay, peak: 0, threshold: settings.clashWarnCount, warn: false, includePending: settings.clashIncludePending });
+    }
+    const rows = await leaveDays({
+      from,
+      to,
+      staffWhere: { active: true, departmentId: leave.staff.departmentId, id: { not: leave.staffId } },
+      includePending: settings.clashIncludePending,
+    });
+    const [staff, types] = await Promise.all([
+      db().staff.findMany({
+        where: { id: { in: [...new Set(rows.map((row) => row.staffId))] } },
+        orderBy: { fullName: 'asc' },
+        select: { id: true, employeeNo: true, fullName: true },
+      }),
+      db().leaveType.findMany({ select: { id: true, code: true } }),
+    ]);
+    const typeCode = new Map(types.map((row) => [row.id, row.code]));
+    const summary = clashSummary(days, rows, settings.clashWarnCount);
+    return jsonSafe({
+      department: leave.staff.department?.name ?? null,
+      days,
+      includePending: settings.clashIncludePending,
+      threshold: settings.clashWarnCount,
+      peak: summary.peak,
+      warn: summary.warn,
+      perDay: summary.perDay,
+      colleagues: staff.map((person) => {
+        const mine = rows.filter((row) => row.staffId === person.id);
+        return {
+          ...person,
+          days: mine.map((row) => ({ day: row.day, status: row.status, half: row.half })),
+          types: [...new Set(mine.map((row) => (row.leaveTypeId === null ? null : (typeCode.get(row.leaveTypeId) ?? null))).filter((code): code is string => code !== null))],
+          pending: mine.some((row) => row.status === 'pending'),
+        };
+      }),
+    });
   });
 
   /**

@@ -209,9 +209,39 @@ try {
   check('tetapan lalai', all.body.settings, { clashWarnCount: 3, clashIncludePending: true, staffCalendarEnabled: false });
   check('pemerhati tidak boleh ubah tetapan', [all.body.mayConfigure, (await call('V', 'PUT', '/api/cuti/kalendar/tetapan', { clashWarnCount: 2, clashIncludePending: true, staffCalendarEnabled: false })).status], [false, 403]);
 
+  section('  Panel "siapa lagi bercuti"');
+  check('staf biasa: 403', (await call('Q', 'GET', `/api/cuti/rakan/${p.id}`)).status, 403);
+  check('permohonan tidak wujud: 404', (await call('V', 'GET', '/api/cuti/rakan/999999999')).status, 404);
+  const panel = await call('V', 'GET', `/api/cuti/rakan/${p.id}`);
+  check('hari permohonan', panel.body.days, [k(d1), k(d2), k(d3)]);
+  check(
+    'rakan jabatan X sahaja (bukan W, bukan P sendiri), dengan status',
+    (panel.body.colleagues as Array<{ id: number; days: Array<{ day: string; status: string; half: string | null }>; types: string[] }>).map((row) => [
+      (Object.keys(users) as Who[]).find((who) => id(who) === row.id),
+      row.days.map((day) => `${day.day}:${day.status}${day.half ?? ''}`),
+      row.types,
+    ]),
+    [
+      ['H', [`${k(d3)}:approvedAM`], [`A2K${stamp}`]],
+      ['Q', [`${k(d1)}:approved`, `${k(d2)}:approved`], [`A2K${stamp}`]],
+      ['R', [`${k(d2)}:pending`, `${k(d3)}:pending`], [`A2K${stamp}`]],
+    ].sort((a, b) => String(users[a[0] as Who].fullName).localeCompare(String(users[b[0] as Who].fullName))),
+  );
+  check('kiraan sehari', panel.body.perDay, [
+    { day: k(d1), approved: 1, pending: 0 },
+    { day: k(d2), approved: 1, pending: 1 },
+    { day: k(d3), approved: 1, pending: 1 },
+  ]);
+  check('puncak 2, ambang 3: tiada amaran', [panel.body.peak, panel.body.threshold, panel.body.warn], [2, 3, false]);
+
   const saved = await call('Z', 'PUT', '/api/cuti/kalendar/tetapan', { clashWarnCount: 2, clashIncludePending: true, staffCalendarEnabled: false });
-  check('pentadbir tetapan cuti menukar tetapan', [saved.status, saved.body.clashWarnCount], [200, 2]);
-  check('jejak audit tetapan', await prisma.auditLog.count({ where: { entityType: 'ShiftLeaveSetting', entityId: 'leaveCalendar', accountId: users.Z.accountId } }), 1);
+  check('ambang ditukar ke 2', [saved.status, saved.body.clashWarnCount], [200, 2]);
+  check('ambang 2: amaran', (await call('V', 'GET', `/api/cuti/rakan/${p.id}`)).body.warn, true);
+  await call('Z', 'PUT', '/api/cuti/kalendar/tetapan', { clashWarnCount: 2, clashIncludePending: false, staffCalendarEnabled: false });
+  const approvedOnly = await call('V', 'GET', `/api/cuti/rakan/${p.id}`);
+  check('tanpa menunggu: R tidak dikira, puncak 1, tiada amaran', [approvedOnly.body.colleagues.length, approvedOnly.body.peak, approvedOnly.body.warn], [2, 1, false]);
+  check('panel tidak mengubah permohonan', (await prisma.leaveRequest.findUnique({ where: { id: p.id } }))?.status, 'pending');
+  check('jejak audit tetapan', await prisma.auditLog.count({ where: { entityType: 'ShiftLeaveSetting', entityId: 'leaveCalendar', accountId: users.Z.accountId } }), 2);
 
   section('  Kalendar staf (Saya)');
   check('lalai mati: tiada data', (await call('Q', 'GET', `/api/saya/cuti-kalendar?month=${month}`)).body, { enabled: false });
