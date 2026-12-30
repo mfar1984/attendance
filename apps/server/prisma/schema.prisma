@@ -55,6 +55,7 @@ model Department {
   children Department[] @relation("DepartmentTree")
   staff    Staff[]
   postings JobPosting[]
+  offerLetters OfferLetter[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -135,6 +136,9 @@ model Staff {
 
   departmentId Int?
   locationId   Int?
+  /// The person's manager, null for nobody. A change that would make somebody their own manager,
+  /// directly or through a chain, is refused by the server (`hr/org-chart.ts`).
+  reportsToId  Int?
 
   hireDate  DateTime? @db.Date
   validFrom DateTime?
@@ -186,6 +190,8 @@ model Staff {
 
   department  Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   location    Location?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  reportsTo   Staff?        @relation("ReportingLine", fields: [reportsToId], references: [id], onDelete: SetNull)
+  reports     Staff[]       @relation("ReportingLine")
   workPattern WorkPattern?  @relation(fields: [workPatternId], references: [id], onDelete: SetNull)
   account     UserAccount?
   enrolments  DeviceEnrolment[]
@@ -206,9 +212,11 @@ model Staff {
   commissions      StaffCommission[]
   loans            StaffLoan[]
   advances         StaffAdvance[]
+  checklists       StaffChecklist[]
 
   @@index([departmentId])
   @@index([locationId])
+  @@index([reportsToId])
   @@index([fullName])
   @@index([active])
   @@map("staff")
@@ -294,6 +302,8 @@ model UserAccount {
   role     Role      @relation(fields: [roleId], references: [id])
   sessions Session[]
   approvalLevels HrApprovalLevel[]
+  checklistTemplateItems ChecklistTemplateItem[]
+  checklistTasks         StaffChecklistTask[]
 
   @@index([roleId])
   @@index([status])
@@ -2007,6 +2017,7 @@ model JobApplicant {
 
   posting JobPosting @relation(fields: [postingId], references: [id], onDelete: Restrict)
   staff   Staff?     @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  offerLetters OfferLetter[]
 
   @@index([postingId, status])
   @@index([status])
@@ -3304,4 +3315,143 @@ model StaffAdvance {
   @@index([staffId, status])
   @@index([startsOn])
   @@map("staff_advances")
+}
+
+/// The wording of an offer letter, edited by HR. Placeholders are `{{name}}` (see `hr/offer-letter.ts`).
+model OfferLetterTemplate {
+  id      Int     @id @default(autoincrement())
+  name    String  @db.VarChar(120)
+  subject String  @db.VarChar(190)
+  body    String  @db.Text
+  active  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  letters OfferLetter[]
+
+  @@map("offer_letter_templates")
+}
+
+/// One offer to one candidate.
+///
+/// `status`: `draft`, `sent`, `accepted`, `declined` or `withdrawn`. A sent letter past
+/// `expiresOn` reads as expired without being rewritten. The candidate answers through a link;
+/// only the SHA-256 of its token is kept, and the link works once.
+model OfferLetter {
+  id             Int      @id @default(autoincrement())
+  letterNo       String   @unique @db.VarChar(24)
+  applicantId    Int?
+  templateId     Int?
+  departmentId   Int?
+  candidateName  String   @db.VarChar(190)
+  candidateEmail String?  @db.VarChar(190)
+  position       String   @db.VarChar(190)
+  offeredSalary  Decimal  @db.Decimal(10, 2)
+  startDate      DateTime @db.Date
+  expiresOn      DateTime @db.Date
+  subject        String   @db.VarChar(190)
+  body           String   @db.Text
+  status         String   @default("draft") @db.VarChar(16)
+  tokenHash      String?  @unique @db.Char(64)
+  sentAt         DateTime?
+  sentBy         Int?
+  sentTo         String?  @db.VarChar(190)
+  respondedAt    DateTime?
+  responseNote   String?  @db.VarChar(500)
+  withdrawnAt    DateTime?
+  createdBy      Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  applicant  JobApplicant?        @relation(fields: [applicantId], references: [id], onDelete: SetNull)
+  template   OfferLetterTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  department Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([applicantId])
+  @@map("offer_letters")
+}
+
+/// A joining (`onboarding`) or leaving (`offboarding`) list HR prepares once.
+model ChecklistTemplate {
+  id     Int     @id @default(autoincrement())
+  name   String  @db.VarChar(120)
+  kind   String  @db.VarChar(12)
+  active Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items      ChecklistTemplateItem[]
+  checklists StaffChecklist[]
+
+  @@index([kind])
+  @@map("checklist_templates")
+}
+
+model ChecklistTemplateItem {
+  id                Int     @id @default(autoincrement())
+  templateId        Int
+  sortOrder         Int     @default(0)
+  title             String  @db.VarChar(190)
+  detail            String? @db.VarChar(500)
+  assigneeAccountId Int?
+  /// Days from the reference date (start date, or last day) to the task's due date. May be negative.
+  dueOffsetDays     Int     @default(0)
+
+  template ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  assignee UserAccount?      @relation(fields: [assigneeAccountId], references: [id], onDelete: SetNull)
+
+  @@index([templateId])
+  @@map("checklist_template_items")
+}
+
+/// A checklist started for one person. `status`: `open`, `completed` or `cancelled`.
+/// Completing one changes nothing on the staff record.
+model StaffChecklist {
+  id            Int       @id @default(autoincrement())
+  staffId       Int
+  templateId    Int?
+  kind          String    @db.VarChar(12)
+  title         String    @db.VarChar(190)
+  referenceDate DateTime  @db.Date
+  status        String    @default("open") @db.VarChar(16)
+  note          String?   @db.VarChar(500)
+  createdBy     Int?
+  completedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  staff    Staff              @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  template ChecklistTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  tasks    StaffChecklistTask[]
+
+  @@index([staffId])
+  @@index([kind, status])
+  @@map("staff_checklists")
+}
+
+/// One task of a checklist. `status`: `pending`, `done` or `skipped`.
+model StaffChecklistTask {
+  id                Int       @id @default(autoincrement())
+  checklistId       Int
+  sortOrder         Int       @default(0)
+  title             String    @db.VarChar(190)
+  detail            String?   @db.VarChar(500)
+  assigneeAccountId Int?
+  dueOn             DateTime? @db.Date
+  status            String    @default("pending") @db.VarChar(16)
+  note              String?   @db.VarChar(500)
+  doneAt            DateTime?
+  doneBy            Int?
+
+  checklist StaffChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  assignee  UserAccount?   @relation(fields: [assigneeAccountId], references: [id], onDelete: SetNull)
+
+  @@index([checklistId])
+  @@index([assigneeAccountId, status], map: "staff_checklist_tasks_assignee_status_idx")
+  @@map("staff_checklist_tasks")
 }
