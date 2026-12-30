@@ -1,11 +1,11 @@
-import type { LabelKey } from '@attendance/shared';
+import { isSelfServiceOnly, type LabelKey } from '@attendance/shared';
 import { Loader2, Menu, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { dashboardApi, type DashboardPayload } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { navOwner } from '../../lib/nav';
+import { navOwner, staffNavOwner } from '../../lib/nav';
 import { SectionTabsProvider } from './SectionTabs';
 import { T, useLabels } from '../../lib/translation';
 import { HeaderMenu } from './HeaderMenu';
@@ -31,6 +31,16 @@ export interface ShellContext {
   loading: boolean;
   error: string | null;
   reload: () => void;
+  /**
+   * Bumped by the header's Refresh. The staff pages load their own data rather than the
+   * dashboard's, so they watch this to know when to read again.
+   */
+  refreshTick: number;
+}
+
+/** Where an account on the staff menu may be. Anything else sends it to its own home. */
+function isStaffPath(pathname: string): boolean {
+  return pathname === '/saya' || pathname.startsWith('/saya/') || pathname === '/profil';
 }
 
 export function AppShell(): ReactNode {
@@ -42,8 +52,19 @@ export function AppShell(): ReactNode {
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const staffMode = session !== null && isSelfServiceOnly(session.permissions);
 
   const load = useCallback(async () => {
+    setRefreshTick((value) => value + 1);
+    /*
+      The staff menu does not read the dashboard: it is about everybody's day, and the server
+      refuses it to an account with no screen.
+    */
+    if (staffMode) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       setData(await dashboardApi.load());
@@ -53,7 +74,7 @@ export function AppShell(): ReactNode {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, staffMode]);
 
   useEffect(() => {
     if (session) void load();
@@ -76,12 +97,19 @@ export function AppShell(): ReactNode {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
+  if (staffMode && !isStaffPath(location.pathname)) {
+    return <Navigate to="/saya" replace />;
+  }
+
   const titleKey =
     OFF_NAV_TITLES[location.pathname] ??
     (location.pathname.startsWith('/tetapan/peranan/') ? 'nav.settings.roles.edit' : undefined) ??
     (location.pathname.startsWith('/tetapan/peranti/') ? 'nav.settings.devices.edit' : undefined) ??
     // `/staf/:id` only. The named staff routes are nav entries and resolve below.
     (/^\/staf\/\d+$/.test(location.pathname) ? 'nav.staff.detail' : undefined) ??
+    // The self-assessment hangs off Utama in the menu, but its header names it.
+    (location.pathname.startsWith('/saya/penilaian') ? 'nav.self.appraisal' : undefined) ??
+    (location.pathname.startsWith('/saya') ? staffNavOwner(location.pathname)?.labelKey : undefined) ??
     // The entry's name, also on each of its tabs: a header reading only "Tetapan" would not
     // say whose settings these are.
     navOwner(location.pathname)?.item.labelKey ??
@@ -93,7 +121,7 @@ export function AppShell(): ReactNode {
   );
   const offline = (data?.devices ?? []).filter((device) => device.status === 'offline');
 
-  const context: ShellContext = { data, loading, error, reload: () => void load() };
+  const context: ShellContext = { data, loading, error, reload: () => void load(), refreshTick };
 
   return (
     <div className="flex h-dvh overflow-hidden">

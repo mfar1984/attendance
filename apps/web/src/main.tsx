@@ -48,6 +48,11 @@ import { PayrollExportPage } from './pages/PayrollExportPage';
 import { PayrollPeriodsPage } from './pages/PayrollPeriodsPage';
 import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { MyAppraisalPage } from './pages/self/MyAppraisalPage';
+import { MyAttendancePage } from './pages/self/MyAttendancePage';
+import { MyHomePage } from './pages/self/MyHomePage';
+import { MyPayslipsPage } from './pages/self/MyPayslipsPage';
+import { MyRequestsPage } from './pages/self/MyRequestsPage';
 import { RawScanLogPage } from './pages/RawScanLogPage';
 import { ReportBuilderPage } from './pages/ReportBuilderPage';
 import { RoleEditorPage } from './pages/RoleEditorPage';
@@ -71,6 +76,18 @@ const router = createBrowserRouter([
       // Reached from the header avatar menu, not the sidebar: it belongs to whoever is logged in
       // rather than to a section of the application, and everyone has one.
       { path: 'profil', element: <ProfilePage /> },
+      /*
+        The person's own pages. On the staff menu they are the whole application; an
+        administrator reaches them from the avatar menu. Each reads only `/api/saya/*`, which
+        works on the signed-in account's own staff record and needs no screen permission.
+      */
+      { path: 'saya', element: <MyHomePage /> },
+      { path: 'saya/kehadiran', element: <MyAttendancePage /> },
+      { path: 'saya/permohonan', element: <MyRequestsPage /> },
+      { path: 'saya/slip-gaji', element: <MyPayslipsPage /> },
+      { path: 'saya/slip-gaji/:id', element: <MyPayslipsPage /> },
+      { path: 'saya/penilaian', element: <MyAppraisalPage /> },
+      { path: 'saya/penilaian/:id', element: <MyAppraisalPage /> },
       { path: 'kehadiran/monitor', element: <LiveMonitorPage /> },
       { path: 'kehadiran/rekod', element: <AttendanceRecordsPage /> },
       { path: 'kehadiran/log-scan', element: <RawScanLogPage /> },

@@ -25,6 +25,7 @@ import {
   Target,
   Timer,
   TriangleAlert,
+  User,
   UserCog,
   UserPlus,
   Users,
@@ -144,9 +145,9 @@ export interface NavGroup {
  * gated by its own permission key. `scripts/test-nav-structure.mts` holds the list of addresses
  * and keys that existed before this regrouping and fails if any is lost.
  *
- * There is no self-service group, deliberately. This application is the back office; a
- * person's own attendance and applications are the Android client's screens, served by
- * `/api/saya/*`. `Profil Saya` stays in the header avatar menu.
+ * There is no self-service group in this structure. An account whose role grants no screen sees
+ * `STAFF_NAV_ITEMS` instead (see `isSelfServiceOnly`); an administrator reaches the same screens
+ * from the header avatar menu, where `Profil Saya` already was.
  */
 export const NAV_GROUPS: NavGroup[] = [
   // ---------------------------------------------------------------- HARIAN
@@ -604,6 +605,32 @@ export function visibleGroups(permissions: Permissions): NavGroup[] {
       return tabs.length === 0 ? [] : [{ ...item, to: tabs[0]!.to, tabs }];
     }),
   })).filter((group) => group.items.length > 0);
+}
+
+/**
+ * The staff menu: five rows, for an account whose role grants no back-office screen.
+ *
+ * Everything on it is about the person signed in, served by `/api/saya/*` and `/api/profile`,
+ * none of which needs a screen permission. No row here can show anybody else's data, which is why
+ * these rows carry no `requiresAny`.
+ */
+export const STAFF_NAV_ITEMS: NavItem[] = [
+  { labelKey: 'nav.self.home', to: '/saya', icon: House },
+  { labelKey: 'nav.self.attendance', to: '/saya/kehadiran', icon: Clock },
+  { labelKey: 'nav.self.requests', to: '/saya/permohonan', icon: ClipboardList },
+  { labelKey: 'nav.self.payslips', to: '/saya/slip-gaji', icon: Banknote },
+  { labelKey: 'nav.profile', to: '/profil', icon: User },
+];
+
+/**
+ * The staff row that owns a path, most specific first, so `/saya` does not also light up on
+ * `/saya/kehadiran`. The self-assessment screen hangs off Utama.
+ */
+export function staffNavOwner(pathname: string): NavItem | undefined {
+  if (pathname.startsWith('/saya/penilaian')) return STAFF_NAV_ITEMS[0];
+  return [...STAFF_NAV_ITEMS]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
 }
 
 /** Every route an entry answers for: its own, or each of its tabs'. */

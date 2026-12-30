@@ -1,4 +1,5 @@
-import { Bell, ChevronDown, LogOut, TriangleAlert, User } from 'lucide-react';
+import { isSelfServiceOnly } from '@attendance/shared';
+import { Banknote, Bell, ChevronDown, ClipboardList, Clock, LogOut, TriangleAlert, User } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -208,6 +209,18 @@ function UserMenu(): ReactNode {
   if (!session) return null;
 
   const initial = session.fullName.trim().charAt(0).toUpperCase() || '?';
+  /*
+    An administrator is also an employee. Their own attendance, applications and payslips are
+    here rather than in the sidebar, which is the back office. On the staff menu they are
+    already in the sidebar, so only the profile stays.
+  */
+  const ownPages = isSelfServiceOnly(session.permissions)
+    ? []
+    : ([
+        { to: '/saya/kehadiran', icon: Clock, labelKey: 'nav.self.attendance' },
+        { to: '/saya/permohonan', icon: ClipboardList, labelKey: 'nav.self.requests' },
+        { to: '/saya/slip-gaji', icon: Banknote, labelKey: 'nav.self.payslips' },
+      ] as const);
 
   return (
     <div ref={container} className="relative">
@@ -250,6 +263,19 @@ function UserMenu(): ReactNode {
             <User className="size-4 text-slate-400" aria-hidden />
             <T k="shell.user.profile" />
           </Link>
+
+          {ownPages.map((page) => (
+            <Link
+              key={page.to}
+              to={page.to}
+              role="menuitem"
+              onClick={close}
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
+            >
+              <page.icon className="size-4 text-slate-400" aria-hidden />
+              <T k={page.labelKey} />
+            </Link>
+          ))}
 
           <button
             type="button"

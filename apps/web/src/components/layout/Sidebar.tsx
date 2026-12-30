@@ -6,9 +6,16 @@ import { NavLink, useLocation } from 'react-router';
 import type { DashboardPayload, SessionUser } from '../../lib/api';
 import { usePendingApprovals } from '../../lib/approvals-api';
 import { cn } from '../../lib/cn';
-import { groupByDomain } from '@attendance/shared';
-
-import { itemPaths, navOwner, visibleGroups, type NavGroup, type NavItem } from '../../lib/nav';
+import { groupByDomain, isSelfServiceOnly } from '@attendance/shared';
+import {
+  STAFF_NAV_ITEMS,
+  itemPaths,
+  navOwner,
+  staffNavOwner,
+  visibleGroups,
+  type NavGroup,
+  type NavItem,
+} from '../../lib/nav';
 import { T, useLabels } from '../../lib/translation';
 
 type PendingCounts = Partial<Record<ApprovalQueue, number>>;
@@ -60,7 +67,12 @@ export function Sidebar({
   const location = useLocation();
   const { t } = useLabels();
   const badges = liveBadges(data);
-  const groups = visibleGroups(session.permissions);
+  /*
+    An account whose role grants no screen gets the staff menu: its own attendance, applications,
+    payslips and profile, and nothing about anybody else. See `isSelfServiceOnly`.
+  */
+  const staffMode = isSelfServiceOnly(session.permissions);
+  const groups = staffMode ? [] : visibleGroups(session.permissions);
 
   /*
     A fresh object whenever the path or the shell's data changes, so the waiting counts are
@@ -177,6 +189,21 @@ export function Sidebar({
       </div>
 
       <div data-nav-scroll className="flex-1 overflow-y-auto px-2 py-1.5">
+        {staffMode && (
+          <ul className="space-y-0.5">
+            {STAFF_NAV_ITEMS.map((item) => (
+              <li key={item.to}>
+                <TopRow
+                  item={item}
+                  badge={undefined}
+                  collapsed={collapsed}
+                  active={staffNavOwner(location.pathname)?.to === item.to}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+
         {/* Dashboard and anything else ungrouped, then a rule. It is not one of the
             sections and should not read as the first item of one. */}
         {standalone.map((group, index) => (
