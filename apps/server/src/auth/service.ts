@@ -183,10 +183,17 @@ export async function login(input: {
   };
 }
 
-async function registerFailedLogin(
+/**
+ * Counts one failed attempt and locks the account at the policy's threshold.
+ *
+ * Exported for the phone app's sign-in (`mobile/tokens.ts`), which shares this count and this lock
+ * with the web login: two counters would give somebody guessing twice the attempts. `source` only
+ * labels the log entry and defaults to the web.
+ */
+export async function registerFailedLogin(
   accountId: number,
   currentCount: number,
-  context: { label: string; ipAddress?: string; reason: string },
+  context: { label: string; ipAddress?: string; reason: string; source?: 'web' | 'app' },
 ): Promise<void> {
   const { maxFailedLogins, lockoutMinutes } = await securityPolicy();
   const next = currentCount + 1;
@@ -213,7 +220,7 @@ async function registerFailedLogin(
       actorLabel: context.label,
       level: locked ? 'error' : 'warn',
       category: 'auth',
-      source: 'web',
+      source: context.source ?? 'web',
       action: 'auth.login_failed',
       detail: locked
         ? `${context.reason} · percubaan ${String(next)}, akaun dikunci ${String(lockoutMinutes)} minit`
@@ -310,7 +317,7 @@ export function verifyTotp(encryptedSecret: string, code: string): boolean {
   }).valid;
 }
 
-type AccountWithRelations = {
+export type AccountWithRelations = {
   id: number;
   email: string;
   accountType: string;
@@ -319,7 +326,8 @@ type AccountWithRelations = {
   staff: { id: number; employeeNo: string; fullName: string };
 };
 
-function toAuthenticatedUser(account: AccountWithRelations): AuthenticatedUser {
+/** Exported so a phone app token resolves to exactly the `request.user` a session does. */
+export function toAuthenticatedUser(account: AccountWithRelations): AuthenticatedUser {
   return {
     accountId: account.id,
     staffId: account.staff.id,
