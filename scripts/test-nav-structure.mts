@@ -55,6 +55,15 @@ const BEFORE: Array<[string, string[]]> = [
   ['/staf/carta', ['staff.directory']],
   ['/staf/mula-berhenti', ['staff.checklists']],
   ['/staf/mula-berhenti/templat', ['staff.checklistTemplates']],
+  // Pusingan 4A: complaints, room booking and training, each in an existing group.
+  ['/staf/aduan', ['staff.complaints']],
+  ['/staf/aduan/tetapan', ['staff.complaintSettings']],
+  ['/jadual/bilik', ['schedule.roomBookings']],
+  ['/jadual/bilik/senarai', ['schedule.rooms']],
+  ['/hr/latihan', ['hr.training']],
+  ['/hr/latihan/sijil', ['hr.certificates']],
+  ['/hr/latihan/kursus', ['hr.trainingCourses']],
+  ['/hr/latihan/laporan', ['hr.training']],
   ['/jadual/shift', ['schedule.workPatterns', 'schedule.shifts']],
   ['/jadual/kalendar', ['schedule.roster']],
   ['/jadual/cuti-umum', ['schedule.holidays']],
@@ -211,9 +220,9 @@ check(
     ]),
 );
 check(
-  'Staf holds Senarai Staf, Jabatan & Lokasi, Daftar Muka & Kad, Mula & Berhenti Kerja',
+  'Staf holds Senarai Staf, Jabatan & Lokasi, Daftar Muka & Kad, Mula & Berhenti Kerja, Aduan',
   JSON.stringify(rows('nav.group.staff')) ===
-    JSON.stringify(['nav.staff.directory', 'nav.staff.departments', 'nav.staff.identity', 'nav.staff.checklists']),
+    JSON.stringify(['nav.staff.directory', 'nav.staff.departments', 'nav.staff.identity', 'nav.staff.checklists', 'nav.staff.complaints']),
 );
 check(
   'Ambil Pekerja holds Iklan, Pemohon, Surat Tawaran',

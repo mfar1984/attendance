@@ -9,15 +9,18 @@ import {
   ClipboardList,
   Clock,
   Contact,
+  DoorOpen,
   FileBarChart,
   FilePen,
   Gift,
+  GraduationCap,
   ListChecks,
   History,
   House,
   Landmark,
   Megaphone,
   MessageSquareText,
+  MessageSquareWarning,
   Plug,
   ReceiptText,
   Router,
@@ -316,6 +319,15 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: CalendarOff,
         requiresAny: ['schedule.holidays'],
       },
+      {
+        labelKey: 'nav.schedule.rooms',
+        to: '/jadual/bilik',
+        icon: DoorOpen,
+        tabs: [
+          { labelKey: 'nav.tab.roomBookings', to: '/jadual/bilik', requiresAny: ['schedule.roomBookings'] },
+          { labelKey: 'nav.tab.rooms', to: '/jadual/bilik/senarai', requiresAny: ['schedule.rooms'] },
+        ],
+      },
     ],
   },
 
@@ -366,6 +378,19 @@ export const NAV_GROUPS: NavGroup[] = [
             to: '/staf/mula-berhenti/templat',
             requiresAny: ['staff.checklistTemplates'],
           },
+        ],
+      },
+      /*
+       * Complaints. The tab opens for anybody whose role holds the screen, but the list is empty
+       * unless the account is also an appointed handler.
+       */
+      {
+        labelKey: 'nav.staff.complaints',
+        to: '/staf/aduan',
+        icon: MessageSquareWarning,
+        tabs: [
+          { labelKey: 'nav.tab.complaints', to: '/staf/aduan', requiresAny: ['staff.complaints'] },
+          { labelKey: 'nav.tab.settings', to: '/staf/aduan/tetapan', requiresAny: ['staff.complaintSettings'] },
         ],
       },
     ],
@@ -460,6 +485,17 @@ export const NAV_GROUPS: NavGroup[] = [
           },
           { labelKey: 'nav.tab.kpiPeriods', to: '/hr/kpi/tempoh', requiresAny: ['hr.kpiPeriods'] },
           { labelKey: 'nav.tab.settings', to: '/hr/kpi/tetapan', requiresAny: ['hr.kpiSettings'] },
+        ],
+      },
+      {
+        labelKey: 'nav.hr.training',
+        to: '/hr/latihan',
+        icon: GraduationCap,
+        tabs: [
+          { labelKey: 'nav.tab.trainingSessions', to: '/hr/latihan', requiresAny: ['hr.training'] },
+          { labelKey: 'nav.tab.certificates', to: '/hr/latihan/sijil', requiresAny: ['hr.certificates'] },
+          { labelKey: 'nav.tab.trainingCourses', to: '/hr/latihan/kursus', requiresAny: ['hr.trainingCourses'] },
+          { labelKey: 'nav.tab.trainingReport', to: '/hr/latihan/laporan', requiresAny: ['hr.training'] },
         ],
       },
     ],
@@ -642,7 +678,7 @@ export function visibleGroups(permissions: Permissions): NavGroup[] {
 }
 
 /**
- * The staff menu: five rows, for an account whose role grants no back-office screen.
+ * The staff menu: eight rows, for an account whose role grants no back-office screen.
  *
  * Everything on it is about the person signed in, served by `/api/saya/*` and `/api/profile`,
  * none of which needs a screen permission. No row here can show anybody else's data, which is why
@@ -653,6 +689,9 @@ export const STAFF_NAV_ITEMS: NavItem[] = [
   { labelKey: 'nav.self.attendance', to: '/saya/kehadiran', icon: Clock },
   { labelKey: 'nav.self.requests', to: '/saya/permohonan', icon: ClipboardList },
   { labelKey: 'nav.self.payslips', to: '/saya/slip-gaji', icon: Banknote },
+  { labelKey: 'nav.self.training', to: '/saya/latihan', icon: GraduationCap },
+  { labelKey: 'nav.self.rooms', to: '/saya/bilik', icon: DoorOpen },
+  { labelKey: 'nav.self.complaints', to: '/saya/aduan', icon: MessageSquareWarning },
   { labelKey: 'nav.profile', to: '/profil', icon: User },
 ];
 

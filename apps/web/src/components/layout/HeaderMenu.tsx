@@ -1,5 +1,17 @@
 import { isSelfServiceOnly } from '@attendance/shared';
-import { Banknote, Bell, ChevronDown, ClipboardList, Clock, LogOut, TriangleAlert, User } from 'lucide-react';
+import {
+  Banknote,
+  Bell,
+  ChevronDown,
+  ClipboardList,
+  Clock,
+  DoorOpen,
+  GraduationCap,
+  LogOut,
+  MessageSquareWarning,
+  TriangleAlert,
+  User,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -220,6 +232,9 @@ function UserMenu(): ReactNode {
         { to: '/saya/kehadiran', icon: Clock, labelKey: 'nav.self.attendance' },
         { to: '/saya/permohonan', icon: ClipboardList, labelKey: 'nav.self.requests' },
         { to: '/saya/slip-gaji', icon: Banknote, labelKey: 'nav.self.payslips' },
+        { to: '/saya/latihan', icon: GraduationCap, labelKey: 'nav.self.training' },
+        { to: '/saya/bilik', icon: DoorOpen, labelKey: 'nav.self.rooms' },
+        { to: '/saya/aduan', icon: MessageSquareWarning, labelKey: 'nav.self.complaints' },
       ] as const);
 
   return (

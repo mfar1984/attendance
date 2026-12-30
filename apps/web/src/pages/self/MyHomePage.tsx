@@ -1,4 +1,13 @@
-import { Banknote, ChevronRight, ClipboardCheck, ClipboardList, Clock } from 'lucide-react';
+import {
+  Banknote,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  DoorOpen,
+  GraduationCap,
+  MessageSquareWarning,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -111,6 +120,9 @@ export function MyHomePage(): ReactNode {
             <Shortcut to="/saya/kehadiran" icon={<Clock className="size-5" aria-hidden />} label={<T k="nav.self.attendance" />} />
             <Shortcut to="/saya/permohonan" icon={<ClipboardList className="size-5" aria-hidden />} label={<T k="my.home.apply" />} />
             <Shortcut to="/saya/slip-gaji" icon={<Banknote className="size-5" aria-hidden />} label={<T k="nav.self.payslips" />} />
+            <Shortcut to="/saya/latihan" icon={<GraduationCap className="size-5" aria-hidden />} label={<T k="nav.self.training" />} />
+            <Shortcut to="/saya/bilik" icon={<DoorOpen className="size-5" aria-hidden />} label={<T k="nav.self.rooms" />} />
+            <Shortcut to="/saya/aduan" icon={<MessageSquareWarning className="size-5" aria-hidden />} label={<T k="nav.self.complaints" />} />
           </nav>
         </>
       )}
