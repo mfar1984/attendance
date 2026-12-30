@@ -273,6 +273,46 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         actions: ['create', 'view', 'edit', 'delete'],
         noteKey: 'perm.note.staff.complaintSettings',
       },
+      /*
+       * Agent 4: staff records, one sidebar row ("Rekod Staf") with a tab per screen. Every open
+       * or download of a document is logged on the document. The salary column of the rank and
+       * salary history is read and written under `staff.directory` › `salary`, not here.
+       */
+      {
+        key: 'staff.documents',
+        menuKey: 'nav.staffRec',
+        labelKey: 'staffRec.documents.title',
+        path: '/staf/rekod',
+        actions: ['create', 'view', 'edit', 'delete'],
+        noteKey: 'perm.note.staffRec.documents',
+      },
+      {
+        key: 'staff.records',
+        menuKey: 'nav.staffRec',
+        labelKey: 'staffRec.records.title',
+        path: '/staf/rekod/tarikh-tamat',
+        actions: ['create', 'view', 'edit', 'delete'],
+        noteKey: 'perm.note.staffRec.records',
+      },
+      {
+        key: 'staff.assets',
+        menuKey: 'nav.staffRec',
+        labelKey: 'staffRec.assets.title',
+        path: '/staf/rekod/aset',
+        actions: ['create', 'view', 'edit', 'delete'],
+        noteKey: 'perm.note.staffRec.assets',
+      },
+      {
+        key: 'staff.announcements',
+        menuKey: 'nav.staffRec',
+        labelKey: 'staffRec.announcements.title',
+        path: '/staf/rekod/pengumuman',
+        actions: ['create', 'view', 'edit', 'delete'],
+        custom: [
+          { id: 'publish', labelKey: 'perm.action.staffRec.publish', noteKey: 'perm.action.staffRec.publish.note' },
+        ],
+        noteKey: 'perm.note.staffRec.announcements',
+      },
     ],
   },
   {

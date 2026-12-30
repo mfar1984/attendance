@@ -9269,6 +9269,27 @@ export const LABELS = {
   'users.apps.secret.title': 'Secret klien app',
   'users.apps.secret.clientId': 'Client ID',
   'users.apps.secret.secret': 'Client secret',
+
+  // -------------------------------------------------------------------------
+  // Agent 4 (Gelombang 1): Rekod Staf — dokumen, tarikh tamat, aset syarikat, insurans,
+  // sejarah jawatan dan gaji, pengumuman. Menu, nota kebenaran dan Ruang Saya juga di sini.
+  // -------------------------------------------------------------------------
+  'nav.staffRec': 'Rekod Staf',
+  'nav.self.records': 'Rekod Saya',
+  'perm.note.staffRec.documents':
+    'Muat naik, lihat dan urus dokumen staf. Setiap kali dokumen dibuka atau dimuat turun, nama pembuka dan masanya direkodkan pada dokumen itu.',
+  'perm.note.staffRec.records':
+    'Pasport, permit kerja, tempoh percubaan, insurans dan sejarah jawatan. Lajur gaji dalam sejarah memerlukan kebenaran "Gaji Bulanan" pada Senarai Staf.',
+  'perm.note.staffRec.assets': 'Daftar aset syarikat, pinjamkan kepada staf dan terima pulangan.',
+  'perm.note.staffRec.announcements':
+    'Tulis pengumuman, memo dan polisi, dan lihat siapa sudah dan belum membacanya. Menerbitkan kepada staf memerlukan kebenaran Terbitkan.',
+  'perm.action.staffRec.publish': 'Terbitkan',
+  'perm.action.staffRec.publish.note':
+    'Berasingan daripada Ubah: menerbitkan meletakkan pengumuman di hadapan semua staf yang disasarkan, dan ia tidak boleh disunting selepas itu.',
+  'staffRec.documents.title': 'Dokumen Staf',
+  'staffRec.records.title': 'Tarikh Tamat & Rekod',
+  'staffRec.assets.title': 'Aset Syarikat',
+  'staffRec.announcements.title': 'Pengumuman & Memo',
 } as const;
 
 export type LabelKey = keyof typeof LABELS;

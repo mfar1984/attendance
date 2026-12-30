@@ -8164,4 +8164,25 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'pay.settings.review.pending': 'Not confirmed',
   'pay.settings.save.hint':
     'New rates are used by the next run, including a draft processed again. Payslips already approved keep the figures they were calculated with.',
+
+  // ---------------------------------------------------------------------------
+  // Agent 4 (Wave 1): Staff Records — documents, expiry dates, company assets, insurance,
+  // rank and salary history, announcements. Menu, permission notes and My Space too.
+  // ---------------------------------------------------------------------------
+  'nav.staffRec': 'Staff Records',
+  'nav.self.records': 'My Records',
+  'perm.note.staffRec.documents':
+    'Upload, view and manage staff documents. Every time a document is opened or downloaded, who opened it and when is recorded on that document.',
+  'perm.note.staffRec.records':
+    'Passports, work permits, probation, insurance and rank history. The salary column of the history needs the "Monthly Salary" permission on Staff Directory.',
+  'perm.note.staffRec.assets': 'Register company assets, lend them to staff and take them back.',
+  'perm.note.staffRec.announcements':
+    'Write announcements, memos and policies, and see who has and has not read them. Publishing to staff needs the Publish permission.',
+  'perm.action.staffRec.publish': 'Publish',
+  'perm.action.staffRec.publish.note':
+    'Separate from Edit: publishing puts the announcement in front of every targeted member of staff, and it cannot be edited after that.',
+  'staffRec.documents.title': 'Staff Documents',
+  'staffRec.records.title': 'Expiry Dates & Records',
+  'staffRec.assets.title': 'Company Assets',
+  'staffRec.announcements.title': 'Announcements & Memos',
 };
