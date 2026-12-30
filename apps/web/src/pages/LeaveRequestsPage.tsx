@@ -4,9 +4,11 @@ import {
   CalendarClock,
   CircleCheck,
   CircleX,
+  Clock3,
   FileText,
   Loader2,
   Pencil,
+  Percent,
   Plus,
   Trash2,
   TrendingUp,
@@ -465,7 +467,14 @@ function RequestRow({
         <td className="px-2 py-2.5 text-xs whitespace-nowrap tabular-nums text-slate-600">
           {formatDateOnly(row.fromDate)} – {formatDateOnly(row.toDate)}
         </td>
-        <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">{row.days}</td>
+        <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
+          {row.days}
+          {row.halfDay !== null && (
+            <span className="block text-[10px] text-slate-400">
+              <T k={row.halfDay === 'am' ? 'leave.halfDay.am' : 'leave.halfDay.pm'} />
+            </span>
+          )}
+        </td>
         <td className="px-2 py-2.5">
           <span
             className={cn(
@@ -552,7 +561,14 @@ function RequestRow({
                   />
                 }
               />
-              <Detail label={<T k="leave.detail.workingDays" />} value={String(row.days)} />
+              <Detail
+                label={<T k="leave.detail.workingDays" />}
+                value={
+                  row.halfDay === null
+                    ? String(row.days)
+                    : `${String(row.days)} (${t(row.halfDay === 'am' ? 'leave.halfDay.am' : 'leave.halfDay.pm')})`
+                }
+              />
               <Detail
                 label={<T k="leave.column.appliedAt" />}
                 value={formatDateTime(row.createdAt)}
@@ -644,6 +660,8 @@ function RequestDialog({
   const [typeId, setTypeId] = useState(String(types[0]?.id ?? ''));
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
+  /** '' for whole days; a half day is one date, so `to` follows `from` while one is chosen. */
+  const [halfDay, setHalfDay] = useState<'' | 'am' | 'pm'>('');
   const [reason, setReason] = useState('');
   const [remarks, setRemarks] = useState('');
   const [quote, setQuote] = useState<LeaveQuote | null>(null);
@@ -695,12 +713,18 @@ function RequestDialog({
     }
     const timer = setTimeout(() => {
       void leaveApi
-        .quote({ staffId: staff.id, leaveTypeId: Number(typeId), from, to })
+        .quote({
+          staffId: staff.id,
+          leaveTypeId: Number(typeId),
+          from,
+          to,
+          ...(halfDay === '' ? {} : { halfDay }),
+        })
         .then(setQuote)
         .catch(() => setQuote(null));
     }, 250);
     return () => clearTimeout(timer);
-  }, [staff, typeId, from, to]);
+  }, [staff, typeId, from, to, halfDay]);
 
   async function submit(): Promise<void> {
     if (staff === null) return;
@@ -714,6 +738,7 @@ function RequestDialog({
         toDate: to,
         reason: reason.trim(),
         remarks: remarks.trim(),
+        halfDay: halfDay === '' ? null : halfDay,
       });
       onSaved(
         outcome.applied
@@ -830,7 +855,12 @@ function RequestDialog({
             <SelectField
               label={<T k="leave.new.type" />}
               value={typeId}
-              onChange={(event) => setTypeId(event.target.value)}
+              onChange={(event) => {
+                setTypeId(event.target.value);
+                // A half day chosen for a type that allows it does not carry to one that does not.
+                const next = types.find((row) => String(row.id) === event.target.value);
+                if (!next?.allowHalfDay) setHalfDay('');
+              }}
               hint={
                 type !== undefined && !type.allowBackdated ? (
                   <T k="leave.new.noBackdated" />
@@ -896,22 +926,42 @@ function RequestDialog({
               )}
             </div>
 
+            {/* Only for a type that allows half days. A half day is one date: the end follows the start. */}
+            {type?.allowHalfDay && (
+              <SelectField
+                label={<T k="leave.new.portion" />}
+                value={halfDay}
+                onChange={(event) => {
+                  const next = event.target.value as '' | 'am' | 'pm';
+                  setHalfDay(next);
+                  if (next !== '') setTo(from);
+                }}
+                hint={<T k="leave.new.portion.hint" />}
+              >
+                <option value="">{t('leave.new.portion.full')}</option>
+                <option value="am">{t('leave.new.portion.am')}</option>
+                <option value="pm">{t('leave.new.portion.pm')}</option>
+              </SelectField>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label={<T k="filter.from" />}
+                label={<T k={halfDay === '' ? 'filter.from' : 'leave.new.portion.date'} />}
                 type="date"
                 value={from}
                 onChange={(event) => {
                   setFrom(event.target.value);
-                  if (to < event.target.value) setTo(event.target.value);
+                  if (halfDay !== '' || to < event.target.value) setTo(event.target.value);
                 }}
               />
-              <Field
-                label={<T k="filter.to" />}
-                type="date"
-                value={to}
-                onChange={(event) => setTo(event.target.value)}
-              />
+              {halfDay === '' && (
+                <Field
+                  label={<T k="filter.to" />}
+                  type="date"
+                  value={to}
+                  onChange={(event) => setTo(event.target.value)}
+                />
+              )}
             </div>
 
             {quote !== null && <QuoteSummary quote={quote} />}
@@ -1473,6 +1523,16 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
                   <T k="leave.type.carry.badge" />
                 </span>
               )}
+              {row.allowHalfDay && (
+                <span className="mt-0.5 block text-[10px] text-slate-400">
+                  <T k="leave.type.halfDay.badge" />
+                </span>
+              )}
+              {row.prorata && (
+                <span className="mt-0.5 block text-[10px] text-slate-400">
+                  <T k="leave.type.prorata.badge" />
+                </span>
+              )}
             </td>
             {/*
               Amber for calendar, and that is a verdict rather than a register: a calendar-counted
@@ -1623,6 +1683,8 @@ function TypeDialog({
   const [paid, setPaid] = useState(target?.paid ?? true);
   const [allowBackdated, setAllowBackdated] = useState(target?.allowBackdated ?? false);
   const [requiresApproval, setRequiresApproval] = useState(target?.requiresApproval ?? true);
+  const [allowHalfDay, setAllowHalfDay] = useState(target?.allowHalfDay ?? false);
+  const [prorata, setProrata] = useState(target?.prorata ?? false);
   const [colour, setColour] = useState(target?.colour ?? '#2563eb');
   const [active, setActive] = useState(target?.active ?? true);
   const [busy, setBusy] = useState(false);
@@ -1656,6 +1718,8 @@ function TypeDialog({
       paid,
       allowBackdated,
       requiresApproval,
+      allowHalfDay,
+      prorata,
       colour,
       active,
     };
@@ -1882,6 +1946,20 @@ function TypeDialog({
             icon={<FileText className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.document" />}
             hint={<T k="leave.type.dialog.document.hint" />}
+          />
+          <CheckCard
+            checked={allowHalfDay}
+            onChange={setAllowHalfDay}
+            icon={<Clock3 className="size-4" aria-hidden />}
+            title={<T k="leave.type.dialog.halfDay" />}
+            hint={<T k="leave.type.dialog.halfDay.hint" />}
+          />
+          <CheckCard
+            checked={prorata}
+            onChange={setProrata}
+            icon={<Percent className="size-4" aria-hidden />}
+            title={<T k="leave.type.dialog.prorata" />}
+            hint={<T k="leave.type.dialog.prorata.hint" />}
           />
         </div>
 

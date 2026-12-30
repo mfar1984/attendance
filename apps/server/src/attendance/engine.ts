@@ -1,8 +1,9 @@
-import { AttendanceStatus, ExceptionKind } from '@attendance/shared';
+import { AttendanceStatus, ExceptionKind, isHalfDay } from '@attendance/shared';
 
 import { db } from '../db.js';
 import { loadEnv } from '../env.js';
 import { logger } from '../logger.js';
+import { blocksForHalfDay } from './half-day.js';
 import {
   addDateOnlyDays,
   addMinutes,
@@ -28,6 +29,8 @@ interface ScheduledBlock {
   breakMinutes: number;
   graceBefore: number;
   graceAfter: number;
+  /** Set on an afternoon-leave day: staying on is not overtime until the day's own end. */
+  overtimeFrom?: Date;
 }
 
 /**
@@ -160,7 +163,13 @@ export async function recomputeDay(
     pattern = person?.workPattern ?? null;
   }
 
-  const blocks = buildBlocks(day, pattern?.timeBlocks ?? [], timeZone);
+  /*
+   * Half the day on approved leave: measured against the half still worked, so the morning off is
+   * not lateness and the afternoon off is not leaving early. See `blocksForHalfDay`.
+   */
+  const leaveHalf = isHalfDay(roster?.leaveHalf) ? roster.leaveHalf : null;
+  const fullDay = buildBlocks(day, pattern?.timeBlocks ?? [], timeZone);
+  const blocks = leaveHalf === null ? fullDay : blocksForHalfDay(fullDay, leaveHalf);
 
   /**
    * Punch collection deliberately reaches past local midnight.
@@ -243,7 +252,7 @@ export async function recomputeDay(
   }
 
   if (isHoliday && punches.length === 0) {
-    await writeRecord(staffId, day, AttendanceStatus.holiday, roster?.shiftId ?? null, []);
+    await writeRecord(staffId, day, AttendanceStatus.holiday, roster?.shiftId ?? null, [], undefined, 'auto', leaveHalf);
     return { written: true, exceptions };
   }
 
@@ -285,7 +294,9 @@ export async function recomputeDay(
 
     const blockLate = checkIn && checkIn > block.start ? minutesBetween(block.start, checkIn) : 0;
     const blockEarly = checkOut && checkOut < block.end ? minutesBetween(checkOut, block.end) : 0;
-    const blockOvertime = checkOut && checkOut > block.end ? minutesBetween(block.end, checkOut) : 0;
+    const overtimeFrom = block.overtimeFrom ?? block.end;
+    const blockOvertime =
+      checkOut && checkOut > overtimeFrom ? minutesBetween(overtimeFrom, checkOut) : 0;
     const blockWorked =
       checkIn && checkOut ? Math.max(0, minutesBetween(checkIn, checkOut) - block.breakMinutes) : 0;
 
@@ -339,7 +350,7 @@ export async function recomputeDay(
     earlyLeaveMinutes: earlyLeave,
     overtimeMinutes: overtime,
     workedMinutes: worked,
-  }, origin);
+  }, origin, leaveHalf);
 
   return { written: true, exceptions };
 }
@@ -399,6 +410,8 @@ async function writeRecord(
     workedMinutes: number;
   },
   origin = 'auto',
+  /** Written on every call, so a half day that was cancelled is cleared on the next rebuild. */
+  leaveHalf: string | null = null,
 ): Promise<void> {
   const prisma = db();
   const first = blocks[0];
@@ -407,6 +420,7 @@ async function writeRecord(
   const data = {
     shiftId,
     status,
+    leaveHalf,
     scheduledStart: first?.scheduledStart ?? null,
     scheduledEnd: last?.scheduledEnd ?? null,
     checkInAt: blocks.find((block) => block.checkInAt)?.checkInAt ?? null,
@@ -454,7 +468,7 @@ async function writeRecord(
  * 08:00 where the staff actually are regardless of where the server runs. `day` is a
  * calendar date; this is where the calendar domain turns back into instants.
  */
-function buildBlocks(
+export function buildBlocks(
   day: Date,
   timeBlocks: Array<{
     blockOrder: number;

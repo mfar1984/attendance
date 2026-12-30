@@ -1400,6 +1400,13 @@ function RosterTab({
                 <Badge tone={ROSTER_TONES[entry.entryType] ?? 'neutral'} className="uppercase">
                   <TEnum k={ROSTER_ENTRY_LABELS[entry.entryType]} fallback={entry.entryType} />
                 </Badge>
+                {entry.entryType === 'work' && entry.leaveHalf != null && (
+                  <span className="mt-0.5 block text-[10px] text-amber-700">
+                    <T
+                      k={entry.leaveHalf === 'am' ? 'roster.cell.halfLeave.am' : 'roster.cell.halfLeave.pm'}
+                    />
+                  </span>
+                )}
               </td>
               <td className="px-2 py-2.5 text-xs text-slate-600">
                 {shift === undefined ? '—' : `${shift.code} · ${shift.name}`}
@@ -1764,7 +1771,14 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
             <td className="px-2 py-2.5 text-xs whitespace-nowrap tabular-nums text-slate-700">
               {formatDateOnly(row.toDate)}
             </td>
-            <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">{row.days}</td>
+            <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
+              {row.days}
+              {row.halfDay !== null && (
+                <span className="block text-[10px] text-slate-400">
+                  <T k={row.halfDay === 'am' ? 'leave.halfDay.am' : 'leave.halfDay.pm'} />
+                </span>
+              )}
+            </td>
             <td className="px-2 py-2.5 text-xs text-slate-600">{row.leaveType.name}</td>
             <td className="px-2 py-2.5 text-xs text-slate-600">{row.reason ?? '—'}</td>
             <td className="px-2 py-2.5">

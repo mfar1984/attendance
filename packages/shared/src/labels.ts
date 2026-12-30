@@ -2295,6 +2295,8 @@ export const LABELS = {
   'roster.cell.work': 'kerja',
   'roster.cell.rest': 'rehat',
   'roster.cell.leave': 'cuti',
+  'roster.cell.halfLeave.am': 'cuti pagi',
+  'roster.cell.halfLeave.pm': 'cuti petang',
   'roster.cell.held':
     'Cuti diluluskan, permohonan {ref}. Batalkan permohonan itu untuk menukar hari ini.',
   /** One letter each, drawn in a 28px cell. Translated, because the letter is the first one of the word. */
@@ -2307,6 +2309,7 @@ export const LABELS = {
   'roster.entry.leave': 'Cuti',
   'roster.legend.unscheduled': 'Belum dijadualkan',
 
+  'roster.legend.halfLeave': 'Cuti separuh hari (jalur atas: pagi, bawah: petang)',
   // -------------------------------------------------------------------------
   // Jadual › Shift & Waktu Kerja
   // -------------------------------------------------------------------------
@@ -2471,6 +2474,14 @@ export const LABELS = {
   'leave.new.type.annual': '{code} — {name} ({days} hari/tahun)',
   'leave.new.type.unlimited': '{code} — {name} (tiada had)',
   'leave.new.type.unpaidSuffix': ' · tanpa gaji',
+  'leave.new.portion': 'Tempoh',
+  'leave.new.portion.full': 'Sehari penuh atau lebih',
+  'leave.new.portion.am': 'Separuh hari: pagi',
+  'leave.new.portion.pm': 'Separuh hari: petang',
+  'leave.new.portion.hint': 'Separuh hari untuk satu tarikh sahaja dan dicaj 0.5 hari.',
+  'leave.new.portion.date': 'Tarikh',
+  'leave.halfDay.am': 'pagi',
+  'leave.halfDay.pm': 'petang',
   'leave.new.noBackdated': 'Jenis ini tidak boleh dimohon untuk tarikh yang sudah lepas.',
   /*
     Wajib pada borang, pilihan pada route.
@@ -2597,6 +2608,8 @@ export const LABELS = {
   'leave.type.tiers.tooltip': 'Bawah 2 tahun / 2 hingga 5 tahun / lebih 5 tahun perkhidmatan',
   'leave.type.carry.badge': 'baki dibawa',
 
+  'leave.type.halfDay.badge': 'separuh hari dibenarkan',
+  'leave.type.prorata.badge': 'prorata tahun mula',
   /*
     Names for the yes/no marks in the table, not words drawn in the cell.
     Each one says which column it belongs to, because the mark is read out on its own — a cell
@@ -2640,6 +2653,12 @@ export const LABELS = {
   'leave.type.dialog.document': 'Perlukan dokumen sokongan',
   'leave.type.dialog.document.hint':
     'Disemak semasa kelulusan, bukan semasa memohon — supaya cuti sakit boleh difailkan dahulu dan sijil dilampirkan kemudian. Penolakan tetap dibenarkan tanpa dokumen.',
+  'leave.type.dialog.halfDay': 'Benarkan cuti separuh hari',
+  'leave.type.dialog.halfDay.hint':
+    'Pagi atau petang pada satu tarikh, dicaj 0.5 hari. Shift hari itu kekal, dan kehadiran diukur pada separuh yang bekerja: cuti pagi tidak dikira lewat, cuti petang tidak dikira balik awal.',
+  'leave.type.dialog.prorata': 'Prorata pada tahun mula bekerja',
+  'leave.type.dialog.prorata.hint':
+    'Kelayakan tahun pertama mengikut bulan lengkap berkhidmat hingga akhir tahun (Akta Kerja s.60E): pecahan bawah setengah hari diabaikan, setengah atau lebih dikira sehari. Menghidupkannya mengurangkan baki staf yang mula bekerja tahun ini; staf lama tidak berubah.',
   /*
     Short on purpose, all four of these.
     They label a five-across row, and a label that wraps to two lines pushes its own input below the

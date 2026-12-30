@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { requirePermission } from '../auth/plugin.js';
 import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
+import { buildBlocks } from './engine.js';
+import { blocksForHalfDay } from './half-day.js';
 import { dateOnlyKey, minutesBetween, timeOnDateOnly, zonedDateOnly } from '../time.js';
 
 /**
@@ -60,10 +62,12 @@ export async function todayRoutes(app: FastifyInstance): Promise<void> {
           select: {
             staffId: true,
             entryType: true,
+            leaveHalf: true,
             shift: {
               select: {
                 code: true,
-                workPattern: { select: { timeBlocks: { orderBy: { blockOrder: 'asc' }, take: 1 } } },
+                // Every block, not the first: a morning off starts the day at its middle.
+                workPattern: { select: { timeBlocks: { orderBy: { blockOrder: 'asc' } } } },
               },
             },
           },
@@ -86,6 +90,33 @@ export async function todayRoutes(app: FastifyInstance): Promise<void> {
       const scanned = new Map(scans.map((row) => [row.staffId, row]));
       const rostered = new Map(roster.map((row) => [row.staffId, row]));
 
+      /*
+       * Somebody with the morning on approved leave is expected for the afternoon, not at 08:00:
+       * counting them overdue from the day's start would put everybody on a half day at the top
+       * of the "not arrived" list. Their default pattern's blocks are read only for them.
+       */
+      const morningOffWithoutShift = roster
+        .filter((row) => row.leaveHalf === 'am' && row.shift === null)
+        .map((row) => row.staffId);
+      const defaultBlocks = new Map(
+        morningOffWithoutShift.length === 0
+          ? []
+          : (
+              await prisma.staff.findMany({
+                where: { id: { in: morningOffWithoutShift } },
+                select: {
+                  id: true,
+                  workPattern: { select: { timeBlocks: { orderBy: { blockOrder: 'asc' } } } },
+                },
+              })
+            ).map((row) => [row.id, row.workPattern?.timeBlocks ?? []]),
+      );
+      const afternoonStart = (staffId: number): Date | null => {
+        const entry = rostered.get(staffId);
+        const blocks = entry?.shift?.workPattern.timeBlocks ?? defaultBlocks.get(staffId) ?? [];
+        return blocksForHalfDay(buildBlocks(today, blocks, timeZone), 'am')[0]?.start ?? null;
+      };
+
       interface Row {
         staffId: number;
         employeeNo: string;
@@ -99,6 +130,8 @@ export async function todayRoutes(app: FastifyInstance): Promise<void> {
         state: 'notArrived' | 'in' | 'out';
         /** Minutes past the scheduled start with no scan. Zero while the start is still ahead. */
         overdueMinutes: number;
+        /** `am` or `pm` when half of today is on approved leave. */
+        leaveHalf: string | null;
       }
 
       const rows: Row[] = [];
@@ -119,7 +152,12 @@ export async function todayRoutes(app: FastifyInstance): Promise<void> {
         const expected = block !== undefined && holiday === null;
         if (!expected && seen === undefined) continue;
 
-        const start = block === undefined ? null : timeOnDateOnly(today, block.startTime, timeZone);
+        const start =
+          block === undefined
+            ? null
+            : entry?.leaveHalf === 'am'
+              ? (afternoonStart(person.id) ?? timeOnDateOnly(today, block.startTime, timeZone))
+              : timeOnDateOnly(today, block.startTime, timeZone);
         const count = seen?._count._all ?? 0;
         rows.push({
           staffId: person.id,
@@ -134,6 +172,7 @@ export async function todayRoutes(app: FastifyInstance): Promise<void> {
           state: count === 0 ? 'notArrived' : count === 1 ? 'in' : 'out',
           overdueMinutes:
             count === 0 && start !== null && now > start ? minutesBetween(start, now) : 0,
+          leaveHalf: entry?.leaveHalf ?? null,
         });
       }
 

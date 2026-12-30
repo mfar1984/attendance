@@ -946,6 +946,8 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'roster.cell.work': 'work',
   'roster.cell.rest': 'rest',
   'roster.cell.leave': 'leave',
+  'roster.cell.halfLeave.am': 'morning off',
+  'roster.cell.halfLeave.pm': 'afternoon off',
   'roster.cell.held': 'Approved leave, request {ref}. Cancel that request to change this day.',
   // First letters of the English words, matching what the legend beside the grid says.
   'roster.cell.rest.short': 'R',
@@ -956,6 +958,7 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'roster.entry.leave': 'Leave',
   'roster.legend.unscheduled': 'Not scheduled',
 
+  'roster.legend.halfLeave': 'Half-day leave (bar on top: morning, bottom: afternoon)',
   // ---------------------------------------------------------------------------
   // Public holidays
   // ---------------------------------------------------------------------------
@@ -1977,6 +1980,14 @@ export const EN_LABELS_SCHEDULE: Partial<Record<LabelKey, string>> = {
   'leave.new.type.unlimited': '{code} — {name} (no limit)',
   // Leading space and separator are deliberate: this clause is appended to the option above.
   'leave.new.type.unpaidSuffix': ' · unpaid',
+  'leave.new.portion': 'Duration',
+  'leave.new.portion.full': 'Full day or more',
+  'leave.new.portion.am': 'Half day: morning',
+  'leave.new.portion.pm': 'Half day: afternoon',
+  'leave.new.portion.hint': 'A half day covers one date only and is charged 0.5 days.',
+  'leave.new.portion.date': 'Date',
+  'leave.halfDay.am': 'morning',
+  'leave.halfDay.pm': 'afternoon',
   'leave.new.noBackdated': 'This type cannot be applied for against a date that has already passed.',
   'leave.new.reason': 'Reason (optional)',
   'leave.new.reason.placeholder': 'Context for whoever approves it',
@@ -6532,6 +6543,8 @@ export const EN_LABELS_LEAVE_POLICY: Partial<Record<LabelKey, string>> = {
   'leave.type.tiers.tooltip': 'Under 2 years / 2 to 5 years / over 5 years of service',
   'leave.type.carry.badge': 'balance carried',
 
+  'leave.type.halfDay.badge': 'half days allowed',
+  'leave.type.prorata.badge': 'prorated in joining year',
   /*
    * Each names the column it answers, not 'yes' or 'no'.
    *
@@ -6573,6 +6586,12 @@ export const EN_LABELS_LEAVE_POLICY: Partial<Record<LabelKey, string>> = {
   'leave.type.dialog.document.hint':
     'Checked at approval, not at application — so sick leave can be filed first and the certificate attached later. A rejection is still allowed without the document.',
 
+  'leave.type.dialog.halfDay': 'Allow half-day leave',
+  'leave.type.dialog.halfDay.hint':
+    'A morning or an afternoon on one date, charged 0.5 days. The day keeps its shift, and attendance is measured on the half that is worked: a morning off is not counted late, an afternoon off is not counted as leaving early.',
+  'leave.type.dialog.prorata': 'Prorate in the year of joining',
+  'leave.type.dialog.prorata.hint':
+    'The first year\'s entitlement follows the completed months of service to the end of the year (Employment Act s.60E): a fraction under half a day is dropped, half or more counts as a day. Turning it on lowers the balance of staff who joined this year; existing staff are unchanged.',
   'hr.template.form.enabled.hint':
     'Switched off, the event still happens and is still recorded — no email is sent for it.',
 

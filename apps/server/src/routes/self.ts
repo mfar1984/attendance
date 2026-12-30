@@ -1,3 +1,4 @@
+import { leaveDaysCharged } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -502,7 +503,8 @@ export async function selfRoutes(app: FastifyInstance): Promise<void> {
         typeName: row.leaveType.name,
         fromDate: dateOnlyKey(row.fromDate),
         toDate: dateOnlyKey(row.toDate),
-        days: Number(row.days),
+        days: leaveDaysCharged(row),
+        halfDay: row.halfDay,
         status: row.status,
         reason: row.reason,
         decisionNote: row.decisionNote,

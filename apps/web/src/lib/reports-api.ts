@@ -42,6 +42,10 @@ export interface LeaveType {
   paid: boolean;
   allowBackdated: boolean;
   requiresApproval: boolean;
+  /** A morning or an afternoon of one date may be filed, charged 0.5. */
+  allowHalfDay: boolean;
+  /** Entitlement prorated in the year somebody joins. Off on every type until turned on. */
+  prorata: boolean;
   colour: string | null;
   active: boolean;
   requestCount: number;
@@ -55,8 +59,10 @@ export interface LeaveRequestRow {
   leaveTypeId: number;
   fromDate: string;
   toDate: string;
-  /** Working days, excluding rest days and public holidays. */
+  /** Working days, excluding rest days and public holidays. As charged: 0.5 for a half day. */
   days: number;
+  /** `am` or `pm` for a half day; null for whole days. */
+  halfDay: 'am' | 'pm' | null;
   reason: string | null;
   /** Practical detail around the request, where `reason` is the ground for it. */
   remarks: string | null;
@@ -93,7 +99,8 @@ export interface LeaveQuote {
   restDays: number;
   holidays: number;
   totalDays: number;
-  type: { id: number; code: string; name: string; paid: boolean };
+  type: { id: number; code: string; name: string; paid: boolean; allowHalfDay: boolean };
+  halfDay: 'am' | 'pm' | null;
   annualDays: number;
   taken: number;
   pending: number;
@@ -120,6 +127,8 @@ export interface RosterEntry {
   shiftId: number | null;
   entryType: 'work' | 'rest' | 'leave';
   notes: string | null;
+  /** `am` or `pm`: half of this working day is on approved leave. */
+  leaveHalf: 'am' | 'pm' | null;
 }
 
 export interface RosterStaffRow {
@@ -233,6 +242,8 @@ export const leaveApi = {
     paid: boolean;
     allowBackdated: boolean;
     requiresApproval: boolean;
+    allowHalfDay?: boolean;
+    prorata?: boolean;
     colour?: string;
   }) => api.post<{ id: number }>('/api/leave-types', input),
   updateType: (id: number, input: Partial<LeaveType>) =>
@@ -274,7 +285,13 @@ export const leaveApi = {
     }
   },
 
-  quote: (query: { staffId: number; leaveTypeId: number; from: string; to: string }) =>
+  quote: (query: {
+    staffId: number;
+    leaveTypeId: number;
+    from: string;
+    to: string;
+    halfDay?: 'am' | 'pm';
+  }) =>
     api.get<LeaveQuote>(`/api/leave-requests/quote?${toParams(query)}`),
 
   create: (input: {
@@ -284,6 +301,7 @@ export const leaveApi = {
     toDate: string;
     reason?: string;
     remarks?: string;
+    halfDay?: 'am' | 'pm' | null;
   }) =>
     api.post<{ id: number; days: number; status: string; applied?: LeaveApplyOutcome }>(
       '/api/leave-requests',

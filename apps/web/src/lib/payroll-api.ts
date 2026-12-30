@@ -244,6 +244,9 @@ export interface PayslipDetail {
   presentDays: number;
   absentDays: number;
   leaveDays: number;
+  /** Half days beside the whole-day counts; `payslipDays` in shared adds them back. */
+  halfDayLeaves: number;
+  halfDayAbsences: number;
   overtimeMinutes: number;
   status: RecordState;
   note: string | null;

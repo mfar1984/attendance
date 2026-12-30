@@ -1,3 +1,4 @@
+import { payslipDays } from '@attendance/shared';
 import { Prisma } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -1014,9 +1015,10 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         Number(row.epfEmployer).toFixed(2),
         Number(row.socsoEmployer).toFixed(2),
         Number(row.eisEmployer).toFixed(2),
-        String(row.scheduledDays),
-        String(row.presentDays),
-        String(row.absentDays),
+        // Whole days plus the half days beside them, so a half day absent reads 0.5, not 0.
+        String(payslipDays(row).scheduled),
+        String(payslipDays(row).present),
+        String(payslipDays(row).absent),
         hours(row.overtimeMinutes),
         row.status,
       ]);

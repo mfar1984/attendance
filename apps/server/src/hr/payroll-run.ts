@@ -25,7 +25,7 @@ import type { Prisma } from '@prisma/client';
 import { db } from '../db.js';
 import { loadEnv } from '../env.js';
 import { conflict } from '../http.js';
-import { approvedOvertime, summarise } from '../reports/aggregate.js';
+import { approvedOvertime, emptySummary, summarise } from '../reports/aggregate.js';
 import type { Period, StaffSummary } from '../reports/aggregate.js';
 import { dateOnlyKey, zonedDateOnly } from '../time.js';
 import { loadLindungSchedule } from './lindung.js';
@@ -324,6 +324,36 @@ async function unwind(tx: Prisma.TransactionClient, periodId: number): Promise<v
 }
 
 /**
+ * A summary's day figures as the payslip stores them: whole days in the four day columns, and the
+ * half days counted beside them.
+ *
+ * The summary counts a day with half on leave as half a day of leave and half of whatever the other
+ * half was, so its figures can end in .5 — and the payslip's day columns are integers. Taking the
+ * halves out leaves whole days exactly; `payslipDays` in shared puts them back for display. The
+ * absence deduction is computed from the summary itself, before this, so half a day absent is
+ * docked half a day.
+ */
+function wholeDays(summary: StaffSummary): {
+  scheduledDays: number;
+  presentDays: number;
+  absentDays: number;
+  leaveDays: number;
+  halfDayLeaves: number;
+  halfDayAbsences: number;
+} {
+  const halves = summary.halfDayLeaves;
+  const absentHalves = summary.halfDayAbsences;
+  return {
+    scheduledDays: Math.round(summary.scheduledDays - halves / 2),
+    presentDays: Math.round(summary.presentDays - (halves - absentHalves) / 2),
+    absentDays: Math.round(summary.absentDays - absentHalves / 2),
+    leaveDays: Math.round(summary.leaveDays - halves / 2),
+    halfDayLeaves: halves,
+    halfDayAbsences: absentHalves,
+  };
+}
+
+/**
  * The candidate claims and expenses that no payslip has taken, as `source:id` keys.
  *
  * Read inside the run's transaction and after `unwind`, so this period's own previous run no
@@ -536,22 +566,7 @@ async function gather(
     return {
       staffId: person.id,
       basicSalary,
-      summary: summary ?? {
-        staffId: person.id,
-        scheduledDays: 0,
-        presentDays: 0,
-        lateDays: 0,
-        absentDays: 0,
-        leaveDays: 0,
-        restDays: 0,
-        holidayDays: 0,
-        incompleteDays: 0,
-        workedMinutes: 0,
-        lateMinutes: 0,
-        earlyLeaveMinutes: 0,
-        overtimeMinutes: 0,
-        openExceptions: 0,
-      },
+      summary: summary ?? emptySummary(person.id),
       overtime: overtime.get(person.id) ?? { minutes: 0, amount: 0 },
       allowances: allowanceRows
         .filter((row) => row.staffId === person.id)
@@ -772,10 +787,7 @@ async function writePayslip(
       epfEmployer: math.epfEmployer,
       socsoEmployer: math.socsoEmployer,
       eisEmployer: math.eisEmployer,
-      scheduledDays: input.summary.scheduledDays,
-      presentDays: input.summary.presentDays,
-      absentDays: input.summary.absentDays,
-      leaveDays: input.summary.leaveDays,
+      ...wholeDays(input.summary),
       overtimeMinutes: input.overtime.minutes,
       status: 'draft',
       lines: { create: lines },

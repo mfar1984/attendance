@@ -342,7 +342,7 @@ export async function scheduleRoutes(app: FastifyInstance): Promise<void> {
           workPattern: { select: { id: true, name: true } },
           rosters: {
             where: { workDate: { gte: from, lte: to } },
-            select: { workDate: true, shiftId: true, entryType: true, notes: true },
+            select: { workDate: true, shiftId: true, entryType: true, notes: true, leaveHalf: true },
           },
         },
       }),
@@ -420,6 +420,18 @@ export async function scheduleRoutes(app: FastifyInstance): Promise<void> {
 
     const workDates = body.dates.map(asDateOnly);
     const held = await leaveHeldDays(body.staffIds, workDates);
+    /*
+     * A day with half of it on approved leave stays a working day. Its shift may change — the half
+     * is measured on whichever shift the day carries — but turning it into a rest day would leave
+     * 0.5 days charged against a day nobody was due to work, so it is kept like a full leave day.
+     */
+    if (body.entryType === 'rest') {
+      const halfLeave = await db().rosterEntry.findMany({
+        where: { staffId: { in: body.staffIds }, workDate: { in: workDates }, leaveHalf: { not: null } },
+        select: { staffId: true, workDate: true },
+      });
+      for (const row of halfLeave) held.add(`${String(row.staffId)}:${dateOnlyKey(row.workDate)}`);
+    }
 
     let written = 0;
     let kept = 0;
@@ -475,17 +487,31 @@ export async function scheduleRoutes(app: FastifyInstance): Promise<void> {
        */
       const candidates = await db().rosterEntry.findMany({
         where: { staffId: { in: body.staffIds }, workDate: { in: workDates } },
-        select: { id: true, staffId: true, workDate: true },
+        select: { id: true, staffId: true, workDate: true, leaveHalf: true },
       });
       // By id rather than a negated filter: `NOT (… AND notes LIKE …)` is NULL for a row with no
       // note, and SQL would quietly keep it.
-      const ids = candidates
-        .filter((row) => !held.has(`${String(row.staffId)}:${dateOnlyKey(row.workDate)}`))
-        .map((row) => row.id);
-      const removed =
+      const clearable = candidates.filter(
+        (row) => !held.has(`${String(row.staffId)}:${dateOnlyKey(row.workDate)}`),
+      );
+      /*
+       * A day with half on approved leave is cleared back to the default pattern, not deleted:
+       * deleting it would drop the mark, and the half day charged to the balance would stop
+       * showing in attendance. Cancelling the request is what takes the mark off.
+       */
+      const halfDayIds = clearable.filter((row) => row.leaveHalf !== null).map((row) => row.id);
+      const ids = clearable.filter((row) => row.leaveHalf === null).map((row) => row.id);
+      if (halfDayIds.length > 0) {
+        await db().rosterEntry.updateMany({
+          where: { id: { in: halfDayIds } },
+          data: { shiftId: null, entryType: 'work' },
+        });
+      }
+      const deleted =
         ids.length === 0
           ? { count: 0 }
           : await db().rosterEntry.deleteMany({ where: { id: { in: ids } } });
+      const removed = { count: deleted.count + halfDayIds.length };
 
       const recomputed = await recomputeRoster(body.staffIds, workDates, removed.count);
       return jsonSafe({ removed: removed.count, kept: held.size, recomputed });

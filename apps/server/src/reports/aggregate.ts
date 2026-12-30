@@ -107,6 +107,15 @@ export interface StaffSummary {
   earlyLeaveMinutes: number;
   overtimeMinutes: number;
   openExceptions: number;
+  /**
+   * Days with half on approved leave, and of those the ones where the other half was not worked.
+   *
+   * Each such day already counts in the day figures above as half a day of leave and half a day
+   * scheduled, present or absent — so those can be fractional. These two say how many halves are
+   * in them, which a payslip needs to store its whole-day columns exactly.
+   */
+  halfDayLeaves: number;
+  halfDayAbsences: number;
 }
 
 /**
@@ -196,6 +205,8 @@ export function emptySummary(staffId: number): StaffSummary {
     earlyLeaveMinutes: 0,
     overtimeMinutes: 0,
     openExceptions: 0,
+    halfDayLeaves: 0,
+    halfDayAbsences: 0,
   };
 }
 
@@ -206,6 +217,9 @@ export function emptySummary(staffId: number): StaffSummary {
  * month that is 150,000 rows, and pulling them into the process to reduce them is how
  * a month-end report becomes a memory incident.
  */
+/** Statuses that describe a worked (or missed) half, and so can sit beside half a day of leave. */
+const WORKED_HALF_STATUSES = new Set(['on_time', 'late', 'early_leave', 'incomplete', 'absent']);
+
 export async function summarise(staffIds: number[], period: Period): Promise<StaffSummary[]> {
   if (staffIds.length === 0) return [];
   const prisma = db();
@@ -217,7 +231,7 @@ export async function summarise(staffIds: number[], period: Period): Promise<Sta
 
   const [byStatus, totals, exceptions] = await Promise.all([
     prisma.attendanceRecord.groupBy({
-      by: ['staffId', 'status'],
+      by: ['staffId', 'status', 'leaveHalf'],
       where,
       _count: { _all: true },
     }),
@@ -249,7 +263,19 @@ export async function summarise(staffIds: number[], period: Period): Promise<Sta
   for (const row of byStatus) {
     const summary = result.get(row.staffId);
     if (!summary) continue;
-    const count = row._count._all;
+    const days = row._count._all;
+    /*
+     * A day with half on leave is half a day of leave and half a day of whatever the other half
+     * was. The status describes the worked half, so it counts half; the leave counts the other.
+     * `lateDays` and `incompleteDays` stay counts of days on which it happened.
+     */
+    const halfDay = row.leaveHalf !== null && WORKED_HALF_STATUSES.has(row.status);
+    const count = halfDay ? days / 2 : days;
+    if (halfDay) {
+      summary.leaveDays += days / 2;
+      summary.halfDayLeaves += days;
+      if (row.status === 'absent') summary.halfDayAbsences += days;
+    }
 
     // `scheduledDays` counts days the person was expected to work, which excludes
     // rest days and holidays. Payroll needs the denominator, not just the numerator.
@@ -260,7 +286,7 @@ export async function summarise(staffIds: number[], period: Period): Promise<Sta
         break;
       case 'late':
         summary.presentDays += count;
-        summary.lateDays += count;
+        summary.lateDays += days;
         summary.scheduledDays += count;
         break;
       case 'early_leave':
@@ -269,7 +295,7 @@ export async function summarise(staffIds: number[], period: Period): Promise<Sta
         break;
       case 'incomplete':
         summary.presentDays += count;
-        summary.incompleteDays += count;
+        summary.incompleteDays += days;
         summary.scheduledDays += count;
         break;
       case 'absent':

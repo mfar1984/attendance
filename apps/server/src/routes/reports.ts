@@ -1,4 +1,4 @@
-import { LABELS, type LabelKey } from '@attendance/shared';
+import { LABELS, leaveDaysCharged, type LabelKey } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -1018,7 +1018,8 @@ async function runBuilder(
       fullName: row.staff.fullName,
       department: row.staff.department?.name ?? '',
       leaveType: `${row.leaveType.code} — ${row.leaveType.name}`,
-      days: String(row.days),
+      // As charged: a half day is 0.5, though its whole-days column holds 0.
+      days: String(leaveDaysCharged(row)),
       status: row.status,
       reason: row.reason ?? '',
       decisionNote: row.decisionNote ?? '',

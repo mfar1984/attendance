@@ -150,3 +150,12 @@ export {
 } from './schemas/staff.js';
 
 export { MYKAD_MIN_WORKING_AGE, dateOfBirthFromMyKad, maskBankAccount } from './mykad.js';
+export {
+  HALF_DAY_VALUES,
+  completedMonthsInYear,
+  isHalfDay,
+  leaveDaysCharged,
+  payslipDays,
+  proratedEntitlement,
+  type HalfDay,
+} from './leave.js';

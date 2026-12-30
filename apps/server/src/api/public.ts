@@ -1,3 +1,4 @@
+import { leaveDaysCharged } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -230,6 +231,7 @@ export async function publicApiRoutes(app: FastifyInstance): Promise<void> {
             fromDate: true,
             toDate: true,
             days: true,
+            halfDay: true,
             status: true,
             leaveType: { select: { code: true, name: true, paid: true } },
             staff: { select: { employeeNo: true, fullName: true } },
@@ -246,7 +248,9 @@ export async function publicApiRoutes(app: FastifyInstance): Promise<void> {
           fullName: row.staff.fullName,
           fromDate: dateOnlyKey(row.fromDate),
           toDate: dateOnlyKey(row.toDate),
-          days: row.days,
+          // As charged: 0.5 for a half day. `halfDay` says which half, null for whole days.
+          days: leaveDaysCharged(row),
+          halfDay: row.halfDay,
           status: row.status,
           leaveType: row.leaveType.code,
           leaveTypeName: row.leaveType.name,

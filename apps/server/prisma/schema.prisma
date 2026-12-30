@@ -1036,6 +1036,10 @@ model AttendanceRecord {
 
   status String @db.VarChar(20)
 
+  /// Copied from the roster: this day had its morning (`am`) or afternoon (`pm`) on leave. The
+  /// monthly figures count it as half a day of leave and half a day worked or absent.
+  leaveHalf String? @db.VarChar(2)
+
   lateMinutes       Int @default(0)
   earlyLeaveMinutes Int @default(0)
   overtimeMinutes   Int @default(0)
@@ -1250,6 +1254,9 @@ model RosterEntry {
   shiftId  Int?
   /// `work`, `rest` or `leave`.
   entryType String  @default("work") @db.VarChar(16)
+  /// `am` or `pm`: a working day with that half on approved leave. The shift stays, and the
+  /// engine measures the day against the half still worked. Null on every other day.
+  leaveHalf String? @db.VarChar(2)
   notes     String? @db.VarChar(255)
 
   createdAt DateTime @default(now())
@@ -1361,6 +1368,15 @@ model LeaveType {
   /// compassionate leave already agreed verbally.
   requiresApproval Boolean @default(true)
 
+  /// Whether a single morning or afternoon may be filed, charged 0.5. Off by default, so no
+  /// category changes behaviour until somebody decides it should.
+  allowHalfDay Boolean @default(false)
+
+  /// Entitlement in the year somebody joins, in proportion to the completed months of service
+  /// left in that year (Employment Act s.60E). Off by default: turning it on lowers the balance of
+  /// everybody hired this year, which is a decision, not a migration.
+  prorata Boolean @default(false)
+
   colour String? @db.VarChar(16)
   active Boolean @default(true)
 
@@ -1392,7 +1408,13 @@ model LeaveRequest {
   /// than derived, because the roster and the holiday calendar can both change after
   /// the fact and the figure that was approved is the one that counts against the
   /// balance.
+  ///
+  /// Whole days only. A half-day request stores 0 here and sets `halfDay`; the charge is
+  /// `days + 0.5` when `halfDay` is set (`leaveDaysCharged` in shared), and every reader uses that.
   days Int
+
+  /// `am` or `pm` for a half-day request on a single date; null for whole days.
+  halfDay String? @db.VarChar(2)
 
   /// Why the leave is needed, in the applicant's words.
   reason String? @db.VarChar(500)
@@ -2930,6 +2952,11 @@ model Payslip {
   presentDays    Int @default(0)
   absentDays     Int @default(0)
   leaveDays      Int @default(0)
+  /// Half days beside the whole-day counts above: days with half on leave, and of those, the
+  /// ones where the other half was not worked either. The exact figures are the whole-day column
+  /// plus half these (`payslipDays` in shared).
+  halfDayLeaves   Int @default(0)
+  halfDayAbsences Int @default(0)
   overtimeMinutes Int @default(0)
 
   /// `draft`, `approved`, `paid` or `cancelled`. Follows the period, except that a single

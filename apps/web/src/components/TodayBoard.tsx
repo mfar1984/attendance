@@ -34,6 +34,8 @@ interface TodayRow {
   scans: number;
   state: State;
   overdueMinutes: number;
+  /** `am` or `pm` when half of today is on approved leave; the start already allows for it. */
+  leaveHalf: 'am' | 'pm' | null;
 }
 
 interface TodayView {
@@ -170,6 +172,11 @@ export function TodayBoard({ refreshKey }: { refreshKey: number }): ReactNode {
             <td className="px-5 py-2.5">
               <span className="block font-medium text-slate-800">{row.name}</span>
               <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+              {row.leaveHalf !== null && (
+                <span className="block text-[10px] text-amber-700">
+                  <T k={row.leaveHalf === 'am' ? 'roster.cell.halfLeave.am' : 'roster.cell.halfLeave.pm'} />
+                </span>
+              )}
             </td>
             <td className="px-2 py-2.5 text-xs text-slate-600">{row.department ?? '—'}</td>
             <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-500">

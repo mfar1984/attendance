@@ -1,3 +1,10 @@
+import {
+  HALF_DAY_VALUES,
+  isHalfDay,
+  leaveDaysCharged,
+  proratedEntitlement,
+  type HalfDay,
+} from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -88,6 +95,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
     paid: z.boolean(),
     allowBackdated: z.boolean(),
     requiresApproval: z.boolean(),
+    allowHalfDay: z.boolean().optional(),
+    prorata: z.boolean().optional(),
     colour: z.union([z.literal(''), z.string().trim().max(16)]).optional(),
     active: z.boolean().optional(),
   });
@@ -116,6 +125,9 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         paid: body.paid,
         allowBackdated: body.allowBackdated,
         requiresApproval: body.requiresApproval,
+        // Both off unless asked for: a new type behaves like every type before these existed.
+        allowHalfDay: body.allowHalfDay ?? false,
+        prorata: body.prorata ?? false,
         colour: body.colour && body.colour.length > 0 ? body.colour : null,
         active: body.active ?? true,
       },
@@ -162,6 +174,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         ...(body.paid !== undefined ? { paid: body.paid } : {}),
         ...(body.allowBackdated !== undefined ? { allowBackdated: body.allowBackdated } : {}),
         ...(body.requiresApproval !== undefined ? { requiresApproval: body.requiresApproval } : {}),
+        ...(body.allowHalfDay !== undefined ? { allowHalfDay: body.allowHalfDay } : {}),
+        ...(body.prorata !== undefined ? { prorata: body.prorata } : {}),
         ...(body.colour !== undefined
           ? { colour: body.colour.length > 0 ? body.colour : null }
           : {}),
@@ -291,7 +305,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
       total,
       page: query.page,
       pageSize: query.pageSize,
-      rows,
+      // `days` as charged: a half day reads 0.5, not the 0 stored in the whole-days column.
+      rows: rows.map((row) => ({ ...row, days: leaveDaysCharged(row) })),
       statuses,
       types: typeCounts
         .map((row) => ({
@@ -319,6 +334,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         leaveTypeId: z.coerce.number().int().positive(),
         from: z.string().trim().min(10).max(10),
         to: z.string().trim().min(10).max(10),
+        halfDay: z.enum(HALF_DAY_VALUES).optional(),
       })
       .parse(request.query);
 
@@ -328,14 +344,18 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
     const from = dateOnlyFromKey(query.from);
     const to = dateOnlyFromKey(query.to);
     if (to < from) throw conflict('Tarikh tamat sebelum tarikh mula');
+    const halfDay = query.halfDay ?? null;
+    if (halfDay !== null) await assertHalfDayAllowed(type, query.staffId, from, to);
 
     // `workDates` is dropped: the form needs the counts, not a list of every day.
-    const { workDates: _dates, ...breakdown } = await workingDays(
+    const { workDates: _dates, ...counted } = await workingDays(
       query.staffId,
       from,
       to,
       type.countedIn,
     );
+    // A half day charges 0.5 of the one working day it is on.
+    const breakdown = halfDay === null ? counted : { ...counted, days: 0.5 };
     const year = from.getUTCFullYear();
     const balance = await leaveBalance(query.staffId, query.leaveTypeId, year);
     const clash = await overlapping(query.staffId, from, to, null);
@@ -356,7 +376,14 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
 
     return jsonSafe({
       ...breakdown,
-      type: { id: type.id, code: type.code, name: type.name, paid: type.paid },
+      type: {
+        id: type.id,
+        code: type.code,
+        name: type.name,
+        paid: type.paid,
+        allowHalfDay: type.allowHalfDay,
+      },
+      halfDay,
       annualDays: owed.total,
       entitlementBase: owed.base,
       carriedIn: owed.carriedIn,
@@ -394,6 +421,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
          * and tightening a field server-side would reject every caller that has been working.
          */
         remarks: z.union([z.literal(''), z.string().trim().max(500)]).optional(),
+        /** `am` or `pm` for half of one date. Only on a type that allows it. */
+        halfDay: z.enum(HALF_DAY_VALUES).nullable().optional(),
       }),
       request.body,
     );
@@ -457,6 +486,9 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
       );
     }
 
+    const halfDay = body.halfDay ?? null;
+    if (halfDay !== null) await assertHalfDayAllowed(type, body.staffId, from, to);
+
     const breakdown = await workingDays(body.staffId, from, to, type.countedIn);
     if (breakdown.days === 0) {
       throw conflict(
@@ -464,6 +496,8 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
           'Tiada apa yang perlu dimohon.',
       );
     }
+    const charged = halfDay === null ? breakdown.days : 0.5;
+    const size = describeDays(charged, halfDay);
 
     const row = await db().leaveRequest.create({
       data: {
@@ -471,7 +505,9 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         leaveTypeId: body.leaveTypeId,
         fromDate: from,
         toDate: to,
-        days: breakdown.days,
+        // Whole days only; a half day is 0 here plus `halfDay` (see `leaveDaysCharged`).
+        days: halfDay === null ? breakdown.days : 0,
+        halfDay,
         reason: body.reason && body.reason.length > 0 ? body.reason : null,
         remarks: body.remarks && body.remarks.length > 0 ? body.remarks : null,
         // A type that needs no approval is approved on creation, and the roster is
@@ -489,7 +525,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
 
     let applied: ApplyOutcome | null = null;
     if (!type.requiresApproval) {
-      applied = await applyToRoster(row.id, body.staffId, from, to, type.countedIn);
+      applied = await applyToRoster(row.id, body.staffId, from, to, type.countedIn, halfDay);
     }
 
     await recordActivity({
@@ -498,7 +534,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
       category: 'schedule',
       detail:
         `${staff.fullName} · ${type.code} · ${body.fromDate}–${body.toDate} · ` +
-        `${String(breakdown.days)} hari · ${row.status}`,
+        `${size} · ${row.status}`,
     });
 
     notify({
@@ -506,18 +542,19 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
       mobile: staff.phone,
       summary:
         `Permohonan ${type.code} ${body.fromDate} hingga ${body.toDate} ` +
-        `(${String(breakdown.days)} hari) direkodkan — ${row.status}.`,
+        `(${size}) direkodkan — ${row.status}.`,
       lines: [
         `Staf: ${staff.fullName} (${staff.employeeNo})`,
         `Jenis: ${type.name}`,
-        `Hari bekerja dicaj: ${String(breakdown.days)}`,
+        `Hari bekerja dicaj: ${size}`,
         ...(body.reason ? [`Sebab: ${body.reason}`] : []),
       ],
     });
 
     return jsonSafe({
       id: row.id,
-      days: breakdown.days,
+      days: charged,
+      halfDay,
       status: row.status,
       ...(applied ? { applied } : {}),
     });
@@ -636,6 +673,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         existing.fromDate,
         existing.toDate,
         existing.leaveType.countedIn,
+        isHalfDay(existing.halfDay) ? existing.halfDay : null,
       );
     }
 
@@ -663,7 +701,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
       level: outcome.status === 'approved' ? 'info' : 'warn',
       detail:
         `${existing.staff.fullName} · ${existing.leaveType.code} · ` +
-        `${String(existing.days)} hari` +
+        describeDays(leaveDaysCharged(existing), existing.halfDay) +
         (outcome.totalLevels > 0 ? ` · aras ${outcome.level}/${outcome.totalLevels}` : '') +
         (applied ? ` · ${String(applied.rosterWritten)} hari roster ditulis` : ''),
     });
@@ -715,12 +753,12 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
             leaveType: existing.leaveType.name,
             fromDate: dateOnlyKey(existing.fromDate),
             toDate: dateOnlyKey(existing.toDate),
-            days: existing.days,
+            days: leaveDaysCharged(existing),
           },
         },
         summary: outcome.finalized
           ? outcome.status === 'approved'
-            ? `Cuti ${existing.leaveType.code} anda ${period} (${String(existing.days)} hari) DILULUSKAN.`
+            ? `Cuti ${existing.leaveType.code} anda ${period} (${describeDays(leaveDaysCharged(existing), existing.halfDay)}) DILULUSKAN.`
             : `Cuti ${existing.leaveType.code} anda ${period} DITOLAK. Sebab: ${body.note ?? '-'}`
           : `Cuti ${existing.leaveType.code} anda ${period} diluluskan pada aras ` +
             `${outcome.level} daripada ${outcome.totalLevels}. Masih menunggu kelulusan penuh.`,
@@ -788,7 +826,28 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
     });
 
     let removed = 0;
-    if (wasApproved) {
+    if (wasApproved && isHalfDay(existing.halfDay)) {
+      /*
+       * A half day wrote no leave row: it marked the day's own entry, or created a plain working
+       * entry where there was none. The one it created goes; on any other the mark is cleared and
+       * the shift stays, because the shift was never taken off.
+       */
+      const created = await db().rosterEntry.deleteMany({
+        where: {
+          staffId: existing.staffId,
+          workDate: existing.fromDate,
+          entryType: 'work',
+          shiftId: null,
+          notes: `${LEAVE_NOTE_PREFIX}${String(id)}`,
+        },
+      });
+      const cleared = await db().rosterEntry.updateMany({
+        where: { staffId: existing.staffId, workDate: existing.fromDate, leaveHalf: { not: null } },
+        data: { leaveHalf: null },
+      });
+      removed = created.count + cleared.count;
+      await recomputeRange(existing.fromDate, existing.toDate, [existing.staffId]);
+    } else if (wasApproved) {
       const result = await db().rosterEntry.deleteMany({
         where: {
           staffId: existing.staffId,
@@ -935,7 +994,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
     // 1 January request would otherwise bucket into the previous year's balance.
     const balance = await leaveBalance(row.staffId, row.leaveTypeId, row.fromDate.getUTCFullYear());
 
-    return jsonSafe({ ...row, balance });
+    return jsonSafe({ ...row, days: leaveDaysCharged(row), balance });
   });
 }
 
@@ -974,8 +1033,10 @@ async function applyToRoster(
   from: Date,
   to: Date,
   countedIn: string,
+  halfDay: HalfDay | null = null,
 ): Promise<ApplyOutcome> {
   const prisma = db();
+  if (halfDay !== null) return applyHalfDayToRoster(requestId, staffId, from, halfDay);
   const breakdown = await workingDays(staffId, from, to, countedIn);
 
   let written = 0;
@@ -1126,12 +1187,15 @@ async function leaveBalance(
       fromDate: { gte: start, lte: end },
     },
     _sum: { days: true },
+    // Non-null `halfDay` values: each is half a day on top of the whole days summed.
+    _count: { halfDay: true },
   });
 
-  return {
-    taken: rows.find((row) => row.status === 'approved')?._sum.days ?? 0,
-    pending: rows.find((row) => row.status === 'pending')?._sum.days ?? 0,
+  const charged = (status: string): number => {
+    const row = rows.find((entry) => entry.status === status);
+    return row ? (row._sum.days ?? 0) + row._count.halfDay / 2 : 0;
   };
+  return { taken: charged('approved'), pending: charged('pending') };
 }
 
 /** The bands of a type, first to last. One entry when the type is not graded by service. */
@@ -1191,6 +1255,7 @@ export async function entitlementFor(
     annualDaysTier3: number | null;
     carryForward: boolean;
     carryForwardMaxDays: number | null;
+    prorata: boolean;
   },
   staff: { id: number; hireDate: Date | null },
   year: number,
@@ -1201,7 +1266,12 @@ export async function entitlementFor(
   const years = serviceYearsAt(staff.hireDate, year);
   // Employment Act steps: under two years, two to five, and over five.
   const bandIndex = bands.length === 1 ? 0 : years >= 5 ? 2 : years >= 2 ? 1 : 0;
-  const base = bands[Math.min(bandIndex, bands.length - 1)] ?? type.annualDays;
+  const banded = bands[Math.min(bandIndex, bands.length - 1)] ?? type.annualDays;
+  /*
+   * Only in the year somebody joins, and only when the type says so. Off, the figure is exactly
+   * what it was before this setting existed — which is why it starts off.
+   */
+  const base = type.prorata ? proratedEntitlement(banded, staff.hireDate, year) : banded;
 
   if (!type.carryForward) return { base, carriedIn: 0, total: base, bandIndex };
 
@@ -1216,8 +1286,11 @@ export async function entitlementFor(
   const previousYears = serviceYearsAt(staff.hireDate, year - 1);
   const previousIndex =
     previousBands.length === 1 ? 0 : previousYears >= 5 ? 2 : previousYears >= 2 ? 1 : 0;
-  const previousBase =
+  const previousBanded =
     previousBands[Math.min(previousIndex, previousBands.length - 1)] ?? type.annualDays;
+  const previousBase = type.prorata
+    ? proratedEntitlement(previousBanded, staff.hireDate, year - 1)
+    : previousBanded;
 
   const previous = await leaveBalance(staff.id, type.id, year - 1);
   const unused = previousBase - previous.taken - previous.pending;
@@ -1251,4 +1324,70 @@ function idParam(params: unknown): number {
   const parsed = z.object({ id: z.coerce.number().int().positive() }).safeParse(params);
   if (!parsed.success) throw notFound('Rekod tidak dijumpai');
   return parsed.data.id;
+}
+
+/**
+ * Refuses a half day the type or the date cannot take.
+ *
+ * One date, on a type that allows it, on a day the person works. Half of a rest day or a public
+ * holiday is half of a day nobody is charged for, whatever unit the type counts in.
+ */
+async function assertHalfDayAllowed(
+  type: { name: string; allowHalfDay: boolean },
+  staffId: number,
+  from: Date,
+  to: Date,
+): Promise<void> {
+  if (!type.allowHalfDay) {
+    throw conflict(`${type.name} tidak membenarkan cuti separuh hari. Mohon sehari penuh.`);
+  }
+  if (from.getTime() !== to.getTime()) {
+    throw conflict('Cuti separuh hari hanya untuk satu tarikh. Tarikh mula dan tamat mesti sama.');
+  }
+  const working = await workingDays(staffId, from, to, 'working');
+  if (working.days !== 1) {
+    throw conflict('Tarikh ini hari rehat atau cuti umum. Cuti separuh hari hanya pada hari bekerja.');
+  }
+}
+
+/** "0.5 hari (pagi)", "3 hari": the size of a request as notices and the log write it. */
+function describeDays(charged: number, halfDay: string | null): string {
+  if (halfDay === 'am') return `${String(charged)} hari (pagi)`;
+  if (halfDay === 'pm') return `${String(charged)} hari (petang)`;
+  return `${String(charged)} hari`;
+}
+
+/**
+ * Marks half of one working day as leave on the roster.
+ *
+ * No `leave` row: the person still works the other half, so the day keeps its shift and carries
+ * `leaveHalf`. Where the day had no entry (the default pattern applies) a plain working entry is
+ * created to carry the mark, named after the request so a cancellation can find and remove it.
+ */
+async function applyHalfDayToRoster(
+  requestId: number,
+  staffId: number,
+  day: Date,
+  halfDay: HalfDay,
+): Promise<ApplyOutcome> {
+  const prisma = db();
+  const existing = await prisma.rosterEntry.findUnique({
+    where: { staffId_workDate: { staffId, workDate: day } },
+  });
+  if (existing) {
+    await prisma.rosterEntry.update({ where: { id: existing.id }, data: { leaveHalf: halfDay } });
+  } else {
+    await prisma.rosterEntry.create({
+      data: {
+        staffId,
+        workDate: day,
+        entryType: 'work',
+        shiftId: null,
+        leaveHalf: halfDay,
+        notes: `${LEAVE_NOTE_PREFIX}${String(requestId)}`,
+      },
+    });
+  }
+  const summary = await recomputeRange(day, day, [staffId]);
+  return { rosterWritten: 1, rosterReplaced: 0, rosterSkipped: 0, recordsWritten: summary.recordsWritten };
 }

@@ -466,7 +466,7 @@ export function RosterPage(): ReactNode {
                           ? null
                           : (shiftById.get(entry.shiftId) ?? null);
 
-                      const state =
+                      const baseState =
                         entry === undefined
                           ? t('roster.cell.unscheduled')
                           : entry.entryType === 'rest'
@@ -476,6 +476,13 @@ export function RosterPage(): ReactNode {
                               : shift !== null
                                 ? `${shift.code} · ${shift.name}`
                                 : t('roster.cell.work');
+                      // Half on leave is said in the tooltip and drawn as a bar: top for the
+                      // morning, bottom for the afternoon.
+                      const half = entry?.entryType === 'work' ? (entry.leaveHalf ?? null) : null;
+                      const state =
+                        half === null
+                          ? baseState
+                          : `${baseState} · ${t(half === 'am' ? 'roster.cell.halfLeave.am' : 'roster.cell.halfLeave.pm')}`;
 
                       return (
                         <td key={day} className="p-0.5">
@@ -500,7 +507,7 @@ export function RosterPage(): ReactNode {
                               state,
                             })}
                             className={cn(
-                              'flex size-7 items-center justify-center rounded text-[10px] font-semibold disabled:cursor-default',
+                              'relative flex size-7 items-center justify-center overflow-hidden rounded text-[10px] font-semibold disabled:cursor-default',
                               isSelected && 'ring-brand-600 ring-2 ring-offset-1',
                               entry === undefined && 'bg-slate-100 text-slate-400',
                               entry?.entryType === 'rest' && 'bg-slate-200 text-slate-600',
@@ -522,6 +529,15 @@ export function RosterPage(): ReactNode {
                                 : entry.entryType === 'leave'
                                   ? leaveLetter
                                   : (shift?.code.slice(0, 2) ?? workLetter)}
+                            {half !== null && (
+                              <span
+                                aria-hidden
+                                className={cn(
+                                  'absolute inset-x-0 h-1.5 bg-amber-400',
+                                  half === 'am' ? 'top-0' : 'bottom-0',
+                                )}
+                              />
+                            )}
                           </button>
                         </td>
                       );
@@ -548,6 +564,13 @@ export function RosterPage(): ReactNode {
             {leaveLetter}
           </span>
           <T k="roster.entry.leave" />
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="relative grid size-5 place-items-center overflow-hidden rounded bg-slate-300 text-[10px] font-semibold text-slate-700">
+            {workLetter}
+            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-amber-400" />
+          </span>
+          <T k="roster.legend.halfLeave" />
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="grid size-5 place-items-center rounded bg-slate-100 text-[10px] font-semibold text-slate-400">

@@ -1,4 +1,4 @@
-import type { LabelKey } from '@attendance/shared';
+import { payslipDays, type LabelKey } from '@attendance/shared';
 import {
   Banknote,
   CircleCheck,
@@ -1357,19 +1357,19 @@ function PayslipDialog({
                 <DetailGrid>
                   <Detail
                     label={<T k="pay.payslip.detail.scheduledDays" />}
-                    value={String(row.scheduledDays)}
+                    value={String(payslipDays(row).scheduled)}
                   />
                   <Detail
                     label={<T k="pay.payslip.detail.presentDays" />}
-                    value={String(row.presentDays)}
+                    value={String(payslipDays(row).present)}
                   />
                   <Detail
                     label={<T k="pay.payslip.detail.absentDays" />}
-                    value={String(row.absentDays)}
+                    value={String(payslipDays(row).absent)}
                   />
                   <Detail
                     label={<T k="pay.payslip.detail.leaveDays" />}
-                    value={String(row.leaveDays)}
+                    value={String(payslipDays(row).leave)}
                   />
                   <Detail
                     label={<T k="pay.payslip.detail.overtimeHours" />}
