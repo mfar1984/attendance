@@ -307,6 +307,7 @@ export async function justificationRoutes(app: FastifyInstance): Promise<void> {
       notify({
         trigger: 'justification.decided',
         mobile: existing.staff.phone,
+        recipientStaffId: existing.staffId,
         summary:
           `Justifikasi ${dateOnlyKey(existing.workDate)} (${existing.statusKind}): ` +
           `${body.decision}.`,
