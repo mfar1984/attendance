@@ -409,6 +409,17 @@ export const NAV_GROUPS: NavGroup[] = [
             to: '/hr/payroll/tempoh',
             requiresAny: ['hr.payrollPeriods'],
           },
+          // AGENT 3 — gaji berkanun: two tabs of this row, no row of their own.
+          {
+            labelKey: 'nav.statutory.tax',
+            to: '/hr/payroll/berkanun',
+            requiresAny: ['hr.statutory'],
+          },
+          {
+            labelKey: 'nav.statutory.files',
+            to: '/hr/payroll/fail',
+            requiresAny: ['hr.statutoryFiles'],
+          },
           {
             labelKey: 'nav.tab.settings',
             to: '/hr/payroll/tetapan',
