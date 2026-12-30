@@ -259,11 +259,16 @@ function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[
  *
  * ## After midnight
  *
- * The minutes at or after 00:00 are paid at the administrator's after-midnight multiplier, but
- * only when it is higher than the multiplier the approver chose for the claim. A lower figure is
- * ignored and the preview says so: this rule exists to pay night work more, and it must never
- * pay below the rate the approver signed (or below an Employment Act floor that rate met).
+ * The minutes from 00:00 to 06:00 after the work date (`MIDNIGHT_WINDOW_MINUTES`) are paid at the
+ * administrator's after-midnight multiplier. The window ends at 06:00 so that a night shift's
+ * overtime after it finishes in the morning is paid at the approved rate, not the night rate.
+ * The night rate is used only when it is higher than the multiplier the approver chose for the
+ * claim. A lower figure is ignored and the preview says so: this rule exists to pay night work
+ * more, and it must never pay below the rate the approver signed (or below an Employment Act
+ * floor that rate met).
  */
+export const MIDNIGHT_WINDOW_MINUTES = 360;
+
 function price(
   facts: OvertimeDayFacts,
   remaining: Interval[],
@@ -274,7 +279,7 @@ function price(
   const approved = Math.max(0, Math.floor(facts.approvedMinutes));
   const night =
     settings.midnightEnabled && settings.midnightMultiplier !== null
-      ? minutesFrom(remaining, NEXT_MIDNIGHT)
+      ? minutesFrom(remaining, NEXT_MIDNIGHT) - minutesFrom(remaining, NEXT_MIDNIGHT + MIDNIGHT_WINDOW_MINUTES)
       : 0;
 
   if (facts.multiplier === null || facts.hourlyRate === null) {

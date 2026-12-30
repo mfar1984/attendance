@@ -9576,7 +9576,7 @@ export const LABELS = {
   'otAllow.late.title': 'Tolak minit lewat daripada lebih masa hari yang sama',
   'otAllow.late.hint': 'Minit lewat diambil daripada minit lebih masa yang paling awal.',
   'otAllow.section.midnight': 'Kadar selepas tengah malam',
-  'otAllow.midnight.title': 'Bayar minit selepas 00:00 pada pengganda lain',
+  'otAllow.midnight.title': 'Bayar minit antara 00:00 dan 06:00 pada pengganda lain',
   'otAllow.midnight.multiplier': 'Pengganda (×)',
   'otAllow.midnight.hint': 'Digunakan hanya jika lebih tinggi daripada pengganda yang dipilih pelulus. Ia tidak pernah membayar di bawah kadar yang diluluskan, dan kadar lebih masa sedia ada tidak berubah.',
   'otAllow.section.dinner': 'Rehat makan malam',

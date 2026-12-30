@@ -8196,7 +8196,7 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'otAllow.late.title': 'Take late minutes off the same day\'s overtime',
   'otAllow.late.hint': 'Late minutes are taken from the earliest overtime minutes.',
   'otAllow.section.midnight': 'Rate after midnight',
-  'otAllow.midnight.title': 'Pay minutes after 00:00 at a different multiplier',
+  'otAllow.midnight.title': 'Pay minutes between 00:00 and 06:00 at a different multiplier',
   'otAllow.midnight.multiplier': 'Multiplier (×)',
   'otAllow.midnight.hint': 'Used only when higher than the multiplier the approver chose. It never pays below the approved rate, and the existing overtime rates do not change.',
   'otAllow.section.dinner': 'Dinner break',

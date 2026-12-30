@@ -207,6 +207,17 @@ check('MATI: amaun diluluskan RM45.00', nightRun(lateNight, on()), { minutes: 12
 check('pengganda malam lebih rendah (1.25 < 1.5): tidak digunakan, RM45.00', nightRun(lateNight, on({ midnightEnabled: true, midnightMultiplier: 1.25 })), { minutes: 120, night: 0, nightAmount: 0, amount: 45, steps: [['midnightNotHigher', 60]] });
 check('pengganda tidak boleh dipercayai: kekal amaun disimpan', nightRun(day({ approvedMinutes: 120, approvedAmount: 45, afterShift: [[1380, 1500]], multiplier: null }), on(midnightOn)), { minutes: 120, night: 0, nightAmount: 0, amount: 45, steps: [['rateUnknown', 60]] });
 check('sebelum tengah malam sahaja: tiada perubahan', nightRun(evening, on(midnightOn)).amount, 78.75);
+// Semakan bebas F3: OT pagi selepas syif malam 21:00–07:00 (07:00–09:00 hari berikutnya) bukan kerja tengah malam.
+check(
+  'syif malam, OT 07:00–09:00 hari berikutnya: kadar diluluskan, RM30.00',
+  nightRun(day({ approvedMinutes: 120, approvedAmount: 30, afterShift: [[1860, 1980]] }), on(midnightOn)),
+  { minutes: 120, night: 0, nightAmount: 0, amount: 30, steps: [] },
+);
+check(
+  'OT 05:00–07:00 hari berikutnya: hanya 05:00–06:00 pada kadar malam',
+  nightRun(day({ approvedMinutes: 120, approvedAmount: 45, afterShift: [[1740, 1860]] }), on(midnightOn)),
+  { minutes: 120, night: 60, nightAmount: 30, amount: 52.5, steps: [['midnight', 60]] },
+);
 check(
   'nilai ganjil: RM14.42 sejam, 1.5×, 2.25× malam, 23:00–01:35: 60 + 95 minit → RM73.00 (malam RM51.37)',
   nightRun(day({ hourlyRate: 14.42, approvedMinutes: 155, approvedAmount: 55.88, afterShift: [[1380, 1535]] }), on({ midnightEnabled: true, midnightMultiplier: 2.25 })),
