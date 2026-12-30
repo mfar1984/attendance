@@ -608,6 +608,31 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         custom: [{ id: 'export', labelKey: 'action.export' }],
         noteKey: 'perm.note.hr.payrollPeriods',
       },
+      // AGENT 3 — gaji berkanun: two tabs of the Proses Gaji row, no row of their own.
+      {
+        key: 'hr.statutory',
+        menuKey: 'nav.hr.payrollPeriods',
+        labelKey: 'nav.statutory.tax',
+        path: '/hr/payroll/berkanun',
+        actions: ['create', 'view', 'edit', 'delete'],
+        custom: [{ id: 'export', labelKey: 'action.export' }],
+        noteKey: 'perm.note.statutory.tax',
+      },
+      {
+        key: 'hr.statutoryFiles',
+        menuKey: 'nav.hr.payrollPeriods',
+        labelKey: 'nav.statutory.files',
+        path: '/hr/payroll/fail',
+        actions: ['create', 'view', 'edit', 'delete'],
+        custom: [
+          {
+            id: 'generate',
+            labelKey: 'statutory.action.generate',
+            noteKey: 'perm.note.statutory.generate',
+          },
+        ],
+        noteKey: 'perm.note.statutory.files',
+      },
       {
         key: 'hr.allowances',
         menuKey: 'nav.hr.rewards',
