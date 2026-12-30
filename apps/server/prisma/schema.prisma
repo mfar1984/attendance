@@ -41,6 +41,7 @@ model Location {
   devices  Device[]
   staff    Staff[]
   postings JobPosting[]
+  rooms    Room[]
 
   @@map("locations")
 }
@@ -213,6 +214,11 @@ model Staff {
   loans            StaffLoan[]
   advances         StaffAdvance[]
   checklists       StaffChecklist[]
+  complaintsFiled   Complaint[]          @relation("ComplaintComplainant")
+  complaintsAgainst Complaint[]          @relation("ComplaintAccused")
+  trainingSessions  TrainingAttendee[]
+  certificates      StaffCertificate[]
+  roomBookings      RoomBooking[]
 
   @@index([departmentId])
   @@index([locationId])
@@ -304,6 +310,12 @@ model UserAccount {
   approvalLevels HrApprovalLevel[]
   checklistTemplateItems ChecklistTemplateItem[]
   checklistTasks         StaffChecklistTask[]
+  complaintHandler       ComplaintHandler?
+  complaintHandlerLog    ComplaintHandlerHistory[]
+  complaintsHandling     Complaint[]             @relation("ComplaintHandlerAccount")
+  complaintActions       ComplaintAction[]
+  complaintAccessLogs    ComplaintAccessLog[]
+  roomBookings           RoomBooking[]
 
   @@index([roleId])
   @@index([status])
@@ -3454,4 +3466,254 @@ model StaffChecklistTask {
   @@index([checklistId])
   @@index([assigneeAccountId, status], map: "staff_checklist_tasks_assignee_status_idx")
   @@map("staff_checklist_tasks")
+}
+
+// ---------------------------------------------------------------------------
+// Pusingan 4A: complaints, training, rooms (migration 014)
+// ---------------------------------------------------------------------------
+
+/// Kinds of complaint staff choose from.
+model ComplaintCategory {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(120)
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  complaints Complaint[]
+
+  @@map("complaint_categories")
+}
+
+/// An account appointed to read complaints. A role permission alone never shows a complaint.
+model ComplaintHandler {
+  id          Int      @id @default(autoincrement())
+  accountId   Int      @unique
+  appointedBy Int?
+  appointedAt DateTime @default(now())
+
+  account UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("complaint_handlers")
+}
+
+/// Every appointment and removal, readable by every handler.
+model ComplaintHandlerHistory {
+  id           Int      @id @default(autoincrement())
+  accountId    Int?
+  accountLabel String   @db.VarChar(190)
+  action       String   @db.VarChar(16)
+  byAccountId  Int?
+  byLabel      String   @db.VarChar(190)
+  createdAt    DateTime @default(now())
+
+  account UserAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("complaint_handler_history")
+}
+
+/// A complaint. When anonymous, no column here or in any related table names the complainant.
+model Complaint {
+  id                 Int       @id @default(autoincrement())
+  refNo              String    @unique @db.VarChar(24)
+  categoryId         Int?
+  subject            String    @db.VarChar(190)
+  description        String    @db.Text
+  anonymous          Boolean   @default(false)
+  complainantStaffId Int?
+  accusedStaffId     Int?
+  handlerAccountId   Int?
+  status             String    @default("new") @db.VarChar(16)
+  followUpHash       String?   @unique @db.Char(64)
+  /// A date and never a time, for every complaint, so an anonymous one cannot be matched to a login.
+  submittedOn        DateTime  @db.Date
+  outcome            String?   @db.Text
+  closedOn           DateTime? @db.Date
+  lastActionAt       DateTime?
+
+  category    ComplaintCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  complainant Staff?             @relation("ComplaintComplainant", fields: [complainantStaffId], references: [id], onDelete: SetNull)
+  accused     Staff?             @relation("ComplaintAccused", fields: [accusedStaffId], references: [id], onDelete: SetNull)
+  handler     UserAccount?       @relation("ComplaintHandlerAccount", fields: [handlerAccountId], references: [id], onDelete: SetNull)
+  attachments ComplaintAttachment[]
+  actions     ComplaintAction[]
+  accessLogs  ComplaintAccessLog[]
+
+  @@index([status])
+  @@index([complainantStaffId])
+  @@index([accusedStaffId])
+  @@map("complaints")
+}
+
+model ComplaintAttachment {
+  id          Int    @id @default(autoincrement())
+  complaintId Int
+  storedName  String @unique @db.VarChar(80)
+  displayName String @db.VarChar(120)
+  mime        String @db.VarChar(40)
+  sizeBytes   Int
+
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+  @@map("complaint_attachments")
+}
+
+/// A note, a reply, a status change or a message from the complainant (date only for those).
+model ComplaintAction {
+  id          Int       @id @default(autoincrement())
+  complaintId Int
+  kind        String    @db.VarChar(16)
+  body        String?   @db.Text
+  fromStatus  String?   @db.VarChar(16)
+  toStatus    String?   @db.VarChar(16)
+  accountId   Int?
+  actorLabel  String    @db.VarChar(190)
+  onDate      DateTime  @db.Date
+  createdAt   DateTime?
+
+  complaint Complaint    @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  account   UserAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([complaintId])
+  @@map("complaint_actions")
+}
+
+/// Who opened, downloaded from or changed a complaint, and when.
+model ComplaintAccessLog {
+  id          Int      @id @default(autoincrement())
+  complaintId Int
+  accountId   Int?
+  actorLabel  String   @db.VarChar(190)
+  action      String   @db.VarChar(24)
+  detail      String?  @db.VarChar(190)
+  createdAt   DateTime @default(now())
+
+  complaint Complaint    @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  account   UserAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([complaintId])
+  @@map("complaint_access_logs")
+}
+
+model TrainingCourse {
+  id                Int      @id @default(autoincrement())
+  title             String   @db.VarChar(190)
+  provider          String?  @db.VarChar(190)
+  description       String?  @db.Text
+  /// How long a certificate from this course stays valid; NULL for one that does not lapse.
+  certificateMonths Int?
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  sessions     TrainingSession[]
+  certificates StaffCertificate[]
+
+  @@map("training_courses")
+}
+
+model TrainingSession {
+  id        Int      @id @default(autoincrement())
+  courseId  Int
+  startsOn  DateTime @db.Date
+  endsOn    DateTime @db.Date
+  location  String?  @db.VarChar(190)
+  trainer   String?  @db.VarChar(190)
+  capacity  Int?
+  status    String   @default("scheduled") @db.VarChar(12)
+  note      String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course       TrainingCourse     @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  attendees    TrainingAttendee[]
+  certificates StaffCertificate[]
+
+  @@index([courseId])
+  @@index([startsOn])
+  @@map("training_sessions")
+}
+
+model TrainingAttendee {
+  id        Int       @id @default(autoincrement())
+  sessionId Int
+  staffId   Int
+  status    String    @default("registered") @db.VarChar(12)
+  markedBy  Int?
+  markedAt  DateTime?
+
+  session TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  staff   Staff           @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, staffId])
+  @@index([staffId])
+  @@map("training_attendees")
+}
+
+model StaffCertificate {
+  id            Int       @id @default(autoincrement())
+  staffId       Int
+  courseId      Int?
+  sessionId     Int?
+  title         String    @db.VarChar(190)
+  certificateNo String?   @db.VarChar(80)
+  issuer        String?   @db.VarChar(190)
+  issuedOn      DateTime  @db.Date
+  expiresOn     DateTime? @db.Date
+  note          String?   @db.VarChar(500)
+  createdBy     Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  staff   Staff            @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  course  TrainingCourse?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  session TrainingSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([staffId])
+  @@index([expiresOn])
+  @@map("staff_certificates")
+}
+
+model Room {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique @db.VarChar(120)
+  locationId Int?
+  capacity   Int?
+  facilities String?  @db.VarChar(300)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  location Location?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  bookings RoomBooking[]
+
+  @@map("rooms")
+}
+
+model RoomBooking {
+  id           Int       @id @default(autoincrement())
+  roomId       Int
+  staffId      Int
+  accountId    Int?
+  title        String    @db.VarChar(190)
+  startsAt     DateTime
+  endsAt       DateTime
+  attendees    Int?
+  status       String    @default("confirmed") @db.VarChar(12)
+  cancelledAt  DateTime?
+  cancelledBy  Int?
+  cancelReason String?   @db.VarChar(300)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  room    Room         @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  staff   Staff        @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  account UserAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([roomId, startsAt])
+  @@index([staffId])
+  @@map("room_bookings")
 }
