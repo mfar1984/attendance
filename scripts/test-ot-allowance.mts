@@ -125,5 +125,126 @@ check('kadar diubah selepas kelulusan: amaun disimpan diskala, RM40.00 × 90/100
 check('melebihi rekod: diteruskan selepas minit terukur', one(day({ afterShift: [[1020, 1080]] }), on()).steps, [['beyondRecord', 40]]);
 check('tiada masa langsung: disimpan tanpa kedudukan jam', one(day({ afterShift: [], anchor: null }), on()), { minutes: 100, amount: 37.5, steps: [['noTimes', 100]] });
 
+section('3. Lebih masa awal sebelum syif');
+const facts = await import('../apps/server/src/hr/ot-rules/facts.js');
+const midnight = new Date('2026-11-09T16:00:00.000Z'); // 00:00 10 Nov in +08:00
+const at = (hhmm: string, nextDay = false) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return new Date(midnight.getTime() + ((nextDay ? 1440 : 0) + h! * 60 + m!) * 60_000);
+};
+const block = (over: Partial<Parameters<typeof facts.earlyMinutesOf>[0][number]> = {}) => ({
+  blockOrder: 1,
+  scheduledStart: at('08:00'),
+  scheduledEnd: at('17:00'),
+  checkInAt: at('07:20'),
+  checkOutAt: at('18:10'),
+  overtimeMinutes: 70,
+  ...over,
+});
+check('masuk 07:20 untuk syif 08:00: 40 minit awal', facts.earlyMinutesOf([block()], 0), 40);
+check('di bawah minimum awal 45: tiada', facts.earlyMinutesOf([block()], 45), 0);
+check('masuk lewat: tiada', facts.earlyMinutesOf([block({ checkInAt: at('08:05') })], 0), 0);
+check('hanya blok pertama dikira', facts.earlyMinutesOf([block({ blockOrder: 2, checkInAt: at('12:00'), scheduledStart: at('13:00') }), block({ checkInAt: at('08:00') })], 0), 0);
+check(
+  'garis masa hari: selepas syif 17:00–18:10, awal 07:20–08:00, lewat 0',
+  facts.dayTimeline({ lateMinutes: 0, scheduledEnd: at('17:00'), checkOutAt: at('18:10'), blocks: [block()] }, midnight, 0),
+  { afterShift: [[1020, 1090]], early: [[440, 480]][0], anchor: 1090, lateMinutes: 0 },
+);
+check(
+  'syif malam melepasi tengah malam: keluar 07:30 esok, lebih masa 30 minit',
+  facts.dayTimeline({ lateMinutes: 0, scheduledEnd: at('07:00', true), checkOutAt: at('07:30', true), blocks: [block({ scheduledStart: at('21:00'), scheduledEnd: at('07:00', true), checkInAt: at('21:00'), checkOutAt: at('07:30', true), overtimeMinutes: 30 })] }, midnight, 0).afterShift,
+  [[1860, 1890]],
+);
+check('tiada rekod: tiada garis masa', facts.dayTimeline(null, midnight, 0), { afterShift: [], early: null, anchor: null, lateMinutes: 0 });
+const earlyDay = day({ afterShift: [[1020, 1080]], early: [440, 480] });
+check('awal HIDUP: 60 selepas syif + 40 awal, amaun diluluskan', one(earlyDay, on({ earlyEnabled: true })), { minutes: 100, amount: 37.5, steps: [['early', 40]] });
+check('awal MATI: minit lebihan diteruskan selepas syif', one(earlyDay, on()).steps, [['beyondRecord', 40]]);
+check('awal diambil paling hampir dengan mula syif', overtimeForPeriod([day({ approvedMinutes: 70, approvedAmount: 26.25, afterShift: [[1020, 1080]], early: [440, 480] })], on({ earlyEnabled: true, roundBlock: 1 }))[0]!.steps, [{ code: 'early', minutes: 10 }]);
+
+// ===========================================================================
+section('Pangkalan data (DB ujian dalam .env)');
+const { db, disconnectDb } = await import('../apps/server/src/db.js');
+const { loadEnv } = await import('../apps/server/src/env.js');
+const { dateOnlyFromKey, timeOnDateOnly } = await import('../apps/server/src/time.js');
+const { measuredOvertimeMinutes } = await import('../apps/server/src/hr/overtime-day.js');
+const { quoteOvertime } = await import('../apps/server/src/hr/requests/overtime.js');
+const prisma = db();
+const zone = loadEnv().ORG_TIMEZONE;
+const stamp = String(Date.now()).slice(-6);
+const priorSettings = await prisma.hrModuleSetting.findMany({ where: { module: 'otAllow' } });
+const created = { staff: [] as number[] };
+const setRules = async (rows: Record<string, string>): Promise<void> => {
+  await prisma.hrModuleSetting.deleteMany({ where: { module: 'otAllow' } });
+  for (const [key, value] of Object.entries(rows)) {
+    await prisma.hrModuleSetting.create({ data: { module: 'otAllow', key, value } });
+  }
+};
+const local = (key: string, hhmm: string, plusDays = 0) =>
+  timeOnDateOnly(new Date(dateOnlyFromKey(key).getTime() + plusDays * 86_400_000), hhmm, zone);
+/** One computed day, written as the engine would have: one block, check-in/out, overtime. */
+const writeDay = async (
+  staffId: number,
+  key: string,
+  shape: { start: string; end: string; in: string; out: string; outNextDay?: boolean; endNextDay?: boolean; overtime: number; late?: number; status?: string; shiftId?: number | null },
+) => {
+  const scheduledStart = local(key, shape.start);
+  const scheduledEnd = local(key, shape.end, shape.endNextDay ? 1 : 0);
+  const checkInAt = local(key, shape.in);
+  const checkOutAt = local(key, shape.out, shape.outNextDay ? 1 : 0);
+  return prisma.attendanceRecord.create({
+    data: {
+      staffId,
+      workDate: dateOnlyFromKey(key),
+      status: shape.status ?? ((shape.late ?? 0) > 0 ? 'late' : 'on_time'),
+      shiftId: shape.shiftId ?? null,
+      scheduledStart,
+      scheduledEnd,
+      checkInAt,
+      checkOutAt,
+      lateMinutes: shape.late ?? 0,
+      overtimeMinutes: shape.overtime,
+      workedMinutes: 480,
+      blocks: {
+        create: [{ blockOrder: 1, scheduledStart, scheduledEnd, checkInAt, checkOutAt, lateMinutes: shape.late ?? 0, overtimeMinutes: shape.overtime, workedMinutes: 480 }],
+      },
+    },
+  });
+};
+
+try {
+  section('  3. Siling tuntutan termasuk masa awal hanya bila HIDUP');
+  const early = await prisma.staff.create({ data: { employeeNo: `A1E-${stamp}`, fullName: `Ujian OT Awal ${stamp}`, basicSalary: 3000 } });
+  created.staff.push(early.id);
+  await writeDay(early.id, '2026-11-03', { start: '08:00', end: '17:00', in: '07:20', out: '17:30', overtime: 30 });
+  const earlyDate = dateOnlyFromKey('2026-11-03');
+  await setRules({});
+  check('tiada tetapan: hanya lebih masa enjin (30)', await measuredOvertimeMinutes(early.id, earlyDate), 30);
+  await setRules({ otRulesEnabled: '0', otEarly: '1' });
+  check('suis induk mati: 30', await measuredOvertimeMinutes(early.id, earlyDate), 30);
+  await setRules({ otRulesEnabled: '1', otEarly: '1' });
+  check('HIDUP: 30 + 40 awal = 70', await measuredOvertimeMinutes(early.id, earlyDate), 70);
+  check('sebut harga borang memaparkan 70', (await quoteOvertime(early.id, earlyDate)).measuredMinutes, 70);
+  await setRules({ otRulesEnabled: '1', otEarly: '1', otEarlyMin: '45' });
+  check('minimum awal 45: 40 minit tidak dikira (30)', await measuredOvertimeMinutes(early.id, earlyDate), 30);
+  await setRules({});
+  check('hari tanpa rekod: 0', await measuredOvertimeMinutes(early.id, dateOnlyFromKey('2026-11-04')), 0);
+} finally {
+  await prisma.hrModuleSetting.deleteMany({ where: { module: 'otAllow' } });
+  for (const row of priorSettings) {
+    await prisma.hrModuleSetting.create({ data: { module: row.module, key: row.key, value: row.value, updatedBy: row.updatedBy } });
+  }
+  await prisma.overtimeRequest.deleteMany({ where: { staffId: { in: created.staff } } });
+  await prisma.attendanceRecord.deleteMany({ where: { staffId: { in: created.staff } } });
+  await prisma.staff.deleteMany({ where: { id: { in: created.staff } } });
+  const restored = await prisma.hrModuleSetting.findMany({ where: { module: 'otAllow' }, orderBy: { key: 'asc' } });
+  check(
+    'tetapan otAllow dipulihkan seperti asal',
+    restored.map((row) => [row.key, row.value]),
+    [...priorSettings].sort((a, b) => a.key.localeCompare(b.key)).map((row) => [row.key, row.value]),
+  );
+  check('kebersihan: tiada staf ujian tertinggal', await prisma.staff.count({ where: { id: { in: created.staff } } }), 0);
+  await disconnectDb();
+}
+
 console.log(`\n${String(passes)} lulus, ${String(failures)} gagal`);
 process.exit(failures === 0 ? 0 : 1);

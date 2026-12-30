@@ -8,6 +8,7 @@
 import { db } from '../db.js';
 import { dateOnlyKey } from '../time.js';
 
+import { earlyOvertimeMinutes } from './ot-rules/store.js';
 import { STATUTORY_MULTIPLIER, type OvertimeDayType } from './overtime.js';
 
 export interface ResolvedOvertimeDay {
@@ -91,13 +92,17 @@ export async function resolveOvertimeDay(
  *
  * Zero when there is no record — the day was never computed, so there is no evidence
  * to claim against. The caller turns that into a refusal that says so.
+ *
+ * Plus the time checked in before the shift, only when the overtime rules and early overtime
+ * are both on (`hr/ot-rules`); with them off this is exactly the engine's figure.
  */
 export async function measuredOvertimeMinutes(staffId: number, workDate: Date): Promise<number> {
   const record = await db().attendanceRecord.findUnique({
     where: { staffId_workDate: { staffId, workDate } },
     select: { overtimeMinutes: true },
   });
-  return record?.overtimeMinutes ?? 0;
+  if (record === null) return 0;
+  return record.overtimeMinutes + (await earlyOvertimeMinutes(staffId, workDate));
 }
 
 /**

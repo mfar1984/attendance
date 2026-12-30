@@ -13,7 +13,8 @@
  *
  * ## The order, and why
  *
- *   1. place    the approved minutes on the clock: from the end of the shift onward
+ *   1. place    the approved minutes on the clock: from the end of the shift onward, then (when
+ *               early overtime is on) the time just before the shift started
  *   2. round    to the configured block
  *   3. day cap  at most so many minutes counted for one day
  *   4. period   at most so many minutes counted across the payroll period, in date order
@@ -34,6 +35,7 @@ import {
   normalise,
   removeLast,
   takeFirst,
+  takeLast,
   total,
   type Interval,
 } from './timeline.js';
@@ -65,6 +67,7 @@ export interface OvertimeDayFacts {
 }
 
 export type OtStepCode =
+  | 'early'
   | 'beyondRecord'
   | 'noTimes'
   | 'belowMinimum'
@@ -74,7 +77,10 @@ export type OtStepCode =
 
 export interface OtStep {
   code: OtStepCode;
-  /** Minutes the step moved: negative when it took minutes off, positive when it added. */
+  /**
+   * Minutes the step moved: negative when it took minutes off, positive when it added. The
+   * placement steps (`early`, `beyondRecord`, `noTimes`) carry the minutes placed there instead.
+   */
   minutes: number;
   vars?: Record<string, string | number>;
 }
@@ -116,14 +122,23 @@ function asApproved(facts: OvertimeDayFacts): OvertimeDayResult {
 /**
  * Step 1: the approved minutes as time on the clock.
  *
- * From the end of the shift onward, through the overtime the engine measured. Approved minutes
- * beyond what the record now shows (it was recomputed after approval) continue straight after it;
- * with no time to continue from they are kept, but out of reach of every clock-window rule.
+ * From the end of the shift onward, through the overtime the engine measured. Then, with early
+ * overtime on, the time just before the shift started — after-shift minutes first, so a claim
+ * filed before early overtime existed is placed exactly where it always was. Approved minutes
+ * beyond what the record now shows (it was recomputed after approval) continue straight after
+ * the shift's overtime; with no time to continue from they are kept, but out of reach of every
+ * clock-window rule.
  */
-function place(facts: OvertimeDayFacts, steps: OtStep[]): Interval[] {
+function place(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[]): Interval[] {
   const approved = Math.max(0, Math.floor(facts.approvedMinutes));
   let after = takeFirst(facts.afterShift, approved);
-  const left = approved - total(after);
+  let left = approved - total(after);
+  let early: Interval[] = [];
+  if (left > 0 && settings.earlyEnabled && facts.early !== null) {
+    early = takeLast([facts.early], left);
+    left -= total(early);
+    if (early.length > 0) steps.push({ code: 'early', minutes: total(early) });
+  }
   const floating: Interval[] = [];
   if (left > 0) {
     const anchor = after.at(-1)?.[1] ?? facts.anchor;
@@ -135,12 +150,12 @@ function place(facts: OvertimeDayFacts, steps: OtStep[]): Interval[] {
       steps.push({ code: 'beyondRecord', minutes: left });
     }
   }
-  return normalise([...after, ...floating]);
+  return normalise([...early, ...after, ...floating]);
 }
 
 /** Steps 2 and 3 (and the minimum): one day's minutes after the daily rules. */
 function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[]): Interval[] {
-  let remaining = place(facts, steps);
+  let remaining = place(facts, settings, steps);
 
   const worked = total(remaining);
   if (settings.minDailyMinutes > 0 && worked > 0 && worked < settings.minDailyMinutes) {
