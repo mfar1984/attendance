@@ -70,6 +70,8 @@ import { ChecklistsPage } from './pages/ChecklistsPage';
 import { ComplaintSettingsPage } from './pages/ComplaintSettingsPage';
 import { ComplaintsPage } from './pages/ComplaintsPage';
 import { RoomBookingsPage, RoomsPage } from './pages/RoomPages';
+// AGENT 2: shifts and leave.
+import { LeaveCalendarPage, LeaveDelegationPage, ShiftRulesPage, StaffBulkPage } from './pages/ShiftLeavePages';
 import { CertificatesPage, TrainingCoursesPage, TrainingReportPage, TrainingSessionsPage } from './pages/TrainingPages';
 import { MyComplaintsPage } from './pages/self/MyComplaintsPage';
 import { MyRoomsPage } from './pages/self/MyRoomsPage';
@@ -128,14 +130,18 @@ const router = createBrowserRouter([
       { path: 'jadual/bilik', element: <RoomBookingsPage /> },
       { path: 'jadual/bilik/senarai', element: <RoomsPage /> },
       { path: 'staf/jabatan', element: <OrgPage /> },
+      { path: 'staf/pukal', element: <StaffBulkPage /> },
       // After the named staff routes, so the intent is readable at a glance. React Router
       // ranks a static segment above a dynamic one regardless of order, but relying on that
       // silently means the next person has to know it to be sure `/staf/import` still works.
       { path: 'staf/:id', element: <StaffDetailPage /> },
       { path: 'jadual/shift', element: <ShiftsPage /> },
+      { path: 'jadual/shift/peraturan', element: <ShiftRulesPage /> },
       { path: 'jadual/kalendar', element: <RosterPage /> },
       { path: 'jadual/cuti-umum', element: <HolidaysPage /> },
       { path: 'jadual/permohonan', element: <LeaveRequestsPage /> },
+      { path: 'jadual/permohonan/kalendar', element: <LeaveCalendarPage /> },
+      { path: 'jadual/permohonan/ganti', element: <LeaveDelegationPage /> },
       /*
         Settings keeps its own route beside each module's list, and the shell draws the two as
         tabs of one sidebar entry. Leave's settings follow leave's own path, which kept

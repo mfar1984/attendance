@@ -235,6 +235,9 @@ export const NAV_GROUPS: NavGroup[] = [
         pending: ['leave'],
         tabs: [
           { labelKey: 'nav.tab.requests', to: '/jadual/permohonan', requiresAny: ['schedule.leave'] },
+          // AGENT 2: who is away each day, and delegate approvers.
+          { labelKey: 'nav.shiftLeave.tab.calendar', to: '/jadual/permohonan/kalendar', requiresAny: ['schedule.leave'] },
+          { labelKey: 'nav.shiftLeave.tab.delegation', to: '/jadual/permohonan/ganti', requiresAny: ['schedule.leave'] },
           {
             labelKey: 'nav.tab.settings',
             to: '/jadual/permohonan/tetapan',
@@ -305,7 +308,11 @@ export const NAV_GROUPS: NavGroup[] = [
         labelKey: 'nav.schedule.shifts',
         to: '/jadual/shift',
         icon: Clock,
-        requiresAny: ['schedule.workPatterns', 'schedule.shifts'],
+        tabs: [
+          { labelKey: 'nav.shiftLeave.tab.shifts', to: '/jadual/shift', requiresAny: ['schedule.workPatterns', 'schedule.shifts'] },
+          // AGENT 2: flexible hours and automatic shift detection. The detections list is the roster's.
+          { labelKey: 'nav.shiftLeave.tab.rules', to: '/jadual/shift/peraturan', requiresAny: ['schedule.workPatterns', 'schedule.roster'] },
+        ],
       },
       {
         labelKey: 'nav.schedule.roster',
@@ -346,6 +353,8 @@ export const NAV_GROUPS: NavGroup[] = [
           // one, with "Directory" in both — two rows of tabs for one screen.
           { labelKey: 'staff.tab.terminal', to: '/staf/terminal', requiresAny: ['staff.mapping'] },
           { labelKey: 'nav.staff.import', to: '/staf/import', requiresAny: ['staff.import'] },
+          // AGENT 2: one assignment change for many people, previewed and audited per person.
+          { labelKey: 'nav.shiftLeave.tab.bulk', to: '/staf/pukal', requiresAny: ['staff.bulkUpdate'] },
           // Read from the directory's own grant: the chart is the same records drawn as a tree.
           { labelKey: 'nav.tab.orgChart', to: '/staf/carta', requiresAny: ['staff.directory'] },
         ],

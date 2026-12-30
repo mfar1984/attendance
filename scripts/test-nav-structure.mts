@@ -69,6 +69,11 @@ const BEFORE: Array<[string, string[]]> = [
   ['/jadual/cuti-umum', ['schedule.holidays']],
   ['/jadual/permohonan', ['schedule.leave']],
   ['/jadual/permohonan/tetapan', ['schedule.leave']],
+  // Agent 2 (syif dan cuti): tabs of existing rows only.
+  ['/jadual/permohonan/kalendar', ['schedule.leave']],
+  ['/jadual/permohonan/ganti', ['schedule.leave']],
+  ['/jadual/shift/peraturan', ['schedule.workPatterns', 'schedule.roster']],
+  ['/staf/pukal', ['staff.bulkUpdate']],
   ['/hr/permohonan/lebih-masa', ['hr.overtime']],
   ['/hr/permohonan/lebih-masa/tetapan', ['hr.overtime']],
   ['/hr/permohonan/tuntutan', ['hr.claims']],
