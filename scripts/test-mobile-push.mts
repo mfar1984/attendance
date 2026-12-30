@@ -59,6 +59,8 @@ section('Kandungan mesej');
 const message = push.pushMessageFor('claim.approved');
 check('ayat umum, tiada keputusan atau jumlah', message, { title: 'Makluman HR', body: 'Ada kemas kini pada tuntutan anda. Buka aplikasi untuk butiran.', data: { trigger: 'claim.approved' } });
 check('lulus dan tolak berkongsi ayat yang sama', push.pushMessageFor('leave.approved').body === push.pushMessageFor('leave.rejected').body, true);
+check('PEM satu baris (medan kata laluan) dipulihkan', push.normalisePem(rsaPem.replace(/\n/g, '')), rsaPem);
+check('PEM dengan \\n dari fail JSON Firebase dipulihkan', push.normalisePem(rsaPem.replace(/\n/g, '\\n')), rsaPem);
 check('pencetus tidak dikenali: ayat am', push.pushMessageFor('x.y').body, 'Ada makluman baharu untuk anda. Buka aplikasi untuk butiran.');
 
 const kit = await createKit({ register: [mobileRoutes] });
@@ -113,7 +115,8 @@ try {
   check('medan tidak dikenali: 400', (await kit.call('PUT', '/api/mobile/push/fcm', { as: 'admin', payload: { values: { serverKey: 'x' } } })).body.code, 'bad_field');
   const saved = await kit.call('PUT', '/api/mobile/push/fcm', {
     as: 'admin',
-    payload: { enabled: true, values: { projectId: 'hospital-ujian', clientEmail: 'push@hospital-ujian.iam.gserviceaccount.com', privateKey: rsaPem } },
+    // Pasted into a one-line field: the line breaks are gone, and the signing below still verifies.
+    payload: { enabled: true, values: { projectId: 'hospital-ujian', clientEmail: 'push@hospital-ujian.iam.gserviceaccount.com', privateKey: rsaPem.replace(/\n/g, '') } },
   });
   check('FCM disimpan dan dihidupkan', [saved.status, saved.body.changed], [200, ['projectId', 'clientEmail', 'privateKey', 'enabled']]);
   const described = await kit.call('GET', '/api/mobile/push', { as: 'viewer' });

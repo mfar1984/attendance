@@ -66,6 +66,18 @@ const pem = z
   .max(8_000)
   .regex(/^-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+-----END [A-Z ]*PRIVATE KEY-----$/, 'Kunci peribadi mesti dalam format PEM');
 
+/**
+ * A pasted private key, put back into the shape OpenSSL reads: a one-line password field drops the
+ * line breaks, and a key copied out of a Firebase service-account JSON file carries them as `\n`.
+ */
+export function normalisePem(value: string): string {
+  const text = value.replace(/\\n/g, '\n').trim();
+  const match = /^(-----BEGIN [A-Z ]*PRIVATE KEY-----)([\s\S]+?)(-----END [A-Z ]*PRIVATE KEY-----)$/.exec(text);
+  if (match === null) return text;
+  const body = match[2]!.replace(/\s+/g, '');
+  return `${match[1]!}\n${body.match(/.{1,64}/g)?.join('\n') ?? ''}\n${match[3]!}`;
+}
+
 const COMPLETE = {
   fcm: z.object({
     projectId: z.string().trim().regex(/^[a-z0-9-]{4,64}$/, 'projectId Firebase tidak sah'),
@@ -145,8 +157,9 @@ export async function saveProvider(
       throw new HttpError(400, `Medan "${key}" tidak dikenali untuk ${provider}`, 'bad_field');
     }
     if (fields.secret.includes(key) && (value === '' || value === null || value === undefined)) continue;
-    if (JSON.stringify(next[key]) !== JSON.stringify(value)) changed.push(key);
-    next[key] = typeof value === 'string' ? value.trim() : value;
+    const clean = key === 'privateKey' && typeof value === 'string' ? normalisePem(value) : typeof value === 'string' ? value.trim() : value;
+    if (JSON.stringify(next[key]) !== JSON.stringify(clean)) changed.push(key);
+    next[key] = clean;
   }
   const enabled = change.enabled ?? current.enabled;
   if (enabled) {
