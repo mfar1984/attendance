@@ -543,6 +543,32 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         ],
         actions: ['view', 'edit'],
       },
+      /*
+       * Training: sessions and who attended, the courses they belong to, and certificates with
+       * their expiry. Staff read their own from Saya without any of these.
+       */
+      {
+        key: 'hr.training',
+        menuKey: 'nav.hr.training',
+        labelKey: 'training.sessions.title',
+        path: '/hr/latihan',
+        actions: ['create', 'view', 'edit', 'delete'],
+        noteKey: 'perm.note.hr.training',
+      },
+      {
+        key: 'hr.trainingCourses',
+        menuKey: 'nav.hr.training',
+        labelKey: 'training.courses.title',
+        path: '/hr/latihan/kursus',
+        actions: ['create', 'view', 'edit', 'delete'],
+      },
+      {
+        key: 'hr.certificates',
+        menuKey: 'nav.hr.training',
+        labelKey: 'training.certificates.title',
+        path: '/hr/latihan/sijil',
+        actions: ['create', 'view', 'edit', 'delete'],
+      },
     ],
   },
   /**

@@ -69,7 +69,9 @@ import { OfferResponsePage } from './pages/OfferResponsePage';
 import { ChecklistsPage } from './pages/ChecklistsPage';
 import { ComplaintSettingsPage } from './pages/ComplaintSettingsPage';
 import { ComplaintsPage } from './pages/ComplaintsPage';
+import { CertificatesPage, TrainingCoursesPage, TrainingReportPage, TrainingSessionsPage } from './pages/TrainingPages';
 import { MyComplaintsPage } from './pages/self/MyComplaintsPage';
+import { MyTrainingPage } from './pages/self/MyTrainingPage';
 import { ChecklistTemplatesPage } from './pages/ChecklistTemplatesPage';
 import { OrgChartPage } from './pages/OrgChartPage';
 import { UsersPage } from './pages/UsersPage';
@@ -97,6 +99,7 @@ const router = createBrowserRouter([
       { path: 'saya/permohonan', element: <MyRequestsPage /> },
       { path: 'saya/slip-gaji', element: <MyPayslipsPage /> },
       { path: 'saya/slip-gaji/:id', element: <MyPayslipsPage /> },
+      { path: 'saya/latihan', element: <MyTrainingPage /> },
       { path: 'saya/aduan', element: <MyComplaintsPage /> },
       { path: 'saya/penilaian', element: <MyAppraisalPage /> },
       { path: 'saya/penilaian/:id', element: <MyAppraisalPage /> },
@@ -115,6 +118,10 @@ const router = createBrowserRouter([
       { path: 'staf/mula-berhenti/templat', element: <ChecklistTemplatesPage /> },
       { path: 'staf/aduan', element: <ComplaintsPage /> },
       { path: 'staf/aduan/tetapan', element: <ComplaintSettingsPage /> },
+      { path: 'hr/latihan', element: <TrainingSessionsPage /> },
+      { path: 'hr/latihan/sijil', element: <CertificatesPage /> },
+      { path: 'hr/latihan/kursus', element: <TrainingCoursesPage /> },
+      { path: 'hr/latihan/laporan', element: <TrainingReportPage /> },
       { path: 'staf/jabatan', element: <OrgPage /> },
       // After the named staff routes, so the intent is readable at a glance. React Router
       // ranks a static segment above a dynamic one regardless of order, but relying on that

@@ -213,6 +213,34 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    {
+      const { certificateWarnDays, expiringCertificates } = await import('./training.js');
+      if (can(user, 'hr.certificates', 'view')) {
+        const expiring = await expiringCertificates();
+        if (expiring > 0) {
+          alerts.push({
+            id: 'certificate.expiring',
+            tone: 'warn',
+            title: `${String(expiring)} sijil staf hampir tamat tempoh`,
+            detail: `Tamat dalam ${String(await certificateWarnDays())} hari akan datang.`,
+            count: expiring,
+            to: '/hr/latihan/sijil?keadaan=expiring',
+          });
+        }
+      }
+      const mine = await expiringCertificates(user.staffId);
+      if (mine > 0) {
+        alerts.push({
+          id: 'certificate.mine',
+          tone: 'warn',
+          title: `${String(mine)} sijil anda hampir tamat tempoh`,
+          detail: 'Semak tarikh tamat dan rancang latihan semula.',
+          count: mine,
+          to: '/saya/latihan',
+        });
+      }
+    }
+
     if (can(user, 'settings.backup', 'view')) {
       const { listBackups } = await import('./backup.js');
       const files = await listBackups().catch(() => []);

@@ -199,3 +199,179 @@ export const complaintApi = {
   appoint: (accountId: number) => api.post<{ ok: true }>('/api/aduan/pengendali', { accountId }),
   dismiss: (accountId: number) => api.delete<{ ok: true }>(`/api/aduan/pengendali/${String(accountId)}`),
 };
+
+// ---------------------------------------------------------------------------
+// Training
+// ---------------------------------------------------------------------------
+
+export type SessionStatus = 'scheduled' | 'completed' | 'cancelled';
+export type AttendanceStatus = 'registered' | 'attended' | 'absent' | 'excused';
+export type CertificateState = 'valid' | 'expiring' | 'expired' | 'noExpiry';
+
+export interface TrainingCourse {
+  id: number;
+  title: string;
+  provider: string | null;
+  description: string | null;
+  certificateMonths: number | null;
+  active: boolean;
+  sessions: number;
+  certificates: number;
+}
+
+export interface CourseInput {
+  title: string;
+  provider: string | null;
+  description: string | null;
+  certificateMonths: number | null;
+  active: boolean;
+}
+
+export interface TrainingSessionRow {
+  id: number;
+  courseId: number;
+  startsOn: string;
+  endsOn: string;
+  location: string | null;
+  trainer: string | null;
+  capacity: number | null;
+  status: SessionStatus;
+  note: string | null;
+  course: { id: number; title: string; provider: string | null };
+  registered: number;
+  attended: number;
+  seatsLeft: number | null;
+  certificates: number;
+}
+
+export interface SessionInput {
+  courseId: number;
+  startsOn: string;
+  endsOn: string;
+  location: string | null;
+  trainer: string | null;
+  capacity: number | null;
+  note: string | null;
+  status: SessionStatus;
+}
+
+export interface TrainingSessionDetail extends Omit<TrainingSessionRow, 'registered' | 'attended' | 'certificates' | 'course'> {
+  course: { id: number; title: string; provider: string | null; certificateMonths: number | null };
+  attendees: Array<{ id: number; staffId: number; status: AttendanceStatus; staff: StaffRef; certificate: boolean }>;
+  pendingCertificates: number;
+  expiryPreview: string | null;
+}
+
+export interface CertificateRow {
+  id: number;
+  staffId: number;
+  courseId: number | null;
+  sessionId: number | null;
+  title: string;
+  certificateNo: string | null;
+  issuer: string | null;
+  issuedOn: string;
+  expiresOn: string | null;
+  note: string | null;
+  staff: StaffRef;
+  course: { id: number; title: string } | null;
+  state: CertificateState;
+  daysLeft: number | null;
+}
+
+export interface CertificateInput {
+  staffId: number;
+  courseId: number | null;
+  title: string;
+  certificateNo: string | null;
+  issuer: string | null;
+  issuedOn: string;
+  expiresOn: string | null;
+  note: string | null;
+}
+
+export interface TrainingReport {
+  from: string;
+  to: string;
+  courses: Array<{
+    courseId: number;
+    title: string;
+    sessions: number;
+    registered: number;
+    attended: number;
+    absent: number;
+    excused: number;
+    rate: number | null;
+    people: number;
+  }>;
+  totals: { sessions: number; registered: number; attended: number; rate: number | null; people: number };
+  certificates: Record<CertificateState, number> | null;
+}
+
+export interface OwnTraining {
+  warnDays: number;
+  sessions: Array<{
+    id: number;
+    startsOn: string;
+    endsOn: string;
+    location: string | null;
+    trainer: string | null;
+    sessionStatus: SessionStatus;
+    status: AttendanceStatus;
+    course: { title: string; provider: string | null };
+  }>;
+  certificates: Array<{
+    id: number;
+    title: string;
+    certificateNo: string | null;
+    issuer: string | null;
+    issuedOn: string;
+    expiresOn: string | null;
+    state: CertificateState;
+    daysLeft: number | null;
+  }>;
+}
+
+export const trainingApi = {
+  courses: () => api.get<{ items: TrainingCourse[] }>('/api/latihan/kursus'),
+  addCourse: (input: CourseInput) => api.post<TrainingCourse>('/api/latihan/kursus', input),
+  saveCourse: (id: number, input: CourseInput) => api.put<TrainingCourse>(`/api/latihan/kursus/${String(id)}`, input),
+  removeCourse: (id: number) => api.delete<{ ok: true }>(`/api/latihan/kursus/${String(id)}`),
+
+  courseChoices: () =>
+    api.get<{ courses: Array<{ id: number; title: string; provider: string | null; certificateMonths: number | null }> }>(
+      '/api/latihan/sesi/pilihan',
+    ),
+  searchStaff: (q: string) => api.get<StaffRef[]>(`/api/latihan/staf?q=${encodeURIComponent(q)}`),
+  sessions: (query: { status?: SessionStatus; courseId?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query.status) params.set('status', query.status);
+    if (query.courseId) params.set('courseId', String(query.courseId));
+    return api.get<{ items: TrainingSessionRow[] }>(`/api/latihan/sesi?${params.toString()}`);
+  },
+  session: (id: number) => api.get<TrainingSessionDetail>(`/api/latihan/sesi/${String(id)}`),
+  addSession: (input: SessionInput) => api.post<{ id: number }>('/api/latihan/sesi', input),
+  saveSession: (id: number, input: SessionInput) => api.put<{ id: number }>(`/api/latihan/sesi/${String(id)}`, input),
+  removeSession: (id: number) => api.delete<{ ok: true }>(`/api/latihan/sesi/${String(id)}`),
+  register: (id: number, staffIds: number[]) => api.post<{ added: number }>(`/api/latihan/sesi/${String(id)}/peserta`, { staffIds }),
+  unregister: (id: number, staffId: number) => api.delete<{ ok: true }>(`/api/latihan/sesi/${String(id)}/peserta/${String(staffId)}`),
+  mark: (id: number, marks: Array<{ staffId: number; status: AttendanceStatus }>) =>
+    api.post<{ ok: true }>(`/api/latihan/sesi/${String(id)}/kehadiran`, { marks }),
+  issue: (id: number) => api.post<{ issued: number }>(`/api/latihan/sesi/${String(id)}/sijil`),
+
+  certificates: (query: { state?: CertificateState; search?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (query.state) params.set('state', query.state);
+    if (query.search) params.set('search', query.search);
+    return api.get<{ warnDays: number; counts: Record<CertificateState, number>; items: CertificateRow[] }>(
+      `/api/latihan/sijil?${params.toString()}`,
+    );
+  },
+  addCertificate: (input: CertificateInput) => api.post<CertificateRow>('/api/latihan/sijil', input),
+  saveCertificate: (id: number, input: CertificateInput) => api.put<CertificateRow>(`/api/latihan/sijil/${String(id)}`, input),
+  removeCertificate: (id: number) => api.delete<{ ok: true }>(`/api/latihan/sijil/${String(id)}`),
+  saveWarnDays: (warnDays: number) => api.put<{ warnDays: number }>('/api/latihan/tetapan', { warnDays }),
+
+  report: (from: string, to: string) => api.get<TrainingReport>(`/api/latihan/laporan?from=${from}&to=${to}`),
+  mine: () => api.get<OwnTraining>('/api/saya/latihan'),
+};
