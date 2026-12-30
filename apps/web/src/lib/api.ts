@@ -260,6 +260,8 @@ export interface StaffPage {
     missingBiometrics: number;
     withBiometrics: number;
     inactive: number;
+    /** Active with no gender recorded, so gender-limited leave cannot be applied for. */
+    missingGender: number;
   };
   generatedAt: string;
 }
@@ -510,6 +512,7 @@ export const staffApi = {
     pageSize: number;
     search?: string;
     biometrics?: 'missing' | 'enrolled';
+    gender?: 'missing';
     /**
      * Sent by the directory's inactive chip.
      *
@@ -527,6 +530,7 @@ export const staffApi = {
     if (query.search) params.set('search', query.search);
     if (query.biometrics) params.set('biometrics', query.biometrics);
     if (query.active !== undefined) params.set('active', String(query.active));
+    if (query.gender) params.set('gender', query.gender);
     if (query.departmentId) params.set('departmentId', String(query.departmentId));
     if (query.locationId) params.set('locationId', String(query.locationId));
     return api.get<StaffPage>(`/api/staff?${params.toString()}`);

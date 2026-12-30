@@ -138,12 +138,20 @@ function BalanceCard({ balances }: { balances: LeaveBalance[] }): ReactNode {
           {shown.map((row) => (
             <li key={row.type.id} className="flex items-center gap-3 px-4 py-2.5 text-sm md:px-5">
               <span className="min-w-0 flex-1 truncate text-slate-700">{row.type.name}</span>
-              <span className="text-xs text-slate-500 tabular-nums">
-                <T k="my.home.balanceOf" vars={{ used: String(row.taken + row.pending), total: String(row.annualDays) }} />
-              </span>
-              <span className="w-16 text-right font-semibold text-slate-800 tabular-nums">
-                {row.remaining === null ? '—' : String(row.remaining)}
-              </span>
+              {row.genderPending ? (
+                <span className="text-right text-xs font-medium text-amber-700">
+                  <T k="my.leave.genderPendingShort" />
+                </span>
+              ) : (
+                <>
+                  <span className="text-xs text-slate-500 tabular-nums">
+                    <T k="my.home.balanceOf" vars={{ used: String(row.taken + row.pending), total: String(row.annualDays) }} />
+                  </span>
+                  <span className="w-16 text-right font-semibold text-slate-800 tabular-nums">
+                    {row.remaining === null ? '—' : String(row.remaining)}
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ul>

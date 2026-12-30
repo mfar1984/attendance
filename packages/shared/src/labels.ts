@@ -575,7 +575,9 @@ export const LABELS = {
   'my.leave.halfDay': 'Tempoh',
   'my.leave.documentMissing': 'Jenis cuti ini memerlukan dokumen sokongan. Lampirkan sebelum pelulus memutuskan.',
   'my.leave.noTypes': 'Tiada jenis cuti yang boleh dimohon. Hubungi HR.',
-  'my.leave.genderMissing': 'Sesetengah jenis cuti bergantung pada jantina, dan rekod anda belum menyatakannya. Jenis itu tidak ditunjukkan sehingga HR mengemas kini rekod anda.',
+  'my.leave.genderMissing': 'Jantina anda belum direkodkan, jadi {types} belum boleh dimohon. Sila hubungi HR untuk mengemas kini rekod anda.',
+  'my.leave.genderPendingShort': 'Jantina belum direkod. Hubungi HR.',
+  'my.leave.genderPendingOption': '{name} (jantina belum direkod, hubungi HR)',
   'my.leave.type': 'Jenis cuti',
   'my.leave.from': 'Dari',
   'my.leave.to': 'Hingga',
@@ -1360,6 +1362,7 @@ export const LABELS = {
   'staff.search': 'Cari nama atau no. staf…',
 
   'staff.chip.noBiometrics': 'Tiada biometrik',
+  'staff.chip.noGender': 'Tiada jantina',
   'staff.filter.allDepartments': 'Semua jabatan',
   'staff.filter.allLocations': 'Semua lokasi',
 

@@ -169,12 +169,18 @@ function LeaveList({
           {shown.map((row) => (
             <div key={row.type.id} className="min-w-36 rounded-lg border border-slate-200 px-3 py-2">
               <p className="truncate text-xs text-slate-500">{row.type.name}</p>
-              <p className="text-base font-semibold text-slate-800 tabular-nums">
-                {row.remaining === null ? '—' : String(row.remaining)}{' '}
-                <span className="text-xs font-normal text-slate-500">
-                  <T k="my.leave.daysLeft" vars={{ total: String(row.annualDays) }} />
-                </span>
-              </p>
+              {row.genderPending ? (
+                <p className="text-xs font-medium text-amber-700">
+                  <T k="my.leave.genderPendingShort" />
+                </p>
+              ) : (
+                <p className="text-base font-semibold text-slate-800 tabular-nums">
+                  {row.remaining === null ? '—' : String(row.remaining)}{' '}
+                  <span className="text-xs font-normal text-slate-500">
+                    <T k="my.leave.daysLeft" vars={{ total: String(row.annualDays) }} />
+                  </span>
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -617,10 +623,10 @@ function LeaveForm({
         </PanelNote>
       ) : (
         <div className="space-y-4">
-          {choices.genderMissing && (
-            <PanelNote tone="info">
+          {choices.genderPending.length > 0 && (
+            <PanelNote tone="warn">
               <p>
-                <T k="my.leave.genderMissing" />
+                <T k="my.leave.genderMissing" vars={{ types: choices.genderPending.map((row) => row.name).join(', ') }} />
               </p>
             </PanelNote>
           )}
@@ -632,6 +638,11 @@ function LeaveForm({
             {choices.leaveTypes.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name}
+              </option>
+            ))}
+            {choices.genderPending.map((row) => (
+              <option key={row.id} value={row.id} disabled>
+                {t('my.leave.genderPendingOption', { name: row.name })}
               </option>
             ))}
           </SelectField>

@@ -79,6 +79,8 @@ export interface ApplicationChoices {
   today: string;
   maxUploadBytes: number;
   genderMissing: boolean;
+  /** Limited to one gender while this person's gender is not recorded: shown, not selectable. */
+  genderPending: Array<{ id: number; code: string; name: string }>;
   leaveTypes: Array<{
     id: number;
     code: string;
@@ -126,6 +128,8 @@ export interface LeaveBalance {
   taken: number;
   pending: number;
   remaining: number | null;
+  /** Limited to one gender and the person's gender is not recorded: ask HR, cannot apply yet. */
+  genderPending: boolean;
 }
 
 export interface OvertimeQuote {

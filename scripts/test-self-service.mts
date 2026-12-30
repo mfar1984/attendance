@@ -81,6 +81,7 @@ const { overtimeRoutes } = await import('../apps/server/src/routes/overtime.js')
 const { claimRoutes, expenseRoutes } = await import('../apps/server/src/routes/claims.js');
 const { kpiRoutes } = await import('../apps/server/src/routes/kpi.js');
 const { dashboardRoutes } = await import('../apps/server/src/routes/dashboard.js');
+const { alertRoutes } = await import('../apps/server/src/routes/alerts.js');
 const { hrReceiptRoutes, expenseReceiptRoutes, leaveDocumentRoutes } = await import('../apps/server/src/routes/hr-receipts.js');
 const { dateOnlyFromKey } = await import('../apps/server/src/time.js');
 const prisma = db();
@@ -115,6 +116,7 @@ const adminPermissions = {
   'hr.expenses': ['view', 'create', 'edit', 'approve', 'configure'],
   'hr.kpiPeriods': ['view', 'create', 'edit'],
   'hr.kpiReviews': ['view', 'edit', 'approve'],
+  'staff.directory': ['view'],
 };
 const adminRole = await prisma.role.create({ data: { name: `Ujian Pelulus ${stamp}`, permissions: adminPermissions } });
 
@@ -183,6 +185,7 @@ await app.register(claimRoutes);
 await app.register(expenseRoutes);
 await app.register(kpiRoutes);
 await app.register(dashboardRoutes);
+await app.register(alertRoutes);
 await app.register(async (scope) => {
   await scope.register(multipart, { limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 4 } });
   await scope.register(hrReceiptRoutes);
@@ -250,10 +253,49 @@ try {
     (choices.body.expenseCategories as Array<{ id: number }>).some((row) => row.id === category.id),
   ], [true, true]);
   const ownBalances = await call('A', 'GET', '/api/saya/cuti/baki');
-  const limited = await prisma.leaveType.findMany({ where: { active: true, eligibility: { not: 'all' } }, select: { id: true } });
-  const balanceIds = (ownBalances.body.balances as Array<{ type: { id: number } }>).map((row) => row.type.id);
-  check('baki sendiri: jenis terhad jantina disembunyikan bila jantina tiada', balanceIds.some((id) => limited.some((type) => type.id === id)), false);
-  check('baki sendiri: jenis untuk semua masih ada', balanceIds.includes(leaveType.id), true);
+  const limited = await prisma.leaveType.findMany({ where: { active: true, eligibility: { not: 'all' } }, select: { id: true, eligibility: true } });
+  type BalanceRow = { type: { id: number }; genderPending: boolean };
+  const ownRows = ownBalances.body.balances as BalanceRow[];
+  const balanceIds = ownRows.map((row) => row.type.id);
+  check('baki sendiri: jenis untuk semua masih ada, tanpa tanda jantina', ownRows.find((row) => row.type.id === leaveType.id)?.genderPending, false);
+
+  section('Jantina belum direkod: dinyatakan, bukan disembunyikan (keputusan 9)');
+  if (limited.length === 0) {
+    check('tiada jenis cuti terhad jantina dalam DB ini: semakan dilangkau', true, true);
+  } else {
+    check('baki: setiap jenis terhad jantina ditunjukkan bila jantina tiada', limited.every((type) => balanceIds.includes(type.id)), true);
+    check('baki: ditanda genderPending', limited.every((type) => ownRows.find((row) => row.type.id === type.id)?.genderPending === true), true);
+    const pendingIds = (choices.body.genderPending as Array<{ id: number }>).map((row) => row.id);
+    check('pilihan: jenis itu dinamakan dalam genderPending', limited.every((type) => pendingIds.includes(type.id)), true);
+    check('pilihan: jenis itu tidak boleh dipilih', offered.some((id) => limited.some((type) => type.id === id)), false);
+    check('pilihan: genderMissing benar', choices.body.genderMissing, true);
+    const refused = await call('A', 'POST', '/api/saya/cuti', { leaveTypeId: limited[0]!.id, fromDate: '2027-04-05', toDate: '2027-04-05', reason: 'x' });
+    check('hantar jenis itu masih ditolak sehingga jantina direkod', refused.status, 409);
+
+    // A recorded gender that does not match: still left out, not flagged.
+    await prisma.staff.update({ where: { id: staffB.id }, data: { gender: 'female' } });
+    const bRows = (await call('B', 'GET', '/api/saya/cuti/baki')).body.balances as BalanceRow[];
+    const male = limited.filter((type) => type.eligibility === 'male');
+    const female = limited.filter((type) => type.eligibility === 'female');
+    check('jantina tidak sepadan: jenis lelaki disembunyikan bagi wanita', male.some((type) => bRows.some((row) => row.type.id === type.id)), false);
+    check('jantina sepadan: jenis wanita ditunjukkan tanpa tanda', female.every((type) => bRows.find((row) => row.type.id === type.id)?.genderPending === false), true);
+    const bChoices = await call('B', 'GET', '/api/saya/permohonan/pilihan');
+    check('jantina direkod: tiada genderPending', [bChoices.body.genderMissing, (bChoices.body.genderPending as unknown[]).length], [false, 0]);
+
+    // The admin side: the list of whom to ask, and the bell.
+    const listed = await call('C', 'GET', `/api/staff?gender=missing&search=SS-A-${stamp}`);
+    check('senarai staf: penapis tiada jantina menyenaraikan A', (listed.body.rows as Array<{ id: number }>).map((row) => row.id), [staffA.id]);
+    check('senarai staf: kiraan tiada jantina', (listed.body.counts as { missingGender: number }).missingGender, 1);
+    const listedB = await call('C', 'GET', `/api/staff?gender=missing&search=SS-B-${stamp}`);
+    check('senarai staf: B yang sudah direkod tidak tersenarai', (listedB.body.rows as unknown[]).length, 0);
+    const bell = await call('C', 'GET', '/api/alerts');
+    const genderAlert = (bell.body.alerts as Array<{ id: string; to: string; count: number }>).find((row) => row.id === 'staff.genderMissing');
+    check('loceng pentadbir: amaran staf tanpa jantina', [genderAlert?.to, (genderAlert?.count ?? 0) >= 1], ['/staf?jantina=tiada', true]);
+    const staffBell = await call('A', 'GET', '/api/alerts');
+    check('loceng staf: tiada amaran itu', (staffBell.body.alerts as Array<{ id: string }>).some((row) => row.id === 'staff.genderMissing'), false);
+    const staffList = await call('A', 'GET', '/api/staff?gender=missing');
+    check('staf biasa tidak boleh membaca senarai staf', staffList.status, 403);
+  }
 
   // -------------------------------------------------------------------------
   section('Cuti: ID staf dari sesi sahaja');

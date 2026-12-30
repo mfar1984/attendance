@@ -465,7 +465,15 @@ export async function leaveBalances(
   eligibleFor?: { gender: string | null },
 ) {
   const all = await db().leaveType.findMany({ where: { active: true }, orderBy: { code: 'asc' } });
-  const types = eligibleFor === undefined ? all : all.filter((type) => leaveTypeEligible(type, eligibleFor.gender));
+  /**
+   * A recorded gender that does not match leaves the type out. An unrecorded one keeps it, flagged
+   * `genderPending`: hiding it said nothing, and the person could not tell that a record was
+   * missing rather than that the leave did not exist. The submit still refuses it either way.
+   */
+  const types =
+    eligibleFor === undefined
+      ? all
+      : all.filter((type) => leaveTypeEligible(type, eligibleFor.gender) || (eligibleFor.gender === null && type.eligibility !== 'all'));
   return Promise.all(
     types.map(async (type) => {
       const balance = await leaveBalance(staff.id, type.id, year);
@@ -480,6 +488,8 @@ export async function leaveBalances(
         remaining: owed.total === 0 ? null : owed.total - balance.taken - balance.pending,
         /** A prorated type and no start date: the full entitlement is used, not prorated. */
         prorataNoStartDate: type.prorata && staff.hireDate === null,
+        /** Limited to one gender, and this person's gender is not recorded: ask HR, cannot apply yet. */
+        genderPending: eligibleFor !== undefined && eligibleFor.gender === null && type.eligibility !== 'all',
       };
     }),
   );

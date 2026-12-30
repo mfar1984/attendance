@@ -87,8 +87,9 @@ export async function selfRequestRoutes(app: FastifyInstance): Promise<void> {
    * The choices each form offers, filtered to what this person may use.
    *
    * Leave types limited to one gender are left out when the person's recorded gender does not
-   * match, and left out with `genderMissing` when nothing is recorded: the submit would refuse
-   * them anyway, and a form that offers what it then refuses is the worse experience.
+   * match. When nothing is recorded they are not selectable either (the submit would refuse them),
+   * but they are named in `genderPending` so the form can say why and send the person to HR,
+   * instead of leaving them out without a word.
    */
   app.get('/api/saya/permohonan/pilihan', { preHandler: requireAuth }, async (request) => {
     const staffId = await me(request);
@@ -104,11 +105,13 @@ export async function selfRequestRoutes(app: FastifyInstance): Promise<void> {
     if (!staff) throw notFound('Staf tidak dijumpai');
 
     const eligible = leaveTypes.filter((type) => leaveTypeEligible(type, staff.gender));
+    const pending = staff.gender === null ? leaveTypes.filter((type) => type.eligibility !== 'all') : [];
 
     return jsonSafe({
       today: dateOnlyKey(asDateOnly(zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE))),
       maxUploadBytes: MAX_ATTACHMENT_BYTES,
-      genderMissing: staff.gender === null && leaveTypes.some((type) => type.eligibility !== 'all'),
+      genderMissing: pending.length > 0,
+      genderPending: pending.map((type) => ({ id: type.id, code: type.code, name: type.name })),
       leaveTypes: eligible.map((type) => ({
         id: type.id,
         code: type.code,

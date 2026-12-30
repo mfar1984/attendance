@@ -134,6 +134,26 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    if (can(user, 'staff.directory', 'view')) {
+      const limited = await prisma.leaveType.findMany({
+        where: { active: true, eligibility: { not: 'all' } },
+        select: { name: true },
+        orderBy: { code: 'asc' },
+      });
+      const noGender =
+        limited.length === 0 ? 0 : await prisma.staff.count({ where: { active: true, gender: null } });
+      if (noGender > 0) {
+        alerts.push({
+          id: 'staff.genderMissing',
+          tone: 'warn',
+          title: `${String(noGender)} staf belum ada rekod jantina`,
+          detail: `Mereka belum boleh memohon ${limited.map((type) => type.name).join(', ')} sehingga jantina direkodkan.`,
+          count: noGender,
+          to: '/staf?jantina=tiada',
+        });
+      }
+    }
+
     if (can(user, 'settings.backup', 'view')) {
       const { listBackups } = await import('./backup.js');
       const files = await listBackups().catch(() => []);

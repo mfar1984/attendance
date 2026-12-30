@@ -224,6 +224,11 @@ export const staffQuerySchema = z.object({
    * unable to scan inflates a figure whose whole job is to name a fixable problem.
    */
   biometrics: z.enum(['missing', 'enrolled']).optional(),
+  /**
+   * `missing`: active and no gender recorded. Leave limited to one gender cannot be applied for
+   * until it is, so HR needs the list of whom to ask.
+   */
+  gender: z.enum(['missing']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 });

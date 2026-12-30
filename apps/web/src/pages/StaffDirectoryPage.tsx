@@ -47,7 +47,8 @@ const SCREEN = 'staff.directory';
  */
 export function StaffDirectoryPage(): ReactNode {
   // Which half is shown comes from the address, so the shell's tab strip is the only strip.
-  const tab = useLocation().pathname.endsWith('/terminal') ? 'terminal' : 'directory';
+  const location = useLocation();
+  const tab = location.pathname.endsWith('/terminal') ? 'terminal' : 'directory';
   const [rows, setRows] = useState<StaffRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -56,6 +57,13 @@ export function StaffDirectoryPage(): ReactNode {
   const [departmentId, setDepartmentId] = useState('');
   const [locationId, setLocationId] = useState('');
   const [scanState, setScanState] = useState<string | undefined>(undefined);
+  // The bell links here with ?jantina=tiada; read again when the link is followed from this screen.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('jantina') === 'tiada') {
+      setScanState('noGender');
+      setPage(1);
+    }
+  }, [location.search]);
   const [lookups, setLookups] = useState<Lookups | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +104,7 @@ export function StaffDirectoryPage(): ReactNode {
         ...(locationId ? { locationId: Number(locationId) } : {}),
         ...(scanState === 'missing' ? ({ biometrics: 'missing' } as const) : {}),
         ...(scanState === 'inactive' ? { active: false } : {}),
+        ...(scanState === 'noGender' ? ({ gender: 'missing' } as const) : {}),
       });
       setRows(result.rows);
       setTotal(result.total);
@@ -163,6 +172,12 @@ export function StaffDirectoryPage(): ReactNode {
                 label: <T k="app.status.inactive" />,
                 count: counts?.inactive ?? 0,
                 dot: 'bg-slate-400',
+              },
+              {
+                id: 'noGender',
+                label: <T k="staff.chip.noGender" />,
+                count: counts?.missingGender ?? 0,
+                dot: 'bg-amber-500',
               },
             ]}
           />

@@ -269,13 +269,17 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
           ? CAN_SCAN
           : {};
 
+    /** Active with no gender recorded: who HR has to ask before gender-limited leave opens. */
+    const NO_GENDER = { active: true, gender: null };
+
     const where = {
       ...facets,
       ...(query.active !== undefined ? { active: query.active } : {}),
       ...scope,
+      ...(query.gender === 'missing' ? NO_GENDER : {}),
     };
 
-    const [total, rows, missingBiometrics, withBiometrics, inactive] = await Promise.all([
+    const [total, rows, missingBiometrics, withBiometrics, inactive, missingGender] = await Promise.all([
       prisma.staff.count({ where }),
       prisma.staff.findMany({
         where,
@@ -310,6 +314,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       prisma.staff.count({ where: { ...facets, ...CANNOT_SCAN } }),
       prisma.staff.count({ where: { ...facets, ...CAN_SCAN } }),
       prisma.staff.count({ where: { ...facets, active: false } }),
+      prisma.staff.count({ where: { ...facets, ...NO_GENDER } }),
     ]);
 
     return jsonSafe({
@@ -321,7 +326,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         ...(withAccount ? { account } : {}),
         hasDoorPin: doorPinEncrypted !== null,
       })),
-      counts: { missingBiometrics, withBiometrics, inactive },
+      counts: { missingBiometrics, withBiometrics, inactive, missingGender },
       generatedAt: new Date().toISOString(),
     });
   }
