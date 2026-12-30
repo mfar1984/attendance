@@ -297,6 +297,23 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    // Agent 4: announcements, memos and policies this person has still to acknowledge. In the app
+    // only — nothing is emailed or pushed.
+    {
+      const { unacknowledgedCount } = await import('./staff-records/announcements.js');
+      const unread = await unacknowledgedCount(user.staffId);
+      if (unread > 0) {
+        alerts.push({
+          id: 'staffRec.announcements',
+          tone: 'info',
+          title: `${String(unread)} pengumuman menunggu pengesahan anda`,
+          detail: 'Baca dan tekan "Saya sudah baca".',
+          count: unread,
+          to: '/saya/pengumuman',
+        });
+      }
+    }
+
     if (can(user, 'settings.backup', 'view')) {
       const { listBackups } = await import('./backup.js');
       const files = await listBackups().catch(() => []);

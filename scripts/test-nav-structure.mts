@@ -63,6 +63,7 @@ const BEFORE: Array<[string, string[]]> = [
   ['/staf/rekod/tarikh-tamat', ['staff.records']],
   ['/staf/rekod/insurans', ['staff.records']],
   ['/staf/rekod/aset', ['staff.assets']],
+  ['/staf/rekod/pengumuman', ['staff.announcements']],
   ['/jadual/bilik', ['schedule.roomBookings']],
   ['/jadual/bilik/senarai', ['schedule.rooms']],
   ['/hr/latihan', ['hr.training']],

@@ -408,6 +408,7 @@ export const NAV_GROUPS: NavGroup[] = [
           { labelKey: 'nav.staffRec.expiry', to: '/staf/rekod/tarikh-tamat', requiresAny: ['staff.records'] },
           { labelKey: 'nav.staffRec.insurance', to: '/staf/rekod/insurans', requiresAny: ['staff.records'] },
           { labelKey: 'nav.staffRec.assets', to: '/staf/rekod/aset', requiresAny: ['staff.assets'] },
+          { labelKey: 'nav.staffRec.announcements', to: '/staf/rekod/pengumuman', requiresAny: ['staff.announcements'] },
         ],
       },
     ],

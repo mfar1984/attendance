@@ -72,7 +72,9 @@ import { ComplaintsPage } from './pages/ComplaintsPage';
 import { RoomBookingsPage, RoomsPage } from './pages/RoomPages';
 import { CertificatesPage, TrainingCoursesPage, TrainingReportPage, TrainingSessionsPage } from './pages/TrainingPages';
 import { MyComplaintsPage } from './pages/self/MyComplaintsPage';
+import { MyAnnouncementsPage } from './pages/self/MyAnnouncementsPage';
 import { MyRecordsPage } from './pages/self/MyRecordsPage';
+import { StaffAnnouncementsPage } from './pages/staff-records/announcements';
 import { StaffAssetsPage } from './pages/staff-records/assets';
 import { StaffDocumentsPage } from './pages/staff-records/documents';
 import { StaffExpiryPage } from './pages/staff-records/expiry';
@@ -110,6 +112,7 @@ const router = createBrowserRouter([
       { path: 'saya/bilik', element: <MyRoomsPage /> },
       { path: 'saya/aduan', element: <MyComplaintsPage /> },
       { path: 'saya/rekod', element: <MyRecordsPage /> },
+      { path: 'saya/pengumuman', element: <MyAnnouncementsPage /> },
       { path: 'saya/penilaian', element: <MyAppraisalPage /> },
       { path: 'saya/penilaian/:id', element: <MyAppraisalPage /> },
       { path: 'kehadiran/monitor', element: <LiveMonitorPage /> },
@@ -131,6 +134,7 @@ const router = createBrowserRouter([
       { path: 'staf/rekod/tarikh-tamat', element: <StaffExpiryPage /> },
       { path: 'staf/rekod/insurans', element: <StaffInsurancePage /> },
       { path: 'staf/rekod/aset', element: <StaffAssetsPage /> },
+      { path: 'staf/rekod/pengumuman', element: <StaffAnnouncementsPage /> },
       { path: 'hr/latihan', element: <TrainingSessionsPage /> },
       { path: 'hr/latihan/sijil', element: <CertificatesPage /> },
       { path: 'hr/latihan/kursus', element: <TrainingCoursesPage /> },
