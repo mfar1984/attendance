@@ -76,6 +76,7 @@ import { MyRecordsPage } from './pages/self/MyRecordsPage';
 import { StaffAssetsPage } from './pages/staff-records/assets';
 import { StaffDocumentsPage } from './pages/staff-records/documents';
 import { StaffExpiryPage } from './pages/staff-records/expiry';
+import { StaffInsurancePage } from './pages/staff-records/insurance';
 import { MyRoomsPage } from './pages/self/MyRoomsPage';
 import { MyTrainingPage } from './pages/self/MyTrainingPage';
 import { ChecklistTemplatesPage } from './pages/ChecklistTemplatesPage';
@@ -128,6 +129,7 @@ const router = createBrowserRouter([
       { path: 'staf/aduan/tetapan', element: <ComplaintSettingsPage /> },
       { path: 'staf/rekod', element: <StaffDocumentsPage /> },
       { path: 'staf/rekod/tarikh-tamat', element: <StaffExpiryPage /> },
+      { path: 'staf/rekod/insurans', element: <StaffInsurancePage /> },
       { path: 'staf/rekod/aset', element: <StaffAssetsPage /> },
       { path: 'hr/latihan', element: <TrainingSessionsPage /> },
       { path: 'hr/latihan/sijil', element: <CertificatesPage /> },
