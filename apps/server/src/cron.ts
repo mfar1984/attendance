@@ -71,6 +71,9 @@ async function runSync(): Promise<void> {
 
 async function runRetention(): Promise<void> {
   const { runPurge, loadRetentionPolicy } = await import('./retention/purge.js');
+  // Agent 5: app selfies follow their own retention setting, on every pass, before the hour gate.
+  const { purgeExpiredSelfiesFromSettings } = await import('./mobile/selfie.js');
+  await purgeExpiredSelfiesFromSettings();
   const policy = await loadRetentionPolicy();
 
   /*
