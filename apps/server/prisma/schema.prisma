@@ -1553,6 +1553,11 @@ model HrApprovalRecord {
   /// trail still has to say who signed.
   actorLabel String @db.VarChar(150)
 
+  /// AGENT 2: set when a delegate decided on behalf of the approver named here (migration 016).
+  onBehalfOfAccountId Int?
+  onBehalfOfLabel     String? @db.VarChar(150)
+  delegationId        Int?
+
   remarks String? @db.VarChar(500)
 
   createdAt DateTime @default(now())
@@ -3716,4 +3721,140 @@ model RoomBooking {
   @@index([roomId, startsAt])
   @@index([staffId])
   @@map("room_bookings")
+}
+
+// ---------------------------------------------------------------------------
+// AGENT 2 — Shifts and leave (migration 016-syif-cuti.sql)
+//
+// Flexible hours, automatic shift detection, delegate approvers and bulk staff updates.
+// No relation fields to existing models on purpose: the foreign keys live in the SQL file, and
+// the routes look staff, shifts and accounts up by id, so no existing model gained a back-relation.
+// ---------------------------------------------------------------------------
+
+/// Flexible hours for one work pattern. Read by the engine only while `shiftLeave.flexiEnabled`
+/// is on, from `shiftLeave.flexiFrom`, outside locked payroll periods and not on half-day leave.
+model ShiftFlexiRule {
+  workPatternId   Int      @id
+  enabled         Boolean  @default(false)
+  /// Arrival window: from `flexStartFrom` to `flexStartTo` is on time; after it is late.
+  flexStartFrom   String   @db.VarChar(5)
+  flexStartTo     String   @db.VarChar(5)
+  /// Core hours: leaving before `coreEnd` is leaving early whatever was worked.
+  coreStart       String   @db.VarChar(5)
+  coreEnd         String   @db.VarChar(5)
+  /// Minutes to be worked, the pattern's break not included.
+  requiredMinutes Int
+  updatedBy       Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("shift_flexi_rules")
+}
+
+/// The shifts a group of staff may work, for detection by first scan.
+model ShiftDetectGroup {
+  id               Int      @id @default(autoincrement())
+  name             String   @unique @db.VarChar(120)
+  toleranceMinutes Int      @default(90)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  shifts  ShiftDetectGroupShift[]
+  members ShiftDetectMember[]
+
+  @@map("shift_detect_groups")
+}
+
+model ShiftDetectGroupShift {
+  groupId Int
+  shiftId Int
+
+  group ShiftDetectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, shiftId])
+  @@index([shiftId])
+  @@map("shift_detect_group_shifts")
+}
+
+/// One group per person.
+model ShiftDetectMember {
+  staffId   Int      @id
+  groupId   Int
+  createdAt DateTime @default(now())
+
+  group ShiftDetectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("shift_detect_members")
+}
+
+/// What detection chose for one person's day and why, and any supervisor correction.
+model ShiftDetection {
+  id                Int       @id @default(autoincrement())
+  staffId           Int
+  workDate          DateTime  @db.Date
+  groupId           Int?
+  /// The shift chosen; null when no shift start was within the tolerance.
+  shiftId           Int?
+  /// `nearest` or `outOfTolerance`.
+  reason            String    @db.VarChar(32)
+  firstPunchAt      DateTime?
+  /// Signed: positive is after the shift start, negative before.
+  diffMinutes       Int?
+  /// The candidates as read at the time, e.g. `P 07:00 (+5), M 14:00 (-415)`.
+  candidates        String?   @db.VarChar(255)
+  overrideShiftId   Int?
+  overriddenBy      Int?
+  overriddenByLabel String?   @db.VarChar(150)
+  overriddenAt      DateTime?
+  overrideNote      String?   @db.VarChar(255)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([staffId, workDate])
+  @@index([workDate])
+  @@map("shift_detections")
+}
+
+/// Approver A hands their place in an approval chain to B for a period. Not transitive.
+model ApprovalDelegation {
+  id                 Int       @id @default(autoincrement())
+  /// An approval module; only `leave` is wired in this round.
+  module             String    @db.VarChar(24)
+  delegatorAccountId Int
+  delegateAccountId  Int
+  /// Inclusive local dates.
+  fromDate           DateTime  @db.Date
+  toDate             DateTime  @db.Date
+  reason             String?   @db.VarChar(255)
+  /// `active` or `revoked`. A revoked delegation is kept.
+  status             String    @default("active") @db.VarChar(16)
+  createdBy          Int?
+  createdByLabel     String?   @db.VarChar(150)
+  revokedBy          Int?
+  revokedByLabel     String?   @db.VarChar(150)
+  revokedAt          DateTime?
+  revokeNote         String?   @db.VarChar(255)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([module, delegateAccountId, status], map: "approval_delegations_delegate_idx")
+  @@index([module, delegatorAccountId, status], map: "approval_delegations_delegator_idx")
+  @@map("approval_delegations")
+}
+
+/// One confirmed bulk update. Each person's before and after is in `audit_log`.
+model StaffBulkBatch {
+  id         Int      @id @default(autoincrement())
+  /// The fields changed, comma-separated.
+  fields     String   @db.VarChar(255)
+  staffCount Int
+  reason     String?  @db.VarChar(255)
+  accountId  Int?
+  actorLabel String   @db.VarChar(150)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("staff_bulk_batches")
 }
