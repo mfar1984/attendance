@@ -85,7 +85,7 @@ export function PanelTabs({
   label: string;
 }): ReactNode {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-slate-200 px-5">
+    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-slate-200 px-5 max-sm:overflow-x-auto">
       {tabs.map((tab) => {
         const selected = tab.id === active;
         return (
@@ -97,7 +97,8 @@ export function PanelTabs({
             aria-label={tab.labelText}
             onClick={() => onChange(tab.id)}
             className={cn(
-              '-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium',
+              // On a phone the row scrolls sideways instead of cutting off the last tab.
+              '-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium max-sm:mb-0 max-sm:shrink-0 max-sm:whitespace-nowrap',
               selected
                 ? 'border-brand-600 text-brand-600'
                 : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
