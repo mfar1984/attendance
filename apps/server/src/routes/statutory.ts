@@ -32,7 +32,7 @@ import {
   validYear,
   type TaxYearInput,
 } from '../hr/statutory/tax-declarations.js';
-import { badRequest, notFound, parseBody, unauthorized } from '../http.js';
+import { badRequest, forbidden, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { dateOnlyFromKey, dateOnlyKey, zonedDateOnly } from '../time.js';
 
@@ -40,6 +40,16 @@ export function idParam(params: unknown, name = 'id'): number {
   const parsed = z.object({ [name]: z.coerce.number().int().positive() }).safeParse(params);
   if (!parsed.success) throw notFound('Rekod tidak dijumpai');
   return (parsed.data as Record<string, number>)[name]!;
+}
+
+/**
+ * Nobody enters or changes their own TP1/TP3: those figures lower their own tax once PCB is
+ * calculated. Same rule as deciding one's own request (independent review F10).
+ */
+function refuseOwnTaxRecord(staffId: number, user: { staffId: number }): void {
+  if (staffId === user.staffId) {
+    throw forbidden('Anda tidak boleh mengubah rekod TP1/TP3 anda sendiri. Pegawai lain perlu mengemas kininya.');
+  }
 }
 
 export function userOf(request: FastifyRequest) {
@@ -267,6 +277,7 @@ export async function statutoryRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const user = userOf(request);
       const staffId = idParam(request.params, 'staffId');
+      refuseOwnTaxRecord(staffId, user);
       const year = yearOf(request.params);
       const staff = await staffForTax(staffId);
       const body = parseBody(taxYearSchema, request.body) as TaxYearInput;
@@ -299,6 +310,7 @@ export async function statutoryRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const user = userOf(request);
       const staffId = idParam(request.params, 'staffId');
+      refuseOwnTaxRecord(staffId, user);
       const year = yearOf(request.params);
       const staff = await staffForTax(staffId);
       const body = parseBody(reliefSchema, request.body);
@@ -326,6 +338,7 @@ export async function statutoryRoutes(app: FastifyInstance): Promise<void> {
     const user = userOf(request);
     const id = idParam(request.params);
     const existing = await reliefOr404(id);
+    refuseOwnTaxRecord(existing.staffId, user);
     const body = parseBody(reliefSchema, request.body);
     faultsOrThrow(checkRelief(body));
     await db().statutoryTaxRelief.update({ where: { id }, data: { ...body, updatedBy: user.accountId } });
@@ -341,6 +354,7 @@ export async function statutoryRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/api/statutory/reliefs/:id', { preHandler: requirePermission('hr.statutory', 'delete') }, async (request) => {
     const id = idParam(request.params);
     const existing = await reliefOr404(id);
+    refuseOwnTaxRecord(existing.staffId, userOf(request));
     await db().statutoryTaxRelief.delete({ where: { id } });
     await recordActivity({
       request,

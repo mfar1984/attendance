@@ -222,6 +222,16 @@ try {
   check('ubah TP1', (await call('officer', 'PUT', `/api/statutory/reliefs/${r1.body.id}`, { month: 3, kind: 'relief', category: 'Kategori dari borang TP1', amount: 260 })).status, 200);
   check('ubah TP1 yang tiada: 404', (await call('officer', 'PUT', '/api/statutory/reliefs/999999999', { month: 3, kind: 'relief', category: 'X', amount: 1 })).status, 404);
   check('pemerhati: padam TP1 ditolak', (await call('viewer', 'DELETE', `/api/statutory/reliefs/${r2.body.id}`)).status, 403);
+  // Semakan bebas F10: pegawai tidak boleh mengubah TP1/TP3 sendiri.
+  const own = users.officer.staffId;
+  check('pegawai: simpan TP3 sendiri ditolak 403', (await call('officer', 'PUT', `/api/statutory/tax/${own}/2099`, tp3)).status, 403);
+  check('pegawai: tambah TP1 sendiri ditolak 403', (await call('officer', 'POST', `/api/statutory/tax/${own}/2099/reliefs`, { month: 3, kind: 'relief', category: 'X', amount: 10 })).status, 403);
+  const ownRelief = await prisma.statutoryTaxRelief.create({ data: { staffId: own, year: 2099, month: 3, kind: 'relief', category: 'Dimasukkan pegawai lain', amount: 10 } });
+  check('pegawai: ubah TP1 sendiri ditolak 403', (await call('officer', 'PUT', `/api/statutory/reliefs/${ownRelief.id}`, { month: 3, kind: 'relief', category: 'X', amount: 9999 })).status, 403);
+  check('pegawai: padam TP1 sendiri ditolak 403', (await call('officer', 'DELETE', `/api/statutory/reliefs/${ownRelief.id}`)).status, 403);
+  check('TP1 sendiri tidak berubah', [await prisma.statutoryTaxYear.count({ where: { staffId: own, year: 2099 } }), Number((await prisma.statutoryTaxRelief.findUniqueOrThrow({ where: { id: ownRelief.id } })).amount)], [0, 10]);
+  await prisma.statutoryTaxRelief.delete({ where: { id: ownRelief.id } });
+
   const listed = await call('viewer', 'GET', `/api/statutory/tax/${s1}/2099`);
   check('senarai TP1 staf 1 sahaja', (listed.body.reliefs as Array<{ amount: number; category: string }>).map((row) => [row.category, row.amount]), [['Kategori dari borang TP1', 260], ['Zakat', 30]]);
 
