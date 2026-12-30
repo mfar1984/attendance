@@ -696,7 +696,7 @@ export function visibleGroups(permissions: Permissions): NavGroup[] {
 }
 
 /**
- * The staff menu: eight rows, for an account whose role grants no back-office screen.
+ * The staff menu: nine rows, for an account whose role grants no back-office screen.
  *
  * Everything on it is about the person signed in, served by `/api/saya/*` and `/api/profile`,
  * none of which needs a screen permission. No row here can show anybody else's data, which is why
