@@ -8174,4 +8174,11 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
     'Phone app settings, bound phones, push providers and punches from the app. "Suspend" ends a person\'s app tokens.',
   'perm.note.mobile.selfie':
     'Opens the selfie taken with a punch. Every opening is recorded in the selfie access log.',
+  'exception.gps_low_accuracy': 'Weak or missing GPS',
+  'exception.geofence_unset': 'Work location has no coordinates',
+  'exception.app_time_suspect': 'Doubtful phone punch time',
+  'exception.fake_gps': 'Suspected fake GPS',
+  'mobile.fix.location': 'Set the work location\'s coordinates',
+  'mobile.fix.review': 'Review that day\'s punches',
+  'mobile.source.app': 'Phone app',
 };

@@ -57,6 +57,11 @@ export const EXCEPTION_LABELS: Record<string, LabelKey> = {
   outside_roster: 'exception.outside_roster',
   clock_drift: 'exception.clock_drift',
   outside_geofence: 'exception.outside_geofence',
+  // Agent 5: raised by phone app punches.
+  gps_low_accuracy: 'exception.gps_low_accuracy',
+  geofence_unset: 'exception.geofence_unset',
+  app_time_suspect: 'exception.app_time_suspect',
+  fake_gps: 'exception.fake_gps',
 };
 
 export const exceptionsApi = {

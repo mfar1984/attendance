@@ -191,6 +191,8 @@ export function CorrectionDialog({
                       <Badge tone={punch.source === 'manual' ? 'info' : 'neutral'}>
                         {punch.source === 'manual' ? (
                           <T k="correction.source.manual" />
+                        ) : punch.source === 'app' ? (
+                          <T k="mobile.source.app" />
                         ) : (
                           (punch.device ?? <T k="correction.source.terminal" />)
                         )}

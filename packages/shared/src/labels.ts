@@ -9279,6 +9279,15 @@ export const LABELS = {
     'Tetapan aplikasi telefon, telefon yang diikat, penyedia push dan punch dari aplikasi. "Gantung" menamatkan token aplikasi seseorang.',
   'perm.note.mobile.selfie':
     'Membuka swafoto yang diambil semasa punch. Setiap kali dibuka direkod dalam log akses swafoto.',
+  // Exception kinds raised by app punches. Keyed `exception.<kind>` like the eight before them,
+  // because the Rekod Bermasalah screen looks every kind up by that pattern.
+  'exception.gps_low_accuracy': 'GPS lemah atau tiada',
+  'exception.geofence_unset': 'Lokasi kerja tiada koordinat',
+  'exception.app_time_suspect': 'Masa punch telefon diragui',
+  'exception.fake_gps': 'Disyaki GPS palsu',
+  'mobile.fix.location': 'Tetapkan koordinat lokasi kerja',
+  'mobile.fix.review': 'Semak punch hari itu',
+  'mobile.source.app': 'Aplikasi telefon',
 } as const;
 
 export type LabelKey = keyof typeof LABELS;

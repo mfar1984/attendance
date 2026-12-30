@@ -48,6 +48,10 @@ const KIND_ORDER = [
   'clock_drift',
   'outside_roster',
   'outside_geofence',
+  'fake_gps',
+  'gps_low_accuracy',
+  'app_time_suspect',
+  'geofence_unset',
   'duplicate_scan',
 ];
 
@@ -60,6 +64,10 @@ const KIND_DOT: Record<string, string> = {
   outside_roster: 'bg-fuchsia-500',
   clock_drift: 'bg-rose-500',
   outside_geofence: 'bg-orange-500',
+  fake_gps: 'bg-rose-500',
+  gps_low_accuracy: 'bg-amber-500',
+  app_time_suspect: 'bg-fuchsia-500',
+  geofence_unset: 'bg-slate-400',
 };
 
 /**
@@ -339,6 +347,12 @@ const FIXES: Record<string, Fix> = {
   unrecognised_face: { label: 'exceptions.fix.enrol', to: '/staf/biometrik' },
   outside_roster: { label: 'exceptions.fix.roster', to: '/jadual/kalendar' },
   clock_drift: { label: 'exceptions.fix.clock', to: '/tetapan/peranti' },
+  // Phone app punches: the punch is in the day's correction, where it can be kept or suppressed.
+  outside_geofence: { label: 'mobile.fix.review' },
+  fake_gps: { label: 'mobile.fix.review' },
+  gps_low_accuracy: { label: 'mobile.fix.review' },
+  app_time_suspect: { label: 'mobile.fix.review' },
+  geofence_unset: { label: 'mobile.fix.location', to: '/staf/jabatan' },
 };
 
 function ExceptionRowView({
