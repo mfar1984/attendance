@@ -260,16 +260,32 @@ check('gabungan tiga peraturan: syif + makan, kehadiran penuh gagal', evaluate([
 
 // ===========================================================================
 section('Pangkalan data (DB ujian dalam .env)');
+import Fastify from 'fastify';
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
 const { loadEnv } = await import('../apps/server/src/env.js');
 const { dateOnlyFromKey, timeOnDateOnly } = await import('../apps/server/src/time.js');
 const { measuredOvertimeMinutes } = await import('../apps/server/src/hr/overtime-day.js');
 const { quoteOvertime } = await import('../apps/server/src/hr/requests/overtime.js');
+const { overtimeAmount } = await import('../apps/server/src/hr/overtime.js');
+const { computeOtAllowance } = await import('../apps/server/src/hr/ot-rules/period.js');
+const { loadOtAllowSettings } = await import('../apps/server/src/hr/ot-rules/store.js');
+const { approvedOvertime, parsePeriod } = await import('../apps/server/src/reports/aggregate.js');
+const { HttpError, sendError } = await import('../apps/server/src/http.js');
+const { otAllowanceRoutes } = await import('../apps/server/src/routes/ot-allowance.js');
 const prisma = db();
 const zone = loadEnv().ORG_TIMEZONE;
 const stamp = String(Date.now()).slice(-6);
+const startedAt = new Date();
 const priorSettings = await prisma.hrModuleSetting.findMany({ where: { module: 'otAllow' } });
-const created = { staff: [] as number[] };
+const created = {
+  staff: [] as number[],
+  roles: [] as number[],
+  periods: [] as number[],
+  rules: [] as number[],
+  shifts: [] as number[],
+  patterns: [] as number[],
+  rates: [] as number[],
+};
 const setRules = async (rows: Record<string, string>): Promise<void> => {
   await prisma.hrModuleSetting.deleteMany({ where: { module: 'otAllow' } });
   for (const [key, value] of Object.entries(rows)) {
@@ -308,6 +324,25 @@ const writeDay = async (
   });
 };
 
+/*
+ * The scenario used below, November 2026, RM3,000 a month: RM14.42 an hour at 1.5×.
+ *
+ *   P  02 Nov  08:00–17:00, out 20:30: 210 min overtime approved           RM75.71
+ *      03 Nov  in 08:20 (20 late), out 20:30: 210 approved                  RM75.71
+ *      04 Nov  evening shift 15:00–23:00, out 01:00: 120 approved           RM43.26
+ *      05 Nov  a pending claim, never counted
+ *   Q  02 Nov  out 18:00: 60 approved                                       RM21.63
+ */
+const HOURLY = 14.42;
+const amountFor = (minutes: number) => overtimeAmount(HOURLY, 1.5, minutes);
+const RULES_ON = {
+  otRulesEnabled: '1',
+  otDinner: '1', otDinnerFrom: '19:00', otDinnerTo: '20:00', otDinnerMinutes: '30',
+  otLateOffset: '1',
+  otRoundBlock: '30', otRoundMode: 'down',
+  otMidnight: '1', otMidnightMultiplier: '2',
+};
+
 try {
   section('  3. Siling tuntutan termasuk masa awal hanya bila HIDUP');
   const early = await prisma.staff.create({ data: { employeeNo: `A1E-${stamp}`, fullName: `Ujian OT Awal ${stamp}`, basicSalary: 3000 } });
@@ -325,21 +360,277 @@ try {
   check('minimum awal 45: 40 minit tidak dikira (30)', await measuredOvertimeMinutes(early.id, earlyDate), 30);
   await setRules({});
   check('hari tanpa rekod: 0', await measuredOvertimeMinutes(early.id, dateOnlyFromKey('2026-11-04')), 0);
+  // Early overtime is not in the scenario below.
+  await prisma.attendanceRecord.deleteMany({ where: { staffId: early.id } });
+  await prisma.staff.update({ where: { id: early.id }, data: { active: false } });
+
+  // ------------------------------------------------------------------ scenario
+  const pattern = await prisma.workPattern.create({ data: { name: `Ujian A1 petang ${stamp}`, kind: 'shift' } });
+  created.patterns.push(pattern.id);
+  const evening = await prisma.shift.create({ data: { code: `A1P${stamp}`, name: `Ujian Petang ${stamp}`, workPatternId: pattern.id } });
+  created.shifts.push(evening.id);
+  const rate = await prisma.overtimeRate.create({ data: { code: `A1R${stamp}`, name: 'Ujian A1 1.5×', dayType: 'weekday', multiplier: 1.5, isDefault: false, active: false } });
+  created.rates.push(rate.id);
+  const P = await prisma.staff.create({ data: { employeeNo: `A1P-${stamp}`, fullName: `Ujian OT P ${stamp}`, basicSalary: 3000 } });
+  const Q = await prisma.staff.create({ data: { employeeNo: `A1Q-${stamp}`, fullName: `Ujian OT Q ${stamp}`, basicSalary: 3000 } });
+  created.staff.push(P.id, Q.id);
+  await writeDay(P.id, '2026-11-02', { start: '08:00', end: '17:00', in: '08:00', out: '20:30', overtime: 210 });
+  await writeDay(P.id, '2026-11-03', { start: '08:00', end: '17:00', in: '08:20', out: '20:30', overtime: 210, late: 20 });
+  await writeDay(P.id, '2026-11-04', { start: '15:00', end: '23:00', in: '15:00', out: '01:00', outNextDay: true, overtime: 120, shiftId: evening.id });
+  await writeDay(Q.id, '2026-11-02', { start: '08:00', end: '17:00', in: '08:00', out: '18:00', overtime: 60 });
+  let sequence = 0;
+  const claim = (staffId: number, key: string, minutes: number, status = 'approved') => {
+    sequence += 1;
+    return prisma.overtimeRequest.create({
+      data: {
+        requestNo: `A1-${stamp}-${String(sequence)}`,
+        staffId,
+        workDate: dateOnlyFromKey(key),
+        measuredMinutes: minutes,
+        requestedMinutes: minutes,
+        hourlyRate: HOURLY,
+        dayType: 'weekday',
+        overtimeRateId: status === 'approved' ? rate.id : null,
+        amount: status === 'approved' ? amountFor(minutes) : 0,
+        task: 'Ujian',
+        reason: 'Ujian peraturan lebih masa',
+        status,
+      },
+    });
+  };
+  await claim(P.id, '2026-11-02', 210);
+  await claim(P.id, '2026-11-03', 210);
+  await claim(P.id, '2026-11-04', 120);
+  await claim(P.id, '2026-11-05', 60, 'pending');
+  await claim(Q.id, '2026-11-02', 60);
+  const period = await prisma.payrollPeriod.create({
+    data: {
+      code: `A1-${stamp}`,
+      name: 'Ujian lebih masa dan elaun Nov 2026',
+      periodYear: 2026,
+      periodMonth: 11,
+      fromDate: dateOnlyFromKey('2026-11-01'),
+      toDate: dateOnlyFromKey('2026-11-30'),
+      paymentDate: dateOnlyFromKey('2026-11-30'),
+      status: 'draft',
+    },
+  });
+  created.periods.push(period.id);
+  const range = parsePeriod('2026-11-01', '2026-11-30', zone);
+  const ruleRow = (over: Record<string, unknown>) =>
+    prisma.attendanceAllowanceRule.create({
+      data: { code: `A1${String(created.rules.length)}${stamp}`, name: 'Elaun', kind: 'shift', amount: 20, active: true, ...over } as never,
+    }).then((row) => {
+      created.rules.push(row.id);
+      return row;
+    });
+
+  section('  Pengiraan tempoh: MATI sama dengan approvedOvertime');
+  const legacy = await approvedOvertime([P.id, Q.id], range);
+  await setRules({});
+  const off = await computeOtAllowance([P.id, Q.id], range, await loadOtAllowSettings(), []);
+  check('P: 540 minit, RM194.68 (= approvedOvertime)', [off.get(P.id)!.overtime.totals.countedMinutes, off.get(P.id)!.overtime.totals.amount], [legacy.get(P.id)!.minutes, legacy.get(P.id)!.amount]);
+  check('P: nilai tepat 75.71 + 75.71 + 43.26', off.get(P.id)!.overtime.totals.amount, 194.68);
+  check('Q: 60 minit, RM21.63', [off.get(Q.id)!.overtime.totals.countedMinutes, off.get(Q.id)!.overtime.totals.amount], [60, 21.63]);
+  check('MATI: tiada langkah pada mana-mana hari', off.get(P.id)!.overtime.days.flatMap((row) => row.steps), []);
+
+  section('  Pengiraan tempoh: peraturan HIDUP');
+  await setRules(RULES_ON);
+  const onResult = await computeOtAllowance([P.id, Q.id], range, await loadOtAllowSettings(), []);
+  const pDays = onResult.get(P.id)!.overtime.days;
+  check(
+    'P 02 Nov: 210 − rehat 30 = 180, RM64.89',
+    [pDays[0]!.countedMinutes, pDays[0]!.amount, pDays[0]!.steps.map((step) => step.code)],
+    [180, 64.89, ['dinner']],
+  );
+  check(
+    'P 03 Nov: 210 − rehat 30 − lewat 20 = 160, bundar 30 → 150, RM54.08',
+    [pDays[1]!.countedMinutes, pDays[1]!.amount, pDays[1]!.steps.map((step) => [step.code, step.minutes])],
+    [150, 54.08, [['dinner', -30], ['late', -20], ['round', -10]]],
+  );
+  check(
+    'P 04 Nov: 23:00–01:00, 60 minit selepas tengah malam pada 2.0×: RM21.63 + RM28.84 = RM50.47',
+    [pDays[2]!.countedMinutes, pDays[2]!.midnightMinutes, pDays[2]!.midnightAmount, pDays[2]!.amount],
+    [120, 60, 28.84, 50.47],
+  );
+  check('P jumlah: 450 minit, RM169.44, malam RM28.84', [onResult.get(P.id)!.overtime.totals.countedMinutes, onResult.get(P.id)!.overtime.totals.amount, onResult.get(P.id)!.overtime.totals.midnightAmount], [450, 169.44, 28.84]);
+  check('Q tidak terjejas: RM21.63', onResult.get(Q.id)!.overtime.totals.amount, 21.63);
+  check('tuntutan belum lulus tidak dikira', pDays.map((row) => row.workDate), ['2026-11-02', '2026-11-03', '2026-11-04']);
+
+  section('  Elaun automatik dari pangkalan data');
+  const shiftRule = await ruleRow({ name: 'Elaun Syif Petang', kind: 'shift', shiftId: evening.id, amount: 20 });
+  const mealRule = await ruleRow({ name: 'Elaun Makan', kind: 'meal', minOtMinutes: 180, amount: 8.5, onRestDay: false, onHoliday: false, epfLiable: false });
+  const fullRule = await ruleRow({ name: 'Elaun Kehadiran Penuh', kind: 'fullAttendance', amount: 100 });
+  await ruleRow({ name: 'Tidak aktif', kind: 'fullAttendance', amount: 999, active: false });
+  const { loadAllowanceRules } = await import('../apps/server/src/hr/ot-rules/period.js');
+  const activeRules = (await loadAllowanceRules(true)).filter((row) => created.rules.includes(row.id));
+  const withAllowances = await computeOtAllowance([P.id, Q.id], range, await loadOtAllowSettings(), activeRules);
+  check(
+    'P: syif petang 1 hari RM20, makan 1 hari (02 Nov: 180 ≥ 180) RM8.50',
+    withAllowances.get(P.id)!.allowances.map((line) => [line.ruleId, line.count, line.amount, line.dates]),
+    [[mealRule.id, 1, 8.5, ['2026-11-02']], [shiftRule.id, 1, 20, ['2026-11-04']]].sort((a, b) => (a[0] === shiftRule.id ? 1 : -1) - (b[0] === shiftRule.id ? 1 : -1)),
+  );
+  check('P: kehadiran penuh gagal kerana lewat 03 Nov', withAllowances.get(P.id)!.misses.map((row) => [row.ruleId, row.reason, row.count]), [[fullRule.id, 'late', 1]]);
+  check('Q: kehadiran penuh RM100', withAllowances.get(Q.id)!.allowances.map((line) => [line.ruleId, line.amount]), [[fullRule.id, 100]]);
+
+  // ------------------------------------------------------------------ routes
+  const crud = ['create', 'view', 'edit', 'delete'];
+  const roleDefs = {
+    otAdmin: { 'hr.overtime': ['view', 'configure'] },
+    otViewer: { 'hr.overtime': ['view'] },
+    allowAdmin: { 'hr.allowances': crud },
+    allowViewer: { 'hr.allowances': ['view'] },
+    payViewer: { 'hr.payrollPeriods': ['view'] },
+    staff: {},
+  };
+  type Who = keyof typeof roleDefs;
+  const users = {} as Record<Who, { accountId: number; staffId: number; roleId: number; employeeNo: string; fullName: string }>;
+  for (const who of Object.keys(roleDefs) as Who[]) {
+    const role = await prisma.role.create({ data: { name: `Ujian A1 ${who} ${stamp}`, permissions: roleDefs[who] } });
+    created.roles.push(role.id);
+    const person = await prisma.staff.create({ data: { employeeNo: `A1U-${who}-${stamp}`, fullName: `Ujian A1 ${who} ${stamp}` } });
+    created.staff.push(person.id);
+    const account = await prisma.userAccount.create({
+      data: { staffId: person.id, email: `a1-${who}-${stamp}@ujian.invalid`, roleId: role.id, accountType: who === 'staff' ? 'staff' : 'admin', status: 'active' },
+    });
+    users[who] = { accountId: account.id, staffId: person.id, roleId: role.id, employeeNo: person.employeeNo, fullName: person.fullName };
+  }
+  const app = Fastify();
+  app.decorateRequest('user', null);
+  app.addHook('onRequest', async (request) => {
+    const who = request.headers['x-as'] as Who | undefined;
+    if (who === undefined) return;
+    const u = users[who];
+    (request as unknown as { user: unknown }).user = {
+      accountId: u.accountId,
+      staffId: u.staffId,
+      employeeNo: u.employeeNo,
+      fullName: u.fullName,
+      email: 'x@ujian.invalid',
+      accountType: 'admin',
+      roleName: 'ujian',
+      roleId: u.roleId,
+      permissions: roleDefs[who],
+      locale: null,
+    };
+  });
+  app.setErrorHandler((error, _request, reply) =>
+    error instanceof HttpError
+      ? sendError(reply, error)
+      : reply.status((error as { statusCode?: number }).statusCode ?? 500).send({ error: String(error) }),
+  );
+  await app.register(otAllowanceRoutes);
+  await app.ready();
+  type Reply = { status: number; body: Record<string, any> };
+  const call = async (who: Who | null, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown): Promise<Reply> => {
+    const response = await app.inject({ method, url, headers: who === null ? {} : { 'x-as': who }, ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
+    let body: Record<string, any> = {};
+    try {
+      body = response.json();
+    } catch {
+      body = {};
+    }
+    return { status: response.statusCode, body };
+  };
+
+  section('  Kebenaran: tetapan lebih masa');
+  const fullOt = { ...OT_RULE_DEFAULTS, enabled: true, roundBlock: 30, lateOffsetEnabled: true, dinnerEnabled: true, dinnerFrom: '19:00', dinnerTo: '20:00', dinnerMinutes: 30, midnightEnabled: true, midnightMultiplier: 2 };
+  check('tanpa log masuk: 401', (await call(null, 'GET', '/api/ot-allowance/ot-settings')).status, 401);
+  check('staf biasa: 403', (await call('staff', 'GET', '/api/ot-allowance/ot-settings')).status, 403);
+  check('pemegang skrin elaun sahaja: 403 (skrin lain)', (await call('allowAdmin', 'GET', '/api/ot-allowance/ot-settings')).status, 403);
+  const read = await call('otViewer', 'GET', '/api/ot-allowance/ot-settings');
+  check('lihat lebih masa: 200, tetapan semasa', [read.status, read.body.settings?.roundBlock, read.body.settings?.enabled], [200, 30, true]);
+  check('lihat sahaja tidak boleh ubah: 403', (await call('otViewer', 'PUT', '/api/ot-allowance/ot-settings', fullOt)).status, 403);
+  check('minimum melebihi had harian: 409', (await call('otAdmin', 'PUT', '/api/ot-allowance/ot-settings', { ...fullOt, minDailyMinutes: 120, maxDailyMinutes: 60 })).status, 409);
+  check('tengah malam tanpa pengganda: 409', (await call('otAdmin', 'PUT', '/api/ot-allowance/ot-settings', { ...fullOt, midnightMultiplier: null })).status, 409);
+  check('masa tidak sah: 400', (await call('otAdmin', 'PUT', '/api/ot-allowance/ot-settings', { ...fullOt, dinnerFrom: '25:00' })).status, 400);
+  const saved = await call('otAdmin', 'PUT', '/api/ot-allowance/ot-settings', { ...fullOt, maxPeriodMinutes: 400 });
+  check('pentadbir: disimpan, had tempoh 400', [saved.status, saved.body.settings?.maxPeriodMinutes], [200, 400]);
+  const auditRows = await prisma.auditLog.findMany({ where: { accountId: users.otAdmin.accountId, entityType: 'OtRuleSettings' } });
+  check('log audit merekod perubahan had tempoh', auditRows.some((row) => JSON.stringify(row.changes).includes('maxPeriodMinutes')), true);
+
+  section('  Kebenaran: peraturan elaun');
+  check('staf biasa: 403', (await call('staff', 'GET', '/api/ot-allowance/rules')).status, 403);
+  check('pentadbir lebih masa tanpa skrin elaun: 403', (await call('otAdmin', 'GET', '/api/ot-allowance/rules')).status, 403);
+  const rulesList = await call('allowViewer', 'GET', '/api/ot-allowance/rules');
+  check('lihat elaun: 200, suis induk mati', [rulesList.status, rulesList.body.enabled], [200, false]);
+  check('peraturan syif ujian dengan nama syif', rulesList.body.rules?.find((row: { id: number }) => row.id === shiftRule.id)?.shift?.code, evening.code);
+  const ruleBody = { code: `a1x${stamp}`, name: 'Elaun Ujian', kind: 'meal', amount: 7.5, minOtMinutes: 120, onWeekday: true, onRestDay: true, onHoliday: true, epfLiable: true, active: false };
+  check('lihat sahaja tidak boleh cipta: 403', (await call('allowViewer', 'POST', '/api/ot-allowance/rules', ruleBody)).status, 403);
+  const made = await call('allowAdmin', 'POST', '/api/ot-allowance/rules', ruleBody);
+  if (typeof made.body.id === 'number') created.rules.push(made.body.id);
+  check('cipta: 200, kod huruf besar, tidak aktif', [made.status, made.body.code, made.body.active, made.body.amount], [200, `A1X${stamp}`, false, 7.5]);
+  check('kod berulang: 409', (await call('allowAdmin', 'POST', '/api/ot-allowance/rules', ruleBody)).status, 409);
+  check('elaun syif tanpa syif: 409', (await call('allowAdmin', 'POST', '/api/ot-allowance/rules', { ...ruleBody, code: `B${stamp}`, kind: 'shift' })).status, 409);
+  check('elaun makan tanpa minimum: 409', (await call('allowAdmin', 'POST', '/api/ot-allowance/rules', { ...ruleBody, code: `C${stamp}`, minOtMinutes: null })).status, 409);
+  check('tiada jenis hari: 409', (await call('allowAdmin', 'POST', '/api/ot-allowance/rules', { ...ruleBody, code: `D${stamp}`, onWeekday: false, onRestDay: false, onHoliday: false })).status, 409);
+  check('amaun sifar: 400', (await call('allowAdmin', 'POST', '/api/ot-allowance/rules', { ...ruleBody, code: `E${stamp}`, amount: 0 })).status, 400);
+  const patched = await call('allowAdmin', 'PATCH', `/api/ot-allowance/rules/${String(made.body.id)}`, { amount: 9.25 });
+  check('kemas kini amaun: RM9.25', [patched.status, patched.body.amount], [200, 9.25]);
+  check('lihat sahaja tidak boleh kemas kini: 403', (await call('allowViewer', 'PATCH', `/api/ot-allowance/rules/${String(made.body.id)}`, { amount: 1 })).status, 403);
+  check('id tidak wujud: 404', (await call('allowAdmin', 'PATCH', '/api/ot-allowance/rules/999999999', { amount: 1 })).status, 404);
+  check('buang id tidak wujud: 404', (await call('allowAdmin', 'DELETE', '/api/ot-allowance/rules/999999999')).status, 404);
+  check('lihat sahaja tidak boleh hidupkan suis: 403', (await call('allowViewer', 'PUT', '/api/ot-allowance/rules-enabled', { enabled: true })).status, 403);
+  check('pentadbir lebih masa tidak boleh hidupkan elaun: 403', (await call('otAdmin', 'PUT', '/api/ot-allowance/rules-enabled', { enabled: true })).status, 403);
+  const removed = await call('allowAdmin', 'DELETE', `/api/ot-allowance/rules/${String(made.body.id)}`);
+  check('buang peraturan yang belum digunakan: 200', removed.status, 200);
+
+  section('  Pratonton');
+  check('staf biasa: 403', (await call('staff', 'GET', `/api/ot-allowance/preview?periodId=${String(period.id)}`)).status, 403);
+  check('pentadbir elaun tanpa skrin tempoh gaji: 403', (await call('allowAdmin', 'GET', `/api/ot-allowance/preview?periodId=${String(period.id)}`)).status, 403);
+  check('tempoh tidak wujud: 404', (await call('payViewer', 'GET', '/api/ot-allowance/preview?periodId=999999999')).status, 404);
+  // Settings back to the scenario's, rules on but both master switches off: preview still shows the effect.
+  await setRules({ ...RULES_ON, otRulesEnabled: '0' });
+  const preview = await call('payViewer', 'GET', `/api/ot-allowance/preview?periodId=${String(period.id)}`);
+  const previewRow = (staffId: number) => (preview.body.rows as Array<Record<string, any>>).find((row) => row.staffId === staffId)!;
+  check('pratonton: 200, tidak digunakan kerana suis mati', [preview.status, preview.body.applied], [200, { overtime: false, allowances: false }]);
+  check('pratonton: tempoh draf boleh dibina semula', preview.body.period?.rebuildable, true);
+  check(
+    'pratonton P: diluluskan RM194.68 → RM169.44; elaun RM28.50; beza −RM−25.24 + 28.50 = RM3.26',
+    [previewRow(P.id).overtime.approvedAmount, previewRow(P.id).overtime.amount, previewRow(P.id).allowanceAmount, previewRow(P.id).difference],
+    [194.68, 169.44, 28.5, 3.26],
+  );
+  check('pratonton P: sebab setiap hari', previewRow(P.id).overtime.days.map((row: { steps: Array<{ code: string }> }) => row.steps.map((step) => step.code)), [['dinner'], ['dinner', 'late', 'round'], ['midnight']]);
+  check('pratonton Q: kehadiran penuh RM100', previewRow(Q.id).allowances.map((line: { amount: number }) => line.amount), [100]);
+  check('pratonton tidak menulis slip gaji', await prisma.payslip.count({ where: { periodId: period.id } }), 0);
+
+  await app.close();
 } finally {
   await prisma.hrModuleSetting.deleteMany({ where: { module: 'otAllow' } });
   for (const row of priorSettings) {
     await prisma.hrModuleSetting.create({ data: { module: row.module, key: row.key, value: row.value, updatedBy: row.updatedBy } });
   }
+  const accountIds = (await prisma.userAccount.findMany({ where: { staffId: { in: created.staff } }, select: { id: true } })).map((row) => row.id);
+  await prisma.payslip.deleteMany({ where: { periodId: { in: created.periods } } });
+  await prisma.payrollPeriod.deleteMany({ where: { id: { in: created.periods } } });
+  await prisma.attendanceAllowanceRule.deleteMany({ where: { id: { in: created.rules } } });
   await prisma.overtimeRequest.deleteMany({ where: { staffId: { in: created.staff } } });
+  await prisma.overtimeRate.deleteMany({ where: { id: { in: created.rates } } });
   await prisma.attendanceRecord.deleteMany({ where: { staffId: { in: created.staff } } });
+  await prisma.shift.deleteMany({ where: { id: { in: created.shifts } } });
+  await prisma.workPattern.deleteMany({ where: { id: { in: created.patterns } } });
+  await prisma.activityLog.deleteMany({ where: { accountId: { in: accountIds }, createdAt: { gte: startedAt } } });
+  await prisma.auditLog.deleteMany({ where: { accountId: { in: accountIds }, createdAt: { gte: startedAt } } });
+  await prisma.userAccount.deleteMany({ where: { id: { in: accountIds } } });
   await prisma.staff.deleteMany({ where: { id: { in: created.staff } } });
+  await prisma.role.deleteMany({ where: { id: { in: created.roles } } });
   const restored = await prisma.hrModuleSetting.findMany({ where: { module: 'otAllow' }, orderBy: { key: 'asc' } });
   check(
     'tetapan otAllow dipulihkan seperti asal',
     restored.map((row) => [row.key, row.value]),
     [...priorSettings].sort((a, b) => a.key.localeCompare(b.key)).map((row) => [row.key, row.value]),
   );
-  check('kebersihan: tiada staf ujian tertinggal', await prisma.staff.count({ where: { id: { in: created.staff } } }), 0);
+  check(
+    'kebersihan: tiada staf, akaun, peraturan, tempoh atau syif ujian tertinggal',
+    [
+      await prisma.staff.count({ where: { id: { in: created.staff } } }),
+      await prisma.userAccount.count({ where: { id: { in: accountIds } } }),
+      await prisma.attendanceAllowanceRule.count({ where: { id: { in: created.rules } } }),
+      await prisma.payrollPeriod.count({ where: { id: { in: created.periods } } }),
+      await prisma.shift.count({ where: { id: { in: created.shifts } } }),
+    ],
+    [0, 0, 0, 0, 0],
+  );
   await disconnectDb();
 }
 
