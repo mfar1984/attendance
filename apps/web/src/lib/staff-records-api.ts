@@ -311,6 +311,49 @@ export const insuranceApi = {
 };
 
 // ---------------------------------------------------------------------------
+// Rank and salary history
+// ---------------------------------------------------------------------------
+
+export const CAREER_KINDS = ['start', 'promotion', 'increment', 'transfer', 'regrade', 'demotion', 'correction', 'other'] as const;
+export type CareerKind = (typeof CAREER_KINDS)[number];
+
+export interface CareerEntry {
+  id: number;
+  staffId: number;
+  effectiveOn: string;
+  kind: CareerKind;
+  position: string | null;
+  grade: string | null;
+  source: 'auto' | 'manual';
+  note: string | null;
+  createdByLabel: string;
+  createdAt: string;
+  hasSalary: boolean;
+  /** Only with the salary permission. */
+  basicSalary?: number | null;
+  previousSalary?: number | null;
+  change?: { amount: number; percent: number | null } | null;
+}
+
+export interface CareerInput {
+  effectiveOn: string;
+  kind: CareerKind;
+  position: string | null;
+  grade: string | null;
+  basicSalary?: number | null;
+  previousSalary?: number | null;
+  note: string | null;
+}
+
+export const careerApi = {
+  list: (staffId: number) =>
+    api.get<{ items: CareerEntry[]; current: { position: string | null; grade: string | null }; salary: boolean }>(`/api/rekod-staf/kerjaya${query({ staffId })}`),
+  add: (staffId: number, input: CareerInput) => api.post<CareerEntry>('/api/rekod-staf/kerjaya', { staffId, ...input }),
+  save: (id: number, input: Partial<CareerInput>) => api.patch<CareerEntry>(`/api/rekod-staf/kerjaya/${String(id)}`, input),
+  remove: (id: number) => api.delete<{ ok: true }>(`/api/rekod-staf/kerjaya/${String(id)}`),
+};
+
+// ---------------------------------------------------------------------------
 // Self service
 // ---------------------------------------------------------------------------
 
@@ -338,6 +381,7 @@ export interface OwnRecords {
   documents: OwnDocument[];
   assets: OwnLoan[];
   insurances: Array<Omit<InsuranceRow, 'staffId' | 'note' | 'staff'>>;
+  career: Array<Omit<CareerEntry, 'createdByLabel'>>;
   expiries: {
     warnDays: WarnDays;
     items: Array<Omit<ExpiryRow, 'staff' | 'staffId'>>;

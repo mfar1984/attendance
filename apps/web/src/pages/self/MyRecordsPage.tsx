@@ -5,10 +5,11 @@ import { formatDateOnly } from '../../lib/operations-api';
 import { fileSize, myRecordApi } from '../../lib/staff-records-api';
 import { T } from '../../lib/translation';
 import { ConditionBadge } from '../staff-records/assets';
+import { SalaryChange } from '../staff-records/career';
 import { ExpiryBadge, ExpiryKindLabel } from '../staff-records/expiry';
 import { beneficiaryText } from '../staff-records/insurance';
 import { formatStamp } from '../staff-records/shared';
-import { EmptyRow, FileLink, ListRow, LoadState, SelfCard, SelfPage, useLoad } from './shared';
+import { EmptyRow, FileLink, ListRow, LoadState, SelfCard, SelfPage, ringgit, useLoad } from './shared';
 
 /**
  * Rekod Saya: what the company keeps about the person signed in, read-only. Every list is the
@@ -132,6 +133,30 @@ export function MyRecordsPage(): ReactNode {
                 </>
               }
               actions={<ConditionBadge condition={row.returnCondition ?? row.lentCondition} />}
+            />
+          ))}
+        </ul>
+      </SelfCard>
+
+      <SelfCard title={<T k="my.staffRec.career" />} subtitle={<T k="my.staffRec.career.hint" />}>
+        <ul className="divide-y divide-slate-100">
+          {data?.career.length === 0 && (
+            <EmptyRow>
+              <T k="my.staffRec.career.empty" />
+            </EmptyRow>
+          )}
+          {data?.career.map((row) => (
+            <ListRow
+              key={row.id}
+              title={<T k={`staffRec.career.kind.${row.kind}`} />}
+              meta={[formatDateOnly(row.effectiveOn), row.position, row.grade].filter(Boolean).join(' · ')}
+              actions={
+                row.basicSalary != null ? (
+                  <span className="text-sm tabular-nums text-slate-700">
+                    {ringgit(row.basicSalary)} <SalaryChange change={row.change} />
+                  </span>
+                ) : undefined
+              }
             />
           ))}
         </ul>

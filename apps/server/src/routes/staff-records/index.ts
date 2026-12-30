@@ -13,6 +13,7 @@
 import type { FastifyInstance } from 'fastify';
 
 import { assetRoutes } from './assets.js';
+import { careerRoutes } from './career.js';
 import { documentRoutes, documentUploadRoutes } from './documents.js';
 import { expiryRoutes } from './expiry.js';
 import { insuranceRoutes } from './insurance.js';
@@ -23,6 +24,7 @@ export async function staffRecordRoutes(app: FastifyInstance): Promise<void> {
   await app.register(expiryRoutes);
   await app.register(assetRoutes);
   await app.register(insuranceRoutes);
+  await app.register(careerRoutes);
   await app.register(selfRecordRoutes);
 }
 

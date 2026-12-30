@@ -141,12 +141,37 @@ check(
 check('penama: paling banyak dua puluh', rules.cleanBeneficiaries(Array.from({ length: 25 }, (_, i) => ({ name: `N${String(i)}`, relationship: null, role: 'beneficiary' as const }))).length, 20);
 check('penama: tiada → senarai kosong', rules.cleanBeneficiaries(undefined), []);
 
+section('Peraturan tulen: sejarah jawatan dan gaji (nilai tepat)');
+check('kenaikan 2500 → 2750: RM250, 10%', rules.salaryChange(2500, 2750), { amount: 250, percent: 10 });
+check('2800 → 3000: RM200, 7.1% (dibundar separuh ke atas)', rules.salaryChange(2800, 3000), { amount: 200, percent: 7.1 });
+check('3333.33 → 3500: RM166.67, 5%', rules.salaryChange(3333.33, 3500), { amount: 166.67, percent: 5 });
+check('1000.10 → 1000.30: tepat RM0.20 (tiada ralat titik terapung)', rules.salaryChange(1000.1, 1000.3), { amount: 0.2, percent: 0 });
+check('penurunan 2000 → 1800: −RM200, −10%', rules.salaryChange(2000, 1800), { amount: -200, percent: -10 });
+check('tiada gaji sebelum atau selepas: null', [rules.salaryChange(null, 2000), rules.salaryChange(2000, null)], [null, null]);
+check('borang staf: gaji pertama = mula', rules.autoSalaryEntry(null, 2500), { kind: 'start', basicSalary: 2500, previousSalary: null });
+check('borang staf: naik = kenaikan', rules.autoSalaryEntry(2500, 2650.5), { kind: 'increment', basicSalary: 2650.5, previousSalary: 2500 });
+check('borang staf: turun = lain-lain (bukan "turun pangkat")', rules.autoSalaryEntry(2650.5, 2500), { kind: 'other', basicSalary: 2500, previousSalary: 2650.5 });
+check('borang staf: sama (hingga sen) atau dikosongkan = tiada rekod', [rules.autoSalaryEntry(2500, 2500.004), rules.autoSalaryEntry(2500, null), rules.autoSalaryEntry(null, null)], [null, null, null]);
+check(
+  'jawatan dan gred semasa dibaca berasingan; masa hadapan diabaikan',
+  rules.currentRank(
+    [
+      { id: 1, effectiveOn: d('2024-01-01'), position: 'Jururawat', grade: 'U29' },
+      { id: 2, effectiveOn: d('2026-01-01'), position: null, grade: 'U32' },
+      { id: 3, effectiveOn: d('2028-01-01'), position: 'Ketua Jururawat', grade: 'U36' },
+    ],
+    d('2027-03-10'),
+  ),
+  { position: 'Jururawat', grade: 'U32' },
+);
+
 // ---------------------------------------------------------------------------
 section('Laluan sebenar');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
 const { HttpError, sendError } = await import('../apps/server/src/http.js');
 const { staffRecordRoutes, staffRecordUploadRoutes } = await import('../apps/server/src/routes/staff-records/index.js');
 const { alertRoutes } = await import('../apps/server/src/routes/alerts.js');
+const { staffRoutes } = await import('../apps/server/src/staff/routes.js');
 const { addDateOnlyDays, zonedDateOnly } = await import('../apps/server/src/time.js');
 const { loadEnv } = await import('../apps/server/src/env.js');
 const orgToday = zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE);
@@ -171,7 +196,7 @@ const roleDefs = {
     'staff.records': crud,
     'staff.assets': crud,
     'staff.announcements': [...crud, 'publish'],
-    'staff.directory': ['view', 'edit', 'salary'],
+    'staff.directory': ['view', 'create', 'edit', 'salary'],
     'hr.certificates': ['view'],
   },
   reader: { 'staff.documents': ['view'], 'staff.records': ['view'], 'staff.assets': ['view'], 'staff.announcements': ['view'] },
@@ -237,6 +262,7 @@ try {
   );
   await app.register(staffRecordRoutes);
   await app.register(alertRoutes);
+  await app.register(staffRoutes);
   await app.register(async (scope) => {
     await scope.register(multipart, { limits: { fileSize: files.MAX_DOCUMENT_BYTES, files: 1, fields: 8, fieldSize: 4 * 1024 } });
     await scope.register(staffRecordUploadRoutes);
@@ -579,6 +605,52 @@ try {
   check('Lihat sahaja: buang 403', (await call('reader', 'DELETE', `/api/rekod-staf/insurans/${life.body.id}`)).status, 403);
   check('buang polisi', (await call('writer', 'DELETE', `/api/rekod-staf/insurans/${life.body.id}`)).status, 200);
   check('buang kali kedua 404', (await call('writer', 'DELETE', `/api/rekod-staf/insurans/${life.body.id}`)).status, 404);
+  // ================================================================== rank and salary history
+  section('  Sejarah jawatan dan gaji');
+  const salaryBefore = (await prisma.staff.findUniqueOrThrow({ where: { id: s1 } })).basicSalary;
+  check('tanpa skrin Rekod: senarai 403', (await call('none', 'GET', `/api/rekod-staf/kerjaya?staffId=${String(s1)}`)).status, 403);
+  check('Lihat sahaja: cipta 403', (await call('reader', 'POST', '/api/rekod-staf/kerjaya', { staffId: s1, effectiveOn: iso(-400), kind: 'promotion', position: 'Jururawat' })).status, 403);
+  check('tanpa kebenaran gaji: rekod gaji 403', (await call('writer', 'POST', '/api/rekod-staf/kerjaya', { staffId: s1, effectiveOn: iso(-400), kind: 'increment', basicSalary: 3000 })).status, 403);
+  check('tiada jawatan, gred atau gaji: ditolak', (await call('writer', 'POST', '/api/rekod-staf/kerjaya', { staffId: s1, effectiveOn: iso(-400), kind: 'other' })).status, 409);
+  check('staf tidak wujud 404', (await call('writer', 'POST', '/api/rekod-staf/kerjaya', { staffId: 999999999, effectiveOn: iso(-400), kind: 'promotion', position: 'X' })).status, 404);
+  const promotion = await call('writer', 'POST', '/api/rekod-staf/kerjaya', { staffId: s1, effectiveOn: iso(-400), kind: 'promotion', position: 'Jururawat Kanan', grade: 'U32' });
+  check('kenaikan pangkat tanpa gaji oleh penulis tanpa kebenaran gaji', [promotion.status, promotion.body.source, 'basicSalary' in promotion.body], [200, 'manual', false]);
+  const increment = await call('admin', 'POST', '/api/rekod-staf/kerjaya', { staffId: s1, effectiveOn: iso(-30), kind: 'increment', basicSalary: 3000, previousSalary: 2800, note: 'Kenaikan tahunan' });
+  check('kenaikan gaji manual: perubahan tepat', [increment.status, increment.body.basicSalary, increment.body.change], [200, 3000, { amount: 200, percent: 7.1 }]);
+  check('merekod sejarah tidak mengubah gaji dalam rekod staf', (await prisma.staff.findUniqueOrThrow({ where: { id: s1 } })).basicSalary?.toString() ?? null, salaryBefore?.toString() ?? null);
+  const asAdmin = await call('admin', 'GET', `/api/rekod-staf/kerjaya?staffId=${String(s1)}`);
+  check('dengan kebenaran gaji: gaji kelihatan; jawatan semasa', [asAdmin.body.salary, asAdmin.body.items[0].basicSalary, asAdmin.body.current], [true, 3000, { position: 'Jururawat Kanan', grade: 'U32' }]);
+  const asReader = await call('reader', 'GET', `/api/rekod-staf/kerjaya?staffId=${String(s1)}`);
+  check('tanpa kebenaran gaji: tiada angka gaji dalam jawapan', [asReader.body.salary, /basicSalary|previousSalary|3000|2800|"change"/.test(JSON.stringify(asReader.body.items)), asReader.body.items[0].hasSalary], [false, false, true]);
+  check('tanpa kebenaran gaji: ubah rekod bergaji 403', (await call('writer', 'PATCH', `/api/rekod-staf/kerjaya/${increment.body.id}`, { note: 'x' })).status, 403);
+  check('tanpa kebenaran gaji: buang rekod bergaji 403', (await call('writer', 'DELETE', `/api/rekod-staf/kerjaya/${increment.body.id}`)).status, 403);
+  check('penulis boleh ubah rekod tanpa gaji', (await call('writer', 'PATCH', `/api/rekod-staf/kerjaya/${promotion.body.id}`, { grade: 'U36' })).status, 200);
+  check('ubah: id tidak wujud 404', (await call('admin', 'PATCH', '/api/rekod-staf/kerjaya/999999999', { note: 'x' })).status, 404);
+
+  // The staff form writes the history itself, and only when the figure moves.
+  const formStaff = await call('admin', 'POST', '/api/staff', { employeeNo: `RS-F-${stamp}`, fullName: `Ujian Rekod borang ${stamp}`, hireDate: iso(-10), basicSalary: 2500, active: true, deviceIds: [] });
+  check('staf baharu dengan gaji melalui borang', formStaff.status, 200);
+  const formId = formStaff.body.id as number;
+  if (typeof formId === 'number') created.staff.push(formId);
+  const autoStart = await prisma.staffCareerEntry.findMany({ where: { staffId: formId } });
+  check('rekod "mula" automatik, bertarikh tarikh lantikan', autoStart.map((row) => [row.kind, row.source, Number(row.basicSalary), row.previousSalary, row.effectiveOn.toISOString().slice(0, 10)]), [['start', 'auto', 2500, null, iso(-10)]]);
+  check('borang: gaji naik 2500 → 2650.50', (await call('admin', 'PATCH', `/api/staff/${String(formId)}`, { basicSalary: 2650.5 })).status, 200);
+  check('borang: gaji sama disimpan semula', (await call('admin', 'PATCH', `/api/staff/${String(formId)}`, { basicSalary: 2650.5 })).status, 200);
+  check('borang: medan lain sahaja', (await call('admin', 'PATCH', `/api/staff/${String(formId)}`, { phone: '0123456789' })).status, 200);
+  const autoAll = await prisma.staffCareerEntry.findMany({ where: { staffId: formId }, orderBy: { id: 'asc' } });
+  check('hanya perubahan sebenar direkodkan: mula, kenaikan', autoAll.map((row) => [row.kind, Number(row.basicSalary), row.previousSalary === null ? null : Number(row.previousSalary), row.effectiveOn.toISOString().slice(0, 10)]), [['start', 2500, null, iso(-10)], ['increment', 2650.5, 2500, iso(0)]]);
+  check('gaji staf ialah yang borang simpan (bukan dari sejarah)', Number((await prisma.staff.findUniqueOrThrow({ where: { id: formId } })).basicSalary), 2650.5);
+  const autoId = autoAll[1]!.id;
+  check('rekod automatik: gaji tidak boleh diubah di sini', (await call('admin', 'PATCH', `/api/rekod-staf/kerjaya/${String(autoId)}`, { basicSalary: 9999 })).status, 409);
+  check('rekod automatik: tarikh tidak boleh diubah', (await call('admin', 'PATCH', `/api/rekod-staf/kerjaya/${String(autoId)}`, { effectiveOn: iso(-5) })).status, 409);
+  check('rekod automatik: jawatan dan nota boleh ditambah', (await call('admin', 'PATCH', `/api/rekod-staf/kerjaya/${String(autoId)}`, { kind: 'promotion', position: 'Penyelia', note: 'Naik pangkat' })).status, 200);
+  check('rekod automatik tidak boleh dibuang', (await call('admin', 'DELETE', `/api/rekod-staf/kerjaya/${String(autoId)}`)).status, 409);
+
+  const myCareer = (await call('staff1', 'GET', '/api/saya/rekod')).body.career as Array<{ kind: string; basicSalary: number | null; createdByLabel?: string }>;
+  check('Saya: sejarah sendiri dengan gaji sendiri, tanpa nama perekod', [myCareer.map((row) => row.kind), myCareer[0]?.basicSalary, myCareer.some((row) => 'createdByLabel' in row)], [['increment', 'promotion'], 3000, false]);
+  check('Saya staf 2: tiada sejarah staf 1', ((await call('staff2', 'GET', '/api/saya/rekod')).body.career as unknown[]).length, 0);
+  check('buang rekod manual bergaji (dengan kebenaran gaji)', (await call('admin', 'DELETE', `/api/rekod-staf/kerjaya/${increment.body.id}`)).status, 200);
+  check('buang kali kedua 404', (await call('admin', 'DELETE', `/api/rekod-staf/kerjaya/${increment.body.id}`)).status, 404);
   section('  Dokumen: buang');
   check('Lihat sahaja: buang 403', (await call('reader', 'DELETE', `/api/rekod-staf/dokumen/${hiddenDoc.body.id}`)).status, 403);
   const hiddenRow = await prisma.staffDocument.findUniqueOrThrow({ where: { id: hiddenDoc.body.id } });
@@ -598,6 +670,8 @@ try {
   await prisma.assetLoan.deleteMany({ where: { OR: [{ staffId: { in: staffIds } }, { assetId: { in: created.assets } }] } });
   await prisma.companyAsset.deleteMany({ where: { id: { in: created.assets } } });
   await prisma.staffChecklist.deleteMany({ where: { staffId: { in: staffIds } } });
+  await prisma.staffCareerEntry.deleteMany({ where: { staffId: { in: staffIds } } });
+  await prisma.auditLog.deleteMany({ where: { entityType: 'Staff', entityId: { in: staffIds.map(String) } } });
   await prisma.staffCertificate.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffPermit.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffProbation.deleteMany({ where: { staffId: { in: staffIds } } });

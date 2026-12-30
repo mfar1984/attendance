@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from '../../lib/auth';
 import { T } from '../../lib/translation';
 import { AssetLoansPanel } from './assets';
+import { CareerPanel } from './career';
 import { DocumentsPanel } from './documents';
 import { PermitsPanel, PersonExpiryList, ProbationPanel } from './expiry';
 import { InsurancePanel } from './insurance';
@@ -30,6 +31,11 @@ export function StaffRecordTab({ staffId }: { staffId: number }): ReactNode {
         <ProbationPanel staffId={staffId} />
         <PermitsPanel staffId={staffId} />
         <InsurancePanel staffId={staffId} />
+      </Block>,
+    );
+    sections.push(
+      <Block key="career" title={<T k="staffRec.career.title" />}>
+        <CareerPanel staffId={staffId} />
       </Block>,
     );
   }
