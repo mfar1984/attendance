@@ -1224,6 +1224,11 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'staff.view.field.basicSalary.monthly': 'Per month',
   'staff.view.field.basicSalary.hourly': 'Per hour (derived)',
 
+  'staff.view.field.lindungStatus': 'Status',
+  'staff.lindung.participating': 'Participating',
+  'staff.lindung.optedOut': 'Opted out',
+  'staff.lindung.otherEmployer': 'Deducted by another employer',
+
   'staff.view.terminal.title': 'Terminals and biometrics',
   'staff.view.terminal.subtitle':
     'The credentials this person scans with, and the ID they carry at each door.',
@@ -1389,6 +1394,17 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'staffForm.basicSalary': 'Monthly Salary (RM)',
   'staffForm.basicSalary.hint':
     'The overtime hourly rate is derived from it. Leave blank if no salary is recorded — overtime applications will be refused until it is filled in.',
+  'staffForm.lindungStatus': 'LINDUNG 24 Jam',
+  'staffForm.lindungStatus.hint.participating':
+    'Deducted every month at the current rate. The default for every employee.',
+  'staffForm.lindungStatus.hint.optedOut':
+    'A local employee who opted out on the Lindung Faedah portal. June 2026 wages are still deducted.',
+  'staffForm.lindungStatus.hint.otherEmployer': 'Another employer deducts this contribution, not us.',
+  'staffForm.lindungStatusFrom': 'Effective from',
+  'staffForm.lindungStatusFrom.hint.optedOut':
+    'Leave blank for July 2026. Months before this date are still deducted.',
+  'staffForm.lindungStatusFrom.hint.otherEmployer':
+    'Leave blank if from the start. Months before this date are deducted here.',
   'staffForm.error.basicSalary': 'Salary must be a positive number, maximum 1,000,000',
 };
 
@@ -5360,6 +5376,8 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
     'SOCSO and EIS are calculated here as a capped percentage. The actual contribution is a wage band table with fixed sen amounts, around thirty rows. The figures here are close but not exact, so a statement will not reconcile sen-for-sen with SOCSO.',
   'pay.settings.caveat.pcb':
     'MTD is not calculated at all. It depends on declared reliefs, marital status and dependants under the IRB schedules — a guessed figure under-deducts and the employee is the one who receives the bill at assessment. It is entered by hand on each payslip.',
+  'pay.settings.caveat.lindungBands':
+    'LINDUNG 24 Jam is calculated as a capped percentage from the dated rates on the LINDUNG 24 Jam tab, on the same wages as SOCSO. SOCSO\'s actual contribution schedule may be banded, so figures can differ by a few sen.',
   'pay.settings.caveat.heading': 'What to know before ticking this as reviewed',
 
   // ---------------------------------------------------------------------------
@@ -5370,6 +5388,70 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
   'pay.filter.type': 'All types',
   'pay.action.edit': 'Edit',
   'pay.action.remove': 'Remove',
+
+  // ---------------------------------------------------------------------------
+  // LINDUNG 24 Jam
+  // ---------------------------------------------------------------------------
+  'pay.lindung.tab': 'LINDUNG 24 Jam',
+  'pay.lindung.title': 'LINDUNG 24 Jam',
+  'pay.lindung.subtitle':
+    'The employee\'s contribution to SOCSO for 24-hour cover, including outside working hours. The rates are dated, and each pay period uses the rate for its own month.',
+  'pay.lindung.who.heading': 'Who is deducted',
+  'pay.lindung.who.start': 'From June 2026 wages. Pay periods before June 2026 are not deducted.',
+  'pay.lindung.who.foreign': 'Foreign workers: mandatory, with no opt-out.',
+  'pay.lindung.who.local':
+    'Local employees (citizens and PRs): in by default. Those who opted out on the Lindung Faedah portal (13 July to 31 August 2026) are marked "Opted out" on their staff record, and are not deducted from July 2026.',
+  'pay.lindung.who.june':
+    'June 2026 contributions are mandatory for everyone, including those who later opted out, and cannot be refunded.',
+  'pay.lindung.who.otherEmployer':
+    'More than one employer: only one of them deducts. Mark "Deducted by another employer" when that employer is not us.',
+  'pay.lindung.who.base':
+    'Paid entirely by the employee; there is no employer share. Calculated on the same wages as SOCSO, up to the ceiling.',
+  'pay.lindung.who.source':
+    'Source: SOCSO LINDUNG 24 Jam FAQ Ver2.3 (June 2026), checked 30 December 2026.',
+  'pay.lindung.rates.title': 'Rates by month',
+  'pay.lindung.rates.subtitle':
+    'A pay period uses the latest rate that has started by its month. Phase 2 (1.00% from June 2028) and phase 3 (1.25% from June 2031) are added once their dates are gazetted.',
+  'pay.lindung.rates.add': 'Add rate',
+  'pay.lindung.rates.empty': 'No rates. Without a rate, no LINDUNG is deducted.',
+  'pay.lindung.col.from': 'Starts (month)',
+  'pay.lindung.col.rate': 'Employee rate',
+  'pay.lindung.col.ceiling': 'Wage ceiling',
+  'pay.lindung.col.note': 'Note',
+  'pay.lindung.col.actions': 'Actions',
+  'pay.lindung.col.period': 'Period',
+  'pay.lindung.col.month': 'Month',
+  'pay.lindung.col.status': 'Status',
+  'pay.lindung.col.payslips': 'Payslips',
+  'pay.lindung.col.shortfall': 'Estimated shortfall',
+  'pay.lindung.affected.title': 'Affected periods',
+  'pay.lindung.affected.subtitle':
+    'Periods from June 2026 that were processed, approved, paid or closed without a LINDUNG deduction.',
+  'pay.lindung.affected.none':
+    'No affected periods. Every locked period from June 2026 carries the LINDUNG deduction it should.',
+  'pay.lindung.affected.warn':
+    'The payslips in these periods are not changed. Check each one and make an adjustment in the next draft period. The estimate uses today\'s rates and staff standing.',
+  'pay.lindung.form.addTitle': 'Add LINDUNG rate',
+  'pay.lindung.form.editTitle': 'Edit LINDUNG rate',
+  'pay.lindung.form.description':
+    'This rate only reaches draft periods processed from now on. Payslips already approved stay as they were.',
+  'pay.lindung.form.month': 'Starts from',
+  'pay.lindung.form.month.hint': 'The first contribution month. No earlier than {month}.',
+  'pay.lindung.form.rate': 'Employee rate (%)',
+  'pay.lindung.form.rate.hint': 'For example 0.75 for 0.75%. At most 10.',
+  'pay.lindung.form.ceiling': 'Wage ceiling (RM)',
+  'pay.lindung.form.note': 'Note',
+  'pay.lindung.form.note.hint': 'Where this figure came from, for whoever checks it next.',
+  'pay.lindung.remove.title': 'Remove LINDUNG rate',
+  'pay.lindung.remove.body':
+    'Remove the {rate}% rate starting {month}? Draft periods from now on will use the rate before it. Payslips already approved do not change.',
+  'pay.lindung.saved': 'LINDUNG rate saved.',
+  'pay.lindung.removed': 'LINDUNG rate removed.',
+  'pay.lindung.error.load': 'The LINDUNG rates could not be loaded.',
+  'pay.lindung.fault.month': 'The month has to be in the form YYYY-MM.',
+  'pay.lindung.fault.beforeStart': 'A rate cannot start before June 2026.',
+  'pay.lindung.fault.rate': 'The rate has to be above 0 and no more than 10%.',
+  'pay.lindung.fault.ceiling': 'The wage ceiling has to be above 0.',
   'pay.settings.tab.rates': 'Statutory Rates',
 };
 

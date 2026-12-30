@@ -1285,6 +1285,11 @@ export const LABELS = {
     'Kadar sejam lebih masa dikira daripadanya — gaji bulanan ÷ 26 ÷ 8, seperti s.60I Akta Kerja 1955. Kadar itu dibekukan pada permohonan semasa dihantar, jadi kenaikan gaji kemudian tidak mengubah tuntutan yang sudah diputuskan.',
   'staff.view.field.basicSalary.monthly': 'Sebulan',
   'staff.view.field.basicSalary.hourly': 'Sejam (dikira)',
+
+  'staff.view.field.lindungStatus': 'Status',
+  'staff.lindung.participating': 'Menyertai',
+  'staff.lindung.optedOut': 'Menarik diri',
+  'staff.lindung.otherEmployer': 'Dipotong majikan lain',
   'staff.view.field.validFrom': 'Sah dari',
   'staff.view.field.validTo': 'Sah hingga',
   'staff.view.field.workPattern': 'Pola kerja',
@@ -1504,6 +1509,18 @@ export const LABELS = {
   'staffForm.basicSalary': 'Gaji Bulanan (RM)',
   'staffForm.basicSalary.hint':
     'Kadar sejam lebih masa dikira daripadanya. Biarkan kosong jika tiada gaji direkodkan — permohonan lebih masa akan ditolak sampai ia diisi.',
+  /** LINDUNG 24 Jam standing, beside the wage and under the same grant. */
+  'staffForm.lindungStatus': 'LINDUNG 24 Jam',
+  'staffForm.lindungStatus.hint.participating':
+    'Dipotong setiap bulan mengikut kadar semasa. Lalai untuk semua pekerja.',
+  'staffForm.lindungStatus.hint.optedOut':
+    'Pekerja tempatan yang menarik diri di Portal Lindung Faedah. Gaji Jun 2026 tetap dipotong.',
+  'staffForm.lindungStatus.hint.otherEmployer': 'Majikan lain yang memotong caruman ini, bukan kita.',
+  'staffForm.lindungStatusFrom': 'Berkuat kuasa mulai',
+  'staffForm.lindungStatusFrom.hint.optedOut':
+    'Kosongkan untuk Julai 2026. Bulan sebelum tarikh ini tetap dipotong.',
+  'staffForm.lindungStatusFrom.hint.otherEmployer':
+    'Kosongkan jika sejak awal. Bulan sebelum tarikh ini dipotong di sini.',
   'staffForm.department': 'Jabatan',
   'staffForm.location': 'Lokasi',
   'staffForm.none': 'Tiada',
@@ -7247,6 +7264,8 @@ export const LABELS = {
     'PERKESO dan SIP dikira sebagai peratusan bersiling. Caruman sebenar ialah jadual jalur upah dengan amaun sen tetap, kira-kira tiga puluh baris. Angka di sini hampir tetapi tidak tepat, jadi penyata tidak akan sepadan sen-ke-sen dengan PERKESO.',
   'pay.settings.caveat.pcb':
     'PCB tidak dikira sama sekali. Ia bergantung pada pelepasan yang diisytiharkan, status perkahwinan dan tanggungan di bawah jadual LHDN — angka yang diteka memotong kurang dan pekerja yang menerima bilnya pada taksiran. Ia dimasukkan sendiri pada setiap slip.',
+  'pay.settings.caveat.lindungBands':
+    'LINDUNG 24 Jam dikira sebagai peratusan bersiling mengikut kadar bertarikh pada tab LINDUNG 24 Jam, atas gaji yang sama dengan PERKESO. Jadual caruman PERKESO yang sebenar mungkin berjalur, jadi angka boleh berbeza beberapa sen.',
   'pay.settings.caveat.heading': 'Yang perlu diketahui sebelum menandakan ini disemak',
   'pay.settings.rates.subtitle':
     'Kadar pekerja dan majikan bagi setiap caruman, dan hari gaji dibayar. Dipakai oleh larian payroll seterusnya.',
@@ -7267,6 +7286,73 @@ export const LABELS = {
   'pay.filter.type': 'Semua jenis',
   'pay.action.edit': 'Sunting',
   'pay.action.remove': 'Buang',
+
+  /**
+   * LINDUNG 24 Jam, its own tab on the payroll settings screen.
+   *
+   * The "who" lines restate PERKESO's FAQ Ver2.3 in plain words. They are what somebody reads
+   * before marking a person as opted out, so each one names the month it applies from.
+   */
+  'pay.lindung.tab': 'LINDUNG 24 Jam',
+  'pay.lindung.title': 'LINDUNG 24 Jam',
+  'pay.lindung.subtitle':
+    'Caruman pekerja kepada PERKESO untuk perlindungan 24 jam, termasuk di luar waktu kerja. Kadarnya bertarikh, dan setiap tempoh gaji menggunakan kadar bulannya sendiri.',
+  'pay.lindung.who.heading': 'Siapa yang dipotong',
+  'pay.lindung.who.start': 'Bermula gaji Jun 2026. Tempoh gaji sebelum Jun 2026 tidak dipotong.',
+  'pay.lindung.who.foreign': 'Pekerja asing: wajib, dan tidak boleh menarik diri.',
+  'pay.lindung.who.local':
+    'Pekerja tempatan (warganegara dan PR): menyertai secara lalai. Yang menarik diri di Portal Lindung Faedah (13 Julai hingga 31 Ogos 2026) ditanda "Menarik diri" pada rekod staf, dan tidak dipotong mulai Julai 2026.',
+  'pay.lindung.who.june':
+    'Caruman Jun 2026 wajib untuk semua, termasuk yang kemudian menarik diri, dan tidak boleh dituntut balik.',
+  'pay.lindung.who.otherEmployer':
+    'Bekerja dengan lebih daripada satu majikan: hanya satu majikan memotong. Tanda "Dipotong majikan lain" jika majikan itu bukan kita.',
+  'pay.lindung.who.base':
+    'Ditanggung sepenuhnya oleh pekerja; tiada syer majikan. Dikira atas gaji yang sama dengan PERKESO, tertakluk kepada siling.',
+  'pay.lindung.who.source':
+    'Sumber: Soalan Lazim PERKESO LINDUNG 24 Jam Ver2.3 (Jun 2026), disemak 30 Disember 2026.',
+  'pay.lindung.rates.title': 'Kadar mengikut bulan',
+  'pay.lindung.rates.subtitle':
+    'Tempoh gaji menggunakan kadar terkini yang sudah bermula pada bulannya. Fasa 2 (1.00% mulai Jun 2028) dan fasa 3 (1.25% mulai Jun 2031) ditambah apabila tarikhnya diwartakan.',
+  'pay.lindung.rates.add': 'Tambah kadar',
+  'pay.lindung.rates.empty': 'Tiada kadar. Tanpa kadar, tiada potongan LINDUNG dibuat.',
+  'pay.lindung.col.from': 'Mula (bulan)',
+  'pay.lindung.col.rate': 'Kadar pekerja',
+  'pay.lindung.col.ceiling': 'Siling gaji',
+  'pay.lindung.col.note': 'Catatan',
+  'pay.lindung.col.actions': 'Tindakan',
+  'pay.lindung.col.period': 'Tempoh',
+  'pay.lindung.col.month': 'Bulan',
+  'pay.lindung.col.status': 'Status',
+  'pay.lindung.col.payslips': 'Slip',
+  'pay.lindung.col.shortfall': 'Anggaran kekurangan',
+  'pay.lindung.affected.title': 'Tempoh terjejas',
+  'pay.lindung.affected.subtitle':
+    'Tempoh mulai Jun 2026 yang sudah diproses, diluluskan, dibayar atau ditutup tanpa potongan LINDUNG.',
+  'pay.lindung.affected.none':
+    'Tiada tempoh terjejas. Setiap tempoh mulai Jun 2026 yang sudah dikunci membawa potongan LINDUNG yang sepatutnya.',
+  'pay.lindung.affected.warn':
+    'Slip dalam tempoh ini tidak diubah. Semak setiap satu dan buat pelarasan dalam tempoh draf berikutnya. Anggaran menggunakan kadar dan status staf semasa.',
+  'pay.lindung.form.addTitle': 'Tambah kadar LINDUNG',
+  'pay.lindung.form.editTitle': 'Ubah kadar LINDUNG',
+  'pay.lindung.form.description':
+    'Kadar ini hanya sampai ke tempoh draf yang diproses selepas ini. Slip yang sudah diluluskan kekal seperti dahulu.',
+  'pay.lindung.form.month': 'Mula berkuat kuasa',
+  'pay.lindung.form.month.hint': 'Bulan caruman pertama. Tidak lebih awal daripada {month}.',
+  'pay.lindung.form.rate': 'Kadar pekerja (%)',
+  'pay.lindung.form.rate.hint': 'Contohnya 0.75 untuk 0.75%. Paling tinggi 10.',
+  'pay.lindung.form.ceiling': 'Siling gaji (RM)',
+  'pay.lindung.form.note': 'Catatan',
+  'pay.lindung.form.note.hint': 'Dari mana angka ini, untuk orang yang menyemak seterusnya.',
+  'pay.lindung.remove.title': 'Buang kadar LINDUNG',
+  'pay.lindung.remove.body':
+    'Buang kadar {rate}% yang bermula {month}? Tempoh draf selepas ini akan menggunakan kadar sebelumnya. Slip yang sudah diluluskan tidak berubah.',
+  'pay.lindung.saved': 'Kadar LINDUNG disimpan.',
+  'pay.lindung.removed': 'Kadar LINDUNG dibuang.',
+  'pay.lindung.error.load': 'Kadar LINDUNG tidak dapat dimuatkan.',
+  'pay.lindung.fault.month': 'Bulan mesti dalam bentuk TTTT-BB.',
+  'pay.lindung.fault.beforeStart': 'Kadar tidak boleh bermula sebelum Jun 2026.',
+  'pay.lindung.fault.rate': 'Kadar mesti lebih daripada 0 dan tidak melebihi 10%.',
+  'pay.lindung.fault.ceiling': 'Siling gaji mesti lebih daripada 0.',
 
   // -------------------------------------------------------------------------
   // Integrasi › SMS melalui Infobip

@@ -7,6 +7,7 @@ import {
   Landmark,
   Mail,
   ShieldCheck,
+  ShieldPlus,
   TriangleAlert,
   Umbrella,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { SettingRow, Switch } from '../components/ChannelForm';
 import { Feedback } from '../components/Dialog';
 import { EmailTemplates } from '../components/EmailTemplates';
+import { LindungTab } from '../components/LindungSettings';
 import { ModuleNotifications } from '../components/ModuleNotifications';
 import {
   PanelActions,
@@ -68,6 +70,12 @@ export function PayrollSettingsPage(): ReactNode {
             icon: <Landmark className="size-4" aria-hidden />,
           },
           {
+            id: 'lindung',
+            label: <T k="pay.lindung.tab" />,
+            labelText: t('pay.lindung.tab'),
+            icon: <ShieldPlus className="size-4" aria-hidden />,
+          },
+          {
             id: 'notify',
             label: <T k="hr.notify.tab" />,
             labelText: t('hr.notify.tab'),
@@ -83,6 +91,7 @@ export function PayrollSettingsPage(): ReactNode {
       />
 
       {tab === 'rates' && <RatesTab />}
+      {tab === 'lindung' && <LindungTab screen={SCREEN} />}
       {tab === 'notify' && <ModuleNotifications module="payroll" screen={SCREEN} />}
       {tab === 'templates' && <EmailTemplates module="payroll" screen={SCREEN} />}
     </PanelCard>

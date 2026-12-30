@@ -540,6 +540,24 @@ async function main(): Promise<void> {
   console.log('Payroll statutory rates seeded — FLAGGED UNVERIFIED, finance must confirm');
 
   /**
+   * LINDUNG 24 Jam, phase 1 only, and only into an empty table — the same rule as migration
+   * `005-lindung-24-jam.sql`, so a fresh install and an upgraded one hold the same row and a rate
+   * finance corrected is never put back. Phases 2 and 3 are announced subject to a gazetted date
+   * and are added on the settings screen when that date is fixed.
+   */
+  if ((await prisma.payrollLindungRate.count()) === 0) {
+    await prisma.payrollLindungRate.create({
+      data: {
+        effectiveFrom: new Date('2026-06-01T00:00:00Z'),
+        employeeRate: 0.75,
+        wageCeiling: 6000,
+        note: 'Fasa 1 (1 Jun 2026 hingga 31 Mei 2028). Sumber: FAQ PERKESO Ver2.3/FAQL24/JUN26.',
+      },
+    });
+    console.log('LINDUNG 24 Jam phase 1 rate seeded (0.75%, RM6,000 ceiling, from 2026-06)');
+  }
+
+  /**
    * Notification preferences for the two modules that have no approval chain.
    *
    * `emailProfileKey` is blank, and that is the honest default: there may be no email profile

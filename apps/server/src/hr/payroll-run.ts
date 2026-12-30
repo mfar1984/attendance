@@ -26,16 +26,20 @@ import { db } from '../db.js';
 import { loadEnv } from '../env.js';
 import { approvedOvertime, summarise } from '../reports/aggregate.js';
 import type { Period, StaffSummary } from '../reports/aggregate.js';
-import { zonedDateOnly } from '../time.js';
+import { dateOnlyKey, zonedDateOnly } from '../time.js';
+import { loadLindungSchedule } from './lindung.js';
 import { toSen } from './money.js';
 import {
   allowanceValue,
   attendanceDeduction,
   computePayslip,
   instalmentDue,
+  lindungDecision,
+  monthKeyOf,
   parseAttendancePolicy,
   parseStatutory,
   type AttendancePolicy,
+  type LindungRateRow,
   type PayrollSettings,
   type StatutoryRates,
 } from './payroll.js';
@@ -69,6 +73,8 @@ export interface RunResult {
   totalEmployerCost: number;
   /** People skipped because no basic salary is recorded. Reported, never guessed at. */
   withoutSalary: number;
+  /** LINDUNG 24 Jam deducted across the period, for the activity log. */
+  totalLindung: number;
 }
 
 /** Settings rows for the payroll module, defaults applied by the caller's parse. */
@@ -114,6 +120,8 @@ interface StaffInput {
   /** Candidate only. The amount is resolved inside the transaction, after `unwind`. */
   loan: { id: number; label: string } | null;
   advance: { id: number; label: string } | null;
+  /** LINDUNG 24 Jam standing, `statusFrom` as `YYYY-MM-DD`. */
+  lindung: { status: string; statusFrom: string | null };
 }
 
 /**
@@ -133,11 +141,17 @@ export async function runPeriod(period: {
   const settings = await payrollSettings();
   const rates = parseStatutory(settings);
   const policy = parseAttendancePolicy(settings);
+  /*
+   * Read once for the whole run. The month is the period's own, so a May 2028 period run in June
+   * 2028 is priced at May's rate.
+   */
+  const lindungSchedule = await loadLindungSchedule();
+  const monthKey = monthKeyOf(period.periodYear, period.periodMonth);
 
   const staff = await prisma.staff.findMany({
     where: { active: true },
     orderBy: [{ employeeNo: 'asc' }],
-    select: { id: true, basicSalary: true },
+    select: { id: true, basicSalary: true, lindungStatus: true, lindungStatusFrom: true },
   });
 
   const inputs = await gather(staff, period);
@@ -149,6 +163,7 @@ export async function runPeriod(period: {
     totalNet: 0,
     totalEmployerCost: 0,
     withoutSalary: staff.length - inputs.length,
+    totalLindung: 0,
   };
 
   /*
@@ -167,13 +182,17 @@ export async function runPeriod(period: {
       let sequence = 0;
       for (const input of inputs) {
         sequence += 1;
-        const written = await writePayslip(tx, period, input, rates, policy, sequence);
+        const written = await writePayslip(tx, period, input, rates, policy, sequence, {
+          monthKey,
+          schedule: lindungSchedule,
+        });
 
         totals.staffCount += 1;
         totals.totalGross = toSen(totals.totalGross + written.gross);
         totals.totalDeductions = toSen(totals.totalDeductions + written.totalDeductions);
         totals.totalNet = toSen(totals.totalNet + written.netPay);
         totals.totalEmployerCost = toSen(totals.totalEmployerCost + written.employerCost);
+        totals.totalLindung = toSen(totals.totalLindung + written.lindungEmployee);
       }
 
       await tx.payrollPeriod.update({
@@ -261,7 +280,12 @@ async function unwind(tx: Prisma.TransactionClient, periodId: number): Promise<v
 
 /** Gathers the inputs for every person with a recorded salary. */
 async function gather(
-  staff: Array<{ id: number; basicSalary: unknown }>,
+  staff: Array<{
+    id: number;
+    basicSalary: unknown;
+    lindungStatus: string;
+    lindungStatusFrom: Date | null;
+  }>,
   period: { id: number; range: Period },
 ): Promise<StaffInput[]> {
   const prisma = db();
@@ -396,6 +420,10 @@ async function gather(
         advanceRows.find((row) => row.staffId === person.id),
         (row) => ({ id: row.id, label: row.advanceNo }),
       ),
+      lindung: {
+        status: person.lindungStatus,
+        statusFrom: person.lindungStatusFrom === null ? null : dateOnlyKey(person.lindungStatusFrom),
+      },
     };
   });
 }
@@ -415,11 +443,13 @@ async function writePayslip(
   rates: StatutoryRates,
   policy: AttendancePolicy,
   sequence: number,
+  lindung: { monthKey: string; schedule: LindungRateRow[] },
 ): Promise<{
   gross: number;
   totalDeductions: number;
   netPay: number;
   employerCost: number;
+  lindungEmployee: number;
 }> {
   const epfLiableAllowance = input.allowances
     .filter((row) => row.epfLiable)
@@ -465,6 +495,10 @@ async function writePayslip(
 
   const docked = attendanceDeduction(input.basicSalary, input.summary, policy);
 
+  // Before June 2026, opted out, or deducted by another employer: no terms, and a zero.
+  const decision = lindungDecision(lindung.monthKey, lindung.schedule, input.lindung);
+  const lindungTerms = 'terms' in decision ? decision.terms : null;
+
   const math = computePayslip(
     {
       basicSalary: input.basicSalary,
@@ -486,6 +520,7 @@ async function writePayslip(
       otherDeductions: docked.total,
     },
     rates,
+    lindungTerms,
   );
 
   const lines: DraftLine[] = [];
@@ -521,6 +556,7 @@ async function writePayslip(
   add('deduction', 'epf', null, 'KWSP (pekerja)', math.epfEmployee);
   add('deduction', 'socso', null, 'PERKESO (pekerja)', math.socsoEmployee);
   add('deduction', 'eis', null, 'SIP (pekerja)', math.eisEmployee);
+  add('deduction', 'lindung', null, 'LINDUNG 24 Jam (pekerja)', math.lindungEmployee);
   if (input.loan !== null) {
     add('deduction', 'loan', input.loan.id, input.loan.label, loanDeduction);
   }
@@ -551,6 +587,7 @@ async function writePayslip(
       epfEmployee: math.epfEmployee,
       socsoEmployee: math.socsoEmployee,
       eisEmployee: math.eisEmployee,
+      lindungEmployee: math.lindungEmployee,
       taxDeduction: 0,
       loanDeduction,
       advanceDeduction,
@@ -607,5 +644,6 @@ async function writePayslip(
     totalDeductions: math.totalDeductions,
     netPay: math.netPay,
     employerCost: math.employerCost,
+    lindungEmployee: math.lindungEmployee,
   };
 }

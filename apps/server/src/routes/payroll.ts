@@ -6,9 +6,12 @@ import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
 import { toSen } from '../hr/money.js';
 import {
+  LINDUNG_OPT_OUT_FROM_MONTH,
+  LINDUNG_START_MONTH,
   PAYROLL_SETTING_DEFAULTS,
   PAYROLL_SETTING_KEYS,
   allowanceValue,
+  checkLindungRate,
   checkStatutory,
   checkTransition,
   findOverlap,
@@ -21,6 +24,7 @@ import {
   type PayrollSettingKey,
 } from '../hr/payroll.js';
 import { runPeriod, payrollSettings } from '../hr/payroll-run.js';
+import { lindungAffectedPeriods } from '../hr/lindung.js';
 import { moduleSettings, settingIsOn } from '../hr/approval.js';
 import { conflict, notFound, parseBody } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
@@ -396,6 +400,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         detail:
           `${period.code}: ${String(result.staffCount)} slip, bersih RM` +
           `${result.totalNet.toFixed(2)}` +
+          (result.totalLindung > 0 ? ` · LINDUNG RM${result.totalLindung.toFixed(2)}` : '') +
           (result.withoutSalary > 0
             ? ` · ${String(result.withoutSalary)} staf tanpa gaji asas dilangkau`
             : ''),
@@ -439,6 +444,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           epfEmployee: true,
           socsoEmployee: true,
           eisEmployee: true,
+          lindungEmployee: true,
           taxDeduction: true,
           loanDeduction: true,
           advanceDeduction: true,
@@ -467,6 +473,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
             epfEmployee: Number(row.epfEmployee),
             socsoEmployee: Number(row.socsoEmployee),
             eisEmployee: Number(row.eisEmployee),
+            lindungEmployee: Number(row.lindungEmployee),
             taxDeduction: Number(row.taxDeduction),
             loanDeduction: Number(row.loanDeduction),
             advanceDeduction: Number(row.advanceDeduction),
@@ -785,6 +792,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           epfEmployee: Number(row.epfEmployee),
           socsoEmployee: Number(row.socsoEmployee),
           eisEmployee: Number(row.eisEmployee),
+          lindungEmployee: Number(row.lindungEmployee),
           taxDeduction: Number(row.taxDeduction),
           loanDeduction: Number(row.loanDeduction),
           advanceDeduction: Number(row.advanceDeduction),
@@ -834,6 +842,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         Number(row.epfEmployee) +
           Number(row.socsoEmployee) +
           Number(row.eisEmployee) +
+          Number(row.lindungEmployee) +
           taxDeduction +
           Number(row.loanDeduction) +
           Number(row.advanceDeduction) +
@@ -944,6 +953,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         'KWSP (pekerja)',
         'PERKESO (pekerja)',
         'SIP (pekerja)',
+        'LINDUNG 24 Jam (pekerja)',
         'PCB',
         'Pinjaman',
         'Pendahuluan',
@@ -975,6 +985,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         Number(row.epfEmployee).toFixed(2),
         Number(row.socsoEmployee).toFixed(2),
         Number(row.eisEmployee).toFixed(2),
+        Number(row.lindungEmployee).toFixed(2),
         Number(row.taxDeduction).toFixed(2),
         Number(row.loanDeduction).toFixed(2),
         Number(row.advanceDeduction).toFixed(2),
@@ -1009,6 +1020,8 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
             'disemak oleh bahagian kewangan.',
         '# NOTA: PERKESO dan SIP dikira sebagai peratusan bersiling, bukan jadual jalur upah ' +
           'PERKESO yang sebenar. Angka ini tidak akan sepadan sen-ke-sen dengan penyata PERKESO.',
+        '# NOTA: LINDUNG 24 Jam dikira sebagai peratusan bersiling mengikut kadar bertarikh, ' +
+          'bukan jadual caruman PERKESO. Tempoh sebelum Jun 2026 tidak dipotong.',
         '# NOTA: PCB tidak dikira oleh sistem. Ia dimasukkan sendiri pada setiap slip.',
         '#',
       ];
@@ -1058,6 +1071,7 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
         caveatKeys: [
           'pay.settings.caveat.unverified',
           'pay.settings.caveat.socsoBands',
+          'pay.settings.caveat.lindungBands',
           'pay.settings.caveat.pcb',
         ],
       });
@@ -1119,6 +1133,174 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           (reviewed?.value === '1' ? ' · kadar statutori ditanda sudah disemak' : ''),
       });
 
+      return jsonSafe({ ok: true });
+    },
+  );
+
+  // -------------------------------------------------------------------------
+  // LINDUNG 24 Jam
+  // -------------------------------------------------------------------------
+
+  const lindungRateSchema = z.object({
+    /** `YYYY-MM`: contributions are by month, so a rate starts on the 1st. */
+    effectiveFrom: z.string().trim(),
+    employeeRate: z.coerce.number(),
+    wageCeiling: z.coerce.number(),
+    note: z.union([z.literal(''), z.string().trim().max(255)]).optional(),
+  });
+
+  function lindungRefusal(faults: Record<string, string>): string {
+    const first = Object.values(faults)[0];
+    switch (first) {
+      case 'pay.lindung.fault.month':
+        return 'Bulan berkuat kuasa mesti dalam bentuk TTTT-BB, contohnya 2028-06.';
+      case 'pay.lindung.fault.beforeStart':
+        return (
+          `LINDUNG 24 Jam berkuat kuasa mulai ${LINDUNG_START_MONTH}. Kadar tidak boleh bermula ` +
+          'lebih awal: gaji sebelum tarikh itu tidak dipotong.'
+        );
+      case 'pay.lindung.fault.rate':
+        return 'Kadar mesti lebih daripada 0 dan tidak melebihi 10%. Fasa tertinggi Akta ialah 1.25%.';
+      case 'pay.lindung.fault.ceiling':
+        return 'Siling gaji mesti lebih daripada 0 dan tidak melebihi 1,000,000.';
+      default:
+        return 'Kadar LINDUNG tidak sah';
+    }
+  }
+
+  const monthStart = (monthKey: string): Date => asDateOnly(new Date(`${monthKey}-01T00:00:00Z`));
+
+  /**
+   * The rate rows and the periods that went out without LINDUNG, on one screen.
+   *
+   * Together because one answers the other: correcting a rate changes the estimate of what an
+   * approved period should have carried, and the list is read straight after.
+   */
+  app.get(
+    '/api/payroll/lindung',
+    { preHandler: requirePermission('hr.payrollSettings', 'view') },
+    async () => {
+      const rows = await db().payrollLindungRate.findMany({ orderBy: { effectiveFrom: 'asc' } });
+      return jsonSafe({
+        startMonth: LINDUNG_START_MONTH,
+        optOutFromMonth: LINDUNG_OPT_OUT_FROM_MONTH,
+        rates: rows.map((row) => ({
+          id: row.id,
+          effectiveFrom: dateOnlyKey(row.effectiveFrom).slice(0, 7),
+          employeeRate: Number(row.employeeRate),
+          wageCeiling: Number(row.wageCeiling),
+          note: row.note,
+          updatedAt: row.updatedAt,
+        })),
+        affected: await lindungAffectedPeriods(),
+      });
+    },
+  );
+
+  app.post(
+    '/api/payroll/lindung/rates',
+    { preHandler: requirePermission('hr.payrollSettings', 'edit') },
+    async (request) => {
+      const body = parseBody(lindungRateSchema, request.body);
+      const faults = checkLindungRate(body);
+      if (Object.keys(faults).length > 0) throw conflict(lindungRefusal(faults));
+
+      const effectiveFrom = monthStart(body.effectiveFrom);
+      const clash = await db().payrollLindungRate.findUnique({ where: { effectiveFrom } });
+      if (clash) {
+        throw conflict(`Sudah ada kadar bermula ${body.effectiveFrom}. Ubah kadar itu, jangan tambah yang kedua.`);
+      }
+
+      const row = await db().payrollLindungRate.create({
+        data: {
+          effectiveFrom,
+          employeeRate: body.employeeRate,
+          wageCeiling: body.wageCeiling,
+          note: body.note ? body.note : null,
+          updatedBy: request.user?.accountId ?? null,
+        },
+      });
+      await recordActivity({
+        request,
+        action: 'payroll.lindung.rateAdded',
+        category: 'settings',
+        level: 'warn',
+        detail: `LINDUNG mulai ${body.effectiveFrom}: ${String(body.employeeRate)}%, siling RM${body.wageCeiling.toFixed(2)}`,
+      });
+      return jsonSafe({ id: row.id });
+    },
+  );
+
+  app.patch(
+    '/api/payroll/lindung/rates/:id',
+    { preHandler: requirePermission('hr.payrollSettings', 'edit') },
+    async (request) => {
+      const id = idParam(request.params);
+      const body = parseBody(lindungRateSchema, request.body);
+      const faults = checkLindungRate(body);
+      if (Object.keys(faults).length > 0) throw conflict(lindungRefusal(faults));
+
+      const existing = await db().payrollLindungRate.findUnique({ where: { id } });
+      if (!existing) throw notFound('Kadar LINDUNG tidak dijumpai');
+
+      const effectiveFrom = monthStart(body.effectiveFrom);
+      const clash = await db().payrollLindungRate.findUnique({ where: { effectiveFrom } });
+      if (clash && clash.id !== id) {
+        throw conflict(`Sudah ada kadar bermula ${body.effectiveFrom}.`);
+      }
+
+      await db().payrollLindungRate.update({
+        where: { id },
+        data: {
+          effectiveFrom,
+          employeeRate: body.employeeRate,
+          wageCeiling: body.wageCeiling,
+          note: body.note ? body.note : null,
+          updatedBy: request.user?.accountId ?? null,
+        },
+      });
+      await recordActivity({
+        request,
+        action: 'payroll.lindung.rateUpdated',
+        category: 'settings',
+        level: 'warn',
+        detail:
+          `LINDUNG ${dateOnlyKey(existing.effectiveFrom).slice(0, 7)} ${String(Number(existing.employeeRate))}% ` +
+          `RM${Number(existing.wageCeiling).toFixed(2)} → ${body.effectiveFrom} ${String(body.employeeRate)}% ` +
+          `RM${body.wageCeiling.toFixed(2)}`,
+      });
+      return jsonSafe({ ok: true });
+    },
+  );
+
+  /**
+   * Removing a rate row, never the last one.
+   *
+   * With no row at all the run deducts nothing from anybody, which is the employer's liability
+   * and not a state anybody means to reach by tidying a table.
+   */
+  app.delete(
+    '/api/payroll/lindung/rates/:id',
+    { preHandler: requirePermission('hr.payrollSettings', 'edit') },
+    async (request) => {
+      const id = idParam(request.params);
+      const existing = await db().payrollLindungRate.findUnique({ where: { id } });
+      if (!existing) throw notFound('Kadar LINDUNG tidak dijumpai');
+      const count = await db().payrollLindungRate.count();
+      if (count <= 1) {
+        throw conflict(
+          'Ini satu-satunya kadar LINDUNG. Tanpanya tiada potongan dibuat langsung, jadi ia tidak ' +
+            'boleh dibuang. Ubah kadarnya jika angka itu salah.',
+        );
+      }
+      await db().payrollLindungRate.delete({ where: { id } });
+      await recordActivity({
+        request,
+        action: 'payroll.lindung.rateRemoved',
+        category: 'settings',
+        level: 'warn',
+        detail: `LINDUNG mulai ${dateOnlyKey(existing.effectiveFrom).slice(0, 7)}: ${String(Number(existing.employeeRate))}%`,
+      });
       return jsonSafe({ ok: true });
     },
   );

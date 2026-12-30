@@ -340,6 +340,7 @@ export function StaffDetailPage(): ReactNode {
 // ---------------------------------------------------------------------------
 
 function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }): ReactNode {
+  const { t } = useLabels();
   const address = [
     staff.addressLine1,
     staff.addressLine2,
@@ -463,6 +464,21 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
                         : formatRinggit(Math.round((staff.basicSalary / 208) * 100) / 100)
                     }
                   />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+          )}
+          {staff.canReadSalary && (
+            <SettingRow
+              label={<T k="staffForm.lindungStatus" />}
+              hint={<T k={`staffForm.lindungStatus.hint.${staff.lindungStatus ?? 'participating'}`} />}
+            >
+              <ControlGrid columns={2}>
+                <ControlCell caption={<T k="staff.view.field.lindungStatus" />}>
+                  <ReadOnly value={t(`staff.lindung.${staff.lindungStatus ?? 'participating'}`)} />
+                </ControlCell>
+                <ControlCell caption={<T k="staffForm.lindungStatusFrom" />}>
+                  <ReadOnly value={staff.lindungStatusFrom ? staff.lindungStatusFrom.slice(0, 10) : null} mono />
                 </ControlCell>
               </ControlGrid>
             </SettingRow>

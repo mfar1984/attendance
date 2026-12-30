@@ -160,6 +160,8 @@ export interface RunResult {
   totalEmployerCost: number;
   /** Active staff with no basic salary recorded. Reported, never guessed at. */
   withoutSalary: number;
+  /** LINDUNG 24 Jam deducted across the period. */
+  totalLindung: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -219,6 +221,8 @@ export interface PayslipDetail {
   epfEmployee: number;
   socsoEmployee: number;
   eisEmployee: number;
+  /** LINDUNG 24 Jam. 0 on every payslip from before June 2026. */
+  lindungEmployee: number;
   taxDeduction: number;
   loanDeduction: number;
   advanceDeduction: number;
@@ -271,6 +275,47 @@ export interface PayrollSettingsPayload {
   rates: StatutoryRates;
   /** Approximations somebody has to know about before signing a period off. */
   caveatKeys: string[];
+}
+
+// ---------------------------------------------------------------------------
+// LINDUNG 24 Jam
+// ---------------------------------------------------------------------------
+
+export interface LindungRate {
+  id: number;
+  /** `YYYY-MM`, the first contribution month this rate prices. */
+  effectiveFrom: string;
+  employeeRate: number;
+  wageCeiling: number;
+  note: string | null;
+  updatedAt: string;
+}
+
+export interface LindungRateInput {
+  effectiveFrom: string;
+  employeeRate: number;
+  wageCeiling: number;
+  note?: string;
+}
+
+/** A period past draft from June 2026 whose payslips went out without LINDUNG. */
+export interface LindungAffectedPeriod {
+  id: number;
+  code: string;
+  name: string;
+  monthKey: string;
+  status: PeriodStatus;
+  payslipCount: number;
+  estimatedShortfall: number;
+}
+
+export interface LindungPayload {
+  /** `YYYY-MM`: nothing before it is deducted. */
+  startMonth: string;
+  /** `YYYY-MM`: the first month an opt-out reaches. */
+  optOutFromMonth: string;
+  rates: LindungRate[];
+  affected: LindungAffectedPeriod[];
 }
 
 // ---------------------------------------------------------------------------
@@ -494,6 +539,14 @@ export const payrollApi = {
   settings: () => api.get<PayrollSettingsPayload>('/api/payroll/settings'),
   saveSettings: (settings: Record<string, string>) =>
     api.put<{ ok: true }>('/api/payroll/settings', { settings }),
+
+  lindung: () => api.get<LindungPayload>('/api/payroll/lindung'),
+  createLindungRate: (input: LindungRateInput) =>
+    api.post<{ id: number }>('/api/payroll/lindung/rates', input),
+  updateLindungRate: (id: number, input: LindungRateInput) =>
+    api.patch<{ ok: true }>(`/api/payroll/lindung/rates/${String(id)}`, input),
+  removeLindungRate: (id: number) =>
+    api.delete<{ ok: true }>(`/api/payroll/lindung/rates/${String(id)}`),
 
   allowanceTypes: () => api.get<AllowanceType[]>('/api/payroll/allowance-types'),
   createAllowanceType: (input: AllowanceTypeInput) =>

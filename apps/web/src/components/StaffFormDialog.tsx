@@ -1,4 +1,9 @@
-import { DEVICE_LIMITS, type LabelKey } from '@attendance/shared';
+import {
+  DEVICE_LIMITS,
+  LINDUNG_STATUS_VALUES,
+  type LabelKey,
+  type LindungStatusValue,
+} from '@attendance/shared';
 import {
   CircleAlert,
   CircleCheck,
@@ -177,6 +182,13 @@ export function StaffFormDialog({
    * goes over the wire as a number or null.
    */
   const [salaryText, setSalaryText] = useState('');
+  /**
+   * LINDUNG 24 Jam standing, beside the wage and under the same grant.
+   *
+   * Kept out of `values` for the reason the wage is: it is only sent when the grant is held.
+   */
+  const [lindungStatus, setLindungStatus] = useState<LindungStatusValue>('participating');
+  const [lindungFrom, setLindungFrom] = useState('');
   const { t } = useLabels();
   const { can } = useAuth();
   // Gates the field entirely. The server does not return the wage without this grant, so
@@ -210,6 +222,8 @@ export function StaffFormDialog({
             ? ''
             : String(detail.basicSalary),
         );
+        setLindungStatus(detail.lindungStatus ?? 'participating');
+        setLindungFrom(detail.lindungStatusFrom ? detail.lindungStatusFrom.slice(0, 10) : '');
       } catch (cause) {
         if (!cancelled) {
           setFormError(cause instanceof Error ? cause.message : t('staffForm.error.load'));
@@ -288,7 +302,13 @@ export function StaffFormDialog({
        * an empty box is somebody clearing it rather than somebody leaving it untouched.
        */
       ...(maySetSalary
-        ? { basicSalary: salaryText.trim() === '' ? null : Number(salaryText.trim()) }
+        ? {
+            basicSalary: salaryText.trim() === '' ? null : Number(salaryText.trim()),
+            lindungStatus,
+            // A participating person has no date to keep: the default needs no start.
+            lindungStatusFrom:
+              lindungStatus === 'participating' || lindungFrom === '' ? null : lindungFrom,
+          }
         : {}),
       /*
        * Sent only while that terminal is still ticked.
@@ -546,6 +566,32 @@ export function StaffFormDialog({
               />
             )}
           </div>
+
+          {maySetSalary && (
+            <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <SelectField
+                label={<T k="staffForm.lindungStatus" />}
+                value={lindungStatus}
+                onChange={(event) => setLindungStatus(event.target.value as LindungStatusValue)}
+                hint={<T k={`staffForm.lindungStatus.hint.${lindungStatus}`} />}
+              >
+                {LINDUNG_STATUS_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`staff.lindung.${value}`)}
+                  </option>
+                ))}
+              </SelectField>
+              {lindungStatus !== 'participating' && (
+                <Field
+                  label={<T k="staffForm.lindungStatusFrom" />}
+                  type="date"
+                  value={lindungFrom}
+                  onChange={(event) => setLindungFrom(event.target.value)}
+                  hint={<T k={`staffForm.lindungStatusFrom.hint.${lindungStatus}`} />}
+                />
+              )}
+            </div>
+          )}
 
           {/* The terminals this person is written to, one box each. */}
           <div className="space-y-2">

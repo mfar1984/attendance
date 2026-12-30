@@ -231,6 +231,7 @@ try {
     epfEmployee: Number(payslip.epfEmployee),
     socsoEmployee: Number(payslip.socsoEmployee),
     eisEmployee: Number(payslip.eisEmployee),
+    lindungEmployee: Number(payslip.lindungEmployee),
     taxDeduction: Number(payslip.taxDeduction),
     loanDeduction: Number(payslip.loanDeduction),
     advanceDeduction: Number(payslip.advanceDeduction),

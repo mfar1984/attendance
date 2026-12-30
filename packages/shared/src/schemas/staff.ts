@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { DEVICE_LIMITS } from '../limits.js';
 
 /**
+ * LINDUNG 24 Jam standings, in the order the form offers them.
+ *
+ * The server's `LINDUNG_STATUSES` in `hr/payroll.ts` is the same list — that file is import-free
+ * by design — and `scripts/test-lindung.mts` fails if the two ever differ.
+ */
+export const LINDUNG_STATUS_VALUES = ['participating', 'optedOut', 'otherEmployer'] as const;
+export type LindungStatusValue = (typeof LINDUNG_STATUS_VALUES)[number];
+
+/**
  * Staff identifier, also used as the terminal's `employeeNo`.
  *
  * The terminal reports `characterType: any`, so letters are allowed, but
@@ -95,6 +104,16 @@ const staffFieldsSchema = z.object({
    * `auth/permissions.ts`.
    */
   basicSalary: z.union([z.null(), z.coerce.number().positive().max(1_000_000)]).optional(),
+  /**
+   * LINDUNG 24 Jam standing. Omitted leaves it alone.
+   *
+   * `participating` is the law's default; `optedOut` is a local employee's opt-out as PERKESO
+   * recorded it; `otherEmployer` means another employer deducts it. Gated by the same `salary`
+   * action as the wage, because it moves a deduction on every payslip.
+   */
+  lindungStatus: z.enum(LINDUNG_STATUS_VALUES).optional(),
+  /** The date that standing took effect; `null` clears it. Months before it are deducted. */
+  lindungStatusFrom: z.union([z.null(), z.coerce.date()]).optional(),
   validFrom: deviceValidityBound.optional(),
   validTo: deviceValidityBound.optional(),
   doorPin: doorPinSchema.optional(),

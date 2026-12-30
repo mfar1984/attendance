@@ -131,12 +131,14 @@ export {
 } from './schemas/agent.js';
 
 export {
+  LINDUNG_STATUS_VALUES,
   doorPinSchema,
   employeeNoSchema,
   staffInputSchema,
   staffNameSchema,
   staffQuerySchema,
   staffUpdateSchema,
+  type LindungStatusValue,
   type StaffInput,
   type StaffQuery,
   type StaffUpdate,

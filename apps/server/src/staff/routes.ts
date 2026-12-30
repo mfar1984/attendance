@@ -106,7 +106,8 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     // The door PIN is never returned, not even encrypted. Nothing in the UI needs
     // to read it back, and the terminal already exposes it in cleartext on its own
     // search endpoint - one leak is enough.
-    const { doorPinEncrypted: _omitted, basicSalary, ...rest } = staff;
+    const { doorPinEncrypted: _omitted, basicSalary, lindungStatus, lindungStatusFrom, ...rest } =
+      staff;
 
     /*
      * The wage is dropped for a caller without the `salary` action rather than sent
@@ -120,7 +121,14 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
 
     return jsonSafe({
       ...rest,
-      ...(canReadSalary ? { basicSalary: basicSalary === null ? null : Number(basicSalary) } : {}),
+      ...(canReadSalary
+        ? {
+            basicSalary: basicSalary === null ? null : Number(basicSalary),
+            // Payroll standing travels with the wage and is withheld with it.
+            lindungStatus,
+            lindungStatusFrom,
+          }
+        : {}),
       canReadSalary,
       hasDoorPin: staff.doorPinEncrypted !== null,
     });
@@ -139,6 +147,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
 
     const body = parseBody(staffInputSchema.and(createAssignment), request.body);
     assertMaySetSalary(request.user, body.basicSalary);
+    assertMaySetPayrollStanding(request.user, body);
 
     const clash = await db().staff.findUnique({ where: { employeeNo: body.employeeNo } });
     if (clash) throw conflict(`No. Staf "${body.employeeNo}" sudah digunakan`);
@@ -167,6 +176,8 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
         locationId: body.locationId ?? null,
         hireDate: body.hireDate ?? null,
         basicSalary: body.basicSalary ?? null,
+        ...(body.lindungStatus !== undefined ? { lindungStatus: body.lindungStatus } : {}),
+        lindungStatusFrom: body.lindungStatusFrom ?? null,
         validFrom: body.validFrom ?? null,
         validTo: body.validTo ?? null,
         doorPinEncrypted: body.doorPin ? encryptSecret(body.doorPin) : null,
@@ -226,6 +237,7 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     const body = parseBody(staffUpdateSchema.and(updateAssignment), request.body);
 
     assertMaySetSalary(request.user, body.basicSalary);
+    assertMaySetPayrollStanding(request.user, body);
 
     const existing = await db().staff.findUnique({ where: { id } });
     if (!existing) throw notFound('Staf tidak dijumpai');
@@ -256,6 +268,10 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
         ...(body.locationId !== undefined ? { locationId: body.locationId } : {}),
         ...(body.hireDate !== undefined ? { hireDate: body.hireDate } : {}),
         ...(body.basicSalary !== undefined ? { basicSalary: body.basicSalary } : {}),
+        ...(body.lindungStatus !== undefined ? { lindungStatus: body.lindungStatus } : {}),
+        ...(body.lindungStatusFrom !== undefined
+          ? { lindungStatusFrom: body.lindungStatusFrom }
+          : {}),
         ...(body.validFrom !== undefined ? { validFrom: body.validFrom } : {}),
         ...(body.validTo !== undefined ? { validTo: body.validTo } : {}),
         ...(body.doorPin !== undefined ? { doorPinEncrypted: encryptSecret(body.doorPin) } : {}),
@@ -280,6 +296,17 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
       const before = existing.basicSalary === null ? null : Number(existing.basicSalary);
       const after = staff.basicSalary === null ? null : Number(staff.basicSalary);
       if (before !== after) changes['basicSalary'] = { before, after };
+    }
+    // The LINDUNG standing moves a deduction on every payslip from the month it names.
+    if (body.lindungStatus !== undefined && body.lindungStatus !== existing.lindungStatus) {
+      changes['lindungStatus'] = { before: existing.lindungStatus, after: staff.lindungStatus };
+    }
+    if (body.lindungStatusFrom !== undefined) {
+      const key = (value: Date | null): string | null =>
+        value === null ? null : value.toISOString().slice(0, 10);
+      const before = key(existing.lindungStatusFrom);
+      const after = key(staff.lindungStatusFrom);
+      if (before !== after) changes['lindungStatusFrom'] = { before, after };
     }
     if (Object.keys(changes).length > 0) {
       await writeAudit(request.user, 'update', staff.id, changes);
@@ -811,6 +838,22 @@ function assertMaySetSalary(
   if (can(user, 'staff.directory', 'salary')) return;
   throw forbidden(
     'Gaji bulanan memerlukan kebenaran "Gaji Bulanan" pada Direktori Staf, berasingan ' +
+      'daripada Ubah.',
+  );
+}
+
+/**
+ * Refuses a LINDUNG standing from a caller without the `salary` action, for the same reason the
+ * wage is refused: it changes what is deducted from somebody's pay.
+ */
+function assertMaySetPayrollStanding(
+  user: AuthenticatedUser,
+  body: { lindungStatus?: unknown; lindungStatusFrom?: unknown },
+): void {
+  if (body.lindungStatus === undefined && body.lindungStatusFrom === undefined) return;
+  if (can(user, 'staff.directory', 'salary')) return;
+  throw forbidden(
+    'Status LINDUNG 24 Jam memerlukan kebenaran "Gaji Bulanan" pada Direktori Staf, berasingan ' +
       'daripada Ubah.',
   );
 }

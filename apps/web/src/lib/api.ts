@@ -7,7 +7,7 @@
  * server also serves this bundle.
  */
 
-import type { DriverCapabilities, LabelKey } from '@attendance/shared';
+import type { DriverCapabilities, LabelKey, LindungStatusValue } from '@attendance/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -337,6 +337,10 @@ export interface StaffDetail extends StaffRow {
   basicSalary?: number | null;
   /** Whether the wage above was withheld, so the screen can say so rather than show a blank. */
   canReadSalary: boolean;
+  /** LINDUNG 24 Jam standing. Withheld with the wage. */
+  lindungStatus?: LindungStatusValue;
+  /** The date that standing took effect, `YYYY-MM-DD` or an ISO instant. Withheld with the wage. */
+  lindungStatusFrom?: string | null;
   validFrom: string | null;
   validTo: string | null;
   notes: string | null;
@@ -437,6 +441,9 @@ export interface StaffFormValues {
    * than discarding it, so sending it without the grant is a visible failure.
    */
   basicSalary?: number | null;
+  /** Sent with the wage, under the same grant. */
+  lindungStatus?: LindungStatusValue;
+  lindungStatusFrom?: string | null;
   active: boolean;
   notes?: string;
   deviceIds: number[];

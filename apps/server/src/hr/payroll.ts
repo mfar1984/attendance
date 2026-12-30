@@ -1,5 +1,6 @@
 /**
- * Payroll arithmetic: the statutory three, the payslip totals, and the period guards.
+ * Payroll arithmetic: the statutory three and LINDUNG 24 Jam, the payslip totals, and the period
+ * guards.
  *
  * Import-free apart from `money.ts`, so `scripts/test-payroll.mts` executes this exact source
  * rather than a paraphrase of it. Nothing here touches a database and nothing here reads a
@@ -224,6 +225,174 @@ export function checkStatutory(input: Partial<Record<PayrollSettingKey, string>>
 }
 
 // ---------------------------------------------------------------------------
+// LINDUNG 24 Jam
+// ---------------------------------------------------------------------------
+
+/**
+ * Where somebody stands with LINDUNG 24 Jam.
+ *
+ * `participating` is the law's default and the column's: a local employee who did nothing is in,
+ * and a foreign worker under Act 4 always is. `optedOut` is a local employee's opt-out as PERKESO
+ * recorded it. `otherEmployer` is somebody with more than one employer whose contribution the
+ * other one deducts — PERKESO takes it at one employer only.
+ */
+export const LINDUNG_STATUSES = ['participating', 'optedOut', 'otherEmployer'] as const;
+
+export type LindungStatus = (typeof LINDUNG_STATUSES)[number];
+
+/**
+ * The first contribution month the law covers, `YYYY-MM`.
+ *
+ * A floor under the rate rows rather than a rate row itself: a row dated earlier by mistake would
+ * otherwise deduct from wages earned before the Act came into force.
+ */
+export const LINDUNG_START_MONTH = '2026-06';
+
+/**
+ * The first month an opt-out can reach.
+ *
+ * PERKESO's FAQ: June 2026 contributions are mandatory for everybody and not refundable, and
+ * refunds run "mulai Julai 2026". An opt-out recorded with an earlier date is read from here.
+ */
+export const LINDUNG_OPT_OUT_FROM_MONTH = '2026-07';
+
+/** One rate row, as the run reads it. `effectiveFrom` is `YYYY-MM-DD`, always the 1st. */
+export interface LindungRateRow {
+  effectiveFrom: string;
+  employeeRate: number;
+  wageCeiling: number;
+}
+
+/** What one payslip is charged, once it is decided that it is charged. */
+export interface LindungTerms {
+  employeeRate: number;
+  wageCeiling: number;
+  /** The row the figure came from, so a payslip can say which phase priced it. */
+  effectiveFrom: string;
+}
+
+/** Why a payslip carries no LINDUNG deduction. */
+export type LindungSkip = 'beforeStart' | 'noRate' | 'optedOut' | 'otherEmployer';
+
+export type LindungDecision = { terms: LindungTerms } | { skip: LindungSkip };
+
+/** `YYYY-MM` for a period's own month. */
+export function monthKeyOf(year: number, month: number): string {
+  return `${String(year)}-${String(month).padStart(2, '0')}`;
+}
+
+/**
+ * The rate row in force for a contribution month: the latest one that has started by then.
+ *
+ * Null before `LINDUNG_START_MONTH` whatever the rows say, and null when no row has started.
+ */
+export function lindungRateFor(
+  monthKey: string,
+  schedule: readonly LindungRateRow[],
+): LindungRateRow | null {
+  if (monthKey < LINDUNG_START_MONTH) return null;
+  let found: LindungRateRow | null = null;
+  for (const row of schedule) {
+    const starts = row.effectiveFrom.slice(0, 7);
+    if (starts > monthKey) continue;
+    if (found === null || starts > found.effectiveFrom.slice(0, 7)) found = row;
+  }
+  return found;
+}
+
+/**
+ * Whether one person's payslip for one month is charged LINDUNG, and on what terms.
+ *
+ * The safest reading wherever the record is incomplete: an unknown status is treated as
+ * participating, because that is the law's default, and an under-deduction is the employer's
+ * liability (FAQ 43–44) while an over-deduction is refundable.
+ *
+ *   - Before June 2026: never.
+ *   - `optedOut`: charged until the opt-out takes effect, which is never before July 2026 —
+ *     June 2026 is mandatory for everybody.
+ *   - `otherEmployer`: charged until the date recorded, then not; null means from the start.
+ *   - `participating`, or anything unrecognised: charged.
+ */
+export function lindungDecision(
+  monthKey: string,
+  schedule: readonly LindungRateRow[],
+  staff: { status: string | null | undefined; statusFrom: string | null | undefined },
+): LindungDecision {
+  if (monthKey < LINDUNG_START_MONTH) return { skip: 'beforeStart' };
+
+  const row = lindungRateFor(monthKey, schedule);
+  if (row === null) return { skip: 'noRate' };
+
+  const fromMonth = staff.statusFrom ? staff.statusFrom.slice(0, 7) : null;
+
+  if (staff.status === 'optedOut') {
+    const takesEffect =
+      fromMonth !== null && fromMonth > LINDUNG_OPT_OUT_FROM_MONTH
+        ? fromMonth
+        : LINDUNG_OPT_OUT_FROM_MONTH;
+    if (monthKey >= takesEffect) return { skip: 'optedOut' };
+  } else if (staff.status === 'otherEmployer') {
+    if (fromMonth === null || monthKey >= fromMonth) return { skip: 'otherEmployer' };
+  }
+
+  return {
+    terms: {
+      employeeRate: row.employeeRate,
+      wageCeiling: row.wageCeiling,
+      effectiveFrom: row.effectiveFrom,
+    },
+  };
+}
+
+/**
+ * The employee's contribution on the wages SOCSO is charged on, capped, to the sen.
+ *
+ * The same base as `socsoEmployee`: both are Act 4 contributions on the Act 4 definition of
+ * wages, and two PERKESO lines computed on two different bases could not both be right.
+ *
+ * A percentage, like SOCSO here, while PERKESO's own schedule is a table of wage bands. That is
+ * the approximation the settings screen already states for SOCSO and EIS, and it is replaced by
+ * the bands in the next round of work, not in this one.
+ */
+export function lindungAmount(contributoryWages: number, terms: LindungTerms | null): number {
+  if (terms === null) return 0;
+  if (!Number.isFinite(terms.employeeRate) || terms.employeeRate <= 0) return 0;
+  const base = capped(contributoryWages, terms.wageCeiling);
+  return toSen((base * terms.employeeRate) / 100);
+}
+
+/**
+ * Faults in one rate row as typed, as label keys. Empty means it may be saved.
+ *
+ * `effectiveFrom` arrives as `YYYY-MM`. The rate is capped at 10% because the Act's highest phase
+ * is 1.25%, and a figure typed as `75` for 0.75 would otherwise take three-quarters of somebody's
+ * wages.
+ */
+export function checkLindungRate(input: {
+  effectiveFrom: string;
+  employeeRate: number;
+  wageCeiling: number;
+}): Record<string, string> {
+  const faults: Record<string, string> = {};
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.effectiveFrom)) {
+    faults.effectiveFrom = 'pay.lindung.fault.month';
+  } else if (input.effectiveFrom < LINDUNG_START_MONTH) {
+    faults.effectiveFrom = 'pay.lindung.fault.beforeStart';
+  }
+  if (!Number.isFinite(input.employeeRate) || input.employeeRate <= 0 || input.employeeRate > 10) {
+    faults.employeeRate = 'pay.lindung.fault.rate';
+  }
+  if (
+    !Number.isFinite(input.wageCeiling) ||
+    input.wageCeiling <= 0 ||
+    input.wageCeiling > 1_000_000
+  ) {
+    faults.wageCeiling = 'pay.lindung.fault.ceiling';
+  }
+  return faults;
+}
+
+// ---------------------------------------------------------------------------
 // The payslip
 // ---------------------------------------------------------------------------
 
@@ -271,6 +440,8 @@ export interface PayslipMath {
   socsoEmployer: number;
   eisEmployee: number;
   eisEmployer: number;
+  /** LINDUNG 24 Jam. The employee's alone: there is no employer share to this scheme. */
+  lindungEmployee: number;
   totalDeductions: number;
   netPay: number;
   /** Employer EPF + SOCSO + EIS. Deducted from nobody; it is what the person costs. */
@@ -294,6 +465,8 @@ export function computePayslip(
   earnings: Partial<Earnings>,
   known: Partial<KnownDeductions>,
   rates: StatutoryRates = STATUTORY_DEFAULTS,
+  /** Null when this payslip is not charged LINDUNG; see `lindungDecision`. */
+  lindung: LindungTerms | null = null,
 ): PayslipMath {
   const basic = finite(earnings.basicSalary);
   const epfAllowance = finite(earnings.allowanceEpfLiable);
@@ -330,11 +503,13 @@ export function computePayslip(
   const socsoEmployer = toSen((socsoBase * rates.socsoEmployerRate) / 100);
   const eisEmployee = toSen((eisBase * rates.eisEmployeeRate) / 100);
   const eisEmployer = toSen((eisBase * rates.eisEmployerRate) / 100);
+  const lindungEmployee = lindungAmount(contributoryWages, lindung);
 
   const totalDeductions = toSen(
     epfEmployee +
       socsoEmployee +
       eisEmployee +
+      lindungEmployee +
       finite(known.taxDeduction) +
       finite(known.loanDeduction) +
       finite(known.advanceDeduction) +
@@ -351,6 +526,7 @@ export function computePayslip(
     socsoEmployer,
     eisEmployee,
     eisEmployer,
+    lindungEmployee,
     totalDeductions,
     netPay: toSen(gross - totalDeductions),
     employerCost: toSen(epfEmployer + socsoEmployer + eisEmployer),
@@ -558,6 +734,8 @@ export function payslipBalances(row: {
   epfEmployee: number;
   socsoEmployee: number;
   eisEmployee: number;
+  /** Required, not defaulted: a caller that forgot it would pass every LINDUNG payslip as broken. */
+  lindungEmployee: number;
   taxDeduction: number;
   loanDeduction: number;
   advanceDeduction: number;
@@ -578,6 +756,7 @@ export function payslipBalances(row: {
     row.epfEmployee +
       row.socsoEmployee +
       row.eisEmployee +
+      row.lindungEmployee +
       row.taxDeduction +
       row.loanDeduction +
       row.advanceDeduction +

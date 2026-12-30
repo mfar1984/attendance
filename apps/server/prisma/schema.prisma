@@ -141,6 +141,13 @@ model Staff {
   /// editing their own wage would reprice their own overtime.
   basicSalary Decimal? @db.Decimal(10, 2)
 
+  /// LINDUNG 24 Jam standing: `participating` (the law's default), `optedOut` (a local
+  /// employee's recorded opt-out, never before July 2026) or `otherEmployer` (another employer
+  /// deducts it). See `hr/payroll.ts` `lindungDecision`.
+  lindungStatus     String    @default("participating") @db.VarChar(16)
+  /// The date that standing took effect. Months before it are deducted as participating.
+  lindungStatusFrom DateTime? @db.Date
+
   /// Terminal door PIN. Stored encrypted: the device itself returns this in
   /// cleartext, so it must not be readable here as well.
   doorPinEncrypted String? @db.Text
@@ -1520,6 +1527,28 @@ model HrEmailTemplate {
 /// Key/value rather than a column per toggle: four modules times five preferences is a
 /// migration every time somebody wants one more switch, and the switches are exactly the
 /// part meant to change without a deployment.
+/// LINDUNG 24 Jam rate and wage ceiling, by the contribution month they start from.
+///
+/// Rows rather than a setting because the rate steps on dates the law sets, and a period takes the
+/// latest row that has started by its own month: a May 2028 period run in June 2028 still gets
+/// May's rate. Migration `005-lindung-24-jam.sql`.
+model PayrollLindungRate {
+  id Int @id @default(autoincrement())
+
+  /// Always the 1st of a month.
+  effectiveFrom DateTime @unique @db.Date
+  /// Percent of capped wages. 0.75 means 0.75%.
+  employeeRate  Decimal  @db.Decimal(5, 2)
+  wageCeiling   Decimal  @db.Decimal(12, 2)
+  note          String?  @db.VarChar(255)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  updatedBy Int?
+
+  @@map("payroll_lindung_rates")
+}
+
 model HrModuleSetting {
   id     Int    @id @default(autoincrement())
   module String @db.VarChar(24)
@@ -2845,6 +2874,9 @@ model Payslip {
   epfEmployee     Decimal @default(0) @db.Decimal(12, 2)
   socsoEmployee   Decimal @default(0) @db.Decimal(12, 2)
   eisEmployee     Decimal @default(0) @db.Decimal(12, 2)
+  /// LINDUNG 24 Jam, the employee's own contribution. Kept apart from `socsoEmployee` because it
+  /// is reported and refunded on its own. 0 on every payslip from before the scheme.
+  lindungEmployee Decimal @default(0) @db.Decimal(12, 2)
   taxDeduction    Decimal @default(0) @db.Decimal(12, 2)
   loanDeduction   Decimal @default(0) @db.Decimal(12, 2)
   advanceDeduction Decimal @default(0) @db.Decimal(12, 2)
