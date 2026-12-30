@@ -252,6 +252,27 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         path: '/staf/mula-berhenti/templat',
         actions: ['create', 'view', 'edit', 'delete'],
       },
+      /*
+       * Complaints. The grant opens the screen, but a complaint is shown only to an account
+       * appointed as a handler, and never to the person complained about. Appointing handlers
+       * is its own screen, and nobody can appoint themselves.
+       */
+      {
+        key: 'staff.complaints',
+        menuKey: 'nav.staff.complaints',
+        labelKey: 'complaint.title',
+        path: '/staf/aduan',
+        actions: ['view', 'edit'],
+        noteKey: 'perm.note.staff.complaints',
+      },
+      {
+        key: 'staff.complaintSettings',
+        menuKey: 'nav.staff.complaints',
+        labelKey: 'complaint.settings.title',
+        path: '/staf/aduan/tetapan',
+        actions: ['create', 'view', 'edit', 'delete'],
+        noteKey: 'perm.note.staff.complaintSettings',
+      },
     ],
   },
   {

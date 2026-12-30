@@ -181,6 +181,38 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    /*
+     * Complaints: a count and nothing else, so the bell never names a complaint, a complainant or
+     * the person complained about. Only an appointed handler is counted in.
+     */
+    {
+      const { complaintsWithoutHandler, newComplaintsFor } = await import('./complaints.js');
+      const fresh = await newComplaintsFor(user);
+      if (fresh > 0) {
+        alerts.push({
+          id: 'complaint.new',
+          tone: 'warn',
+          title: `${String(fresh)} aduan baharu menunggu semakan`,
+          detail: 'Aduan staf yang belum disemak oleh pengendali aduan.',
+          count: fresh,
+          to: '/staf/aduan',
+        });
+      }
+      if (can(user, 'staff.complaintSettings', 'view')) {
+        const unhandled = await complaintsWithoutHandler();
+        if (unhandled > 0) {
+          alerts.push({
+            id: 'complaint.unhandled',
+            tone: 'danger',
+            title: `${String(unhandled)} aduan tiada pengendali yang boleh menyemaknya`,
+            detail: 'Lantik pengendali yang bukan orang yang diadu atau pengadu.',
+            count: unhandled,
+            to: '/staf/aduan/tetapan',
+          });
+        }
+      }
+    }
+
     if (can(user, 'settings.backup', 'view')) {
       const { listBackups } = await import('./backup.js');
       const files = await listBackups().catch(() => []);

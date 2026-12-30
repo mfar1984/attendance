@@ -198,6 +198,8 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'nav.tab.offerTemplates': 'Templates',
   'nav.tab.checklists': 'Checklists',
   'nav.tab.checklistTemplates': 'Templates',
+  'nav.staff.complaints': 'Complaints',
+  'nav.tab.complaints': 'Complaints',
   'nav.tab.orgChart': 'Org Chart',
   'nav.tab.enrolment': 'Enrolment',
   'nav.tab.mapping': 'ID Mapping',
@@ -226,6 +228,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'nav.self.attendance': 'My Attendance',
   'nav.self.requests': 'My Requests',
   'nav.self.payslips': 'My Payslips',
+  'nav.self.complaints': 'My Complaints',
   'nav.self.appraisal': 'Self-Assessment',
 
   // Staff pages under /saya
@@ -413,6 +416,61 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'my.appraisal.sent': 'Self-assessment sent to your reviewer.',
   'my.appraisal.sendConfirm': 'Once sent, your reviewer can see your answers and they can no longer be changed.',
   'my.appraisal.range': 'Each score must be between 0 and {max}.',
+  'my.complaint.subtitle':
+    'Send a complaint to the appointed complaint handlers, with your name or anonymously.',
+  'my.complaint.new': 'Make a complaint',
+  'my.complaint.noHandlers':
+    'No complaint handler has been appointed yet. Your complaint is still kept and will be read once a handler is appointed.',
+  'my.complaint.list': 'My named complaints',
+  'my.complaint.list.empty':
+    'No named complaints. Anonymous complaints are not listed here; open them with the follow-up code.',
+  'my.complaint.view': 'View',
+  'my.complaint.followUp': 'Check an anonymous complaint',
+  'my.complaint.followUp.hint':
+    'Enter the follow-up code you were given when you sent the complaint.',
+  'my.complaint.followUp.code': 'Follow-up code',
+  'my.complaint.followUp.open': 'Open',
+  'my.complaint.form.subject': 'Subject',
+  'my.complaint.form.description': 'Details',
+  'my.complaint.form.descriptionHint':
+    'What happened, when and where. To stay anonymous, leave out details only you would know.',
+  'my.complaint.form.category': 'Category',
+  'my.complaint.form.categoryNone': 'No category',
+  'my.complaint.form.accused': 'Person complained about (optional)',
+  'my.complaint.form.accusedHint':
+    'This person will not be able to see the complaint, even if they are a complaint handler.',
+  'my.complaint.form.files':
+    'Attachments (optional, up to {count} files, {mb} MB each): JPEG, PNG or PDF',
+  'my.complaint.form.filesAnon':
+    'Attachments (optional, up to {count} files, {mb} MB each): JPEG or PNG pictures only',
+  'my.complaint.form.tooBig': 'Each file must be {mb} MB or less.',
+  'my.complaint.form.anonymous': 'Send anonymously',
+  'my.complaint.form.anonymousHint':
+    'Read the limits of this protection below before sending.',
+  'my.complaint.form.submit': 'Send complaint',
+  'my.complaint.anon.title': 'What anonymity does and does not protect',
+  'my.complaint.anon.stored':
+    'Stored: the subject, details, category, the person complained about, attachments and the date (no time). Your name, staff number and account are not stored with the complaint, and sending it is not written to the activity log.',
+  'my.complaint.anon.files':
+    'Hidden information in pictures (GPS location, phone model, time taken) is removed and files get a generic name. PDF is not accepted because it can carry the author\'s name.',
+  'my.complaint.anon.limits':
+    'What the system cannot hide: what you write and what can be seen in pictures; the fact that few people may know about the event; and logs outside this system (web server, proxy, firewall or company network) that may record which device contacted the server and when. You must be signed in to send, so the server knows who is signed in at that moment, even though it does not store it.',
+  'my.complaint.anon.code':
+    'After sending, you will be shown a follow-up code once. Keep it: it is the only way to read replies, and nobody can recover it.',
+  'my.complaint.sent.title': 'Complaint sent',
+  'my.complaint.sent.ref': 'Reference: {ref}',
+  'my.complaint.sent.code': 'Your follow-up code',
+  'my.complaint.sent.codeNote':
+    'Copy and keep this code now. It will not be shown again.',
+  'my.complaint.timeline': 'Progress',
+  'my.complaint.timeline.empty': 'No reply yet.',
+  'my.complaint.fromYou': 'You',
+  'my.complaint.fromHandler': 'Complaint handler',
+  'my.complaint.statusTo': 'Status changed to {status}',
+  'my.complaint.message': 'Message to the handler',
+  'my.complaint.send': 'Send message',
+  'my.complaint.sentMessage': 'Message sent.',
+  'my.complaint.closed': 'This complaint is closed. Send a new complaint if needed.',
   // ---------------------------------------------------------------------------
   // Application shell
   // ---------------------------------------------------------------------------
@@ -1531,6 +1589,87 @@ export const EN_LABELS_STAFF: Partial<Record<LabelKey, string>> = {
   'orgChart.dialog.manager': 'Reports to',
   'orgChart.dialog.manager.hint': 'Leave empty to put this person at the top of the chart.',
   'orgChart.notice.saved': '{name}\'s manager updated.',
+  'complaint.title': 'Staff Complaints',
+  'complaint.subtitle': 'Complaints you can see as an appointed handler.',
+  'complaint.notHandler':
+    'You have not been appointed as a complaint handler. Complaints are shown only to handlers appointed in Complaint Settings.',
+  'complaint.count': '{count} complaints',
+  'complaint.search': 'Search reference or subject',
+  'complaint.empty': 'No complaints.',
+  'complaint.status.new': 'New',
+  'complaint.status.in_review': 'In Review',
+  'complaint.status.resolved': 'Resolved',
+  'complaint.status.dismissed': 'Not Pursued',
+  'complaint.column.ref': 'Reference',
+  'complaint.column.subject': 'Subject',
+  'complaint.column.category': 'Category',
+  'complaint.column.date': 'Date',
+  'complaint.column.handler': 'Handler',
+  'complaint.column.used': 'Used',
+  'complaint.anonymous': 'Anonymous',
+  'complaint.unassigned': 'Not assigned',
+  'complaint.detail.title': 'Complaint {ref}',
+  'complaint.detail.complainant': 'Complainant',
+  'complaint.detail.accused': 'Person complained about',
+  'complaint.detail.accusedHint':
+    'This person will no longer be able to see the complaint.',
+  'complaint.detail.change': 'Change',
+  'complaint.detail.none': 'Not stated',
+  'complaint.detail.attachments': 'Attachments',
+  'complaint.detail.noAttachments': 'No attachments.',
+  'complaint.detail.outcome': 'Outcome',
+  'complaint.detail.timeline': 'Actions',
+  'complaint.detail.access': 'Access log',
+  'complaint.action.kind.note': 'Internal note',
+  'complaint.action.kind.reply': 'Reply to complainant',
+  'complaint.action.kind.status': 'Status',
+  'complaint.action.kind.message': 'Complainant message',
+  'complaint.action.kind.update': 'Update',
+  'complaint.action.add': 'Add',
+  'complaint.action.body': 'Note or reply',
+  'complaint.action.noteHint':
+    'Internal notes are read by handlers only. Replies are read by the complainant.',
+  'complaint.status.change': 'Change status',
+  'complaint.status.outcome': 'Outcome (read by the complainant)',
+  'complaint.status.apply': 'Save status',
+  'complaint.assign': 'Responsible handler',
+  'complaint.assign.save': 'Save',
+  'complaint.access.view': 'Opened',
+  'complaint.access.download': 'Attachment opened',
+  'complaint.access.status': 'Status changed',
+  'complaint.access.note': 'Note added',
+  'complaint.access.reply': 'Reply sent',
+  'complaint.access.update': 'Updated',
+  'complaint.readOnly': 'You can read this complaint but not change it.',
+  'complaint.notice.saved': 'Saved.',
+  'complaint.settings.title': 'Complaint Settings',
+  'complaint.settings.subtitle':
+    'Complaint categories and the handlers who can read complaints.',
+  'complaint.settings.unhandled':
+    '{count} open complaints cannot be seen by any handler. Appoint a handler who is not the person complained about or the complainant.',
+  'complaint.settings.handlers': 'Complaint handlers',
+  'complaint.settings.handlers.note':
+    'Only these accounts can read complaints, and nobody can read a complaint about themselves. An account needs View on the Complaints screen. You cannot appoint yourself.',
+  'complaint.settings.noHandlers': 'No handlers yet.',
+  'complaint.settings.lacksScreen': 'Role no longer opens the Complaints screen',
+  'complaint.settings.remove': 'Remove',
+  'complaint.settings.removeHandler': 'Remove handler?',
+  'complaint.settings.appointPick': 'Appoint an account',
+  'complaint.settings.appoint': 'Appoint',
+  'complaint.settings.candidatesNone':
+    'No other eligible accounts. Give a role View on the Complaints screen first.',
+  'complaint.settings.categories': 'Categories',
+  'complaint.settings.addCategory': 'Add category',
+  'complaint.settings.editCategory': 'Edit category',
+  'complaint.settings.removeCategory': 'Delete category?',
+  'complaint.settings.addDefaults': 'Add standard categories',
+  'complaint.settings.categoryName': 'Category name',
+  'complaint.settings.sortOrder': 'Order',
+  'complaint.settings.noCategories':
+    'No categories yet. Staff can still send complaints without one.',
+  'complaint.settings.history': 'Appointment history',
+  'complaint.settings.history.appointed': 'appointed by {by}',
+  'complaint.settings.history.removed': 'removed by {by}',
   'staff.filter.allDepartments': 'All departments',
   'staff.filter.allLocations': 'All locations',
   'staff.column.employeeNo': 'Staff No.',
@@ -2892,6 +3031,10 @@ export const EN_LABELS_PERMISSIONS: Partial<Record<LabelKey, string>> = {
   'perm.action.offerSend.note': 'Send the letter to the candidate and open the answer link',
   'perm.note.hr.offerLetters': 'Anyone who can open this screen can see the salary offered.',
   'perm.note.staff.checklists': 'People given a task can tick it with View alone.',
+  'perm.note.staff.complaints':
+    'Opens the screen only. Complaints are shown only to accounts appointed as handlers in Complaint Settings, and never to the person complained about.',
+  'perm.note.staff.complaintSettings':
+    'Manages categories and appoints handlers. Nobody can appoint themselves, and every appointment is recorded.',
   'perm.note.hr.claims':
     'Module Settings controls the claim types and their rates — that is what decides the price, separate from approving one claim.',
   'perm.note.hr.expenses':
