@@ -89,7 +89,6 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Not translated: it is the name of the hospital.
   'login.organisation': 'Hospital Sibu',
-  'demo.banner': 'DEMO DATA · Every name, number and picture in this system is made up.',
   'login.email': 'Email',
   'login.email.placeholder': 'name@hospital.local',
   'login.password': 'Password',

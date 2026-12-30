@@ -30,6 +30,8 @@ tmp/
 .probe/
 # Session cookie jars from verification scripts
 cookies.txt
+# Laptop rehearsal of the demo (npm run demo): base copy, secrets, demo logins
+.demo/
 
 # ---------------------------------------------------------------------------
 # Agent workspace

@@ -204,8 +204,6 @@ export const LABELS = {
   // Log masuk
   // -------------------------------------------------------------------------
   'login.organisation': 'Hospital Sibu',
-  /** The strip on every screen of the demo copy (`DEMO_MODE`). */
-  'demo.banner': 'DATA DEMO · Semua nama, nombor dan gambar dalam sistem ini adalah rekaan.',
   'login.email': 'Emel',
   'login.email.placeholder': 'nama@hospital.local',
   'login.password': 'Kata Laluan',

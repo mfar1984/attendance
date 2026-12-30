@@ -115,12 +115,12 @@ const schema = z.object({
   WEB_DIST_DIR: z.string().optional(),
 
   /**
-   * A presentation copy, started by `npm run demo` against `attendance_demo` only.
+   * A rehearsal copy on a laptop, started by `npm run demo` against `attendance_demo` only.
    *
-   * Two effects. Every outbound connection to a host that is not this machine is refused at
-   * the socket (see `demo/guard.ts`), so a demo cannot send an email, SMS, Telegram message,
-   * webhook or push, nor reach a terminal, whatever its settings say. And every screen carries a
-   * DATA DEMO strip, so a screenshot of it is never mistaken for a real organisation's records.
+   * Every outbound connection to a host that is not this machine is refused at the socket (see
+   * `demo/guard.ts`), so a rehearsal on a copy of production cannot send an email, SMS, Telegram
+   * message, webhook or push, nor reach a terminal, whatever the copied settings say. Background
+   * workers stay off. Never set on production itself.
    *
    * The server refuses to start in this mode against any other database name.
    */
