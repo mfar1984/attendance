@@ -3717,3 +3717,41 @@ model RoomBooking {
   @@index([staffId])
   @@map("room_bookings")
 }
+
+// ---------------------------------------------------------------------------
+// Agent 1 (p6-ot-elaun): automatic allowances from attendance. Migration 015.
+// Overtime rule settings live in `hr_module_settings` under module `otAllow`.
+// ---------------------------------------------------------------------------
+
+/// An allowance the payroll run works out from attendance, by rule.
+///
+/// `kind` is `shift` (per day worked on `shiftId`), `meal` (per day whose counted overtime reaches
+/// `minOtMinutes`) or `fullAttendance` (once per period with no lateness, absence or unpaid leave).
+/// The day-type flags say which days count: a normal day, a rostered rest day, a public holiday.
+/// `amount` is entered by an administrator, never assumed. Inactive on creation, and nothing is
+/// paid until the `otAllow.allowancesEnabled` setting is on.
+///
+/// `shiftId` is not a relation on purpose: a removed shift must not be blocked by a rule, and a rule
+/// whose shift is gone matches nothing.
+model AttendanceAllowanceRule {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique @db.VarChar(16)
+  name         String   @db.VarChar(120)
+  kind         String   @db.VarChar(16)
+  amount       Decimal  @db.Decimal(10, 2)
+  shiftId      Int?
+  minOtMinutes Int?
+  onWeekday    Boolean  @default(true)
+  onRestDay    Boolean  @default(true)
+  onHoliday    Boolean  @default(true)
+  epfLiable    Boolean  @default(true)
+  active       Boolean  @default(false)
+  note         String?  @db.VarChar(500)
+  createdBy    Int?
+  updatedBy    Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([active])
+  @@map("attendance_allowance_rules")
+}
