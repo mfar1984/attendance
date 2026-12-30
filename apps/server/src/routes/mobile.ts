@@ -9,9 +9,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-import { requirePermission } from '../auth/plugin.js';
+import { requireAuth, requirePermission } from '../auth/plugin.js';
 import { db, jsonSafe } from '../db.js';
-import { clientIp, notFound, parseBody, unauthorized } from '../http.js';
+import { loadEnv } from '../env.js';
+import { HttpError, clientIp, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import {
   NUMBER_RULES,
@@ -19,13 +20,17 @@ import {
   saveMobileSettings,
   type MobileSettings,
 } from '../mobile/settings.js';
+import { assertPunchPace, recordAppPunch } from '../mobile/punch.js';
 import {
   appLogin,
+  deviceMismatch,
   installationOfRefreshToken,
   logoutApp,
+  mobileDisabled,
   refreshAppTokens,
   revokeAccountTokens,
 } from '../mobile/tokens.js';
+import { addDateOnlyDays, dateOnlyKey, timeOnDateOnly, zonedDateOnly } from '../time.js';
 
 export const MOBILE_SCREEN = 'settings.users.mobile';
 
@@ -76,6 +81,38 @@ const settingsSchema = z
   })
   .partial()
   .strict();
+
+/**
+ * One punch as the phone sends it. Times are the phone's own wall clock, with offset; the elapsed
+ * values are milliseconds since boot (Android `SystemClock.elapsedRealtime`, iOS `systemUptime`
+ * plus sleep), which its owner cannot change. See `mobile/punch.ts` for how they are used.
+ */
+const punchSchema = z
+  .object({
+    clientPunchId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/, 'clientPunchId mesti 8–64 aksara: huruf, nombor atau -'),
+    deviceTime: z.iso.datetime({ offset: true }),
+    sentAt: z.iso.datetime({ offset: true }),
+    elapsedMs: z.number().int().min(0).optional(),
+    sentElapsedMs: z.number().int().min(0).optional(),
+    bootCount: z.number().int().min(0).optional(),
+    sentBootCount: z.number().int().min(0).optional(),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
+    accuracyM: z.number().min(0).max(100_000).nullable().optional(),
+    isMock: z.boolean().default(false),
+    direction: z.enum(['in', 'out']).nullable().optional(),
+  })
+  .strict()
+  .refine(
+    (body) => (body.latitude == null) === (body.longitude == null),
+    'latitude dan longitude mesti dihantar bersama',
+  );
+
+/** Refused before anything is recorded: these are invalid requests, not doubtful punches. */
+const appTokenRequired = (): HttpError =>
+  new HttpError(403, 'Punch hanya boleh dibuat dari aplikasi telefon yang diikat pada akaun anda.', 'app_token_required');
+const checkInNotAllowed = (): HttpError =>
+  new HttpError(403, 'Punch dari aplikasi belum dibenarkan untuk akaun anda. Hubungi pentadbir.', 'checkin_not_allowed');
 
 export async function mobileRoutes(app: FastifyInstance): Promise<void> {
   // -------------------------------------------------------------------------
@@ -201,6 +238,147 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
       return { ok: true, revoked };
     },
   );
+
+  // -------------------------------------------------------------------------
+  // The app: punches (app token only)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Records a punch, or answers a resend with the first result.
+   *
+   * Refused only when the request itself is invalid: not from the bound app, app switched off, or
+   * check-in not allowed for this account. Anything doubtful about the punch is stored and raised as
+   * an exception instead.
+   *
+   * The per-address limit is generous because a whole hospital may sit behind one address on its
+   * own Wi-Fi at shift change; the per-account pace inside is the real limit.
+   */
+  app.post(
+    '/api/saya/punch',
+    { preHandler: requireAuth, config: { rateLimit: { max: 600, timeWindow: '1 minute' } } },
+    async (request) => {
+      const user = userOf(request);
+      const appAuth = request.appAuth;
+      if (appAuth === undefined) throw appTokenRequired();
+      const settings = await mobileSettings();
+      if (!settings.enabled) throw mobileDisabled();
+
+      const account = await db().userAccount.findUnique({
+        where: { id: user.accountId },
+        select: { allowAppCheckIn: true, boundDeviceId: true },
+      });
+      if (account === null || !account.allowAppCheckIn) throw checkInNotAllowed();
+      if (account.boundDeviceId !== appAuth.installationId) throw deviceMismatch();
+      assertPunchPace(user.accountId);
+
+      const body = parseBody(punchSchema, request.body);
+      const result = await recordAppPunch({
+        staffId: user.staffId,
+        accountId: user.accountId,
+        installationId: appAuth.installationId,
+        settings,
+        request: {
+          clientPunchId: body.clientPunchId,
+          direction: body.direction ?? null,
+          clock: {
+            receivedAt: new Date(),
+            deviceTime: new Date(body.deviceTime),
+            sentAt: new Date(body.sentAt),
+            capturedElapsedMs: body.elapsedMs ?? null,
+            sentElapsedMs: body.sentElapsedMs ?? null,
+            capturedBootCount: body.bootCount ?? null,
+            sentBootCount: body.sentBootCount ?? null,
+          },
+          position: {
+            latitude: body.latitude ?? null,
+            longitude: body.longitude ?? null,
+            accuracyM: body.accuracyM == null ? null : Math.round(body.accuracyM),
+            isMock: body.isMock,
+          },
+        },
+      });
+      return jsonSafe({ ...result, selfie: { ...result.selfie, enabled: settings.selfieEnabled } });
+    },
+  );
+
+  /**
+   * Today for the app's home screen: the person's work location, today's punches and record, and
+   * whether a punch from this app would be accepted. Read-only, so a web session may read it too.
+   */
+  app.get('/api/saya/punch/hari-ini', { preHandler: requireAuth }, async (request) => {
+    const user = userOf(request);
+    const timeZone = loadEnv().ORG_TIMEZONE;
+    const settings = await mobileSettings();
+    const today = zonedDateOnly(new Date(), timeZone);
+    const from = timeOnDateOnly(today, '00:00', timeZone);
+    const to = timeOnDateOnly(addDateOnlyDays(today, 1), '00:00', timeZone);
+
+    const [account, staff, record, punches] = await Promise.all([
+      db().userAccount.findUnique({ where: { id: user.accountId }, select: { allowAppCheckIn: true } }),
+      db().staff.findUnique({
+        where: { id: user.staffId },
+        select: { location: { select: { name: true, latitude: true, longitude: true, geofenceRadiusM: true } } },
+      }),
+      db().attendanceRecord.findUnique({
+        where: { staffId_workDate: { staffId: user.staffId, workDate: today } },
+        select: {
+          status: true,
+          checkInAt: true,
+          checkOutAt: true,
+          scheduledStart: true,
+          scheduledEnd: true,
+          lateMinutes: true,
+          earlyLeaveMinutes: true,
+          workedMinutes: true,
+        },
+      }),
+      db().punch.findMany({
+        where: { staffId: user.staffId, punchAt: { gte: from, lt: to } },
+        orderBy: { punchAt: 'asc' },
+        select: {
+          punchAt: true,
+          source: true,
+          direction: true,
+          suppressed: true,
+          distanceM: true,
+          appPunch: { select: { clientPunchId: true, flags: true } },
+        },
+      }),
+    ]);
+
+    const reasons: string[] = [];
+    if (!settings.enabled) reasons.push('mobile_disabled');
+    if (account?.allowAppCheckIn !== true) reasons.push('checkin_not_allowed');
+    if (request.appAuth === undefined) reasons.push('app_token_required');
+
+    const location = staff?.location ?? null;
+    return jsonSafe({
+      today: dateOnlyKey(today),
+      serverTime: new Date().toISOString(),
+      canPunch: reasons.length === 0,
+      reasons,
+      location:
+        location === null
+          ? null
+          : {
+              name: location.name,
+              latitude: location.latitude === null ? null : Number(location.latitude),
+              longitude: location.longitude === null ? null : Number(location.longitude),
+              radiusM: location.geofenceRadiusM,
+            },
+      record,
+      punches: punches.map((punch) => ({
+        punchAt: punch.punchAt,
+        source: punch.source,
+        direction: punch.direction,
+        counted: !punch.suppressed,
+        distanceM: punch.distanceM,
+        clientPunchId: punch.appPunch?.clientPunchId ?? null,
+        flags: punch.appPunch === null || punch.appPunch.flags === '' ? [] : punch.appPunch.flags.split(','),
+      })),
+      limits: { minAccuracyM: settings.minAccuracyM, selfie: settings.enabled && settings.selfieEnabled },
+    });
+  });
 
   // -------------------------------------------------------------------------
   // Administration: settings and bound devices
