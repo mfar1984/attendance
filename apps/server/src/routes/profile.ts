@@ -5,6 +5,8 @@ import { extname, join, resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
+import { isSelfServiceOnly } from '@attendance/shared';
+
 import { SESSION_COOKIE, requireAuth } from '../auth/plugin.js';
 import { hashPassword, verifyPassword } from '../auth/service.js';
 import { hashSessionToken } from '../crypto.js';
@@ -335,14 +337,21 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
   /**
    * Serves an avatar.
    *
-   * Requires a session but no permission: the images are of colleagues, and every screen
-   * that lists people would otherwise need to negotiate for them. The id comes from the
-   * path, so the file it names is resolved from that person's own row and never from a
+   * Requires a session. Colleagues' photos need any permission at all: every screen that lists
+   * people shows them, and those screens would otherwise need to negotiate for them. The id comes
+   * from the path, so the file it names is resolved from that person's own row and never from a
    * string in the request.
+   *
+   * An account whose role grants nothing has no screen that lists anybody, so it is served its
+   * own photo only. Another person's id answers "not found", the same as a missing photo.
    */
   app.get('/api/profile/photo/:staffId', { preHandler: requireAuth }, async (request, reply) => {
+    if (!request.user) throw unauthorized();
     const params = z.object({ staffId: z.coerce.number().int().positive() }).safeParse(request.params);
     if (!params.success) throw notFound('Foto tidak dijumpai');
+    if (isSelfServiceOnly(request.user.permissions) && params.data.staffId !== request.user.staffId) {
+      throw notFound('Foto tidak dijumpai');
+    }
 
     const staff = await db().staff.findUnique({
       where: { id: params.data.staffId },
