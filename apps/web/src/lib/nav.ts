@@ -403,7 +403,10 @@ export const NAV_GROUPS: NavGroup[] = [
         labelKey: 'nav.staffRec',
         to: '/staf/rekod',
         icon: FolderOpen,
-        tabs: [{ labelKey: 'nav.staffRec.documents', to: '/staf/rekod', requiresAny: ['staff.documents'] }],
+        tabs: [
+          { labelKey: 'nav.staffRec.documents', to: '/staf/rekod', requiresAny: ['staff.documents'] },
+          { labelKey: 'nav.staffRec.expiry', to: '/staf/rekod/tarikh-tamat', requiresAny: ['staff.records'] },
+        ],
       },
     ],
   },

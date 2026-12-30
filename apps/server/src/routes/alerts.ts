@@ -241,6 +241,46 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
+    // Agent 4: staff-record expiry dates (passport, permit, visa, probation, insurance). Counts only,
+    // never names; certificates stay with the training alerts above.
+    {
+      const { expiryCounts } = await import('./staff-records/expiry.js');
+      if (can(user, 'staff.records', 'view')) {
+        const { expired, expiring } = await expiryCounts({ withCertificates: false, includeProbation: true });
+        if (expired > 0) {
+          alerts.push({
+            id: 'staffRec.expired',
+            tone: 'danger',
+            title: `${String(expired)} rekod staf telah tamat tempoh`,
+            detail: 'Pasport, permit, visa, tempoh percubaan atau insurans staf aktif.',
+            count: expired,
+            to: '/staf/rekod/tarikh-tamat?keadaan=expired',
+          });
+        }
+        if (expiring > 0) {
+          alerts.push({
+            id: 'staffRec.expiring',
+            tone: 'warn',
+            title: `${String(expiring)} rekod staf hampir tamat tempoh`,
+            detail: 'Tarikh tamat dalam tempoh peringatan yang ditetapkan.',
+            count: expiring,
+            to: '/staf/rekod/tarikh-tamat?keadaan=expiring',
+          });
+        }
+      }
+      const mine = await expiryCounts({ staffId: user.staffId, withCertificates: false, includeProbation: false });
+      if (mine.expired + mine.expiring > 0) {
+        alerts.push({
+          id: 'staffRec.mine',
+          tone: mine.expired > 0 ? 'danger' : 'warn',
+          title: `${String(mine.expired + mine.expiring)} dokumen anda hampir atau telah tamat tempoh`,
+          detail: 'Pasport, permit, visa atau insurans. Semak dalam Rekod Saya.',
+          count: mine.expired + mine.expiring,
+          to: '/saya/rekod',
+        });
+      }
+    }
+
     if (can(user, 'settings.backup', 'view')) {
       const { listBackups } = await import('./backup.js');
       const files = await listBackups().catch(() => []);
