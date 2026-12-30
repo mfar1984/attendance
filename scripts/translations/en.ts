@@ -257,6 +257,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   // Dashboard
   // ---------------------------------------------------------------------------
   'dashboard.empty': 'Nothing to show.',
+  'dashboard.noAccess': 'The dashboard is for administrator accounts only. Your profile is in the avatar menu at the top right.',
   'dashboard.stat.present': 'Present',
   'dashboard.stat.present.hint': 'of {total} active staff',
   'dashboard.stat.late': 'Late',

@@ -1,4 +1,4 @@
-import type { LabelKey } from '@attendance/shared';
+import { isSelfServiceOnly, type LabelKey } from '@attendance/shared';
 import { Loader2, Menu, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
@@ -43,7 +43,16 @@ export function AppShell(): ReactNode {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const noBackOffice = session !== null && isSelfServiceOnly(session.permissions);
+
   const load = useCallback(async () => {
+    // An account with no screen is refused the dashboard; asking would only fill the console.
+    if (noBackOffice) {
+      setData(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       setData(await dashboardApi.load());
@@ -53,7 +62,7 @@ export function AppShell(): ReactNode {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, noBackOffice]);
 
   useEffect(() => {
     if (session) void load();

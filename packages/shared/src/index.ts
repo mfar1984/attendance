@@ -141,3 +141,5 @@ export {
   type StaffQuery,
   type StaffUpdate,
 } from './schemas/staff.js';
+
+export { isSelfServiceOnly } from './self-service.js';
