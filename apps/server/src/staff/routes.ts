@@ -14,6 +14,7 @@ import {
 } from '../identity/resolve.js';
 import { recordActivity } from '../logging/activity.js';
 import { assertReportingLine } from '../routes/org-chart.js';
+import { recordSalaryHistory } from '../routes/staff-records/career.js';
 import { enrolFace, readEnrolledFace, removeFace } from './faces.js';
 import { getImportJob, importTemplate, previewImport, startImport } from './import.js';
 import {
@@ -251,6 +252,18 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     // somebody off takes them off every terminal: inactive must not be able to open a door.
     const sync = staff.active ? await pushStaffToDevices(staff, body.deviceIds) : [];
 
+    // Agent 4: the starting salary opens the rank and salary history, dated from the hire date.
+    if (staff.basicSalary !== null) {
+      await recordSalaryHistory({
+        staffId: staff.id,
+        before: null,
+        after: Number(staff.basicSalary),
+        user: request.user,
+        effectiveOn: staff.hireDate,
+        log: request.log,
+      });
+    }
+
     await writeAudit(request.user, 'create', staff.id, {
       employeeNo: { before: null, after: staff.employeeNo },
       fullName: { before: null, after: staff.fullName },
@@ -362,7 +375,11 @@ export async function staffRoutes(app: FastifyInstance): Promise<void> {
     if (body.basicSalary !== undefined) {
       const before = existing.basicSalary === null ? null : Number(existing.basicSalary);
       const after = staff.basicSalary === null ? null : Number(staff.basicSalary);
-      if (before !== after) changes['basicSalary'] = { before, after };
+      if (before !== after) {
+        changes['basicSalary'] = { before, after };
+        // Agent 4: the rank and salary history keeps the change too. History only; payroll never reads it.
+        await recordSalaryHistory({ staffId: staff.id, before, after, user: request.user, log: request.log });
+      }
     }
     // The LINDUNG standing moves a deduction on every payslip from the month it names.
     if (body.lindungStatus !== undefined && body.lindungStatus !== existing.lindungStatus) {
