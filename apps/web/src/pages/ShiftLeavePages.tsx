@@ -48,15 +48,11 @@ import {
   type RulesOverview,
   type StaffRefLite,
 } from '../lib/shift-leave-api';
+import { formatDuration } from '../lib/duration';
 import { T, useLabels } from '../lib/translation';
 
 function errorText(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
-}
-
-/** `480` → `8j 0m`, for the hours a rule asks for. */
-function hoursText(minutes: number): string {
-  return `${String(Math.floor(minutes / 60))}j ${String(minutes % 60)}m`;
 }
 
 // ===========================================================================
@@ -301,7 +297,7 @@ function FlexiSection({
             <td className="px-2 py-2.5 font-mono text-xs tabular-nums">
               {pattern.rule ? `${pattern.rule.coreStart}–${pattern.rule.coreEnd}` : '—'}
             </td>
-            <td className="px-2 py-2.5 text-xs tabular-nums">{pattern.rule ? hoursText(pattern.rule.requiredMinutes) : '—'}</td>
+            <td className="px-2 py-2.5 text-xs tabular-nums">{pattern.rule ? formatDuration(pattern.rule.requiredMinutes, t, 'zero') : '—'}</td>
             <td className="px-2 py-2.5">
               {!pattern.eligible ? (
                 <span className="text-xs text-slate-400">
