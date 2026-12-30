@@ -125,6 +125,9 @@ check('lebar tetap: tepat, sifar di kiri, nama dipotong, LF', 'text' in fixedOut
 check('IC kosong untuk lajur wajib: ditolak dengan nombor staf', tpl.renderTemplate(fixed, [rows[1]!], context), { fault: 'missingValue', part: 'row', line: 1, column: 4, employeeNo: 'E002' });
 check('no. akaun tidak pernah dipotong', tpl.renderTemplate({ ...fixed, columns: [{ source: 'staff.bankAccount', width: 6, truncate: true }] }, [rows[0]!], context), { fault: 'tooLong', part: 'row', line: 1, column: 1, employeeNo: 'E001' });
 check('pemisah dalam nilai tanpa petikan: ditolak', tpl.renderTemplate({ ...csv, quoting: 'none', header: [], footer: [] }, rows, context), { fault: 'needsQuoting', part: 'row', line: 2, column: 3, employeeNo: 'E002' });
+// Semakan bebas F7: nilai staf yang bermula seperti formula hamparan ditolak, bukan diubah.
+check('nama bermula =: ditolak', tpl.renderTemplate({ ...csv, header: [], footer: [] }, [{ ...rows[0]!, fullName: '=HYPERLINK("http://x")' }], context), { fault: 'formulaStart', part: 'row', line: 1, column: 3, employeeNo: 'E001' });
+check('nama bermula @: ditolak', tpl.renderTemplate({ ...csv, header: [], footer: [] }, [{ ...rows[0]!, fullName: '@SUM(1)' }], context), { fault: 'formulaStart', part: 'row', line: 1, column: 3, employeeNo: 'E001' });
 check('aksara bukan ASCII: ditolak', tpl.renderTemplate({ ...csv, header: [], footer: [] }, [{ ...rows[0]!, fullName: 'Ren\u00e9' }], context), { fault: 'characters', part: 'row', line: 1, column: 3, employeeNo: 'E001' });
 check(
   'semakan templat: sumber, format, lajur kosong',

@@ -142,6 +142,7 @@ const FAULT_WORDS: Record<string, string> = {
   tooLong: 'melebihi lebar lajur',
   characters: 'aksara di luar ASCII',
   needsQuoting: 'mengandungi pemisah; pilih petikan',
+  formulaStart: 'bermula dengan = + - atau @; betulkan rekod staf',
   amount: 'amaun tidak sah',
   date: 'tarikh tidak sah',
   source: 'sumber tidak dikenali',

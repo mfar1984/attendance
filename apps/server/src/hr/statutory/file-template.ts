@@ -289,6 +289,12 @@ function resolve(
   if (kind === 'number') return { value: String(raw) };
 
   const text = String(raw).trim();
+  /*
+   * A staff value that starts like a spreadsheet formula is refused rather than changed: a file
+   * opened in a spreadsheet would run it, and a bank file must carry the value exactly or not at
+   * all (independent review F7). The administrator's own literal text is left alone.
+   */
+  if (column.source !== 'literal' && /^[=+\-@]/.test(text)) return { fault: 'formulaStart' };
   if (format === 'upper') return { value: text.toUpperCase() };
   if (format === 'digits') {
     const digits = text.replace(/\D/g, '');
