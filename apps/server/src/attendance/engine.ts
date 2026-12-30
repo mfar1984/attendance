@@ -6,6 +6,7 @@ import { logger } from '../logger.js';
 import { blocksForHalfDay } from './half-day.js';
 import { detectShift } from '../hr/shift-leave/detect.js';
 import { flexiForDay, measureFlexi, widenForFlexi, type FlexiDay } from '../hr/shift-leave/flexi.js';
+import { keepLockedRecord } from '../hr/shift-leave/lock-guard.js';
 import {
   addDateOnlyDays,
   addMinutes,
@@ -139,6 +140,13 @@ export async function recomputeDay(
   const timeZone = loadEnv().ORG_TIMEZONE;
   const day = asDateOnly(workDate);
   let exceptions = 0;
+
+  /*
+   * Once flexible hours or automatic shift detection are set up, a settled record inside an
+   * approved, paid or closed payroll period stays as it is (`hr/shift-leave/lock-guard.ts`).
+   * Never set up, this returns false at once and nothing below changes.
+   */
+  if (await keepLockedRecord(staffId, day)) return { written: false, exceptions };
 
   const roster = await prisma.rosterEntry.findUnique({
     where: { staffId_workDate: { staffId, workDate: day } },
@@ -346,7 +354,12 @@ export async function recomputeDay(
 
     blockRows.push({
       blockOrder: block.order,
-      scheduledStart: block.start,
+      /*
+       * Under flexible hours the day may start anywhere from the earliest flexi start, so that is
+       * the start recorded. Early overtime (`hr/ot-rules/facts.ts`) measures from this figure, and
+       * with the fixed start it would count normal flexi hours before it as overtime.
+       */
+      scheduledStart: flexi !== null ? flexi.earliest : block.start,
       scheduledEnd: block.end,
       checkInAt: checkIn,
       checkOutAt: checkOut,

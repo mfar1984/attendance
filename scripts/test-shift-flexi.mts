@@ -309,6 +309,32 @@ try {
   check('D4 (tempoh terkunci) sama tepat dengan peraturan tetap', flexed[3], fixed[3]);
   check('D3 masuk dibaca pada 07:00', flexed[2]?.in, timeOnDateOnly(D3, '07:00', zone).toISOString());
 
+  // Semakan bebas F2: di bawah waktu anjal, jam biasa sebelum mula pola (08:00) bukan OT awal.
+  const factsMod = await import('../apps/server/src/hr/ot-rules/facts.js');
+  const blocksOf = (when: Date) =>
+    prisma.attendanceBlock.findMany({
+      where: { record: { staffId: person.id, workDate: when } },
+      select: { blockOrder: true, scheduledStart: true, scheduledEnd: true, checkInAt: true, checkOutAt: true, overtimeMinutes: true },
+    });
+  const d3Blocks = await blocksOf(D3);
+  check('D3 anjal: mula dicatat 07:00 (awal tetingkap anjal)', d3Blocks[0]?.scheduledStart?.toISOString(), timeOnDateOnly(D3, '07:00', zone).toISOString());
+  check('D3 anjal: masuk 07:00 bukan OT awal (dahulu 60 minit)', factsMod.earlyMinutesOf(d3Blocks, 0), 0);
+
+  // Semakan bebas F1: rekod dalam tempoh gaji yang dikunci selepas diukur tidak berubah lagi.
+  const lockGuard = await import('../apps/server/src/hr/shift-leave/lock-guard.js');
+  const lateLock = await prisma.payrollPeriod.create({
+    data: { code: `UA2G${stamp}`, name: `Ujian kunci lewat A2 ${stamp}`, periodYear: D3.getUTCFullYear(), periodMonth: D3.getUTCMonth() + 1, fromDate: D3, toDate: D3, paymentDate: D3, status: 'approved' },
+  });
+  created.periods.push(lateLock.id);
+  lockGuard.forgetLockGuard();
+  await setSwitch('0', dateOnlyKey(D1));
+  const afterLock = await snapshot();
+  check('D3 dikunci selepas diukur anjal, suis dimatikan: rekod kekal (dahulu lewat 60, tidak lengkap)', afterLock[2], flexed[2]);
+  check('D1 (tidak dikunci) kembali ke peraturan tetap', afterLock[0], fixed[0]);
+  await prisma.payrollPeriod.delete({ where: { id: lateLock.id } });
+  created.periods.splice(created.periods.indexOf(lateLock.id), 1);
+  lockGuard.forgetLockGuard();
+
   await setSwitch('1', dateOnlyKey(D2));
   const fromD2 = await snapshot();
   check('bermula D2: D1 kekal peraturan tetap', fromD2[0], fixed[0]);
