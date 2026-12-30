@@ -310,6 +310,8 @@ export async function applyApprovalAction(options: {
   currentLevel: number;
   /** Omit for the four modules whose column holds `pending | approved | rejected`. */
   statusWords?: StatusWords;
+  /** Set when the actor decides as a delegate (`hr/shift-leave/delegation.ts`). */
+  onBehalfOf?: { accountId: number; label: string; delegationId: number } | null;
 }): Promise<ApprovalOutcome> {
   const chain = await getChain(options.module);
   const words = options.statusWords ?? DEFAULT_STATUS_WORDS;
@@ -324,6 +326,9 @@ export async function applyApprovalAction(options: {
         action,
         actorAccountId: options.actor.accountId,
         actorLabel: options.actor.label,
+        onBehalfOfAccountId: options.onBehalfOf?.accountId ?? null,
+        onBehalfOfLabel: options.onBehalfOf?.label.slice(0, 150) ?? null,
+        delegationId: options.onBehalfOf?.delegationId ?? null,
         remarks,
       },
     });

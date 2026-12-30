@@ -57,6 +57,7 @@ import {
 import type { StaffRef } from '../lib/operations-api';
 import type { LabelKey } from '@attendance/shared';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { LeaveColleaguesPanel } from './ShiftLeavePages';
 
 /**
  * Leave applications.
@@ -1178,6 +1179,9 @@ function DecisionDialog({
             }
           />
         </DetailGrid>
+
+        {/* AGENT 2: who else in the department is away on these days. Information only. */}
+        <LeaveColleaguesPanel requestId={target.id} />
 
         {target.reason !== null && (
           <PanelNote>

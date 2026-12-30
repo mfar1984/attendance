@@ -219,6 +219,18 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         actions: ['create', 'view'],
         custom: [{ id: 'template', labelKey: 'perm.action.template' }],
       },
+      /*
+       * AGENT 2: bulk assignment changes (department, location, work pattern, reporting line),
+       * previewed and audited per person. Never salary or leave balances.
+       */
+      {
+        key: 'staff.bulkUpdate',
+        menuKey: 'nav.staff.directory',
+        labelKey: 'shiftLeave.bulk.title',
+        path: '/staf/pukal',
+        actions: ['view', 'edit'],
+        noteKey: 'perm.note.shiftLeave.bulk',
+      },
       {
         key: 'staff.departments',
         menuKey: 'nav.staff.departments',

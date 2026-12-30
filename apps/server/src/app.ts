@@ -57,6 +57,12 @@ import { overtimeRoutes } from './routes/overtime.js';
 import { otAllowanceRoutes } from './routes/ot-allowance.js';
 import { reportsRoutes } from './routes/reports.js';
 import { scheduleRoutes } from './routes/schedule.js';
+// AGENT 2: shifts and leave.
+import { shiftRuleRoutes } from './routes/shift-rules.js';
+import { shiftDetectRoutes } from './routes/shift-detect.js';
+import { leaveCalendarRoutes } from './routes/leave-calendar.js';
+import { leaveDelegationRoutes } from './routes/leave-delegation.js';
+import { staffBulkRoutes } from './routes/staff-bulk.js';
 import { selfRoutes } from './routes/self.js';
 import { selfAppraisalRoutes } from './routes/self-appraisal.js';
 import { selfRequestRoutes, selfUploadRoutes } from './routes/self-requests.js';
@@ -172,6 +178,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(todayRoutes);
   await app.register(orgRoutes);
   await app.register(scheduleRoutes);
+  await app.register(shiftRuleRoutes);
+  await app.register(shiftDetectRoutes);
+  await app.register(leaveCalendarRoutes);
+  await app.register(leaveDelegationRoutes);
+  await app.register(staffBulkRoutes);
   await app.register(leaveRoutes);
   await app.register(overtimeRoutes);
   await app.register(claimRoutes);

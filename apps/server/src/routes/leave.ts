@@ -8,7 +8,6 @@ import { db, jsonSafe } from '../db.js';
 import {
   applyApprovalAction,
   assertNotOwnRequest,
-  checkApproverTurn,
   moduleSettings,
   selfOnlyRungs,
   shouldNotifyApplicant,
@@ -30,6 +29,7 @@ import {
   submitLeave,
   type ApplyOutcome,
 } from '../hr/requests/leave.js';
+import { delegateActorLabel, resolveApproverTurn } from '../hr/shift-leave/delegation.js';
 import { dateOnlyFromKey, dateOnlyKey } from '../time.js';
 
 /** Re-exported: the work calendar and the tests import these from here. */
@@ -496,22 +496,29 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
      * rather than something to migrate away from — every installation that never opens the
      * settings screen keeps working.
      */
-    const outOfTurn = await checkApproverTurn({
+    /*
+     * Their own turn, or a turn they hold as somebody's delegate (`hr/shift-leave/delegation.ts`).
+     * With no delegation in force this is exactly `checkApproverTurn` on their own account.
+     */
+    const turn = await resolveApproverTurn({
       module: 'leave',
+      applicationId: id,
+      applicantStaffId: existing.staffId,
       currentLevel: existing.currentLevel,
-      accountId: request.user.accountId,
-      roleId: request.user.roleId,
+      user: request.user,
       mayOverride: can(request.user, 'schedule.leave', 'configure'),
     });
-    if (outOfTurn !== null) throw forbidden(outOfTurn);
+    if (turn.refusal !== null) throw forbidden(turn.refusal);
+    const actorLabel = delegateActorLabel(request.user.fullName, turn.onBehalfOf);
 
     const outcome = await applyApprovalAction({
       module: 'leave',
       applicationId: id,
       action: body.decision === 'approved' ? 'approve' : 'reject',
-      actor: { accountId: request.user.accountId, label: request.user.fullName },
+      actor: { accountId: request.user.accountId, label: actorLabel },
       remarks: body.note ?? null,
       currentLevel: existing.currentLevel,
+      onBehalfOf: turn.onBehalfOf,
     });
 
     await db().leaveRequest.update({
@@ -555,6 +562,9 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
           JSON.stringify({
             status: { before: 'pending', after: outcome.status },
             level: { before: existing.currentLevel, after: outcome.level },
+            ...(turn.onBehalfOf === null
+              ? {}
+              : { onBehalfOf: { before: null, after: turn.onBehalfOf.label }, delegationId: { before: null, after: turn.onBehalfOf.delegationId } }),
           }),
         ) as object,
         reason: body.note ?? null,
@@ -570,6 +580,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         `${existing.staff.fullName} · ${existing.leaveType.code} · ` +
         describeDays(leaveDaysCharged(existing), existing.halfDay) +
         (outcome.totalLevels > 0 ? ` · aras ${outcome.level}/${outcome.totalLevels}` : '') +
+        (turn.onBehalfOf === null ? '' : ` · bagi pihak ${turn.onBehalfOf.label}`) +
         (applied ? ` · ${String(applied.rosterWritten)} hari roster ditulis` : ''),
     });
 
@@ -611,7 +622,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
             employeeNo: existing.staff.employeeNo,
             requestNo: `#${String(id)}`,
             status: outcome.status,
-            decidedBy: request.user.fullName,
+            decidedBy: actorLabel,
             note: body.note ?? null,
             level: outcome.level,
             totalLevels: outcome.totalLevels,
@@ -632,7 +643,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
         lines: [
           `Staf: ${existing.staff.fullName}`,
           `Jenis: ${existing.leaveType.name}`,
-          `Diputuskan oleh: ${request.user.fullName}`,
+          `Diputuskan oleh: ${actorLabel}`,
           ...(outcome.awaitingLabel !== null
             ? [`Menunggu: aras ${String(outcome.awaitingLevel)} (${outcome.awaitingLabel})`]
             : []),

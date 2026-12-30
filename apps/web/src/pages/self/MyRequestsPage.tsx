@@ -15,6 +15,7 @@ import {
   type OwnClaimDetail,
 } from '../../lib/self-api';
 import { T, useLabels } from '../../lib/translation';
+import { MyLeaveCalendarPanel } from '../ShiftLeavePages';
 import {
   ConfirmDialog,
   EmptyRow,
@@ -106,6 +107,9 @@ export function MyRequestsPage(): ReactNode {
           {tab === 'expenses' && <ExpenseList apps={apps} choices={view.data.choices} onChanged={changed} />}
         </section>
       )}
+
+      {/* AGENT 2: own department's approved leave; renders nothing while the setting is off. */}
+      {tab === 'leave' && <MyLeaveCalendarPanel />}
 
       {view.data !== null && form === 'leave' && (
         <LeaveForm choices={view.data.choices} onClose={() => setForm(null)} onDone={done} />
