@@ -504,6 +504,7 @@ export async function overtimeRoutes(app: FastifyInstance): Promise<void> {
         notify({
           trigger: outcome.status === 'approved' ? 'overtime.approved' : 'overtime.rejected',
           mobile: existing.staff.phone,
+          recipientStaffId: existing.staffId,
           summary: outcome.finalized
             ? outcome.status === 'approved'
               ? `Lebih masa ${existing.requestNo} DILULUSKAN — RM ${amount.toFixed(2)}.`

@@ -603,6 +603,7 @@ export async function leaveRoutes(app: FastifyInstance): Promise<void> {
       notify({
         trigger: outcome.status === 'approved' ? 'leave.approved' : 'leave.rejected',
         mobile: existing.staff.phone,
+        recipientStaffId: existing.staffId,
         /*
          * The email half. Which event it is depends on whether the chain finished — an
          * intermediate approval is `levelApproved`, and its template says the request is
