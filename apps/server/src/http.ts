@@ -35,8 +35,19 @@ export const conflict = (message: string, code?: string): HttpError =>
 export function parseBody<S extends z.ZodType>(schema: S, payload: unknown): z.infer<S> {
   const result = schema.safeParse(payload);
   if (result.success) return result.data;
+  throw validationError(result.error);
+}
 
-  const fieldErrors = z.flattenError(result.error).fieldErrors as Record<
+/**
+ * The 400 a failed validation answers with, naming each field that failed.
+ *
+ * Shared with `sendError`, because most query strings are read with a bare `schema.parse()`
+ * rather than `parseBody`. That throws a `ZodError`, which used to fall through to the 500
+ * branch, so a report opened without its `from` answered "internal server error" instead of
+ * saying which parameter was missing.
+ */
+export function validationError(error: z.ZodError): HttpError {
+  const fieldErrors = z.flattenError(error).fieldErrors as Record<
     string,
     string[] | undefined
   >;
@@ -53,7 +64,7 @@ export function parseBody<S extends z.ZodType>(schema: S, payload: unknown): z.i
    * to write a payroll-owned field is refused visibly rather than silently stripped, and a
    * refusal that will not say which field defeats the purpose.
    */
-  for (const issue of result.error.issues) {
+  for (const issue of error.issues) {
     if (issue.path.length > 0) continue;
     parts.push(
       issue.code === 'unrecognized_keys'
@@ -62,7 +73,7 @@ export function parseBody<S extends z.ZodType>(schema: S, payload: unknown): z.i
     );
   }
 
-  throw badRequest(parts.length > 0 ? parts.join('; ') : 'Data yang dihantar tidak sah', 'validation');
+  return badRequest(parts.length > 0 ? parts.join('; ') : 'Data yang dihantar tidak sah', 'validation');
 }
 
 /**
@@ -135,6 +146,8 @@ export function sendError(reply: FastifyReply, error: unknown): FastifyReply {
   if (error instanceof HttpError) {
     return reply.status(error.status).send({ error: error.message, code: error.code });
   }
+  // Input that failed a schema is the caller's mistake, not a fault here.
+  if (error instanceof z.ZodError) return sendError(reply, validationError(error));
   // Anything unrecognised is a bug; the detail belongs in the log, not the
   // response, so an internal message never reaches a browser.
   reply.log.error({ err: error }, 'Unhandled route error');

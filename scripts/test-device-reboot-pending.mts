@@ -31,7 +31,7 @@
  * ## What is also checked, and why
  *
  * That `pending` is not cosmetic. A queued reboot leaves a `pending` row in `device_commands` for
- * the connector to collect, and the device is marked offline because it is about to be. If `pending`
+ * the connector to collect, and the device keeps its status because it has not restarted yet. If `pending`
  * ever disagreed with the command row, the flag would be the thing that is wrong rather than the
  * screen. The permission gate is injected too: a restart is under `terminal` alongside remote door
  * open, not under the `edit` somebody was granted to fix a typo in an address.
@@ -229,10 +229,15 @@ try {
     select: { status: true },
   });
   /*
-    Marked offline even though nothing has been sent, and deliberately: the restart is coming, and
-    leaving the last known status would have the dashboard assert the door is answering.
+    Left as it was, deliberately: a queued restart has not happened yet. The unit collects it on
+    its next poll and keeps answering until then, so marking it offline now would have the
+    dashboard report a door as down while it is still recording scans. The route marks a
+    terminal offline only when the restart was actually delivered.
   */
-  check('the terminal is marked offline rather than left reading online', after?.status === 'offline');
+  check(
+    'the terminal still reads online, because nothing has restarted yet',
+    after?.status === DeviceStatus.online,
+  );
 
   // -------------------------------------------------------------------------
   section('the permission gate, which is `terminal` and not `edit`');
