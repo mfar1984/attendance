@@ -2460,7 +2460,7 @@ export const EN_LABELS_ENROLMENT: Partial<Record<LabelKey, string>> = {
    * not `Staff No.`; the English aliases were added so this sentence is true. If a name here changes,
    * that map has to change with it.
    */
-  'import.step1.subtitle':
+  'import.step1.columns':
     'Recognised columns: Staff No., Name, NRIC, Phone, Email, Department, Location, PIN, Date of Birth, Citizenship. With the Monthly Salary permission also: Salary, Marital Status, Spouse Working, Number of Children, EPF No., SOCSO No., Tax No., Bank, Account No. Only Staff No. and Name are required.',
   'import.pick': 'Choose a CSV file',
   'import.template': 'Download the template',
@@ -2481,7 +2481,7 @@ export const EN_LABELS_ENROLMENT: Partial<Record<LabelKey, string>> = {
   'import.state.problem': 'Error',
   'import.column.line': 'Line',
   'import.problem': '{field}: {message}',
-  // The column names as `import.step1.subtitle` lists them, which are spellings the parser accepts.
+  // The column names as `import.step1.columns` lists them, which are spellings the parser accepts.
   'import.field.employeeNo': 'Staff No.',
   'import.field.fullName': 'Name',
   'import.field.icNo': 'NRIC',
@@ -2931,7 +2931,7 @@ export const EN_LABELS_REQUESTS: Partial<Record<LabelKey, string>> = {
   'overtime.action.new': 'Record Overtime',
   'overtime.action.cancel': 'Withdraw',
   'overtime.action.view': 'View',
-  'overtime.note.notPaid':
+  'overtime.note.paidByPayroll':
     'Approved overtime is paid on the payslip of the period that holds its work date, at the amount fixed at approval, with no EPF, SOCSO, EIS or LINDUNG. Only staff with a basic salary get a payslip. Overtime approved after that period\'s payslips are approved is not added automatically and has to be paid by hand in the next period.',
   /*
    * The statutory instrument keeps its official English title so it can be looked up. The second
@@ -3054,7 +3054,7 @@ export const EN_LABELS_REQUESTS: Partial<Record<LabelKey, string>> = {
    */
   'claim.note.receipt':
     'A category that requires a receipt cannot be approved without one. A claim can be filed first and the receipt attached afterwards — a failed upload should not discard everything already typed.',
-  'claim.note.notPaid':
+  'claim.note.paidByPayroll':
     'Approved does not mean paid. Approved items are paid back by the next payroll run, with no EPF, SOCSO, EIS or LINDUNG, and marked paid once that period is paid.',
 
   'claim.new.title': 'Record Claim',
@@ -3614,7 +3614,7 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
    * The last clause is the operational instruction: suspend or rotate rather than waiting for every
    * phone to be reinstalled.
    */
-  'users.apps.note':
+  'users.apps.clientNote':
     'The phone app signs in with this Client ID; its platform and minimum version are enforced, and suspending the client stops sign-in and token refresh from that build. The secret is not used by the phone app, because anything built into an app can be read from its installation file.',
   'users.apps.empty': 'No app clients. Create one when the check-in app is ready.',
   'users.apps.column.name': 'Name',
@@ -6287,7 +6287,7 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
    * The honest limitation: the real contribution is a wage band table in fixed sen amounts, so these
    * figures are close but not exact.
    */
-  'pay.settings.caveat.socsoBands':
+  'pay.settings.caveat.socsoBandsOff':
     'Until the official contribution tables are turned on, SOCSO and EIS are calculated as a capped percentage. The actual contribution is a 65-band wage table with fixed sen amounts, so figures here can differ from the SOCSO statement by a few sen. The official tables are on the Contribution tables tab.',
   'pay.settings.caveat.pcb':
     'MTD is not calculated at all. It depends on declared reliefs, marital status and dependants under the IRB schedules — a guessed figure under-deducts and the employee is the one who receives the bill at assessment. It is entered by hand on each payslip.',

@@ -222,7 +222,7 @@ function RequestsTab(): ReactNode {
       <PanelBody className="space-y-2 pb-0">
         <Feedback error={error} notice={notice} />
         <PanelNote icon={<CircleAlert className="size-3.5" aria-hidden />}>
-          <T k="overtime.note.notPaid" />
+          <T k="overtime.note.paidByPayroll" />
         </PanelNote>
         <PanelNote>
           <T k="overtime.note.cap" />

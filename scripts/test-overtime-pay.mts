@@ -39,12 +39,12 @@ function check(description: string, actual: unknown, expected: unknown): void {
 }
 
 console.log('\nNota lebih masa');
-const malay: string = LABELS['overtime.note.notPaid'];
+const malay: string = LABELS['overtime.note.paidByPayroll'];
 check('Melayu: tidak lagi kata tiada apa membayar', malay.includes('Tiada apa dalam sistem ini membayar'), false);
 check('Melayu: dibayar dalam slip gaji tempoh tarikh kerja', malay.includes('dibayar dalam slip gaji tempoh yang mengandungi tarikh kerjanya'), true);
 check('Melayu: tanpa caruman', malay.includes('tanpa KWSP, PERKESO, SIP atau LINDUNG'), true);
 check('Melayu: lewat diluluskan perlu dibayar manual', malay.includes('tidak dimasukkan secara automatik'), true);
-check('Inggeris: sepadan', [english['overtime.note.notPaid']?.includes('Nothing in this system pays'), english['overtime.note.notPaid']?.includes('not added automatically')], [false, true]);
+check('Inggeris: sepadan', [english['overtime.note.paidByPayroll']?.includes('Nothing in this system pays'), english['overtime.note.paidByPayroll']?.includes('not added automatically')], [false, true]);
 
 console.log('\nLarian gaji sebenar (DB dev)');
 const prisma = db();

@@ -887,7 +887,7 @@ function AppsPanel({ onChanged }: { onChanged: () => void }): ReactNode {
       <PanelBody className="space-y-2 pb-0">
         <Feedback error={error} notice={notice} />
         <PanelNote icon={<Smartphone className="size-3.5" aria-hidden />}>
-          <T k="users.apps.note" />
+          <T k="users.apps.clientNote" />
         </PanelNote>
       </PanelBody>
 

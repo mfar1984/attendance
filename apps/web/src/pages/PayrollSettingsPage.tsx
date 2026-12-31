@@ -274,7 +274,7 @@ function RatesTab(): ReactNode {
               </SettingRow>
               <div className="pt-2">
                 <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                  <T k="pay.settings.caveat.socsoBands" />
+                  <T k="pay.settings.caveat.socsoBandsOff" />
                 </PanelNote>
               </div>
             </SettingsGroup>

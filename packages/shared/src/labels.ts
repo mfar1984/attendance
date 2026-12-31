@@ -2554,7 +2554,7 @@ export const LABELS = {
     'Cipta rekod staf daripada fail CSV. Pratonton mengesahkan setiap baris sebelum apa-apa ditulis.',
 
   'import.step1': '1. Muat naik fail',
-  'import.step1.subtitle':
+  'import.step1.columns':
     'Kolum dikenali: No. Staf, Nama, No. KP, Telefon, Emel, Jabatan, Lokasi, PIN, Tarikh Lahir, Warganegara. Dengan kebenaran Gaji Bulanan juga: Gaji, Taraf Perkahwinan, Pasangan Bekerja, Bilangan Anak, No. KWSP, No. PERKESO, No. Cukai, Bank, No. Akaun. Hanya No. Staf dan Nama wajib.',
   'import.pick': 'Pilih fail CSV',
   'import.template': 'Muat turun template',
@@ -4919,7 +4919,7 @@ export const LABELS = {
 
   'claim.note.receipt':
     'Kategori yang memerlukan resit tidak boleh diluluskan tanpa satu. Tuntutan boleh difailkan dahulu, kemudian resit dilampirkan — muat naik yang gagal tidak patut membuang segala yang sudah ditaip.',
-  'claim.note.notPaid':
+  'claim.note.paidByPayroll':
     'Diluluskan bukan bermakna dibayar. Yang diluluskan dibayar balik melalui larian gaji yang berikutnya, tanpa KWSP, PERKESO, SIP atau LINDUNG, dan ditanda dibayar apabila tempoh itu dibayar.',
 
   'claim.new.title': 'Rekod Tuntutan',
@@ -5083,7 +5083,7 @@ export const LABELS = {
   'overtime.action.view': 'Lihat',
 
   /** Key kept from when nothing paid overtime; the text now says how the payroll run pays it. */
-  'overtime.note.notPaid':
+  'overtime.note.paidByPayroll':
     'Lebih masa yang diluluskan dibayar dalam slip gaji tempoh yang mengandungi tarikh kerjanya, pada amaun yang ditetapkan semasa kelulusan, tanpa KWSP, PERKESO, SIP atau LINDUNG. Hanya staf yang ada gaji pokok mendapat slip. Lebih masa yang diluluskan selepas slip tempoh itu diluluskan tidak dimasukkan secara automatik dan perlu dibayar secara manual dalam tempoh berikutnya.',
   'overtime.note.cap':
     'Lebih masa dihadkan 104 jam sebulan di bawah Peraturan Kerja (Pembatasan Kerja Lebih Masa) 1980. Permohonan yang menunggu dikira terhadap had itu, jika tidak sedozen permohonan berasingan akan melepasinya satu demi satu.',
@@ -8199,7 +8199,7 @@ export const LABELS = {
    */
   'pay.settings.caveat.unverified':
     'Nilai lalai di sini BELUM disahkan terhadap jadual statutori semasa. Ia titik permulaan supaya skrin boleh digunakan; bahagian kewangan mesti mengesahkannya sebelum mana-mana tempoh dibayar.',
-  'pay.settings.caveat.socsoBands':
+  'pay.settings.caveat.socsoBandsOff':
     'Selagi jadual caruman rasmi belum dihidupkan, PERKESO dan SIP dikira sebagai peratusan bersiling. Caruman sebenar ialah jadual 65 julat gaji dengan amaun sen tetap, jadi angka di sini boleh berbeza beberapa sen daripada penyata PERKESO. Jadual rasmi ada dalam tab Jadual caruman.',
   'pay.settings.caveat.pcb':
     'PCB tidak dikira sama sekali. Ia bergantung pada pelepasan yang diisytiharkan, status perkahwinan dan tanggungan di bawah jadual LHDN — angka yang diteka memotong kurang dan pekerja yang menerima bilnya pada taksiran. Ia dimasukkan sendiri pada setiap slip.',
@@ -9497,7 +9497,7 @@ export const LABELS = {
   'users.apps.error.update': 'Gagal mengemas kini klien',
   'users.apps.search': 'Cari nama atau client ID…',
   /** Hashed like a password, so a leak is answered by rotation rather than by reinstalling. */
-  'users.apps.note':
+  'users.apps.clientNote':
     'Aplikasi telefon log masuk dengan Client ID ini; platform dan versi minimum dikuatkuasakan, dan menggantung klien menghentikan log masuk serta segar semula token dari binaan itu. Secret tidak digunakan oleh aplikasi telefon, kerana apa-apa yang dibina ke dalam aplikasi boleh dibaca dari fail pemasangannya.',
   'users.apps.empty': 'Tiada klien app. Cipta satu bila app check-in siap dibina.',
   'users.apps.column.name': 'Nama',

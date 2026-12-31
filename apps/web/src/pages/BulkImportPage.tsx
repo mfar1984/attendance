@@ -309,7 +309,7 @@ export function BulkImportPage(): ReactNode {
     <PanelCard title={<T k="import.title" />} subtitle={<T k="import.subtitle" />}>
       <PanelSection
         title={<T k="import.step1" />}
-        subtitle={<T k="import.step1.subtitle" />}
+        subtitle={<T k="import.step1.columns" />}
         action={
           can(SCREEN, 'template') ? (
             <a

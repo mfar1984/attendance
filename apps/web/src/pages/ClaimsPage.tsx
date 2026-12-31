@@ -201,7 +201,7 @@ function RequestsTab(): ReactNode {
           <T k="claim.note.receipt" />
         </PanelNote>
         <PanelNote>
-          <T k="claim.note.notPaid" />
+          <T k="claim.note.paidByPayroll" />
         </PanelNote>
       </PanelBody>
 
