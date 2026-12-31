@@ -177,5 +177,18 @@ try {
   await disconnectDb();
 }
 
+console.log('\nTarikh hari bekerja (tempahan bilik dan latihan demo)');
+{
+  const { weekday } = await import('./demo/penjana.mts');
+  const { dateOnlyFromKey, dateOnlyKey } = await import('../apps/server/src/time.js');
+  const tue = dateOnlyFromKey('2027-01-05');
+  const at = (offset: number): string => dateOnlyKey(weekday(tue, offset));
+  check('hari bekerja kekal', at(1) === '2027-01-06', at(1));
+  check('Sabtu ke hadapan menjadi Isnin', at(4) === '2027-01-11', at(4));
+  check('Ahad ke hadapan menjadi Isnin', at(5) === '2027-01-11', at(5));
+  check('Ahad lalu menjadi Jumaat (kekal lalu)', at(-2) === '2027-01-01', at(-2));
+  check('Sabtu lalu menjadi Jumaat', at(-3) === '2027-01-01', at(-3));
+}
+
 console.log(failures === 0 ? '\nSemua semakan lulus.' : `\n${String(failures)} semakan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);

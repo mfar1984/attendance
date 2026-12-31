@@ -13,6 +13,8 @@
  * this database made in the last 12 hours (`--umur-sandaran <hours>` to change that). `jana` and
  * `set-semula` also need `--fail-akaun <file>` outside the repository: the demo logins and their
  * passwords, generated now, are written there and nowhere else, not to the console or a log.
+ * `--hari-demo YYYY-MM-DD` (jana, set-semula, semak) places leave, room bookings and training
+ * sessions from today on around the day the demo is given, up to 14 days ahead.
  *
  *   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts semak
  *   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts jana --sahkan \
@@ -57,7 +59,7 @@ import { loadEnv, parseDatabaseUrl } from '../apps/server/src/env.js';
 import { db, disconnectDb } from '../apps/server/src/db.js';
 import { getChain } from '../apps/server/src/hr/approval.js';
 import { recomputeDay, recomputeRange } from '../apps/server/src/attendance/engine.js';
-import { addDateOnlyDays, dateOnlyKey, eachDateOnly, timeOnDateOnly, zonedDateOnly } from '../apps/server/src/time.js';
+import { addDateOnlyDays, dateOnlyFromKey, dateOnlyKey, eachDateOnly, timeOnDateOnly, zonedDateOnly } from '../apps/server/src/time.js';
 import { Writer, registry } from './demo/daftar.mts';
 import { executeRemoval, planRemoval, tableCount, tableExists, type RemovalPlan } from './demo/padam.mts';
 import { PEOPLE } from './demo/data-hospital.mts';
@@ -139,12 +141,21 @@ function context(): Context {
   const today = zonedDateOnly(now, tz);
   const prevMonthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
   const back = addDateOnlyDays(today, -34);
+  const demoKey = option('--hari-demo');
+  let demoDay = today;
+  if (demoKey !== null) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(demoKey)) fail('--hari-demo mesti dalam bentuk YYYY-MM-DD.');
+    demoDay = dateOnlyFromKey(demoKey);
+    if (demoDay < today || demoDay > addDateOnlyDays(today, 14)) fail('--hari-demo mesti antara hari ini dan 14 hari lagi.');
+  }
+  const rosterEnd = addDateOnlyDays(today, 27) > addDateOnlyDays(demoDay, 21) ? addDateOnlyDays(today, 27) : addDateOnlyDays(demoDay, 21);
   return {
     tz,
     now,
     today,
+    demoDay,
     windowStart: prevMonthStart < back ? prevMonthStart : back,
-    rosterEnd: addDateOnlyDays(today, 27),
+    rosterEnd,
     holidays: new Set(),
     replaceChains: flag('--rantaian-demo'),
     warnings: [],
@@ -339,7 +350,7 @@ async function semak(): Promise<void> {
   await loadHolidays(ctx);
   const dry = new Writer(true);
   await generate(dry, ctx);
-  await report(`Jika "jana" dijalankan sekarang (data bertarikh ${dateOnlyKey(ctx.windowStart)} hingga ${dateOnlyKey(ctx.today)}, jadual hingga ${dateOnlyKey(ctx.rosterEnd)}):`, clean, dry.added);
+  await report(`Jika "jana" dijalankan sekarang (data bertarikh ${dateOnlyKey(ctx.windowStart)} hingga ${dateOnlyKey(ctx.today)}, hari demo ${dateOnlyKey(ctx.demoDay)}, jadual hingga ${dateOnlyKey(ctx.rosterEnd)}):`, clean, dry.added);
   await describeChains();
   if (ctx.warnings.length > 0) {
     console.log('\nPerubahan suis ciri dan amaran:');

@@ -54,6 +54,13 @@ export interface Context {
   tz: string;
   now: Date;
   today: Date;
+  /**
+   * The day the demo is given (`--hari-demo`, default today). Leave, room bookings and training
+   * sessions from today onwards are placed around it, so a demo given days after `jana` still has
+   * people on leave that day, a leave request waiting for it, and the week's bookings. Everything
+   * already past (scans, records, payroll, decisions) stays dated before now.
+   */
+  demoDay: Date;
   windowStart: Date;
   rosterEnd: Date;
   holidays: Set<string>;
@@ -99,6 +106,17 @@ const SHIFT_TIMES: Record<Shift | 'O', { start: string; end: string; nextDay: bo
 const MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 
 const day = (base: Date, offset: number): Date => addDateOnlyDays(base, offset);
+/**
+ * `offset` days from `base`, moved off a weekend: a meeting or a course falls on a weekday. Past
+ * dates move back to the Friday and future ones on to the Monday, so a past one stays past.
+ */
+const weekday = (base: Date, offset: number): Date => {
+  const date = addDateOnlyDays(base, offset);
+  const dow = date.getUTCDay();
+  if (dow === 6) return addDateOnlyDays(date, offset < 0 ? -1 : 2);
+  if (dow === 0) return addDateOnlyDays(date, offset < 0 ? -2 : 1);
+  return date;
+};
 const key = dateOnlyKey;
 const minutes = (instant: Date, n: number): Date => new Date(instant.getTime() + n * 60_000);
 const isWeekend = (date: Date): boolean => date.getUTCDay() === 0 || date.getUTCDay() === 6;
@@ -270,6 +288,9 @@ export async function generate(w: Writer, ctx: Context): Promise<{ logins: DemoL
       bankAccountEncrypted: w.dryRun ? null : encryptSecret(account.accountNo),
       workPatternId:
         person.mode === 'O' ? (person.dept === 'PEN' ? flexiPattern : officePattern) : shiftPatterns.P,
+      // The face count a terminal reports, shown on screen only. Demo staff have no enrolment, so
+      // nothing syncs this to or from a device; without it every one of them read 'cannot scan'.
+      numOfFace: 1,
       active: true,
     });
     staff.push({ index, id, person, email, phone, hireDate, deptId: deptId.get(person.dept) ?? 0, plan: new Map() });
@@ -415,6 +436,8 @@ export async function generate(w: Writer, ctx: Context): Promise<{ logins: DemoL
     { who: 'Priya', code: 'AL', at: -3, days: 2, status: 'approved', reason: 'Perayaan keluarga' },
     { who: 'Chieng Jia Hui', code: 'AL', at: 0, days: 3, status: 'approved', reason: 'Pulang ke Miri' },
     { who: 'Norazlina', code: 'AL', at: 0, days: 1, status: 'approved', reason: 'Urusan di pejabat tanah' },
+    { who: 'Rosita', code: 'AL', at: 0, days: 2, status: 'approved', reason: 'Menemani ibu ke hospital pakar di Kuching' },
+    { who: 'Wong Kah Lok', code: 'MC', at: 0, days: 1, status: 'approved', reason: 'Demam, sijil sakit dari klinik kesihatan' },
     { who: 'Stanley', code: 'AL', at: 5, days: 2, status: 'approved', reason: 'Bercuti bersama keluarga' },
     { who: 'Agnes', code: 'AL', at: 9, days: 3, status: 'approved', reason: 'Gawai keluarga di Belaga' },
     { who: 'Ling Siew Hua', code: 'AL', at: 3, days: 2, status: 'pending', reason: 'Menghadiri majlis konvokesyen adik' },
@@ -430,7 +453,7 @@ export async function generate(w: Writer, ctx: Context): Promise<{ logins: DemoL
     const row = named(spec.who);
     const type = leaveType.get(spec.code);
     if (!type) continue;
-    const from = nextWorkDay(row, day(today, spec.at));
+    const from = nextWorkDay(row, day(spec.at >= 0 ? ctx.demoDay : today, spec.at));
     const dates: Date[] = [];
     for (let date = from; dates.length < spec.days && date <= ctx.rosterEnd; date = day(date, 1)) {
       if (worksOn(row, date)) dates.push(date);
@@ -896,7 +919,7 @@ export function simulateDay(
   return { scans, overtime, absent: false };
 }
 
-export { SHIFT_TIMES, dayIndex };
+export { SHIFT_TIMES, dayIndex, weekday };
 export type { Shift };
 
 // ======================================================================================= helpers
@@ -1316,10 +1339,10 @@ async function training(w: Writer, ctx: Context, staff: StaffRow[], hr: Account)
     }
     return id;
   };
-  await session(bls, addDateOnlyDays(t, -21), 'completed', clinical.slice(0, 10), 'Dr. Nurul Aina binti Rosli', 'Bilik Latihan Klinikal');
-  await session(infeksi, addDateOnlyDays(t, -35), 'completed', staff.filter((row) => row.person.dept === 'MAK' || row.person.dept === 'FAR').slice(0, 8), 'Wong Mei Ling', 'Dewan Kuliah');
-  await session(bls, addDateOnlyDays(t, 7), 'scheduled', clinical.slice(10, 18), 'Dr. Nurul Aina binti Rosli', 'Bilik Latihan Klinikal');
-  await session(api, addDateOnlyDays(t, 12), 'scheduled', staff.filter((row) => row.person.mode === 'O').slice(0, 10), 'Azman bin Hamdan', 'Dewan Kuliah');
+  await session(bls, weekday(t, -21), 'completed', clinical.slice(0, 10), 'Dr. Nurul Aina binti Rosli', 'Bilik Latihan Klinikal');
+  await session(infeksi, weekday(t, -35), 'completed', staff.filter((row) => row.person.dept === 'MAK' || row.person.dept === 'FAR').slice(0, 8), 'Wong Mei Ling', 'Dewan Kuliah');
+  await session(bls, weekday(ctx.demoDay, 7), 'scheduled', clinical.slice(10, 18), 'Dr. Nurul Aina binti Rosli', 'Bilik Latihan Klinikal');
+  await session(api, weekday(ctx.demoDay, 12), 'scheduled', staff.filter((row) => row.person.mode === 'O').slice(0, 10), 'Azman bin Hamdan', 'Dewan Kuliah');
   // Certificates from earlier years, some about to run out: the near-expiry list.
   for (const [n, row] of clinical.slice(10).entries()) {
     const expiresOn = addDateOnlyDays(t, n < 6 ? 8 + n * 7 : n < 8 ? -10 - n : 120 + n * 30);
@@ -1375,7 +1398,7 @@ async function rooms(
     { room: utama, who: 'Ngu Kok Leong', title: 'Mesyuarat Stok Ubat Suku Tahunan', at: 5, from: '10:00', to: '12:00', people: 8, cancelled: true },
   ];
   for (const spec of bookings) {
-    const date = addDateOnlyDays(t, spec.at);
+    const date = weekday(spec.at >= 0 ? ctx.demoDay : t, spec.at);
     await w.one('room_bookings', 'roomBooking', {
       roomId: spec.room,
       staffId: named(spec.who).id,
