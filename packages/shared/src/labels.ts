@@ -3372,6 +3372,8 @@ export const LABELS = {
    * punctuation around it stranded.
    */
   'leave.decision.approved': 'Cuti {name} diluluskan — {roster} hari ditulis ke kalendar',
+  /** What `hr.decision.signed` names when one level of several has signed a leave request. */
+  'leave.decision.signedSubject': 'Cuti {name}',
   'leave.decision.approved.replaced': ', {count} shift digantikan',
   'leave.decision.approved.skipped': ', {count} hari rehat/cuti umum dilangkau',
   'leave.decision.approved.recomputed': ', {count} rekod kehadiran dikira semula.',

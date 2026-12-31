@@ -2838,6 +2838,7 @@ export const EN_LABELS_SCHEDULE: Partial<Record<LabelKey, string>> = {
   'leave.decision.error': 'Could not save the decision',
   'leave.decision.rejected': '{name}’s application rejected.',
   'leave.decision.approved': '{name}’s leave approved — {roster} days written to the calendar',
+  'leave.decision.signedSubject': '{name}’s leave',
   // Mid-sentence clauses, appended to the line above. The leading comma is part of each.
   'leave.decision.approved.replaced': ', {count} shifts replaced',
   'leave.decision.approved.skipped': ', {count} rest days/public holidays skipped',

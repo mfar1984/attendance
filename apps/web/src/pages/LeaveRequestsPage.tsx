@@ -41,6 +41,7 @@ import {
 } from '../components/RecordPanel';
 import { Badge, Button, CheckCard, Field, SelectField, TextArea } from '../components/ui';
 import { cn } from '../lib/cn';
+import { signedNotice } from '../lib/hr-api';
 import { formatDate, formatDateOnly, formatDateTime, todayIso } from '../lib/operations-api';
 import {
   LEAVE_STATUS_BADGE,
@@ -1114,7 +1115,13 @@ function DecisionDialog({
         note.trim(),
       );
       onDone(
-        approve
+        approve && !outcome.finalized
+          ? /*
+               One level of several signed: nothing is written to the calendar yet, so the
+               "written to the calendar" sentence would read as 0 days written.
+            */
+            signedNotice(t, t('leave.decision.signedSubject', { name: target.staff.fullName }), outcome)
+          : approve
           ? /*
                Assembled from separate labels because the middle clauses are conditional.
                One sentence with empty slots would leave its punctuation stranded when a

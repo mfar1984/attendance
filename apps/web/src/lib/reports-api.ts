@@ -327,7 +327,16 @@ export const leaveApi = {
     ),
 
   decide: (id: number, decision: 'approved' | 'rejected', note?: string) =>
-    api.post<{ id: number; status: string; applied?: LeaveApplyOutcome }>(
+    api.post<{
+      id: number;
+      status: string;
+      level: number;
+      totalLevels: number;
+      finalized: boolean;
+      awaitingLevel: number | null;
+      awaitingLabel: string | null;
+      applied?: LeaveApplyOutcome;
+    }>(
       `/api/leave-requests/${id}/decide`,
       { decision, note },
     ),

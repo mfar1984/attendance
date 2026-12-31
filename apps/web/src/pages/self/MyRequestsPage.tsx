@@ -675,7 +675,8 @@ function LeaveForm({
               <p>
                 {t('my.leave.quote', {
                   days: String(quote.days),
-                  remaining: quote.remaining === null ? '—' : String(quote.remaining),
+                  // The server's figure is after the requests already made; this one is not among them yet.
+                  remaining: quote.remaining === null ? '—' : String(quote.remaining - quote.days),
                 })}
               </p>
               {quote.wouldExceed && <p className="font-medium">{t('my.leave.exceeds')}</p>}
