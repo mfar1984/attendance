@@ -1,4 +1,4 @@
-import { AttendanceStatus, ExceptionKind, isHalfDay } from '@attendance/shared';
+import { AttendanceStatus, ExceptionKind, exceptionDetailText, isHalfDay } from '@attendance/shared';
 
 import { db } from '../db.js';
 import { loadEnv } from '../env.js';
@@ -269,7 +269,7 @@ export async function recomputeDay(
         staffId,
         day,
         firstPunch.punchAt,
-        'Scan diterima tetapi tiada shift atau pola kerja untuk hari ini',
+        exceptionDetailText.outsideRoster(),
       )
     ) {
       exceptions += 1;
@@ -402,7 +402,7 @@ export async function recomputeDay(
      */
     if (checkIn && !checkOut && now > windowEnd) {
       unfinished += 1;
-      const detail = `Blok ${block.order}: scan masuk ${formatZonedTime(checkIn, timeZone)} tanpa scan keluar`;
+      const detail = exceptionDetailText.missingCheckOut(block.order, formatZonedTime(checkIn, timeZone));
       if (await raiseUnlessAnswered(ExceptionKind.missingCheckOut, staffId, day, checkIn, detail)) {
         exceptions += 1;
       }

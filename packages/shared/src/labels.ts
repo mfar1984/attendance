@@ -1107,6 +1107,12 @@ export const LABELS = {
   'exceptions.detail.rawEvent': 'Log scan mentah',
   'exceptions.detail.rawEvent.none': 'Tiada',
   'exceptions.detail.heading': 'Butiran',
+  'exceptions.text.missingCheckOut': 'Blok {block}: scan masuk {time} tanpa scan keluar',
+  'exceptions.text.outsideRoster': 'Scan diterima tetapi tiada shift atau pola kerja untuk hari ini',
+  'exceptions.text.unrecognisedFace': 'Terminal "{terminal}" gagal mengenali muka',
+  'exceptions.text.unknownEmployee': 'ID "{id}" pada terminal "{terminal}" belum dipetakan ke Direktori Staf',
+  'exceptions.text.unknownEmployeeNamed':
+    'ID "{id}" pada terminal "{terminal}" belum dipetakan ke Direktori Staf (nama di terminal: {name})',
   'exceptions.detail.resolvedAt': 'Diselesaikan {when} — {note}',
   'exceptions.detail.noReason': 'tiada sebab direkodkan',
   'exceptions.detail.unmappedWarning':

@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { CorrectionDialog } from '../components/CorrectionDialog';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { ExceptionDetail } from '../components/ExceptionDetail';
 import {
   ChipBar,
   DateBox,
@@ -418,7 +419,9 @@ function ExceptionRowView({
           {formatDateTime(row.occurredAt)}
         </td>
         <td className="px-2 py-2.5 text-xs text-slate-500">
-          <span className="line-clamp-1">{row.detail ?? '—'}</span>
+          <span className="line-clamp-1">
+            {row.detail === null ? '—' : <ExceptionDetail detail={row.detail} />}
+          </span>
         </td>
         <td className="px-2 py-2.5">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
@@ -492,7 +495,9 @@ function ExceptionRowView({
                 <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
                   <T k="exceptions.detail.heading" />
                 </p>
-                <p className="mt-1 text-sm break-words text-slate-700">{row.detail}</p>
+                <p className="mt-1 text-sm break-words text-slate-700">
+                  <ExceptionDetail detail={row.detail} />
+                </p>
               </div>
             )}
 
@@ -575,7 +580,11 @@ function ResolveDialog({
       <div className="space-y-4">
         <Feedback error={error} />
 
-        {target.detail !== null && <PanelNote>{target.detail}</PanelNote>}
+        {target.detail !== null && (
+          <PanelNote>
+            <ExceptionDetail detail={target.detail} />
+          </PanelNote>
+        )}
 
         <TextArea
           label={<T k="exceptions.resolve.note" />}

@@ -23,6 +23,12 @@ export {
 } from './labels.js';
 
 export {
+  exceptionDetailText,
+  readExceptionDetail,
+  type ExceptionDetailLabel,
+} from './exception-detail.js';
+
+export {
   APPROVAL_QUEUES,
   APPROVAL_QUEUE_SCREEN,
   type ApprovalQueue,

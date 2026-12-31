@@ -11,6 +11,7 @@ import {
   PanelSection,
   RecordTable,
 } from '../components/RecordPanel';
+import { ExceptionDetail } from '../components/ExceptionDetail';
 import { SetupChecklist } from '../components/SetupChecklist';
 import { StatTile } from '../components/ui';
 import type { DashboardDevice, DashboardException, DashboardScan } from '../lib/api';
@@ -288,7 +289,9 @@ function ExceptionRow({ exception }: { exception: DashboardException }): ReactNo
           {formatDateTime(exception.occurredAt)}
         </p>
         {exception.detail !== null && (
-          <p className="truncate text-xs text-slate-400">{exception.detail}</p>
+          <p className="truncate text-xs text-slate-400">
+            <ExceptionDetail detail={exception.detail} />
+          </p>
         )}
       </div>
     </li>

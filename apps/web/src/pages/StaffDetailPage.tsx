@@ -25,6 +25,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { ControlCell, ControlGrid, SelectControl, SettingRow } from '../components/ChannelForm';
 import { Feedback } from '../components/Dialog';
+import { ExceptionDetail } from '../components/ExceptionDetail';
 import {
   ChipBar,
   DateBox,
@@ -1246,7 +1247,9 @@ function ExceptionsTab({ staffId }: { staffId: number }): ReactNode {
               {formatDateTime(row.occurredAt)}
             </td>
             <td className="px-2 py-2.5 text-xs text-slate-600">{row.deviceName ?? '—'}</td>
-            <td className="px-2 py-2.5 text-xs text-slate-600">{row.detail ?? '—'}</td>
+            <td className="px-2 py-2.5 text-xs text-slate-600">
+              {row.detail === null ? '—' : <ExceptionDetail detail={row.detail} />}
+            </td>
             <td className="px-2 py-2.5">
               {/* Uppercased by the badge's class, and the same two words the exceptions screen uses. */}
               <Badge tone={row.resolvedAt === null ? 'warning' : 'success'} className="uppercase">

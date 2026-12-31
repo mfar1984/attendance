@@ -1,6 +1,7 @@
 import {
   DEFAULT_DEDUP_WINDOW_SECONDS,
   ExceptionKind,
+  exceptionDetailText,
   PunchDirection,
   PunchSource,
   RawEventKind,
@@ -194,7 +195,7 @@ async function derivePunch(
         rawEventId,
         occurredAt: event.at,
         workDate: startOfDay(event.at),
-        detail: `Terminal "${device.name}" gagal mengenali muka`,
+        detail: exceptionDetailText.unrecognisedFace(device.name),
       },
     });
     outcome.exceptions += 1;
@@ -251,9 +252,7 @@ async function derivePunch(
         rawEventId,
         occurredAt: event.at,
         workDate: startOfDay(event.at),
-        detail:
-          `ID "${event.employeeNo}" pada terminal "${device.name}" belum dipetakan ke Direktori Staf` +
-          (event.personName ? ` (nama di terminal: ${event.personName})` : ''),
+        detail: exceptionDetailText.unknownEmployee(event.employeeNo, device.name, event.personName),
       },
     });
     outcome.exceptions += 1;

@@ -1029,6 +1029,12 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'exceptions.detail.rawEvent': 'Raw scan log',
   'exceptions.detail.rawEvent.none': 'None',
   'exceptions.detail.heading': 'Detail',
+  'exceptions.text.missingCheckOut': 'Block {block}: scanned in at {time} with no scan out',
+  'exceptions.text.outsideRoster': 'Scan received, but there is no shift or work pattern for this day',
+  'exceptions.text.unrecognisedFace': 'Terminal "{terminal}" could not recognise the face',
+  'exceptions.text.unknownEmployee': 'ID "{id}" on terminal "{terminal}" is not yet linked to the Staff List',
+  'exceptions.text.unknownEmployeeNamed':
+    'ID "{id}" on terminal "{terminal}" is not yet linked to the Staff List (name on terminal: {name})',
   'exceptions.detail.resolvedAt': 'Resolved {when} — {note}',
   'exceptions.detail.noReason': 'no reason recorded',
   'exceptions.detail.unmappedWarning':
