@@ -15,6 +15,9 @@
  * passwords, generated now, are written there and nowhere else, not to the console or a log.
  * `--hari-demo YYYY-MM-DD` (jana, set-semula, semak) places leave, room bookings and training
  * sessions from today on around the day the demo is given, up to 14 days ahead.
+ * `--storan <folder>` is the server's storage folder, absolute (STORAGE_DIR as the running server
+ * resolves it). Demo expense receipts are written under its `receipts` folder and deleted by `buang`.
+ * Without it, an absolute STORAGE_DIR is used; a relative one writes no receipts.
  *
  *   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts semak
  *   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts jana --sahkan \
@@ -50,7 +53,7 @@
  * refuses every outbound connection except to the database host (`demo/guard.ts`), and reports
  * how many it refused.
  */
-import { closeSync, existsSync, openSync, readSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, existsSync, openSync, readSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,7 +66,7 @@ import { addDateOnlyDays, dateOnlyFromKey, dateOnlyKey, eachDateOnly, timeOnDate
 import { Writer, registry } from './demo/daftar.mts';
 import { executeRemoval, planRemoval, tableCount, tableExists, type RemovalPlan } from './demo/padam.mts';
 import { PEOPLE } from './demo/data-hospital.mts';
-import { SHIFT_TIMES, generate, simulateDay, type Context, type DemoLoginDetail, type Shift } from './demo/penjana.mts';
+import { RECEIPT_FILES, SHIFT_TIMES, isDemoReceiptPath, generate, simulateDay, type Context, type DemoLoginDetail, type Shift } from './demo/penjana.mts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -89,6 +92,48 @@ installOutboundGuard((message) => console.warn(message), { allowHosts: [target.h
 function fail(message: string): never {
   console.error(`\nDITOLAK: ${message}`);
   process.exit(1);
+}
+
+/**
+ * Where the running server keeps uploads, or null when that cannot be known from here. A relative
+ * STORAGE_DIR is resolved against the server's working directory, which this script does not know,
+ * so it is not guessed: a receipt written to the wrong folder is one the screen cannot open.
+ */
+function storageDir(): string | null {
+  const given = option('--storan');
+  const dir = given ?? (path.isAbsolute(env.STORAGE_DIR) ? env.STORAGE_DIR : null);
+  if (dir === null) return null;
+  if (!path.isAbsolute(dir)) fail(`--storan mesti laluan mutlak: ${dir}`);
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) fail(`Folder storan tidak dijumpai: ${dir}`);
+  // Checked before anything is written: a refusal halfway through would leave half a demo behind.
+  const receipts = path.join(dir, 'receipts');
+  const writable = existsSync(receipts) ? receipts : dir;
+  try {
+    accessSync(writable, constants.W_OK);
+  } catch {
+    fail(`Folder storan tidak boleh ditulis oleh pengguna ini: ${writable}. Tiada apa-apa ditulis.`);
+  }
+  return dir;
+}
+
+/** Deletes the receipt files the generator wrote. Only its own names, only under a receipts folder. */
+function removeReceiptFiles(items: Array<{ tableName: string; payload: unknown }>): number {
+  let removed = 0;
+  for (const item of items) {
+    if (item.tableName !== RECEIPT_FILES) continue;
+    const file = String((item.payload as Record<string, unknown>)['path'] ?? '');
+    if (!isDemoReceiptPath(file)) {
+      console.warn(`Fail resit dilangkau (nama tidak dijangka): ${file}`);
+      continue;
+    }
+    try {
+      unlinkSync(file);
+      removed += 1;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`Fail resit tidak dapat dipadam: ${file}`);
+    }
+  }
+  return removed;
 }
 
 /** A fresh, complete mysqldump of this very database. */
@@ -158,6 +203,7 @@ function context(): Context {
     rosterEnd,
     holidays: new Set(),
     replaceChains: flag('--rantaian-demo'),
+    storageDir: storageDir(),
     warnings: [],
   };
 }
@@ -350,7 +396,7 @@ async function semak(): Promise<void> {
   await loadHolidays(ctx);
   const dry = new Writer(true);
   await generate(dry, ctx);
-  await report(`Jika "jana" dijalankan sekarang (data bertarikh ${dateOnlyKey(ctx.windowStart)} hingga ${dateOnlyKey(ctx.today)}, hari demo ${dateOnlyKey(ctx.demoDay)}, jadual hingga ${dateOnlyKey(ctx.rosterEnd)}):`, clean, dry.added);
+  await report(`Jika "jana" dijalankan sekarang (data bertarikh ${dateOnlyKey(ctx.windowStart)} hingga ${dateOnlyKey(ctx.today)}, hari demo ${dateOnlyKey(ctx.demoDay)}, jadual hingga ${dateOnlyKey(ctx.rosterEnd)}, resit ${ctx.storageDir === null ? 'TIDAK dijana' : path.join(ctx.storageDir, 'receipts')}):`, clean, dry.added);
   await describeChains();
   if (ctx.warnings.length > 0) {
     console.log('\nPerubahan suis ciri dan amaran:');
@@ -395,7 +441,10 @@ async function buang(): Promise<void> {
     { timeout: 900_000, maxWait: 60_000 },
   );
   await clampIdCursors();
-  console.log(`Data demo dibuang. ${String(changed.length)} tetapan dipulihkan kepada nilai asal.`);
+  // After the commit: a file deleted inside a transaction that then rolled back could not come back.
+  const files = removeReceiptFiles(changed);
+  const settings = changed.filter((item) => item.tableName !== RECEIPT_FILES).length;
+  console.log(`Data demo dibuang. ${String(settings)} tetapan dipulihkan kepada nilai asal; ${String(files)} fail resit dipadam.`);
 }
 
 async function clean(): Promise<void> {

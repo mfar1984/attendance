@@ -190,5 +190,30 @@ console.log('\nTarikh hari bekerja (tempahan bilik dan latihan demo)');
   check('Sabtu lalu menjadi Jumaat', at(-3) === '2027-01-01', at(-3));
 }
 
+console.log('\nResit perbelanjaan demo (fail dan nama)');
+{
+  const { isDemoReceiptPath, receiptFileName, receiptPdf } = await import('./demo/penjana.mts');
+  const { dateOnlyFromKey } = await import('../apps/server/src/time.js');
+  const name = receiptFileName(39, 1798682302297);
+  check('nama mengikut nama muat naik sebenar', name === 'expense-39-1798682302297.pdf', name);
+  const pdf = receiptPdf({ payee: 'Syarikat Alat Tulis Rejang', date: dateOnlyFromKey('2026-12-22'), staff: 'Rosita', text: 'Fail dan kertas', amount: 96.4, serial: 4137 });
+  const text = pdf.toString('latin1');
+  check('PDF sah (pengepala %PDF-)', text.startsWith('%PDF-'), text.slice(0, 8));
+  check('resit memaparkan penerima, tarikh dan jumlah', text.includes('Syarikat Alat Tulis Rejang') && text.includes('22/12/2026') && text.includes('RM 96.40'), '');
+  check('kurang daripada had muat naik 4 MB', pdf.length < 4 * 1024 * 1024, String(pdf.length));
+  check('buang memadam resit demo di folder receipts', isDemoReceiptPath('/srv/storage/receipts/expense-39-1798682302297.pdf'), '');
+  check('Windows: laluan dengan garis condong terbalik', isDemoReceiptPath('F:\\app\\storage\\receipts\\expense-1-2.pdf') === (process.platform === 'win32'), '');
+  for (const other of [
+    '/srv/storage/receipts/claim-39-1.pdf',
+    '/srv/storage/leave/expense-39-1.pdf',
+    '/srv/storage/receipts/expense-39-1.pdf.bak',
+    '/srv/storage/receipts/../.env',
+    '/etc/passwd',
+    '',
+  ]) {
+    check(`buang tidak menyentuh ${other || '(kosong)'}`, !isDemoReceiptPath(other), '');
+  }
+}
+
 console.log(failures === 0 ? '\nSemua semakan lulus.' : `\n${String(failures)} semakan GAGAL.`);
 process.exit(failures === 0 ? 0 : 1);

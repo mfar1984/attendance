@@ -10,6 +10,8 @@
  * month paid, requests waiting.
  */
 import { randomBytes, randomInt } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 import { db } from '../../apps/server/src/db.js';
 import { encryptSecret } from '../../apps/server/src/crypto.js';
@@ -24,6 +26,7 @@ import { overtimeAmount } from '../../apps/server/src/hr/overtime.js';
 import { highestSequence, nextRequestNo, yearMonthOf } from '../../apps/server/src/hr/request-number.js';
 import { complaintRefNo } from '../../apps/server/src/hr/complaints.js';
 import { weightedScore } from '../../apps/server/src/hr/kpi.js';
+import { renderPdf } from '../../apps/server/src/hr/pdf.js';
 import { parsePeriod } from '../../apps/server/src/reports/aggregate.js';
 import {
   addDateOnlyDays,
@@ -65,6 +68,12 @@ export interface Context {
   rosterEnd: Date;
   holidays: Set<string>;
   replaceChains: boolean;
+  /**
+   * The server's storage folder, absolute (`--storan`, or STORAGE_DIR when that is absolute). Expense
+   * receipts are written under its `receipts` folder, the way an upload is stored. Null: no receipts,
+   * and the pending expenses cannot be approved in the demo (approval needs a receipt).
+   */
+  storageDir: string | null;
   warnings: string[];
 }
 
@@ -718,7 +727,9 @@ export async function generate(w: Writer, ctx: Context): Promise<{ logins: DemoL
     });
     const levels = await approvals('expenses', id, spec.status, when(decidedAt));
     if (levels > 0 && !w.dryRun) await prisma.expenseRequest.update({ where: { id }, data: { currentLevel: levels } });
+    await writeReceipt(w, ctx, id, { payee: spec.payee, date: incurredOn, staff: row.person.name, text: spec.text, amount: spec.amount, serial: 4100 + n * 37 });
   }
+  if (ctx.storageDir === null) ctx.warnings.push('Resit perbelanjaan tidak dijana kerana folder storan tidak diketahui (berikan --storan <folder mutlak>). Perbelanjaan yang menunggu tidak boleh diluluskan tanpa resit.');
 
   // ------------------------------------------------------------------ allowances, loans, advances
   const typeByCode = new Map(allowanceTypes.map((type) => [type.code, type]));
@@ -918,6 +929,60 @@ export function simulateDay(
   if (checkOut) scans.push({ at: checkOut, direction: 'out' });
   return { scans, overtime, absent: false };
 }
+
+/** The stored name of a demo receipt, named the way an upload is: `expense-<id>-<ms>.pdf`. */
+export const receiptFileName = (expenseId: number, at: number): string => `expense-${String(expenseId)}-${String(at)}.pdf`;
+
+/**
+ * Whether a path is one this generator could have written: its own name, directly inside a
+ * `receipts` folder. `buang` deletes nothing else, whatever the registry says.
+ */
+export const isDemoReceiptPath = (file: string): boolean =>
+  /^expense-\d+-\d+\.pdf$/.test(basename(file)) && basename(dirname(file)) === 'receipts';
+
+/** The one-page receipt itself, drawn by the server's own PDF writer. */
+export function receiptPdf(receipt: { payee: string; date: Date; staff: string; text: string; amount: number; serial: number }): Buffer {
+  const d = receipt.date;
+  const date = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCFullYear())}`;
+  return renderPdf(
+    [
+      { text: receipt.payee, size: 16, bold: true, align: 'center' },
+      { text: 'Sibu, Sarawak', align: 'center', gap: 2 },
+      { text: 'RESIT', size: 13, bold: true, align: 'center', gap: 18 },
+      { text: `No. resit: ${String(receipt.serial)}`, gap: 18 },
+      { text: `Tarikh: ${date}` },
+      { text: `Diterima daripada: ${receipt.staff}` },
+      { text: `Butiran: ${receipt.text}`, gap: 12 },
+      { text: `Jumlah: RM ${receipt.amount.toFixed(2)}`, size: 13, bold: true, gap: 12 },
+      { text: 'Dibayar tunai. Terima kasih.', gap: 18 },
+    ],
+    { title: `Resit ${String(receipt.serial)}` },
+  );
+}
+
+/**
+ * Writes a demo expense's receipt where an upload would be stored, and points the expense at it.
+ * Recorded in the registry before the file is written, so `buang` removes the file with the row and
+ * no file is ever left unrecorded. Nothing is written in a dry run or without a storage folder.
+ */
+async function writeReceipt(
+  w: Writer,
+  ctx: Context,
+  expenseId: number,
+  receipt: { payee: string; date: Date; staff: string; text: string; amount: number; serial: number },
+): Promise<void> {
+  if (w.dryRun || ctx.storageDir === null) return;
+  const folder = join(ctx.storageDir, 'receipts');
+  mkdirSync(folder, { recursive: true });
+  const name = receiptFileName(expenseId, Date.now());
+  const path = join(folder, name);
+  await w.remember(RECEIPT_FILES, expenseId, { path });
+  writeFileSync(path, receiptPdf(receipt));
+  await db().expenseRequest.update({ where: { id: expenseId }, data: { receiptPath: name } });
+}
+
+/** The registry name for receipt files written by the generator; `buang` deletes each one. */
+export const RECEIPT_FILES = 'fail#resit';
 
 export { SHIFT_TIMES, dayIndex, weekday };
 export type { Shift };
