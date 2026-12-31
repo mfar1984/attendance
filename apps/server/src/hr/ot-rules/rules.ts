@@ -90,6 +90,7 @@ export type OtStepCode =
   | 'late'
   | 'belowMinimum'
   | 'round'
+  | 'roundUpCapped'
   | 'dailyCap'
   | 'periodCap'
   | 'midnight'
@@ -228,8 +229,17 @@ function daily(facts: OvertimeDayFacts, settings: OtRuleSettings, steps: OtStep[
     if (over > 0) {
       const up = settings.roundMode === 'up' || (settings.roundMode === 'nearest' && over * 2 >= block);
       if (up) {
-        remaining = extendEnd(remaining, block - over, remaining.at(-1)?.[1] ?? 0);
-        steps.push({ code: 'round', minutes: block - over, vars: { block, mode: settings.roundMode } });
+        /*
+         * Never past what was approved (F9): rounding up pays the minutes a deduction above took
+         * off, never time nobody approved. A day already at its approved minutes stays there.
+         */
+        const approved = Math.max(0, Math.floor(facts.approvedMinutes));
+        const added = Math.min(block - over, Math.max(0, approved - counted));
+        if (added > 0) {
+          remaining = extendEnd(remaining, added, remaining.at(-1)?.[1] ?? 0);
+          steps.push({ code: 'round', minutes: added, vars: { block, mode: settings.roundMode } });
+        }
+        if (added < block - over) steps.push({ code: 'roundUpCapped', minutes: 0, vars: { approved } });
       } else {
         remaining = removeLast(remaining, over);
         steps.push({ code: 'round', minutes: -over, vars: { block, mode: settings.roundMode } });

@@ -84,6 +84,7 @@ export type OtStepCode =
   | 'late'
   | 'belowMinimum'
   | 'round'
+  | 'roundUpCapped'
   | 'dailyCap'
   | 'periodCap'
   | 'midnight'

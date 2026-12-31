@@ -96,9 +96,12 @@ section('1. Pembundaran');
 check('ke bawah 15 minit: 100 → 90, RM33.75', one(day(), on({ roundBlock: 15 })), { minutes: 90, amount: 33.75, steps: [['round', -10]] });
 check('ke bawah 30 minit: 100 → 90', one(day(), on({ roundBlock: 30 })).minutes, 90);
 check('terdekat 30: 100 → 90 (baki 10)', one(day(), on({ roundBlock: 30, roundMode: 'nearest' })).minutes, 90);
-check('terdekat 30: 110 → 120 (baki 20), RM45.00', one(day({ approvedMinutes: 110, approvedAmount: 41.25, afterShift: [[1020, 1130]] }), on({ roundBlock: 30, roundMode: 'nearest' })), { minutes: 120, amount: 45, steps: [['round', 10]] });
-check('terdekat 30: tepat separuh (baki 15) naik', one(day({ approvedMinutes: 105, approvedAmount: 39.38, afterShift: [[1020, 1125]] }), on({ roundBlock: 30, roundMode: 'nearest' })).minutes, 120);
-check('ke atas 15: 100 → 105, RM39.38 (separuh sen naik)', one(day(), on({ roundBlock: 15, roundMode: 'up' })), { minutes: 105, amount: 39.38, steps: [['round', 5]] });
+// F9: rounding up stops at the approved minutes. Counted minutes never exceed what was approved.
+check('terdekat 30: 110 diluluskan, naik ke 120 dihadkan → 110, amaun disimpan', one(day({ approvedMinutes: 110, approvedAmount: 41.25, afterShift: [[1020, 1130]] }), on({ roundBlock: 30, roundMode: 'nearest' })), { minutes: 110, amount: 41.25, steps: [['roundUpCapped', 0]] });
+check('terdekat 30: tepat separuh (baki 15) naik, dihadkan kepada 105 diluluskan', one(day({ approvedMinutes: 105, approvedAmount: 39.38, afterShift: [[1020, 1125]] }), on({ roundBlock: 30, roundMode: 'nearest' })).minutes, 105);
+check('ke atas 15: 100 diluluskan kekal 100, RM37.50', one(day(), on({ roundBlock: 15, roundMode: 'up' })), { minutes: 100, amount: 37.5, steps: [['roundUpCapped', 0]] });
+check('ke atas 15 selepas lewat 17: 120 → 103 → 105, RM39.38 (separuh sen naik)', one(day({ approvedMinutes: 120, approvedAmount: 45, afterShift: [[1020, 1140]], lateMinutes: 17 }), on({ lateOffsetEnabled: true, roundBlock: 15, roundMode: 'up' })), { minutes: 105, amount: 39.38, steps: [['late', -17], ['round', 2]] });
+check('ke atas 30 selepas lewat 5: 100 → 95 → 100 sahaja (bukan 120)', one(day({ lateMinutes: 5 }), on({ lateOffsetEnabled: true, roundBlock: 30, roundMode: 'up' })), { minutes: 100, amount: 37.5, steps: [['late', -5], ['round', 5], ['roundUpCapped', 0]] });
 check('sudah tepat pada blok: tiada langkah', one(day({ approvedMinutes: 90, approvedAmount: 33.75, afterShift: [[1020, 1110]] }), on({ roundBlock: 15 })).steps, []);
 check('blok 1 minit: tiada pembundaran', one(day(), on({ roundBlock: 1 })).minutes, 100);
 
