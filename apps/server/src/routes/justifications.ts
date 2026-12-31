@@ -17,7 +17,7 @@ import { conflict, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { notify } from '../notify/dispatch.js';
 import { parsePeriod } from '../reports/aggregate.js';
-import { dateOnlyKey, zonedDateOnly } from '../time.js';
+import { dateOnlyFromKey, dateOnlyKey, zonedDateOnly } from '../time.js';
 
 /**
  * Deciding the explanations staff have filed for their own attendance.
@@ -99,8 +99,28 @@ export async function justificationRoutes(app: FastifyInstance): Promise<void> {
         .parse(request.query);
 
       const todayKey = dateOnlyKey(zonedDateOnly(new Date(), env.ORG_TIMEZONE));
+      const monthStart = `${todayKey.slice(0, 7)}-01`;
+      /*
+       * With no start given, the range opens at the oldest reason still waiting, if that is before
+       * this month. The sidebar badge counts every pending reason whatever its date, so on 5 Jan a
+       * month-to-date range showed "4" on the menu and "No justifications in this period" on the
+       * screen: the four were dated 28–30 December. Looked for within the last 360 days only, so
+       * the range stays inside what `parsePeriod` accepts.
+       */
+      const monthStartDate = dateOnlyFromKey(monthStart);
+      const oldestPending =
+        query.dari === undefined
+          ? await db().attendanceJustification.findFirst({
+              where: {
+                status: 'pending',
+                workDate: { lt: monthStartDate, gte: new Date(monthStartDate.getTime() - 360 * 86_400_000) },
+              },
+              orderBy: { workDate: 'asc' },
+              select: { workDate: true },
+            })
+          : null;
       const period = parsePeriod(
-        query.dari ?? `${todayKey.slice(0, 7)}-01`,
+        query.dari ?? (oldestPending === null ? monthStart : dateOnlyKey(oldestPending.workDate)),
         query.hingga ?? todayKey,
         env.ORG_TIMEZONE,
       );
