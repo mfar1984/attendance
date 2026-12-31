@@ -473,13 +473,13 @@ function RequestRowView({
               <Detail
                 label={<T k="overtime.quote.measured" />}
                 value={
-                  <T k="overtime.hours.value" vars={{ hours: formatHours(row.measuredMinutes) }} />
+                  <>{formatHours(row.measuredMinutes)}</>
                 }
               />
               <Detail
                 label={<T k="overtime.new.minutes" />}
                 value={
-                  <T k="overtime.hours.value" vars={{ hours: formatHours(row.requestedMinutes) }} />
+                  <>{formatHours(row.requestedMinutes)}</>
                 }
               />
               <Detail
@@ -711,10 +711,7 @@ function NewRequestDialog({
                   <Detail
                     label={<T k="overtime.quote.measured" />}
                     value={
-                      <T
-                        k="overtime.hours.value"
-                        vars={{ hours: formatHours(quote.measuredMinutes) }}
-                      />
+                      <>{formatHours(quote.measuredMinutes)}</>
                     }
                   />
                   <Detail
@@ -915,7 +912,7 @@ function DecideDialog({
           <Detail
             label={<T k="overtime.column.hours" />}
             value={
-              <T k="overtime.hours.value" vars={{ hours: formatHours(target.requestedMinutes) }} />
+              <>{formatHours(target.requestedMinutes)}</>
             }
           />
           <Detail
