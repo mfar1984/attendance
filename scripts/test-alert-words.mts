@@ -48,7 +48,7 @@ const { db, disconnectDb } = await import('../apps/server/src/db.js');
 const someone = await db().staff.findFirst({ orderBy: { id: 'asc' }, select: { id: true } });
 if (someone === null) throw new Error('Tiada staf dalam pangkalan data ini untuk ujian.');
 const app = Fastify({ logger: false });
-app.decorateRequest('user', null);
+app.decorateRequest('user', undefined);
 app.addHook('onRequest', async (request) => {
   (request as unknown as { user: unknown }).user = {
     accountId: 0,
