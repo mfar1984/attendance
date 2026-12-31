@@ -3269,7 +3269,7 @@ export const LABELS = {
   'leave.new.type': 'Jenis cuti',
   'leave.new.type.annual': '{code} — {name} ({days} hari/tahun)',
   'leave.new.type.unlimited': '{code} — {name} (tiada had)',
-  'leave.new.type.unpaidSuffix': ' · tanpa gaji',
+  'leave.new.type.unpaidSuffix': '· tanpa gaji',
   'leave.new.portion': 'Tempoh',
   'leave.new.portion.full': 'Sehari penuh atau lebih',
   'leave.new.portion.am': 'Separuh hari: pagi',
@@ -3724,7 +3724,7 @@ export const LABELS = {
 
   'builder.grouped.note':
     'Dikumpulkan: setiap baris menjadi satu kumpulan dengan bilangan rekod{totals}. Pengumpulan dikira atas baris yang dibaca sahaja, bukan seluruh pangkalan data.',
-  'builder.grouped.withTotals': ' dan jumlah bagi {count} lajur angka yang dipilih',
+  'builder.grouped.withTotals': 'dan jumlah bagi {count} lajur angka yang dipilih',
   'builder.grouped.noNumeric':
     '. Tiada lajur angka dipilih, jadi hanya bilangan dipaparkan — pilih lajur seperti minit bekerja untuk mendapatkan jumlah',
   'builder.needColumn': 'Pilih sekurang-kurangnya satu lajur sebelum menjana.',
@@ -4107,7 +4107,7 @@ export const LABELS = {
   'hr.decision.rejected': '{number} ditolak.',
   'hr.decision.approved': '{number} diluluskan — {amount}.',
   'hr.decision.signed': '{number}: aras {level} daripada {total} ditandatangani.{awaiting}',
-  'hr.decision.signed.awaiting': ' Menunggu aras {level} ({name}).',
+  'hr.decision.signed.awaiting': 'Menunggu aras {level} ({name}).',
 
   'hr.notify.title': 'Notifikasi',
   'hr.notify.subtitle':
@@ -5577,7 +5577,7 @@ export const LABELS = {
     '{scans} akan dibuang secara kekal, dan {pictures} rujukan gambar dikosongkan.{punches}',
   'maintenance.retention.due.scans': '{count} log scan',
   'maintenance.retention.due.punches':
-    ' {count} punch akan kehilangan pautan buktinya — rekod kehadiran itu sendiri kekal, tetapi bulan tersebut tidak lagi boleh dikira semula.',
+    '{count} punch akan kehilangan pautan buktinya — rekod kehadiran itu sendiri kekal, tetapi bulan tersebut tidak lagi boleh dikira semula.',
   'maintenance.retention.nothingDue':
     'Tiada data melebihi tempoh simpanan. Tiada apa yang akan dibuang.',
   'maintenance.retention.auditNote':
@@ -7461,7 +7461,7 @@ export const LABELS = {
   'api.rate.subtitle': 'Dikira per token di mana ada token, per alamat kalau tidak.',
   'api.rate.summary.limited': '{count}/min',
   'api.rate.summary.unlimited': 'tiada had',
-  'api.rate.summary.whitelist': ' · {count} alamat dibenarkan',
+  'api.rate.summary.whitelist': '· {count} alamat dibenarkan',
   'api.rate.enable': 'Hadkan kadar permintaan',
   'api.rate.perMinute': 'Permintaan per minit',
   'api.rate.perMinute.hint':

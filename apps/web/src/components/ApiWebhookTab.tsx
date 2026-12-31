@@ -280,7 +280,7 @@ export function ApiWebhookTab(): ReactNode {
                 ? t('api.rate.summary.limited', { count: maxPerMinute })
                 : t('api.rate.summary.unlimited')}
               {lines(whitelist).length > 0 &&
-                t('api.rate.summary.whitelist', { count: lines(whitelist).length })}
+                ` ${t('api.rate.summary.whitelist', { count: lines(whitelist).length }).trim()}`}
             </span>
           }
         >

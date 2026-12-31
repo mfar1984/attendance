@@ -881,7 +881,7 @@ function RequestDialog({
                       name: row.name,
                       days,
                     })}
-                    {row.paid ? '' : t('leave.new.type.unpaidSuffix')}
+                    {row.paid ? '' : ` ${t('leave.new.type.unpaidSuffix').trim()}`}
                   </option>
                 );
               })}

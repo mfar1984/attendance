@@ -2769,7 +2769,7 @@ export const EN_LABELS_SCHEDULE: Partial<Record<LabelKey, string>> = {
   'leave.new.type.annual': '{code} — {name} ({days} days/year)',
   'leave.new.type.unlimited': '{code} — {name} (no limit)',
   // Leading space and separator are deliberate: this clause is appended to the option above.
-  'leave.new.type.unpaidSuffix': ' · unpaid',
+  'leave.new.type.unpaidSuffix': '· unpaid',
   'leave.new.portion': 'Duration',
   'leave.new.portion.full': 'Full day or more',
   'leave.new.portion.am': 'Half day: morning',
@@ -4153,7 +4153,7 @@ export const EN_LABELS_MAINTENANCE: Partial<Record<LabelKey, string>> = {
   'maintenance.retention.due.scans': '{count} scan logs',
   // The leading space belongs to this clause: it is appended mid-sentence.
   'maintenance.retention.due.punches':
-    ' {count} punches would lose their link to the evidence — the attendance records themselves remain, but that month can no longer be recomputed.',
+    '{count} punches would lose their link to the evidence — the attendance records themselves remain, but that month can no longer be recomputed.',
   'maintenance.retention.nothingDue':
     'No data is past the retention period. Nothing would be removed.',
   'maintenance.retention.auditNote':
@@ -4543,7 +4543,7 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
   'api.rate.summary.limited': '{count}/min',
   'api.rate.summary.unlimited': 'no limit',
   // Mid-sentence clause: keeps its own leading space and separator.
-  'api.rate.summary.whitelist': ' · {count} addresses allowed',
+  'api.rate.summary.whitelist': '· {count} addresses allowed',
   'api.rate.enable': 'Limit the request rate',
   'api.rate.perMinute': 'Requests per minute',
   'api.rate.perMinute.hint':
@@ -5166,7 +5166,7 @@ export const EN_LABELS_BUILDER: Partial<Record<LabelKey, string>> = {
   // `{totals}` is a mid-sentence clause that carries its own leading space or leading full stop.
   'builder.grouped.note':
     'Grouped: each row becomes one group with a record count{totals}. Grouping is calculated over the rows that were read, not the whole database.',
-  'builder.grouped.withTotals': ' and totals for the {count} numeric columns selected',
+  'builder.grouped.withTotals': 'and totals for the {count} numeric columns selected',
   'builder.grouped.noNumeric':
     '. No numeric column is selected, so only the count is shown — pick a column such as minutes worked to get totals',
   'builder.needColumn': 'Choose at least one column before generating.',
@@ -7963,7 +7963,7 @@ export const EN_LABELS_HR_SCREENS: Partial<Record<LabelKey, string>> = {
   'hr.decision.approved': '{number} approved — {amount}.',
   // The slot carries its own leading space and full stop, exactly as in the source.
   'hr.decision.signed': '{number}: level {level} of {total} signed.{awaiting}',
-  'hr.decision.signed.awaiting': ' Awaiting level {level} ({name}).',
+  'hr.decision.signed.awaiting': 'Awaiting level {level} ({name}).',
 
   // Overtime
   'overtime.hours.value': '{hours} hours',

@@ -322,7 +322,10 @@ export function ReportBuilderPage(): ReactNode {
               vars={{
                 totals:
                   numericSelected.length > 0 ? (
-                    <T k="builder.grouped.withTotals" vars={{ count: numericSelected.length }} />
+                    <>
+                      {' '}
+                      <T k="builder.grouped.withTotals" vars={{ count: numericSelected.length }} />
+                    </>
                   ) : (
                     <T k="builder.grouped.noNumeric" />
                   ),

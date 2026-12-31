@@ -31,10 +31,14 @@ export function signedNotice(
     awaiting:
       result.awaitingLabel === null
         ? ''
-        : t('hr.decision.signed.awaiting', {
+        : /*
+             The space is added here, not kept in the label: the seed trims every stored translation,
+             so a label that starts with a space lost it in English ("signed.Awaiting level 2").
+          */
+          ` ${t('hr.decision.signed.awaiting', {
             level: result.awaitingLevel ?? result.level + 1,
             name: result.awaitingLabel,
-          }),
+          }).trim()}`,
   });
 }
 

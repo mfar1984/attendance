@@ -850,9 +850,10 @@ function RetentionSection({
                     pictures: number.format(preview.picturesDue),
                     punches:
                       preview.punchesAffected > 0
-                        ? t('maintenance.retention.due.punches', {
+                        ? // The space is added here: the seed trims stored translations.
+                          ` ${t('maintenance.retention.due.punches', {
                             count: number.format(preview.punchesAffected),
-                          })
+                          }).trim()}`
                         : '',
                   }}
                 />
