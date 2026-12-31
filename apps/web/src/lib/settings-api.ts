@@ -1261,8 +1261,13 @@ export const profileApi = {
 export interface Alert {
   id: string;
   tone: 'danger' | 'warn' | 'info';
+  /** Malay; the bell shows `titleKey` and `detailKey` in the reader's language when they are known. */
   title: string;
   detail: string;
+  titleKey?: string;
+  titleVars?: Record<string, string | number>;
+  detailKey?: string;
+  detailVars?: Record<string, string | number>;
   count: number;
   to: string;
 }

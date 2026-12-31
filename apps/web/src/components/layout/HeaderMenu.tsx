@@ -1,4 +1,4 @@
-import { isSelfServiceOnly } from '@attendance/shared';
+import { LABELS, isSelfServiceOnly, type LabelKey } from '@attendance/shared';
 import {
   Banknote,
   Bell,
@@ -79,6 +79,12 @@ function AlertBell(): ReactNode {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<AlertsPayload | null>(null);
   const { t } = useLabels();
+  /**
+   * An alert's words in the reader's language. The server sends the Malay text with the label key
+   * and its values; a key this screen does not know (a newer server) falls back to that text.
+   */
+  const said = (key: string | undefined, vars: Record<string, string | number> | undefined, text: string): string =>
+    key !== undefined && key in LABELS ? t(key as LabelKey, vars) : text;
   const navigate = useNavigate();
 
   const close = useCallback(() => setOpen(false), []);
@@ -175,8 +181,12 @@ function AlertBell(): ReactNode {
                     className={cn('mt-1.5 size-2 shrink-0 rounded-full', TONE_DOTS[alert.tone])}
                   />
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-slate-800">{alert.title}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">{alert.detail}</span>
+                    <span className="block text-sm font-medium text-slate-800">
+                      {said(alert.titleKey, alert.titleVars, alert.title)}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      {said(alert.detailKey, alert.detailVars, alert.detail)}
+                    </span>
                   </span>
                 </button>
               ))

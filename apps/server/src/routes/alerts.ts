@@ -1,3 +1,4 @@
+import { LABELS, type LabelKey } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 
 import { requireAuth } from '../auth/plugin.js';
@@ -23,14 +24,37 @@ import { zonedDateOnly } from '../time.js';
 
 export type AlertTone = 'danger' | 'warn' | 'info';
 
+type Vars = Record<string, string | number>;
+
 export interface Alert {
   id: string;
   tone: AlertTone;
+  /** Malay, for whatever reads the payload directly. The screen shows `titleKey` in the reader's language. */
   title: string;
   detail: string;
+  titleKey: LabelKey;
+  titleVars: Vars;
+  detailKey: LabelKey;
+  detailVars: Vars;
   count: number;
   /** Where the badge takes you. Always a screen the caller may open. */
   to: string;
+}
+
+/**
+ * The title and detail of one alert, from the label registry.
+ *
+ * The bell showed Malay on an English screen (31 Dec 2026), because the words were written here.
+ * Each is now a label: `title` and `detail` are the Malay wording filled in, exactly as before,
+ * and the keys with their values go along so the screen can say it in the reader's language.
+ */
+function words(titleKey: LabelKey, titleVars: Vars, detailKey: LabelKey, detailVars: Vars = {}): Pick<
+  Alert,
+  'title' | 'detail' | 'titleKey' | 'titleVars' | 'detailKey' | 'detailVars'
+> {
+  const fill = (key: LabelKey, vars: Vars): string =>
+    LABELS[key].replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+  return { title: fill(titleKey, titleVars), detail: fill(detailKey, detailVars), titleKey, titleVars, detailKey, detailVars };
 }
 
 export async function alertRoutes(app: FastifyInstance): Promise<void> {
@@ -53,12 +77,14 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'device.offline',
           tone: 'danger',
-          title: offline.length === 1 ? 'Satu terminal offline' : `${String(offline.length)} terminal offline`,
           // Said in terms of the consequence, not the status. "Offline" is a state; losing
           // scans is what the person reading this needs to act on.
-          detail: `Scan semasa tidak diterima sehingga sambungan kembali: ${offline
-            .map((device) => device.name)
-            .join(', ')}`,
+          ...words(
+            offline.length === 1 ? 'shell.alert.deviceOffline.one' : 'shell.alert.deviceOffline.many',
+            { count: offline.length },
+            'shell.alert.deviceOffline.detail',
+            { devices: offline.map((device) => device.name).join(', ') },
+          ),
           count: offline.length,
           to: '/tetapan/peranti',
         });
@@ -73,18 +99,21 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'device.drift',
           tone: 'danger',
-          title:
-            drifting.length === 1 ? 'Jam terminal tersasar' : `${String(drifting.length)} jam terminal tersasar`,
           /**
            * The one fault that corrupts every record while producing no error anywhere.
            * The terminal keeps working, scans keep arriving, and the timestamps are simply
            * wrong — so it is stated first and in full.
            */
-          detail:
-            'Rekod yang dibuat sekarang mewarisi kesilapan ini. ' +
-            drifting
-              .map((device) => `${device.name} (${String(device.clockDriftS)}s${device.clockMode === 'manual' ? ', manual' : ''})`)
-              .join(', '),
+          ...words(
+            drifting.length === 1 ? 'shell.alert.deviceDrift.one' : 'shell.alert.deviceDrift.many',
+            { count: drifting.length },
+            'shell.alert.deviceDrift.detail',
+            {
+              devices: drifting
+                .map((device) => `${device.name} (${String(device.clockDriftS)}s${device.clockMode === 'manual' ? ', manual' : ''})`)
+                .join(', '),
+            },
+          ),
           count: drifting.length,
           to: '/tetapan/peranti',
         });
@@ -97,8 +126,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'attendance.exceptions',
           tone: 'warn',
-          title: `${String(unresolved)} pengecualian belum selesai`,
-          detail: 'Hari yang enjin tidak dapat selesaikan. Setiap satu adalah gaji yang belum boleh dikira.',
+          ...words('shell.alert.exceptions.title', { count: unresolved }, 'shell.alert.exceptions.detail'),
           count: unresolved,
           to: '/kehadiran/pengecualian',
         });
@@ -111,8 +139,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'leave.pending',
           tone: 'warn',
-          title: `${String(pending)} permohonan cuti menunggu`,
-          detail: 'Cuti yang belum diluluskan tidak ditulis ke roster, jadi hari itu masih dikira sebagai kerja.',
+          ...words('shell.alert.leavePending.title', { count: pending }, 'shell.alert.leavePending.detail'),
           count: pending,
           to: '/jadual/permohonan',
         });
@@ -127,8 +154,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'staff.biometrics',
           tone: 'info',
-          title: `${String(missing)} staf tanpa kredensial`,
-          detail: 'Ada dalam sistem tetapi tidak boleh scan pada mana-mana terminal.',
+          ...words('shell.alert.biometrics.title', { count: missing }, 'shell.alert.biometrics.detail'),
           count: missing,
           to: '/staf/biometrik',
         });
@@ -147,8 +173,9 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'staff.genderMissing',
           tone: 'warn',
-          title: `${String(noGender)} staf belum ada rekod jantina`,
-          detail: `Mereka belum boleh memohon ${limited.map((type) => type.name).join(', ')} sehingga jantina direkodkan.`,
+          ...words('shell.alert.genderMissing.title', { count: noGender }, 'shell.alert.genderMissing.detail', {
+            types: limited.map((type) => type.name).join(', '),
+          }),
           count: noGender,
           to: '/staf?jantina=tiada',
         });
@@ -170,11 +197,12 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'checklist.mine',
           tone: late > 0 ? 'warn' : 'info',
-          title: `${String(mine.length)} tugasan senarai semak menunggu anda`,
-          detail:
-            late > 0
-              ? `${String(late)} daripadanya sudah lewat tarikh akhir.`
-              : 'Tugasan mula atau berhenti kerja yang diberikan kepada anda.',
+          ...words(
+            'shell.alert.checklist.title',
+            { count: mine.length },
+            late > 0 ? 'shell.alert.checklist.late' : 'shell.alert.checklist.detail',
+            { late },
+          ),
           count: mine.length,
           to: '/staf/mula-berhenti?saya=1',
         });
@@ -192,8 +220,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'complaint.new',
           tone: 'warn',
-          title: `${String(fresh)} aduan baharu menunggu semakan`,
-          detail: 'Aduan staf yang belum disemak oleh pengendali aduan.',
+          ...words('shell.alert.complaintNew.title', { count: fresh }, 'shell.alert.complaintNew.detail'),
           count: fresh,
           to: '/staf/aduan',
         });
@@ -204,8 +231,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
           alerts.push({
             id: 'complaint.unhandled',
             tone: 'danger',
-            title: `${String(unhandled)} aduan tiada pengendali yang boleh menyemaknya`,
-            detail: 'Lantik pengendali yang bukan orang yang diadu atau pengadu.',
+            ...words('shell.alert.complaintUnhandled.title', { count: unhandled }, 'shell.alert.complaintUnhandled.detail'),
             count: unhandled,
             to: '/staf/aduan/tetapan',
           });
@@ -221,8 +247,9 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
           alerts.push({
             id: 'certificate.expiring',
             tone: 'warn',
-            title: `${String(expiring)} sijil staf hampir tamat tempoh`,
-            detail: `Tamat dalam ${String(await certificateWarnDays())} hari akan datang.`,
+            ...words('shell.alert.certificateExpiring.title', { count: expiring }, 'shell.alert.certificateExpiring.detail', {
+              days: await certificateWarnDays(),
+            }),
             count: expiring,
             to: '/hr/latihan/sijil?keadaan=expiring',
           });
@@ -233,8 +260,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'certificate.mine',
           tone: 'warn',
-          title: `${String(mine)} sijil anda hampir tamat tempoh`,
-          detail: 'Semak tarikh tamat dan rancang latihan semula.',
+          ...words('shell.alert.certificateMine.title', { count: mine }, 'shell.alert.certificateMine.detail'),
           count: mine,
           to: '/saya/latihan',
         });
@@ -251,8 +277,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
           alerts.push({
             id: 'staffRec.expired',
             tone: 'danger',
-            title: `${String(expired)} rekod staf telah tamat tempoh`,
-            detail: 'Pasport, permit, visa, tempoh percubaan atau insurans staf aktif.',
+            ...words('shell.alert.recordsExpired.title', { count: expired }, 'shell.alert.recordsExpired.detail'),
             count: expired,
             to: '/staf/rekod/tarikh-tamat?keadaan=expired',
           });
@@ -261,8 +286,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
           alerts.push({
             id: 'staffRec.expiring',
             tone: 'warn',
-            title: `${String(expiring)} rekod staf hampir tamat tempoh`,
-            detail: 'Tarikh tamat dalam tempoh peringatan yang ditetapkan.',
+            ...words('shell.alert.recordsExpiring.title', { count: expiring }, 'shell.alert.recordsExpiring.detail'),
             count: expiring,
             to: '/staf/rekod/tarikh-tamat?keadaan=expiring',
           });
@@ -273,8 +297,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'staffRec.mine',
           tone: mine.expired > 0 ? 'danger' : 'warn',
-          title: `${String(mine.expired + mine.expiring)} dokumen anda hampir atau telah tamat tempoh`,
-          detail: 'Pasport, permit, visa atau insurans. Semak dalam Rekod Saya.',
+          ...words('shell.alert.recordsMine.title', { count: mine.expired + mine.expiring }, 'shell.alert.recordsMine.detail'),
           count: mine.expired + mine.expiring,
           to: '/saya/rekod',
         });
@@ -289,8 +312,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'staffRec.assetsLeavers',
           tone: 'warn',
-          title: `${String(outstanding)} aset syarikat belum dipulangkan oleh staf yang berhenti`,
-          detail: 'Staf tidak aktif atau dengan senarai semak berhenti kerja yang masih terbuka.',
+          ...words('shell.alert.assetsLeavers.title', { count: outstanding }, 'shell.alert.assetsLeavers.detail'),
           count: outstanding,
           to: '/staf/rekod/aset?paparan=berhenti',
         });
@@ -306,8 +328,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'staffRec.announcements',
           tone: 'info',
-          title: `${String(unread)} pengumuman menunggu pengesahan anda`,
-          detail: 'Baca dan tekan "Saya sudah baca".',
+          ...words('shell.alert.announcements.title', { count: unread }, 'shell.alert.announcements.detail'),
           count: unread,
           to: '/saya/pengumuman',
         });
@@ -327,9 +348,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'backup.missing',
           tone: 'danger',
-          title: 'Tiada backup',
-          detail:
-            'Pangkalan data ini satu-satunya tempat sejarah kehadiran wujud, dan ia yang mengira gaji.',
+          ...words('shell.alert.backupMissing.title', {}, 'shell.alert.backupMissing.detail'),
           count: 1,
           to: '/tetapan/umum',
         });
@@ -337,8 +356,7 @@ export async function alertRoutes(app: FastifyInstance): Promise<void> {
         alerts.push({
           id: 'backup.stale',
           tone: 'warn',
-          title: `Backup berumur ${String(ageDays)} hari`,
-          detail: 'Kalau pangkalan data hilang hari ini, itulah jumlah kerja yang hilang bersamanya.',
+          ...words('shell.alert.backupStale.title', { days: ageDays }, 'shell.alert.backupStale.detail'),
           count: 1,
           to: '/tetapan/umum',
         });
