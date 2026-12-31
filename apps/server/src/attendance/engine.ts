@@ -462,9 +462,29 @@ async function raiseUnlessAnswered(
   });
   if (answered) return false;
 
-  await prisma.attendanceException.create({
+  /*
+   * Already raised by another rebuild of the same day. The scan worker in the server and the
+   * cron job are separate processes, and both rebuild the day a scan touches; each cleared the
+   * open findings and then raised its own, so the review queue showed the same missing check-out
+   * twice. Checked before creating, and settled after: of identical open findings the oldest
+   * stays, so two rebuilds that both pass the check at the same moment still leave one.
+   */
+  const open = { kind, staffId, workDate, detail, resolvedAt: null };
+  if (await prisma.attendanceException.findFirst({ where: open, select: { id: true } })) return false;
+
+  const created = await prisma.attendanceException.create({
     data: { kind, staffId, occurredAt, workDate, detail },
+    select: { id: true },
   });
+  const first = await prisma.attendanceException.findFirst({
+    where: open,
+    orderBy: { id: 'asc' },
+    select: { id: true },
+  });
+  if (first !== null && first.id !== created.id) {
+    await prisma.attendanceException.deleteMany({ where: { id: created.id } });
+    return false;
+  }
   return true;
 }
 
@@ -516,32 +536,57 @@ async function writeRecord(
     calculatedAt: new Date(),
   };
 
-  const record = await prisma.attendanceRecord.upsert({
-    where: { staffId_workDate: { staffId, workDate } },
-    create: { staffId, workDate, ...data },
-    update: data,
-    select: { id: true },
-  });
-
-  // Blocks are replaced wholesale. Merging them would leave rows behind when a
-  // pattern loses a block, which then shows up as phantom worked hours.
-  await prisma.attendanceBlock.deleteMany({ where: { recordId: record.id } });
-  if (blocks.length > 0) {
-    await prisma.attendanceBlock.createMany({
-      data: blocks.map((block) => ({
-        recordId: record.id,
-        blockOrder: block.blockOrder,
-        scheduledStart: block.scheduledStart,
-        scheduledEnd: block.scheduledEnd,
-        checkInAt: block.checkInAt,
-        checkOutAt: block.checkOutAt,
-        lateMinutes: block.lateMinutes,
-        earlyLeaveMinutes: block.earlyLeaveMinutes,
-        overtimeMinutes: block.overtimeMinutes,
-        workedMinutes: block.workedMinutes,
-      })),
+  const save = async (): Promise<void> => {
+    const record = await prisma.attendanceRecord.upsert({
+      where: { staffId_workDate: { staffId, workDate } },
+      create: { staffId, workDate, ...data },
+      update: data,
+      select: { id: true },
     });
+
+    // Blocks are replaced wholesale. Merging them would leave rows behind when a
+    // pattern loses a block, which then shows up as phantom worked hours.
+    await prisma.attendanceBlock.deleteMany({ where: { recordId: record.id } });
+    if (blocks.length > 0) {
+      await prisma.attendanceBlock.createMany({
+        data: blocks.map((block) => ({
+          recordId: record.id,
+          blockOrder: block.blockOrder,
+          scheduledStart: block.scheduledStart,
+          scheduledEnd: block.scheduledEnd,
+          checkInAt: block.checkInAt,
+          checkOutAt: block.checkOutAt,
+          lateMinutes: block.lateMinutes,
+          earlyLeaveMinutes: block.earlyLeaveMinutes,
+          overtimeMinutes: block.overtimeMinutes,
+          workedMinutes: block.workedMinutes,
+        })),
+      });
+    }
+  };
+
+  /*
+   * Two rebuilds of the same day can meet here: the scan worker in the server and the cron job
+   * are separate processes. The loser of the race hits a unique key (the record's staff and date,
+   * or a block's order) or a deadlock on the blocks, and failed its whole pass. Tried again after a
+   * short random pause it finds the other's rows and replaces them; both worked from the same
+   * scans, so either result is the right one.
+   */
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await save();
+      return;
+    } catch (error) {
+      if (attempt >= 5 || !isWriteClash(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 20 + Math.floor(Math.random() * 80)));
+    }
   }
+}
+
+/** A unique-key violation (P2002) or a deadlock / write conflict (P2034) from Prisma. */
+function isWriteClash(error: unknown): boolean {
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  return code === 'P2002' || code === 'P2034';
 }
 
 /**
