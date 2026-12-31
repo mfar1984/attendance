@@ -316,6 +316,8 @@ export async function recomputeDay(
   const available = [...punches];
   const blockRows: BlockRow[] = [];
   let anyAttendance = false;
+  /** Blocks with a check-in and no check-out whose scan window has closed: those are incomplete. */
+  let unfinished = 0;
   let late = 0;
   let earlyLeave = 0;
   let overtime = 0;
@@ -399,6 +401,7 @@ export async function recomputeDay(
      * they went home.
      */
     if (checkIn && !checkOut && now > windowEnd) {
+      unfinished += 1;
       const detail = `Blok ${block.order}: scan masuk ${formatZonedTime(checkIn, timeZone)} tanpa scan keluar`;
       if (await raiseUnlessAnswered(ExceptionKind.missingCheckOut, staffId, day, checkIn, detail)) {
         exceptions += 1;
@@ -409,7 +412,13 @@ export async function recomputeDay(
   let status: string;
   if (!anyAttendance) {
     status = isHoliday ? AttendanceStatus.holiday : AttendanceStatus.absent;
-  } else if (blockRows.some((row) => row.checkInAt && !row.checkOutAt)) {
+  } else if (unfinished > 0) {
+    /*
+     * Only a block that is over. Somebody who clocked in at 08:50 and is still at work is late,
+     * not incomplete: judged as incomplete until they left, every person at work read as
+     * "incomplete" all day and the dashboard's late count stayed at 0 until the evening. The
+     * missing check-out above is raised by the same rule, so the two agree.
+     */
     status = AttendanceStatus.incomplete;
   } else if (late > 0) {
     status = AttendanceStatus.late;

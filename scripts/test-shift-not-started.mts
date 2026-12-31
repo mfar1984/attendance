@@ -73,7 +73,9 @@ try {
   console.log('\nImbasan awal sebelum syif');
   const E = await makeStaff('E', office.id);
   await prisma.punch.create({ data: { staffId: E, punchAt: at('07:50'), source: 'manual', method: 'test' } });
-  check('07:55 dengan imbasan masuk 07:50: rekod ditulis (belum lengkap)', [(await recomputeDay(E, D, false, at('07:55'))).written, await status(E, D)], [true, AttendanceStatus.incomplete]);
+  // At work and the block not over: on time, not incomplete (see test-pasca-pasang.mts).
+  check('07:55 dengan imbasan masuk 07:50: rekod ditulis (tepat masa, masih bekerja)', [(await recomputeDay(E, D, false, at('07:55'))).written, await status(E, D)], [true, AttendanceStatus.onTime]);
+  check('17:31 tanpa imbasan keluar: tidak lengkap', [(await recomputeDay(E, D, false, at('17:31'))).written, await status(E, D)], [true, AttendanceStatus.incomplete]);
 
   console.log('\nSyif malam 21:00–07:00: keluar pagi, masuk semula malam');
   const N = await makeStaff('N', null);
@@ -136,6 +138,7 @@ try {
     check('butang kira semula untuk hari ini: tiada rekod', await status(W, today), null);
   }
 } finally {
+  await prisma.attendanceException.deleteMany({ where: { staffId: { in: created.staff } } });
   await prisma.attendanceException.deleteMany({ where: { staffId: { in: created.staff } } });
   await prisma.attendanceRecord.deleteMany({ where: { staffId: { in: created.staff } } });
   await prisma.rosterEntry.deleteMany({ where: { staffId: { in: created.staff } } });
