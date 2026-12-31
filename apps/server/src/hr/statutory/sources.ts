@@ -36,6 +36,24 @@ export const OBTAINED: readonly StatutorySource[] = [
     url: 'https://www.perkeso.gov.my/images/lindung/lindung-24-jam/SoalanLazimFormatTeksFail_BM.pdf',
     usedFor: 'Medan mandatori (S2), Akta tanpa potongan diisi 0 (S6), format lama tamat 30 Sep 2026 (S7)',
   },
+  {
+    id: 'akta-4',
+    title: 'Akta Keselamatan Sosial Pekerja 1969 (Akta 4), cetakan semula sebagaimana pada 1 Julai 2021: seksyen 2(24) "gaji", halaman 17-18',
+    url: 'https://www.perkeso.gov.my/images/imej/akta_dan_peraturan/141022_-_Akta_4_Muktamad_sebagaimana_1_Julai_2021.pdf',
+    usedFor: 'Bayaran lebih masa termasuk dalam gaji bercaruman PERKESO (tetapan socsoIncludeOvertime)',
+  },
+  {
+    id: 'akta-800',
+    title: 'Akta Sistem Insurans Pekerjaan 2017 (Akta 800), sebagaimana pada 1 September 2022: seksyen 2 "gaji", halaman 11',
+    url: 'https://www.perkeso.gov.my/images/akta/ACT%20800/Akta%20800%20(BM)-AKTA%20SISTEM%20INSURANS%20PEKERJAAN%20(SEBAGAIMANA%201%20SEPTEMBER%202022).pdf',
+    usedFor: 'Bayaran lebih masa termasuk dalam gaji bercaruman SIP (tetapan socsoIncludeOvertime)',
+  },
+  {
+    id: 'lindung-faq',
+    title: 'PERKESO — Soalan-Soalan Lazim Skim LINDUNG 24 Jam: soalan 26, takrif gaji sama seperti Akta 4 s.2(24)',
+    url: 'https://www.perkeso.gov.my/images/lindung/lindung-24-jam/020626-FAQ_Skim_LINDUNG_24.pdf',
+    usedFor: 'Bayaran lebih masa termasuk dalam gaji bercaruman LINDUNG 24 Jam (tetapan socsoIncludeOvertime)',
+  },
 ];
 
 /** Not obtainable from here. The owner downloads these by hand. */

@@ -260,6 +260,18 @@ function RatesTab(): ReactNode {
                 'pay.settings.socsoWageCeiling.hint',
                 '1',
               )}
+              <SettingRow
+                label={<T k="pay.settings.socsoIncludeOvertime" />}
+                hint={<T k="pay.settings.socsoIncludeOvertime.hint" />}
+              >
+                <Switch
+                  checked={draft.socsoIncludeOvertime === '1'}
+                  onChange={(value) => set('socsoIncludeOvertime', value ? '1' : '0')}
+                  disabled={!mayEdit}
+                  label={t('pay.settings.socsoIncludeOvertime')}
+                  showLabel={false}
+                />
+              </SettingRow>
               <div className="pt-2">
                 <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
                   <T k="pay.settings.caveat.socsoBands" />

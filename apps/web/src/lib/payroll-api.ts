@@ -281,6 +281,7 @@ export interface StatutoryRates {
   epfEmployerRateHigh: number;
   epfWageThreshold: number;
   epfIncludeBonus: boolean;
+  socsoIncludeOvertime: boolean;
   socsoEmployeeRate: number;
   socsoEmployerRate: number;
   socsoWageCeiling: number;

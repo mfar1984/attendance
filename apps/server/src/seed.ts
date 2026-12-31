@@ -522,6 +522,7 @@ async function main(): Promise<void> {
     epfEmployerRateHigh: '12',
     epfWageThreshold: '5000',
     epfIncludeBonus: '1',
+    socsoIncludeOvertime: '0',
     socsoEmployeeRate: '0.5',
     socsoEmployerRate: '1.75',
     socsoWageCeiling: '6000',

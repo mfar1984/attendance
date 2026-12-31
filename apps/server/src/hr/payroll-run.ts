@@ -44,6 +44,7 @@ import {
   allowanceValue,
   attendanceDeduction,
   computePayslip,
+  contributoryWage,
   instalmentDue,
   lindungDecision,
   monthKeyOf,
@@ -780,7 +781,11 @@ async function writePayslip(
   if (bands.on) {
     const figures = bandFigures(
       bands.rows,
-      toSen(input.basicSalary + epfLiableAllowance),
+      // The same wage `computePayslip` charges on: with overtime once the setting says so.
+      contributoryWage(
+        { basicSalary: input.basicSalary, allowanceEpfLiable: epfLiableAllowance, overtimeAmount: input.overtime.amount },
+        rates,
+      ),
       standing,
       lindungTerms !== null,
     );

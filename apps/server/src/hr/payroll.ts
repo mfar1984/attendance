@@ -49,6 +49,13 @@ export interface StatutoryRates {
   epfWageThreshold: number;
   /** Whether bonus and commission count as EPF wages. They do; a company may differ. */
   epfIncludeBonus: boolean;
+  /**
+   * Whether overtime pay counts in the SOCSO, EIS and LINDUNG wage (F6). It does by statute: Akta 4
+   * s.2(24) and Akta 800 s.2 define "gaji" as including payment for overtime, and PERKESO's
+   * LINDUNG 24 Jam FAQ (S26) uses the same definition (see `statutory/sources.ts`). Off by default
+   * because turning it on changes pay; the payroll settings screen cites the sections.
+   */
+  socsoIncludeOvertime: boolean;
   socsoEmployeeRate: number;
   socsoEmployerRate: number;
   /** Wages above this attract no more SOCSO. 0 disables the ceiling. */
@@ -70,6 +77,7 @@ export const STATUTORY_DEFAULTS: StatutoryRates = {
   epfEmployerRateHigh: 12,
   epfWageThreshold: 5000,
   epfIncludeBonus: true,
+  socsoIncludeOvertime: false,
   socsoEmployeeRate: 0.5,
   socsoEmployerRate: 1.75,
   socsoWageCeiling: 6000,
@@ -85,6 +93,8 @@ export const PAYROLL_SETTING_DEFAULTS = {
   epfEmployerRateHigh: '12',
   epfWageThreshold: '5000',
   epfIncludeBonus: '1',
+  /** Off until an administrator turns it on; see `StatutoryRates.socsoIncludeOvertime`. */
+  socsoIncludeOvertime: '0',
   socsoEmployeeRate: '0.5',
   socsoEmployerRate: '1.75',
   socsoWageCeiling: '6000',
@@ -137,6 +147,7 @@ export function parseStatutory(settings: Partial<PayrollSettings>): StatutoryRat
     epfEmployerRateHigh: number('epfEmployerRateHigh', STATUTORY_DEFAULTS.epfEmployerRateHigh),
     epfWageThreshold: number('epfWageThreshold', STATUTORY_DEFAULTS.epfWageThreshold),
     epfIncludeBonus: (settings.epfIncludeBonus ?? PAYROLL_SETTING_DEFAULTS.epfIncludeBonus) === '1',
+    socsoIncludeOvertime: (settings.socsoIncludeOvertime ?? PAYROLL_SETTING_DEFAULTS.socsoIncludeOvertime) === '1',
     socsoEmployeeRate: number('socsoEmployeeRate', STATUTORY_DEFAULTS.socsoEmployeeRate),
     socsoEmployerRate: number('socsoEmployerRate', STATUTORY_DEFAULTS.socsoEmployerRate),
     socsoWageCeiling: number('socsoWageCeiling', STATUTORY_DEFAULTS.socsoWageCeiling),
@@ -518,14 +529,31 @@ const finite = (value: number | undefined): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0;
 
 /**
+ * The wage SOCSO, EIS and LINDUNG are charged on, before any ceiling: basic and EPF-liable
+ * allowances, and overtime once `socsoIncludeOvertime` is on (F6). One function for the
+ * percentage arithmetic and the band tables, so the two can never charge different wages.
+ */
+export function contributoryWage(
+  parts: { basicSalary: number; allowanceEpfLiable: number; overtimeAmount: number },
+  rates: Pick<StatutoryRates, 'socsoIncludeOvertime'>,
+): number {
+  return toSen(
+    finite(parts.basicSalary) +
+      finite(parts.allowanceEpfLiable) +
+      (rates.socsoIncludeOvertime ? finite(parts.overtimeAmount) : 0),
+  );
+}
+
+/**
  * Everything one payslip needs, from the earnings and the rates.
  *
  * Rounded to the sen at every figure that reaches a `Decimal(12,2)` column, using `toSen` and
  * not `Math.round(v * 100) / 100` — the latter is a sen short at exactly the boundary it exists
  * to handle, and an hourly rate of 10.01 at 1.5× for one hour is exactly that number.
  *
- * Overtime sits outside every statutory base. Overtime pay is not EPF wages, and SOCSO and EIS
- * are charged on ordinary monthly wages.
+ * Overtime sits outside the EPF base: overtime pay is not EPF wages. For SOCSO, EIS and LINDUNG it
+ * is wages by statute (Akta 4 s.2(24), Akta 800 s.2), and counts once `socsoIncludeOvertime` is
+ * on; off, the base is basic and EPF-liable allowances as before.
  */
 export function computePayslip(
   earnings: Partial<Earnings>,
@@ -566,7 +594,10 @@ export function computePayslip(
   const epfWages = toSen(
     basic + epfAllowance + (rates.epfIncludeBonus ? bonus + commission : 0),
   );
-  const contributoryWages = toSen(basic + epfAllowance);
+  const contributoryWages = contributoryWage(
+    { basicSalary: basic, allowanceEpfLiable: epfAllowance, overtimeAmount: overtime },
+    rates,
+  );
 
   /*
    * Strictly above the threshold takes the lower rate.

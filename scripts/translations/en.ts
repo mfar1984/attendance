@@ -6205,6 +6205,9 @@ export const EN_LABELS_PAY_LENDING: Partial<Record<LabelKey, string>> = {
   'pay.settings.socsoEmployerRate': 'Employer rate (%)',
   'pay.settings.socsoWageCeiling': 'Wage ceiling (RM)',
   'pay.settings.socsoWageCeiling.hint': '0 means no ceiling.',
+  'pay.settings.socsoIncludeOvertime': 'Count overtime pay as SOCSO, EIS and LINDUNG wages',
+  'pay.settings.socsoIncludeOvertime.hint':
+    'The definition of wages in Act 4 section 2(24) and Act 800 section 2 includes overtime pay; the LINDUNG 24 Jam FAQ (Q26) uses the same definition. Off by default because it changes deductions. Only periods processed from now on are affected; approved payslips do not change.',
   'pay.settings.eisEmployeeRate': 'Employee rate (%)',
   'pay.settings.eisEmployerRate': 'Employer rate (%)',
   'pay.settings.eisWageCeiling': 'Wage ceiling (RM)',

@@ -8113,6 +8113,9 @@ export const LABELS = {
   'pay.settings.socsoEmployerRate': 'Kadar majikan (%)',
   'pay.settings.socsoWageCeiling': 'Siling upah (RM)',
   'pay.settings.socsoWageCeiling.hint': '0 bermakna tiada siling.',
+  'pay.settings.socsoIncludeOvertime': 'Kira bayaran lebih masa sebagai gaji PERKESO, SIP dan LINDUNG',
+  'pay.settings.socsoIncludeOvertime.hint':
+    'Takrif gaji dalam Akta 4 seksyen 2(24) dan Akta 800 seksyen 2 termasuk bayaran lebih masa; Soalan Lazim LINDUNG 24 Jam (S26) memakai takrif yang sama. Mati secara lalai kerana ia mengubah potongan. Hanya tempoh yang diproses selepas ini terkesan; slip yang diluluskan tidak berubah.',
   'pay.settings.eisEmployeeRate': 'Kadar pekerja (%)',
   'pay.settings.eisEmployerRate': 'Kadar majikan (%)',
   'pay.settings.eisWageCeiling': 'Siling upah (RM)',

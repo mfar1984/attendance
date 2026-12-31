@@ -25,6 +25,7 @@ import {
   checkStatutory,
   checkTransition,
   computePayslip,
+  contributoryWage,
   findOverlap,
   instalmentDue,
   isRebuildable,
@@ -34,6 +35,8 @@ import {
   parseStatutory,
   payslipBalances,
 } from '../apps/server/src/hr/payroll.js';
+
+const toSenDiff = (a: number, b: number): number => Math.round((a - b) * 100) / 100;
 
 let passed = 0;
 let failed = 0;
@@ -86,10 +89,29 @@ console.log('\nLebih masa di luar setiap asas statutori');
 const withOvertime = computePayslip({ basicSalary: 3000, overtimeAmount: 500 }, {});
 check('lebih masa masuk gaji kasar', withOvertime.gross, 3500);
 check('lebih masa TIADA dalam upah KWSP', withOvertime.epfWages, 3000);
-check('lebih masa TIADA dalam upah bercarum', withOvertime.contributoryWages, 3000);
+check('lebih masa TIADA dalam upah bercarum (tetapan lalai MATI)', withOvertime.contributoryWages, 3000);
 check('KWSP pekerja atas 3000 sahaja', withOvertime.epfEmployee, 330);
 check('PERKESO pekerja atas 3000 sahaja', withOvertime.socsoEmployee, 15);
 check('SIP pekerja atas 3000 sahaja', withOvertime.eisEmployee, 6);
+
+// F6: Akta 4 s.2(24) and Akta 800 s.2 count overtime as wages. Behind a setting, off by default.
+check('tetapan lalai: lebih masa tidak dikira untuk PERKESO', parseStatutory({}).socsoIncludeOvertime, false);
+check('tetapan \'1\' dibaca sebagai HIDUP', parseStatutory({ socsoIncludeOvertime: '1' }).socsoIncludeOvertime, true);
+const otRates = { ...STATUTORY_DEFAULTS, socsoIncludeOvertime: true };
+const overtimeCounted = computePayslip({ basicSalary: 3000, overtimeAmount: 500 }, {}, otRates);
+check('HIDUP: upah bercarum 3000 + 500 lebih masa = 3500', overtimeCounted.contributoryWages, 3500);
+check('HIDUP: PERKESO pekerja 0.5% x 3500 = 17.50', overtimeCounted.socsoEmployee, 17.5);
+check('HIDUP: PERKESO majikan 1.75% x 3500 = 61.25', overtimeCounted.socsoEmployer, 61.25);
+check('HIDUP: SIP pekerja 0.2% x 3500 = 7.00', overtimeCounted.eisEmployee, 7);
+check('HIDUP: KWSP masih atas 3000 sahaja (lebih masa bukan upah KWSP)', [overtimeCounted.epfWages, overtimeCounted.epfEmployee], [3000, 330]);
+check('HIDUP: gaji bersih turun tepat 3.50 (PERKESO 2.50 + SIP 1.00)', toSenDiff(withOvertime.netPay, overtimeCounted.netPay), 3.5);
+const overtimeCeiling = computePayslip({ basicSalary: 5800, overtimeAmount: 900 }, {}, otRates);
+check(
+  'satu fungsi asas untuk peratus dan jadual caruman: MATI 3000, HIDUP 3500',
+  [contributoryWage({ basicSalary: 3000, allowanceEpfLiable: 0, overtimeAmount: 500 }, STATUTORY_DEFAULTS), contributoryWage({ basicSalary: 3000, allowanceEpfLiable: 0, overtimeAmount: 500 }, otRates)],
+  [3000, 3500],
+);
+check('HIDUP: siling 6000 masih terpakai (5800 + 900 dihadkan)', [overtimeCeiling.contributoryWages, overtimeCeiling.socsoEmployee, overtimeCeiling.eisEmployee], [6700, 30, 12]);
 
 // ---------------------------------------------------------------------------
 console.log('\nElaun: yang bercarum dan yang dikecualikan');
