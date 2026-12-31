@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link } from 'react-router';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
+import { PayslipLineText } from '../components/PayslipLineText';
 import { STATUTORY_NOTE_LABELS } from '../components/ContributionBandsTab';
 import { LindungPhaseNote } from '../components/LindungSettings';
 import {
@@ -42,7 +43,7 @@ import { Badge, Field, SelectField, StatTile, TextArea, Button } from '../compon
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import { formatRinggit } from '../lib/claims-api';
-import { formatDateOnly, lookupsApi, type Lookups } from '../lib/operations-api';
+import { formatDateOnly, formatterLocale, lookupsApi, type Lookups } from '../lib/operations-api';
 import {
   BALANCE_FAULT_LABELS,
   PAYMENT_METHOD_LABELS,
@@ -61,6 +62,16 @@ import { T, TEnum, useLabels } from '../lib/translation';
 import { OtAllowancePreviewPanel } from './OtAllowancePages';
 
 const SCREEN = 'hr.payrollPeriods';
+
+/**
+ * A ringgit figure with thousands separators and two decimals, without the currency.
+ *
+ * The labels around these figures carry the "RM" themselves. `toFixed(2)` printed "294400.52",
+ * which is hard to read aloud in front of a room.
+ */
+function amount(value: number): string {
+  return value.toLocaleString(formatterLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 /**
  * Payroll periods, and the payslips under them.
@@ -1258,8 +1269,10 @@ function PayslipDialog({
                     key={line.id}
                     className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-sm"
                   >
-                    <span className="text-slate-700">{line.label}</span>
-                    <span className="tabular-nums text-slate-800">{line.amount.toFixed(2)}</span>
+                    <span className="text-slate-700">
+                      <PayslipLineText label={line.label} />
+                    </span>
+                    <span className="tabular-nums text-slate-800">{amount(line.amount)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between px-3 py-2 text-sm font-medium">
@@ -1279,8 +1292,10 @@ function PayslipDialog({
                     key={line.id}
                     className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-sm"
                   >
-                    <span className="text-slate-700">{line.label}</span>
-                    <span className="tabular-nums text-rose-700">{line.amount.toFixed(2)}</span>
+                    <span className="text-slate-700">
+                      <PayslipLineText label={line.label} />
+                    </span>
+                    <span className="tabular-nums text-rose-700">{amount(line.amount)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between px-3 py-2 text-sm font-medium">
@@ -1308,8 +1323,10 @@ function PayslipDialog({
                     key={line.id}
                     className="flex items-center justify-between border-b border-slate-100 px-3 py-1.5 text-sm"
                   >
-                    <span className="text-slate-700">{line.label}</span>
-                    <span className="tabular-nums text-sky-800">{line.amount.toFixed(2)}</span>
+                    <span className="text-slate-700">
+                      <PayslipLineText label={line.label} />
+                    </span>
+                    <span className="tabular-nums text-sky-800">{amount(line.amount)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between px-3 py-2 text-sm font-medium">

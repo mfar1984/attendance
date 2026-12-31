@@ -1158,6 +1158,27 @@ export const LABELS = {
   'exceptions.text.unknownEmployeeNamed':
     'ID "{id}" pada terminal "{terminal}" belum dipetakan ke Direktori Staf (nama di terminal: {name})',
   'exceptions.detail.resolvedAt': 'Diselesaikan {when} — {note}',
+
+  /*
+   * Payslip lines as the payroll run words them (`packages/shared/src/payslip-line.ts`). Each must
+   * render back to exactly the text the run stores, so a Malay slip does not change.
+   */
+  'pay.slipText.basic': 'Gaji asas',
+  'pay.slipText.overtime': 'Kerja lebih masa diluluskan ({hours} jam)',
+  'pay.slipText.overtimeRules': 'Kerja lebih masa diluluskan ({counted} jam ikut peraturan; {approved} jam diluluskan)',
+  'pay.slipText.overtimeMidnight': 'Kerja lebih masa selepas tengah malam ({hours} jam)',
+  'pay.slipText.overtimeMidnightRate': 'Kerja lebih masa selepas tengah malam ({hours} jam, {rate}×)',
+  'pay.slipText.epfEmployee': 'KWSP (pekerja)',
+  'pay.slipText.socsoEmployee': 'PERKESO (pekerja)',
+  'pay.slipText.eisEmployee': 'SIP (pekerja)',
+  'pay.slipText.lindungEmployee': 'LINDUNG 24 Jam (pekerja)',
+  'pay.slipText.attendanceBoth': 'Potongan kehadiran ({days} hari tidak hadir, {minutes} minit lewat)',
+  'pay.slipText.attendanceAbsent': 'Potongan kehadiran ({days} hari tidak hadir)',
+  'pay.slipText.attendanceLate': 'Potongan kehadiran ({minutes} minit lewat)',
+  'pay.slipText.unpaidLeave': 'Potongan cuti tanpa gaji ({days} hari: RM{basic} ÷ {divisor} × {times})',
+  'pay.slipText.claim': 'Tuntutan {number}: {type}',
+  'pay.slipText.expense': 'Perbelanjaan {number}: {category}',
+  'pay.slipText.allowanceDays': '{name} ({count} hari × RM{rate})',
   'exceptions.detail.noReason': 'tiada sebab direkodkan',
   'exceptions.detail.unmappedWarning':
     'ID terminal ini belum dipetakan kepada sesiapa, jadi kehadiran orang itu tidak direkodkan. Selesaikan di Staf › Daftar Muka & Kad › Pemetaan ID — menutupnya di sini hanya menyembunyikan amaran, bukan membetulkan puncanya.',

@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronRight, Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { PayslipLineText } from '../../components/PayslipLineText';
 import { PanelNote } from '../../components/RecordPanel';
 import { Button } from '../../components/ui';
 import { useDuration } from '../../lib/duration';
@@ -142,7 +143,7 @@ function PayslipDetail({ id }: { id: number }): ReactNode {
               </h3>
               <dl className="space-y-1.5 text-sm">
                 {earningLines.length > 0 ? (
-                  earningLines.map((line, index) => <Line key={`e${String(index)}`} label={line.label} value={line.amount} />)
+                  earningLines.map((line, index) => <Line key={`e${String(index)}`} label={<PayslipLineText label={line.label} />} value={line.amount} />)
                 ) : (
                   <>
                     <Line label={<T k="my.payslip.basic" />} value={slip.earnings.basicSalary} />
@@ -162,7 +163,7 @@ function PayslipDetail({ id }: { id: number }): ReactNode {
               </h3>
               <dl className="space-y-1.5 text-sm">
                 {deductionLines.length > 0 ? (
-                  deductionLines.map((line, index) => <Line key={`d${String(index)}`} label={line.label} value={line.amount} />)
+                  deductionLines.map((line, index) => <Line key={`d${String(index)}`} label={<PayslipLineText label={line.label} />} value={line.amount} />)
                 ) : (
                   <>
                     <Line label={<T k="my.payslip.epf" />} value={slip.deductions.epfEmployee} />
@@ -193,7 +194,7 @@ function PayslipDetail({ id }: { id: number }): ReactNode {
               </h3>
               <dl className="space-y-1.5 text-sm">
                 {reimburseLines.length > 0 ? (
-                  reimburseLines.map((line, index) => <Line key={`r${String(index)}`} label={line.label} value={line.amount} />)
+                  reimburseLines.map((line, index) => <Line key={`r${String(index)}`} label={<PayslipLineText label={line.label} />} value={line.amount} />)
                 ) : (
                   <Line label={<T k="my.payslip.reimbursement" />} value={slip.reimbursementAmount} />
                 )}

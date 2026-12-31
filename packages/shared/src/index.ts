@@ -28,6 +28,8 @@ export {
   type ExceptionDetailLabel,
 } from './exception-detail.js';
 
+export { readPayslipLine, type PayslipLineLabel } from './payslip-line.js';
+
 export {
   APPROVAL_QUEUES,
   APPROVAL_QUEUE_SCREEN,

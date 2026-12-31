@@ -1080,6 +1080,23 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'exceptions.text.unknownEmployeeNamed':
     'ID "{id}" on terminal "{terminal}" is not yet linked to the Staff List (name on terminal: {name})',
   'exceptions.detail.resolvedAt': 'Resolved {when} — {note}',
+
+  'pay.slipText.basic': 'Basic pay',
+  'pay.slipText.overtime': 'Approved overtime ({hours} hours)',
+  'pay.slipText.overtimeRules': 'Approved overtime ({counted} hours by the rules; {approved} hours approved)',
+  'pay.slipText.overtimeMidnight': 'Overtime after midnight ({hours} hours)',
+  'pay.slipText.overtimeMidnightRate': 'Overtime after midnight ({hours} hours, {rate}×)',
+  'pay.slipText.epfEmployee': 'EPF (employee)',
+  'pay.slipText.socsoEmployee': 'SOCSO (employee)',
+  'pay.slipText.eisEmployee': 'EIS (employee)',
+  'pay.slipText.lindungEmployee': 'LINDUNG 24 Hours (employee)',
+  'pay.slipText.attendanceBoth': 'Attendance deduction ({days} days absent, {minutes} minutes late)',
+  'pay.slipText.attendanceAbsent': 'Attendance deduction ({days} days absent)',
+  'pay.slipText.attendanceLate': 'Attendance deduction ({minutes} minutes late)',
+  'pay.slipText.unpaidLeave': 'Unpaid leave deduction ({days} days: RM{basic} ÷ {divisor} × {times})',
+  'pay.slipText.claim': 'Claim {number}: {type}',
+  'pay.slipText.expense': 'Expense {number}: {category}',
+  'pay.slipText.allowanceDays': '{name} ({count} days × RM{rate})',
   'exceptions.detail.noReason': 'no reason recorded',
   'exceptions.detail.unmappedWarning':
     'This terminal ID is not mapped to anybody, so that person’s attendance is not being recorded. Fix it under Staff › Face & Card Enrolment › ID Mapping — closing it here only hides the warning, it does not fix the cause.',
