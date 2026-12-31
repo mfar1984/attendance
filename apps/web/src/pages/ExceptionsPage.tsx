@@ -1,5 +1,5 @@
 import { CircleCheck, Wrench } from 'lucide-react';
-import type { LabelKey } from '@attendance/shared';
+import { readExceptionDetail, type LabelKey } from '@attendance/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -546,7 +546,12 @@ function ResolveDialog({
   const { t, tEnum } = useLabels();
 
   const kindText = tEnum(EXCEPTION_LABELS[target.kind], target.kind);
-  const who = target.staff?.fullName ?? target.deviceName ?? '—';
+  /*
+    An unmapped ID has no staff and no device row, so it is named by the ID the terminal sent:
+    without this the confirmation read "…exception for — resolved".
+  */
+  const unmappedId = target.detail === null ? undefined : readExceptionDetail(target.detail)?.vars.id;
+  const who = target.staff?.fullName ?? target.deviceName ?? (unmappedId ? `ID ${unmappedId}` : '—');
 
   const presets = [
     t('exceptions.resolve.preset.forgotOut'),
