@@ -202,7 +202,13 @@ export async function runPeriod(period: {
   periodYear: number;
   periodMonth: number;
   range: Period;
-}): Promise<RunResult> {
+}, options: {
+  /**
+   * Only these staff. For `scripts/data-demo.mts`, so a demo period never holds a payslip for a
+   * real person kept beside the demo staff. The route passes nothing and runs everybody active.
+   */
+  staffIds?: readonly number[];
+} = {}): Promise<RunResult> {
   const prisma = db();
   const settings = await payrollSettings();
   const rates = parseStatutory(settings);
@@ -223,7 +229,7 @@ export async function runPeriod(period: {
   };
 
   const staff = await prisma.staff.findMany({
-    where: { active: true },
+    where: options.staffIds === undefined ? { active: true } : { active: true, id: { in: [...options.staffIds] } },
     orderBy: [{ employeeNo: 'asc' }],
     select: {
       id: true,

@@ -365,6 +365,27 @@ try {
     [['Potongan kehadiran (0.5 hari tidak hadir)', 50]],
   );
 
+  // -- a run limited to named staff (the demo script) prices only them, the same way. The full
+  // run's slips go first: slip numbers are per month, and one month has one period.
+  await prisma.payslip.deleteMany({ where: { periodId: period.id } });
+  const limited = await prisma.payrollPeriod.create({
+    data: {
+      code: `HDS-${stamp}`,
+      name: 'Ujian staf terhad Dis 2026',
+      periodYear: 2026,
+      periodMonth: 12,
+      fromDate: dateOnlyFromKey('2026-12-01'),
+      toDate: dateOnlyFromKey('2026-12-31'),
+      paymentDate: dateOnlyFromKey('2026-12-31'),
+      status: 'draft',
+    },
+  });
+  periodIds.push(limited.id);
+  await runPeriod({ ...limited, range: parsePeriod('2026-12-01', '2026-12-31', timeZone) }, { staffIds: [person.id] });
+  const limitedSlips = await prisma.payslip.findMany({ where: { periodId: limited.id } });
+  check('larian terhad: satu slip, untuk staf yang dinamakan sahaja', limitedSlips.map((row) => row.staffId), [person.id]);
+  check('larian terhad: amaun sama seperti larian penuh', Number(limitedSlips[0]?.netPay), Number(slip.netPay));
+
   // -- the roster cannot turn a half leave day into a rest day; a shift change keeps the mark
   const toRest = (await app.inject({ method: 'POST', url: '/api/roster', payload: { staffIds: [person.id], dates: ['2026-12-15'], shiftId: null, entryType: 'rest' } })).json() as Record<string, any>;
   check('hari cuti separuh tidak boleh dijadikan hari rehat', [toRest['written'], toRest['kept'], (await rosterOn('2026-12-15'))?.entryType], [0, 1, 'work']);
