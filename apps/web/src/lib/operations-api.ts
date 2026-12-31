@@ -212,7 +212,8 @@ export interface AttendanceRecordRow {
   workedMinutes: number;
   origin: string;
   calculatedAt: string;
-  staff: StaffRef;
+  /** The work pattern names a day with no roster entry. */
+  staff: StaffRef & { workPattern?: { name: string } | null };
   shift: { code: string; name: string } | null;
   blocks: AttendanceBlockRow[];
 }

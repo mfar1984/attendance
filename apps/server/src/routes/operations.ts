@@ -342,7 +342,11 @@ export async function operationsRoutes(app: FastifyInstance): Promise<void> {
           skip: (query.page - 1) * query.pageSize,
           take: query.pageSize,
           include: {
-            staff: { select: { id: true, employeeNo: true, fullName: true } },
+            /*
+              The work pattern names the day when there is no roster entry, which is the normal
+              case for office staff; without it the column said only "default".
+            */
+            staff: { select: { id: true, employeeNo: true, fullName: true, workPattern: { select: { name: true } } } },
             shift: { select: { code: true, name: true } },
             // Included because a day can hold several worked intervals: split
             // shifts, and night shifts that cross midnight.

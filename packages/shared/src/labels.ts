@@ -1150,6 +1150,7 @@ export const LABELS = {
   'records.column.status': 'Status',
 
   'records.row.defaultShift': 'lalai',
+  'records.row.working': 'sedang bekerja',
   'records.row.blocks': '{count} blok',
   'records.row.expand': 'butiran rekod',
   'pay.settings.group.attendance': 'Potongan kehadiran',
@@ -1264,6 +1265,7 @@ export const LABELS = {
 
   'records.detail.shift': 'Shift',
   'records.detail.defaultPattern': 'Pola lalai',
+  'records.detail.pattern': 'Pola kerja: {name}',
   'records.detail.earlyLeave': 'Keluar awal',
   'records.detail.overtime': 'Kerja lebih masa',
   'records.detail.origin': 'Sumber',

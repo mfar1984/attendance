@@ -335,11 +335,16 @@ function RecordRow({
           <span className="block font-mono text-[11px] text-slate-400">{row.staff.employeeNo}</span>
         </td>
         <td className="px-2 py-2.5 text-xs text-slate-600">
-          {row.shift?.code ?? (
-            <span className="text-slate-400">
-              <T k="records.row.defaultShift" />
-            </span>
-          )}
+          {row.shift?.code ??
+            (row.staff.workPattern ? (
+              <span className="block max-w-[8rem] truncate" title={row.staff.workPattern.name}>
+                {row.staff.workPattern.name}
+              </span>
+            ) : (
+              <span className="text-slate-400">
+                <T k="records.row.defaultShift" />
+              </span>
+            ))}
         </td>
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-500">
           {row.scheduledStart === null
@@ -350,7 +355,17 @@ function RecordRow({
           {formatTime(row.checkInAt)}
         </td>
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-700">
-          {formatTime(row.checkOutAt)}
+          {/* In before the end of the day and not out yet: at work, not a missing scan. */}
+          {row.checkOutAt === null &&
+          row.checkInAt !== null &&
+          row.scheduledEnd !== null &&
+          Date.now() < Date.parse(row.scheduledEnd) ? (
+            <span className="font-sans text-sky-700">
+              <T k="records.row.working" />
+            </span>
+          ) : (
+            formatTime(row.checkOutAt)
+          )}
         </td>
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums">
           {row.lateMinutes > 0 ? (
@@ -398,6 +413,8 @@ function RecordRow({
                 value={
                   row.shift ? (
                     `${row.shift.code} · ${row.shift.name}`
+                  ) : row.staff.workPattern ? (
+                    <T k="records.detail.pattern" vars={{ name: row.staff.workPattern.name }} />
                   ) : (
                     <T k="records.detail.defaultPattern" />
                   )
