@@ -9,6 +9,7 @@ import {
 } from '../hr/email-template.js';
 import { logger } from '../logger.js';
 import { dispatchPush } from '../mobile/push.js';
+import { deliverableRecipients, isDemoEvent } from './demo-recipients.js';
 import { sendMail } from './email.js';
 import { sendSmsWith } from './sms.js';
 import { sendTelegramWith } from './telegram.js';
@@ -70,6 +71,27 @@ export interface NotificationEvent {
 
 export function notify(event: NotificationEvent): void {
   /*
+   * Nothing at all about demo data: not the staff member's SMS or push, and not the Telegram
+   * chat or webhook either, whose readers are real people. See `demo-recipients.ts`.
+   */
+  const gate = isDemoEvent(event)
+    .then(async (demo: boolean) => {
+      if (demo) {
+        logger().info({ trigger: event.trigger }, 'Notification skipped: about demo data');
+        return;
+      }
+      await deliver(event);
+    })
+    .catch((cause: unknown) => {
+      logger().error({ err: cause, trigger: event.trigger }, 'Notification dispatch crashed');
+    });
+  // The gate holds the whole delivery, so `settleNotifications` waits for what it started.
+  inFlight.add(gate);
+  void gate.finally(() => inFlight.delete(gate));
+}
+
+async function deliver(event: NotificationEvent): Promise<void> {
+  /*
    * Webhooks hear every event a channel does. The delivery code, the signature and the screen
    * that subscribes to these same trigger keys were all built, and nothing ever called them —
    * so a subscription saved, tested green with the Test button, and then never fired.
@@ -86,16 +108,14 @@ export function notify(event: NotificationEvent): void {
   const work = dispatch(event).catch((cause: unknown) => {
     logger().error({ err: cause, trigger: event.trigger }, 'Notification dispatch crashed');
   });
-  inFlight.add(work);
-  void work.finally(() => inFlight.delete(work));
 
   // Agent 5: the phone app's push, on its own so a slow provider never holds up the SMS. Off unless
   // the app, push and the provider are all switched on.
-  if (event.recipientStaffId != null) {
-    const push = dispatchPush({ trigger: event.trigger, recipientStaffId: event.recipientStaffId }).then(() => undefined);
-    inFlight.add(push);
-    void push.finally(() => inFlight.delete(push));
-  }
+  const push =
+    event.recipientStaffId != null
+      ? dispatchPush({ trigger: event.trigger, recipientStaffId: event.recipientStaffId }).then(() => undefined)
+      : Promise.resolve();
+  await Promise.all([work, push]);
 }
 
 const inFlight = new Set<Promise<void>>();
@@ -229,8 +249,14 @@ async function dispatchEmail(event: NotificationEvent): Promise<void> {
     );
   }
 
-  const recipients =
-    settings.ccEmail.trim() === '' ? spec.to : `${spec.to}, ${settings.ccEmail.trim()}`;
+  /*
+   * Reserved domains (demo and placeholder addresses) can never be delivered; handing them to
+   * the relay only produces a bounce in somebody's mailbox. The cc list still gets its copy.
+   */
+  const recipients = deliverableRecipients(
+    settings.ccEmail.trim() === '' ? spec.to : `${spec.to}, ${settings.ccEmail.trim()}`,
+  );
+  if (recipients === null) return;
 
   try {
     const outcome = await sendMail(profileKey, {

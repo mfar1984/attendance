@@ -4431,3 +4431,17 @@ model PushProvider {
 
   @@map("push_providers")
 }
+
+/// Every row `scripts/data-demo.mts` inserted, so demo data can be told apart and removed whole.
+/// No foreign key: the registry must outlive a row removed some other way. See migration 020.
+model DemoDataRow {
+  id        Int      @id @default(autoincrement())
+  tableName String   @db.VarChar(64)
+  rowId     Int
+  /// What a changed (not added) row looked like before, for `buang` to write back.
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  @@unique([tableName, rowId])
+  @@map("demo_data_rows")
+}

@@ -1,6 +1,7 @@
 import { attendanceTuning } from '../attendance/tuning.js';
 import { db } from '../db.js';
 import { logger } from '../logger.js';
+import { demoStaffIds } from './demo-recipients.js';
 import { notify } from './dispatch.js';
 
 /**
@@ -164,9 +165,18 @@ export async function announceNewExceptions(): Promise<void> {
   // First pass: start from here. The existing backlog is already on the screen.
   if (cursor === null) return;
 
+  /*
+   * Demo staff are left out of the count (see `demo-recipients.ts`): the nightly close marks their
+   * days absent like anybody's, and a summary of made-up absences is not news to anybody.
+   */
+  const demo = await demoStaffIds();
   const groups = await prisma.attendanceException.groupBy({
     by: ['kind'],
-    where: { id: { gt: cursor, lte: head }, resolvedAt: null },
+    where: {
+      id: { gt: cursor, lte: head },
+      resolvedAt: null,
+      ...(demo.length > 0 ? { OR: [{ staffId: null }, { staffId: { notIn: demo } }] } : {}),
+    },
     _count: { _all: true },
   });
   const total = groups.reduce((sum, group) => sum + group._count._all, 0);
