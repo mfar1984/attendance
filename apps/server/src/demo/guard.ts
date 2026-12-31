@@ -65,12 +65,31 @@ export function connectTarget(args: unknown[]): Target {
 
 let installed = false;
 let refusals = 0;
+/** Hosts besides this machine that may be reached: the database, for a script run on a server. */
+const extraHosts = new Set<string>();
+
+function hostAllowed(host: string | undefined): boolean {
+  return isLoopbackHost(host) || (host !== undefined && extraHosts.has(host.toLowerCase()));
+}
 
 export function demoRefusals(): number {
   return refusals;
 }
 
-export function installOutboundGuard(report: (message: string) => void = (message) => console.warn(message)): void {
+export interface GuardOptions {
+  /**
+   * Named hosts that stay reachable, by exact name or address. For `scripts/data-demo.mts`, which
+   * runs on the production server and must reach its database (which may be on another machine)
+   * and nothing else: not a terminal, not a mail relay, not a webhook.
+   */
+  allowHosts?: readonly string[];
+}
+
+export function installOutboundGuard(
+  report: (message: string) => void = (message) => console.warn(message),
+  options: GuardOptions = {},
+): void {
+  for (const host of options.allowHosts ?? []) if (host.trim() !== '') extraHosts.add(host.trim().toLowerCase());
   if (installed) return;
   installed = true;
 
@@ -78,7 +97,7 @@ export function installOutboundGuard(report: (message: string) => void = (messag
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (net.Socket.prototype as any).connect = function guardedConnect(this: net.Socket, ...args: unknown[]) {
     const target = connectTarget(args);
-    if (target.path || isLoopbackHost(target.host)) {
+    if (target.path || hostAllowed(target.host)) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (original as any).apply(this, args);
     }
@@ -114,7 +133,7 @@ function guardResolver(report: (message: string) => void): void {
     return Object.assign(new Error(message), { code: 'EDEMOBLOCKED', hostname });
   };
   const allowed = (hostname: unknown): boolean =>
-    typeof hostname === 'string' && (isLoopbackHost(hostname) || net.isIP(hostname) !== 0);
+    typeof hostname === 'string' && (hostAllowed(hostname) || net.isIP(hostname) !== 0);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const callbacks = dns as any;
@@ -146,8 +165,8 @@ function guardResolver(report: (message: string) => void): void {
 /**
  * The demo only ever runs against its own copy.
  *
- * A mistyped `DATABASE_URL` would otherwise put the guard and the DATA DEMO strip over a real
- * database — exactly the screen this mode exists to keep from being confused with a real one.
+ * A mistyped `DATABASE_URL` would otherwise start a rehearsal, with its workers off and its
+ * settings copied, against a real database.
  */
 export function assertDemoDatabase(databaseUrl: string): void {
   const { host, database } = parseDatabaseUrl(databaseUrl);

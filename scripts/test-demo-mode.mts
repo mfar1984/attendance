@@ -129,5 +129,20 @@ check(
 check('setiap sekatan dilaporkan', reported.length >= 4 && reported.every((line) => line.startsWith('DATA DEMO:')), true);
 check('kiraan sekatan', guard.demoRefusals() >= 4, true);
 
+section('Hos yang dibenarkan (skrip data demo: pelayan pangkalan data sahaja)');
+guard.installOutboundGuard((message) => reported.push(message), { allowHosts: ['db.example.invalid'] });
+const connectTo = (host: string): Promise<string> =>
+  outcome(
+    new Promise((resolve, reject) => {
+      const socket = net.connect({ host, port: 3306 });
+      socket.setTimeout(5000, () => socket.destroy(new Error('tamat masa')));
+      socket.on('connect', resolve);
+      socket.on('error', reject);
+    }),
+  );
+const allowed = await connectTo('db.example.invalid');
+check('hos pangkalan data melepasi sekatan (gagal di DNS, bukan disekat)', allowed.startsWith('ralat lain'), true);
+check('hos lain masih disekat', await connectTo('other.example.invalid'), 'disekat');
+
 console.log(`\n${passes} lulus, ${failures} gagal`);
 process.exit(failures === 0 ? 0 : 1);
