@@ -11,6 +11,12 @@
  * database.
  *
  *   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/seed-translations.mts en
+ *   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/seed-translations.mts en --tambah-sahaja
+ *
+ * `--tambah-sahaja` (add only) writes only the labels that have no text in this locale yet, and
+ * leaves every stored text as it is: the way to bring new screens to an installation whose
+ * translations somebody has edited in Alih Bahasa. Stored texts that differ from the file are
+ * counted and listed, not changed.
  *
  * The source locale is refused, for the same reason `PUT /api/translations/ms/labels` answers 409:
  * Malay lives in `packages/shared/src/labels.ts`, and a stored copy would win over a later correction
@@ -103,7 +109,8 @@ const DICTIONARIES: Record<string, Record<string, string>> = {
   },
 };
 
-const locale = process.argv[2] ?? 'en';
+const locale = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'en';
+const addOnly = process.argv.includes('--tambah-sahaja');
 const dictionary = DICTIONARIES[locale];
 
 if (dictionary === undefined) {
@@ -138,6 +145,10 @@ const labels = await prisma.translationLabel.findMany({
   select: { id: true, key: true },
 });
 const byKey = new Map(labels.map((label) => [label.key, label.id]));
+const storedText = new Map(
+  (await prisma.translationValue.findMany({ where: { locale }, select: { labelId: true, text: true } })).map((value) => [value.labelId, value.text]),
+);
+const keptDifferent: string[] = [];
 
 const entries = Object.entries(dictionary);
 const missing: string[] = [];
@@ -158,6 +169,12 @@ for (const [key, text] of entries) {
 
   const trimmed = text.trim();
   if (trimmed.length === 0) continue;
+
+  const current = storedText.get(labelId);
+  if (addOnly && current !== undefined) {
+    if (current !== trimmed) keptDifferent.push(key);
+    continue;
+  }
 
   await prisma.translationValue.upsert({
     where: { labelId_locale: { labelId, locale } },
@@ -184,7 +201,12 @@ const orphaned = await prisma.translationValue.count({
 
 console.log(`\n${row.name} (${locale})`);
 console.log(`  dalam fail   : ${String(entries.length)}`);
-console.log(`  ditulis      : ${String(written)}`);
+console.log(`  ditulis      : ${String(written)}${addOnly ? ' (tambah sahaja: teks sedia ada tidak diubah)' : ''}`);
+if (addOnly && keptDifferent.length > 0) {
+  console.log(`  dikekalkan   : ${String(keptDifferent.length)} label yang teksnya dalam DB berbeza daripada fail (suntingan Alih Bahasa atau teks lama):`);
+  for (const key of keptDifferent.slice(0, 30)) console.log(`    ${key}`);
+  if (keptDifferent.length > 30) console.log(`    … dan ${String(keptDifferent.length - 30)} lagi`);
+}
 console.log(`  dalam DB     : ${String(stored)} / ${String(labels.length)} label`);
 console.log(`  liputan      : ${((stored / Math.max(1, labels.length)) * 100).toFixed(1)}%`);
 
