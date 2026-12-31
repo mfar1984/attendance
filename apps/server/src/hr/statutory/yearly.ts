@@ -17,6 +17,14 @@
  * overtime figure split into normal and after-midnight lines is already one `overtimeAmount`. Any
  * part of `gross` that no column names — none today, since a payslip must balance — is reported
  * as `otherEarnings`, so nothing paid is ever left out of the year.
+ *
+ * ## Paid, not contracted
+ *
+ * A payslip keeps the full basic salary in `basicSalary` and `gross`, and takes unpaid leave off
+ * as a deduction (`unpaidLeaveDeduction`). That money was never paid, so the year reports basic
+ * and gross with it taken off, and shows the amount taken off on its own line. The other
+ * deductions (attendance, loans, advances) stay deductions: the column that holds attendance
+ * docking also holds whatever an administrator typed, and cannot be told apart.
  */
 import type { PdfBlock } from '../pdf.js';
 
@@ -32,6 +40,8 @@ export interface YearPayslip {
   eisEmployee: number;
   lindungEmployee: number;
   taxDeduction: number;
+  /** Unpaid leave taken off this payslip: pay never paid, so not remuneration. */
+  unpaidLeaveDeduction: number;
 }
 
 export const YEAR_FIELDS = [
@@ -46,6 +56,7 @@ export const YEAR_FIELDS = [
   'eisEmployee',
   'lindungEmployee',
   'taxDeduction',
+  'unpaidLeaveDeduction',
 ] as const;
 
 export type YearTotals = Record<(typeof YEAR_FIELDS)[number], number> & {
@@ -64,6 +75,9 @@ export function sumYear(payslips: readonly YearPayslip[]): YearTotals {
   for (const payslip of payslips) {
     for (const field of YEAR_FIELDS) totals[field]! += sen(payslip[field]);
   }
+  // Paid, not contracted: unpaid leave comes off basic and gross alike, so the two still agree.
+  totals.basicSalary! -= totals.unpaidLeaveDeduction!;
+  totals.gross! -= totals.unpaidLeaveDeduction!;
   const named = EARNING_FIELDS.reduce((sum, field) => sum + totals[field]!, 0);
   const result = { payslips: payslips.length, otherEarnings: (totals.gross! - named) / 100 } as YearTotals;
   for (const field of YEAR_FIELDS) result[field] = totals[field]! / 100;
@@ -124,6 +138,9 @@ export function yearStatementBlocks(input: YearStatementInput): PdfBlock[] {
     { text: `Jawatan: ${dash(input.staff.position)}`, gap: 2 },
     { text: 'Saraan dibayar', bold: true, gap: 12 },
     line('Gaji asas', t.basicSalary),
+    ...(t.unpaidLeaveDeduction !== 0
+      ? [{ text: `(selepas ditolak cuti tanpa gaji ${ringgitText(t.unpaidLeaveDeduction)}, yang tidak dibayar)`, size: 9, gap: 1 }]
+      : []),
     line('Elaun', t.allowanceAmount),
     line('Lebih masa', t.overtimeAmount),
     line('Bonus', t.bonusAmount),

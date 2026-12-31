@@ -144,7 +144,7 @@ check('nama fail: corak diisi dan dibersihkan', [tpl.templateFileName('GAJI_{per
 // ---------------------------------------------------------------------------
 section('Ringkasan tahunan: jumlah ke sen');
 const yearly = await import('../apps/server/src/hr/statutory/yearly.js');
-const zero = { basicSalary: 0, allowanceAmount: 0, overtimeAmount: 0, bonusAmount: 0, commissionAmount: 0, gross: 0, epfEmployee: 0, socsoEmployee: 0, eisEmployee: 0, lindungEmployee: 0, taxDeduction: 0 };
+const zero = { basicSalary: 0, allowanceAmount: 0, overtimeAmount: 0, bonusAmount: 0, commissionAmount: 0, gross: 0, epfEmployee: 0, socsoEmployee: 0, eisEmployee: 0, lindungEmployee: 0, taxDeduction: 0, unpaidLeaveDeduction: 0 };
 const summed = yearly.sumYear([{ ...zero, gross: 0.1, taxDeduction: 10.05 }, { ...zero, gross: 0.2, taxDeduction: 20.1 }]);
 check('0.10 + 0.20 = 0.30; 10.05 + 20.10 = 30.15', [summed.gross, summed.taxDeduction, summed.payslips], [0.3, 30.15, 2]);
 check('saraan kasar yang seimbang: tiada saraan lain', yearly.sumYear([{ ...zero, basicSalary: 3000, allowanceAmount: 150.5, overtimeAmount: 99.95, gross: 3250.45 }]).otherEarnings, 0);
@@ -152,6 +152,33 @@ check(
   'bahagian kasar tanpa lajur dilaporkan sebagai saraan lain, tidak hilang',
   yearly.sumYear([{ ...zero, basicSalary: 3000, gross: 3100.1 }, { ...zero, basicSalary: 100, gross: 100 }]).otherEarnings,
   100.1,
+);
+// F5: EA reports what was paid. Unpaid leave (a payslip deduction) comes off basic and gross.
+const unpaid = yearly.sumYear([
+  { ...zero, basicSalary: 3000, gross: 3000, unpaidLeaveDeduction: 230.77 },
+  { ...zero, basicSalary: 3000, overtimeAmount: 120, gross: 3120 },
+]);
+check(
+  'cuti tanpa gaji RM230.77 ditolak daripada gaji asas dan saraan kasar',
+  [unpaid.basicSalary, unpaid.gross, unpaid.unpaidLeaveDeduction, unpaid.otherEarnings],
+  [5769.23, 5889.23, 230.77, 0],
+);
+const unpaidPdf = yearly.yearStatementBlocks({
+  year: 2026,
+  totals: unpaid,
+  employer: { name: 'Majikan Ujian', taxNo: null },
+  staff: { fullName: 'Ujian', employeeNo: 'U1', icNo: null, taxNo: null, epfNo: null, socsoNo: null, position: null },
+  generatedOn: '2026-12-31',
+} as Parameters<typeof yearly.yearStatementBlocks>[0]).map((block) => block.text);
+check(
+  'PDF: gaji asas selepas potongan, dengan catatan amaun cuti tanpa gaji',
+  [unpaidPdf.includes('Gaji asas:  RM 5,769.23'), unpaidPdf.some((text) => text.includes('cuti tanpa gaji RM 230.77')), unpaidPdf.includes('Jumlah saraan kasar:  RM 5,889.23')],
+  [true, true, true],
+);
+check(
+  'PDF tanpa cuti tanpa gaji: tiada catatan',
+  yearly.yearStatementBlocks({ year: 2026, totals: summed, employer: { name: 'X', taxNo: null }, staff: { fullName: 'U', employeeNo: 'U1', icNo: null, taxNo: null, epfNo: null, socsoNo: null, position: null }, generatedOn: '2026-12-31' } as Parameters<typeof yearly.yearStatementBlocks>[0]).some((block) => block.text.includes('cuti tanpa gaji')),
+  false,
 );
 check('teks ringgit', [yearly.ringgitText(1234567.8), yearly.ringgitText(0), yearly.ringgitText(-5.5)], ['RM 1,234,567.80', 'RM 0.00', '-RM 5.50']);
 

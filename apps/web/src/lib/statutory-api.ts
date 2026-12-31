@@ -154,6 +154,8 @@ export interface YearTotals {
   eisEmployee: number;
   lindungEmployee: number;
   taxDeduction: number;
+  /** Unpaid leave already taken off basicSalary and gross. */
+  unpaidLeaveDeduction: number;
   otherEarnings: number;
   payslips: number;
 }

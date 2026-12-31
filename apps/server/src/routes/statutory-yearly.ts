@@ -45,6 +45,7 @@ export async function statutoryYearlyRoutes(app: FastifyInstance): Promise<void>
         eisEmployee: true,
         lindungEmployee: true,
         taxDeduction: true,
+        unpaidLeaveDeduction: true,
       },
     });
   }
@@ -61,6 +62,7 @@ export async function statutoryYearlyRoutes(app: FastifyInstance): Promise<void>
     eisEmployee: num(row.eisEmployee),
     lindungEmployee: num(row.lindungEmployee),
     taxDeduction: num(row.taxDeduction),
+    unpaidLeaveDeduction: num(row.unpaidLeaveDeduction),
   });
 
   app.get('/api/statutory/yearly', { preHandler: requirePermission('hr.statutory', 'view') }, async (request) => {
