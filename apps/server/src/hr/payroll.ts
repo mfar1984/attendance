@@ -884,6 +884,19 @@ export function payslipBalances(row: {
   return null;
 }
 
+/**
+ * Why a payslip cannot be paid as it stands: net pay below zero (F11).
+ *
+ * `pcb` when PCB is what takes it below zero: the tax figure is more than the pay left after
+ * every other deduction. Nothing lowers the PCB to fit; the period is refused until somebody has
+ * looked at the slip, because a silently reduced PCB is a tax shortfall nobody decided on.
+ * `other` when it is below zero even without PCB.
+ */
+export function negativeNetPay(row: { netPay: number; taxDeduction: number }): 'pcb' | 'other' | null {
+  if (toSen(row.netPay) >= 0) return null;
+  return row.taxDeduction > 0 && toSen(row.netPay + row.taxDeduction) >= 0 ? 'pcb' : 'other';
+}
+
 // ---------------------------------------------------------------------------
 // Bonus from a KPI grade
 // ---------------------------------------------------------------------------

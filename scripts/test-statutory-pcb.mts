@@ -117,7 +117,7 @@ const prisma = db();
 const stamp = String(Date.now()).slice(-6);
 const crud = ['create', 'view', 'edit', 'delete'];
 const roleDefs = {
-  admin: { 'hr.statutory': [...crud, 'export'], 'hr.payrollPeriods': ['view', 'edit'], 'hr.payrollSettings': ['view', 'edit'] },
+  admin: { 'hr.statutory': [...crud, 'export'], 'hr.payrollPeriods': ['view', 'edit', 'approve'], 'hr.payrollSettings': ['view', 'edit'] },
   officer: { 'hr.statutory': [...crud] },
   viewer: { 'hr.statutory': ['view'] },
   filesOnly: { 'hr.statutoryFiles': ['view'] },
@@ -381,6 +381,36 @@ try {
   await call('admin', 'PUT', '/api/statutory/settings', { pcbEnabled: '0' });
   check('selepas dimatikan: terima ditolak pcb_disabled', (await call('admin', 'POST', `/api/statutory/pcb/suggestions/${rowA.suggestion.id}/override`, { amount: 1 })).body.code, 'pcb_disabled');
   check('kemasukan manual pada slip masih berfungsi', (await call('admin', 'PATCH', `/api/payroll/payslips/${slipA.id}`, { taxDeduction: 41 })).status, 200);
+
+  section('  F11: PCB melebihi gaji bersih menyekat kelulusan, tanpa dihadkan');
+  const { negativeNetPay } = await import('../apps/server/src/hr/payroll.js');
+  check(
+    'punca: PCB (bersih positif tanpa PCB), lain (negatif walaupun tanpa PCB), tiada',
+    [negativeNetPay({ netPay: -0.01, taxDeduction: 50 }), negativeNetPay({ netPay: -60, taxDeduction: 50 }), negativeNetPay({ netPay: -5, taxDeduction: 0 }), negativeNetPay({ netPay: 0, taxDeduction: 50 })],
+    ['pcb', 'other', 'other', null],
+  );
+  const beforeBig = await prisma.payslip.findUniqueOrThrow({ where: { id: slipA.id } });
+  const available = toSen(Number(beforeBig.netPay) + Number(beforeBig.taxDeduction));
+  const big = await call('admin', 'PATCH', `/api/payroll/payslips/${slipA.id}`, { taxDeduction: toSen(available + 100) });
+  const afterBig = await prisma.payslip.findUniqueOrThrow({ where: { id: slipA.id } });
+  check(
+    'PCB lebih besar daripada gaji diterima seperti ditaip (tidak dihadkan), bersih negatif',
+    [big.status, Number(afterBig.taxDeduction), Number(afterBig.netPay)],
+    [200, toSen(available + 100), -100],
+  );
+  const refused = await call('admin', 'POST', `/api/payroll/periods/${march.id}/approve`, {});
+  check(
+    'kelulusan tempoh ditolak: 409 payslip_negative_net, menyebut PCB dan nombor slip',
+    [refused.status, refused.body.code, String(refused.body.message ?? refused.body.error ?? '').includes('PCB'), String(refused.body.message ?? refused.body.error ?? '').includes(afterBig.payslipNo)],
+    [409, 'payslip_negative_net', true, true],
+  );
+  check('tempoh kekal belum lulus', (await prisma.payrollPeriod.findUniqueOrThrow({ where: { id: march.id } })).status, 'processing');
+  check('slip tidak diubah oleh percubaan kelulusan', Number((await prisma.payslip.findUniqueOrThrow({ where: { id: slipA.id } })).taxDeduction), toSen(available + 100));
+  await call('admin', 'PATCH', `/api/payroll/payslips/${slipA.id}`, { taxDeduction: 41 });
+  const approvedNow = await call('admin', 'POST', `/api/payroll/periods/${march.id}/approve`, {});
+  check('selepas PCB dibetulkan: tempoh boleh diluluskan', approvedNow.status, 200);
+  await prisma.payrollPeriod.update({ where: { id: march.id }, data: { status: 'processing' } });
+  await prisma.payslip.updateMany({ where: { periodId: march.id, status: 'approved' }, data: { status: 'draft' } });
   pcb.setPcbEnginesForTesting(null);
   check('enjin ujian dibuang: senarai sebenar kosong semula', pcb.pcbEngineFor(2099), null);
 

@@ -23,6 +23,7 @@ import {
   lindungPhaseNotice,
   monthlyRecovery,
   parseStatutory,
+  negativeNetPay,
   payslipBalances,
   type PayrollSettingKey,
 } from '../hr/payroll.js';
@@ -513,6 +514,31 @@ export async function payrollRoutes(app: FastifyInstance): Promise<void> {
           `${String(broken.length)} slip gaji tidak seimbang (contohnya ` +
             `${broken[0]?.payslipNo ?? '?'}). Baris pada slip tidak berjumlah kepada angka ` +
             'bersihnya, jadi tiada satu pun boleh diluluskan. Jalankan proses semula.',
+        );
+      }
+
+      /*
+       * F11: a payslip whose PCB is more than the pay left, or whose net is below zero for any
+       * other reason, is held for somebody to look at. Nothing is lowered to fit.
+       */
+      const short = payslips
+        .map((row) => ({
+          payslipNo: row.payslipNo,
+          cause: negativeNetPay({ netPay: Number(row.netPay), taxDeduction: Number(row.taxDeduction) }),
+          available: toSen(Number(row.netPay) + Number(row.taxDeduction)),
+          pcb: Number(row.taxDeduction),
+        }))
+        .filter((row) => row.cause !== null);
+      if (short.length > 0) {
+        const first = short[0]!;
+        const names = short.slice(0, 3).map((row) => row.payslipNo).join(', ') + (short.length > 3 ? ', …' : '');
+        throw conflict(
+          first.cause === 'pcb'
+            ? `PCB melebihi gaji bersih pada ${String(short.length)} slip (${names}). Contohnya ${first.payslipNo}: ` +
+                `PCB RM ${first.pcb.toFixed(2)}, gaji bersih sebelum PCB RM ${first.available.toFixed(2)}. ` +
+                'Sistem tidak menghadkan PCB secara automatik: semak dan betulkan slip itu sebelum meluluskan tempoh.'
+            : `Gaji bersih negatif pada ${String(short.length)} slip (${names}). Semak potongan slip itu sebelum meluluskan tempoh.`,
+          'payslip_negative_net',
         );
       }
 
