@@ -9,10 +9,14 @@
  *   node node_modules/tsx/dist/cli.mjs scripts/demo/raptai.mts data semak
  *   node node_modules/tsx/dist/cli.mjs scripts/demo/raptai.mts data jana --sahkan --sandaran .demo/pra-demo.sql --fail-akaun <luar-repo>
  *   node node_modules/tsx/dist/cli.mjs scripts/demo/raptai.mts mula
+ *   node node_modules/tsx/dist/cli.mjs scripts/demo/raptai.mts terjemahan     (pelayan sedang hidup)
  *
  * `data` runs `scripts/data-demo.mts` with the rehearsal environment (`lib.mts`): DEMO_MODE on,
  * so the copy's settings (mail relay, Telegram, terminals) cannot be reached whatever they say.
  * `mula` starts the server on port 8180 with the built web app, beside the dev server on 8080.
+ * `terjemahan` is the production translation step: it reads the public label list from the running
+ * server (which registers labels added since), then fills only the missing English text, leaving
+ * every Alih Bahasa edit as it is.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -77,7 +81,19 @@ switch (step) {
     });
     break;
   }
+  case 'terjemahan': {
+    const reply = await fetch(`${DEMO_URL}/api/translations/public?locale=en`);
+    if (!reply.ok) throw new Error(`Pelayan raptai menjawab ${reply.status}; jalankan 'mula' dahulu.`);
+    await reply.arrayBuffer();
+    const result = spawnSync(process.execPath, [tsxCli(), join(ROOT, 'scripts', 'seed-translations.mts'), 'en', '--tambah-sahaja'], {
+      env: demoEnv(),
+      stdio: 'inherit',
+      cwd: ROOT,
+    });
+    process.exitCode = result.status ?? 1;
+    break;
+  }
   default:
-    console.error('Langkah: pulih <fail.sql> | migrasi | sandaran <fail.sql> | data <arahan data-demo> | mula');
+    console.error('Langkah: pulih <fail.sql> | migrasi | sandaran <fail.sql> | data <arahan data-demo> | mula | terjemahan');
     process.exitCode = 2;
 }
