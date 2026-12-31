@@ -130,11 +130,17 @@ export async function recomputeRange(
   return summary;
 }
 
-/** Rebuilds one staff member's record for one local work date, given as a date-only. */
+/**
+ * Rebuilds one staff member's record for one local work date, given as a date-only.
+ *
+ * `now` is the moment the rebuild judges by: whether a shift has started, whether a block is over.
+ * Callers leave it out; the tests pass one so a day can be judged at a chosen hour.
+ */
 export async function recomputeDay(
   staffId: number,
   workDate: Date,
   isHoliday = false,
+  now: Date = new Date(),
 ): Promise<{ written: boolean; exceptions: number }> {
   const prisma = db();
   const timeZone = loadEnv().ORG_TIMEZONE;
@@ -291,6 +297,22 @@ export async function recomputeDay(
     return { written: true, exceptions };
   }
 
+  /*
+   * Not an absence yet: the day's first block has not started and there is no scan.
+   *
+   * The scan-driven rebuild runs for whoever scanned, over that day and the one before, so a night
+   * nurse who scans out at 07:00 has today rebuilt fourteen hours before tonight's shift; a roster
+   * change, a decided leave, a correction or the recompute button does the same for the day it
+   * touches. Each of those wrote "absent", and the dashboard's absent count and the records list
+   * showed people as missing a shift that had not begun. Nothing is written instead, and a record
+   * already written that way is removed. From the block's start the rule is as before; the nightly
+   * close rebuilds every finished day regardless.
+   */
+  if (punches.length === 0 && firstBlock && now < firstBlock.start) {
+    await prisma.attendanceRecord.deleteMany({ where: { staffId, workDate: day } });
+    return { written: false, exceptions };
+  }
+
   const available = [...punches];
   const blockRows: BlockRow[] = [];
   let anyAttendance = false;
@@ -376,7 +398,7 @@ export async function recomputeDay(
      * in at 08:00. Raising it then would put every person at work into the review queue until
      * they went home.
      */
-    if (checkIn && !checkOut && new Date() > windowEnd) {
+    if (checkIn && !checkOut && now > windowEnd) {
       const detail = `Blok ${block.order}: scan masuk ${formatZonedTime(checkIn, timeZone)} tanpa scan keluar`;
       if (await raiseUnlessAnswered(ExceptionKind.missingCheckOut, staffId, day, checkIn, detail)) {
         exceptions += 1;
