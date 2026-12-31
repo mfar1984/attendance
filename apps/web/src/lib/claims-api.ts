@@ -78,6 +78,8 @@ export interface ClaimRow {
    * can be approved at all — and a screen that derived it would be a second place for the rule.
    */
   receiptsMissing: number;
+  /** Whether the category refuses approval while `receiptsMissing` is above zero. */
+  requiresReceipt: boolean;
   items: ClaimItem[];
   status: ClaimStatus;
   currentLevel: number;

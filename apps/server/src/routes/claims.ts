@@ -305,7 +305,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
                 department: { select: { name: true } },
               },
             },
-            claimType: { select: { code: true, name: true, unitLabel: true } },
+            claimType: { select: { code: true, name: true, unitLabel: true, requiresReceipt: true } },
             payslip: { select: { payslipNo: true, period: { select: { code: true, status: true } } } },
             /*
              * Lines come with the list, not on a second request per row.
@@ -609,7 +609,7 @@ export async function claimRoutes(app: FastifyInstance): Promise<void> {
               department: { select: { name: true } },
             },
           },
-          claimType: { select: { code: true, name: true, unitLabel: true } },
+          claimType: { select: { code: true, name: true, unitLabel: true, requiresReceipt: true } },
           payslip: { select: { payslipNo: true, period: { select: { code: true, status: true } } } },
           /*
            * The same lines the list carries, in the same order.
@@ -667,7 +667,7 @@ type ClaimRow = {
     fullName: string;
     department: { name: string } | null;
   };
-  claimType: { code: string; name: string; unitLabel: string | null };
+  claimType: { code: string; name: string; unitLabel: string | null; requiresReceipt: boolean };
   /**
    * Required, not optional.
    *
@@ -730,6 +730,12 @@ function serialiseClaim(row: ClaimRow): Record<string, unknown> {
     /** What tells an approver the claim cannot be approved yet. */
     receiptsMissing: row.items.filter((item) => item.receiptPath === null).length,
     hasReceipt: row.items.some((item) => item.receiptPath !== null),
+    /**
+     * Whether the category refuses approval while a line has no receipt (the check in `decide`).
+     * Sent so the approver's warning follows the same rule: on the 5 Jan 2027 rehearsal a mileage
+     * claim, whose category needs no receipt, was flagged "will be refused" and then approved.
+     */
+    requiresReceipt: row.claimType.requiresReceipt,
     items: row.items.map((item) => ({
       id: item.id,
       incurredOn: dateOnlyKey(item.incurredOn),

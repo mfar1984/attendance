@@ -1219,7 +1219,7 @@ function DecideDialog({
           Stated before the attempt rather than returned as a 409 afterwards. The approver
           cannot fix it from here — somebody has to attach the file first.
         */}
-        {approve && !target.hasReceipt && (
+        {approve && target.requiresReceipt && target.receiptsMissing > 0 && (
           <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
             <T k="claim.decide.noReceipt" />
           </PanelNote>
