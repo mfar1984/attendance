@@ -79,8 +79,24 @@ const option = (name: string): string | null => {
   return index >= 0 && args[index + 1] && !args[index + 1]!.startsWith('--') ? (args[index + 1] as string) : null;
 };
 
-const COMMANDS = ['semak', 'jana', 'sambung', 'buang', 'set-semula'];
-if (!COMMANDS.includes(command)) {
+/**
+ * Every command and what runs it. The accepted names are this table's keys, so a command can no
+ * longer be dispatched in `main` and refused here: `kemas` was added to `main` but not to the
+ * separate list that stood here, and the server answered "Arahan tidak dikenali" (31 Dec 2026).
+ * The arrows call function declarations, which are hoisted. Only `semak` writes nothing.
+ */
+const HANDLERS = {
+  semak: () => semak(),
+  jana: () => jana(),
+  sambung: () => sambung(),
+  kemas: () => kemas(),
+  buang: () => buang(),
+  'set-semula': () => setSemula(),
+} satisfies Record<string, () => Promise<void>>;
+type CommandName = keyof typeof HANDLERS;
+const COMMANDS = Object.keys(HANDLERS) as CommandName[];
+const isCommand = (name: string): name is CommandName => (COMMANDS as string[]).includes(name);
+if (!isCommand(command)) {
   console.error(`Arahan tidak dikenali: ${command}. Pilih salah satu: ${COMMANDS.join(', ')}.`);
   process.exit(2);
 }
@@ -634,23 +650,19 @@ async function sambung(): Promise<void> {
 
 // ------------------------------------------------------------------------------- main
 
+async function setSemula(): Promise<void> {
+  checkAccountsFile(option('--fail-akaun'));
+  await buang();
+  await jana();
+}
+
 async function main(): Promise<void> {
   if (!(await tableExists('demo_data_rows'))) fail('Jadual demo_data_rows tiada. Jalankan migrasi 020-data-demo.sql dahulu.');
-  if (command === 'semak') {
-    await semak();
-  } else {
+  if (command !== 'semak') {
     requireConfirmation();
     checkBackup(option('--sandaran'));
-    if (command === 'jana') await jana();
-    else if (command === 'sambung') await sambung();
-    else if (command === 'kemas') await kemas();
-    else if (command === 'buang') await buang();
-    else if (command === 'set-semula') {
-      checkAccountsFile(option('--fail-akaun'));
-      await buang();
-      await jana();
-    }
   }
+  await HANDLERS[command as CommandName]();
   const refused = demoRefusals();
   console.log(`\nSambungan keluar yang disekat sepanjang larian: ${String(refused)}${refused === 0 ? ' (tiada percubaan menghubungi mana-mana pihak luar)' : ''}.`);
 }
