@@ -882,6 +882,8 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'setup.title': 'Start here',
   'setup.subtitle': 'The system is set up in order. Each step depends on the one before it.',
   'setup.progress': '{done} of {total} done',
+  'setup.hide': 'Hide',
+  'setup.hide.hint': 'Hide this list in this browser. It comes back if more steps become unfinished.',
   'setup.next': 'Next',
   'setup.organisation': 'Locations and departments',
   'setup.organisation.why': 'Where staff work and the units they belong to. Staff and terminals both refer to these.',

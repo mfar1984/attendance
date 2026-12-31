@@ -1,11 +1,11 @@
 import type { LabelKey } from '@attendance/shared';
 import { ArrowRight, Check, CircleDashed, CircleDot } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { DashboardPayload } from '../lib/api';
 import { cn } from '../lib/cn';
-import { T } from '../lib/translation';
+import { T, useLabels } from '../lib/translation';
 
 type Step = NonNullable<DashboardPayload['setup']>[number];
 
@@ -28,9 +28,37 @@ const STEPS: Record<string, { title: LabelKey; why: LabelKey; to: string }> = {
  * place that says "this comes before that".
  *
  * Shown until every step is done, then gone — a finished checklist on the dashboard is clutter.
+ *
+ * It can also be put away in one browser. A running system can stay short of done for good (a
+ * few staff who never scan, say), and then the list is the first thing on the dashboard every day.
+ * What is put away is the set of steps unfinished at the time, so a step that becomes unfinished
+ * later (a new terminal nobody has mapped, a queue that fills up again) brings the list back.
  */
+const HIDDEN_KEY = 'setup.hidden';
+
+function hiddenSteps(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(HIDDEN_KEY) ?? 'null');
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export function SetupChecklist({ steps }: { steps: Step[] }): ReactNode {
-  if (steps.every((step) => step.state === 'done')) return null;
+  const { t } = useLabels();
+  const [hidden, setHidden] = useState<string[]>(hiddenSteps);
+  const unfinished = steps.filter((step) => step.state !== 'done').map((step) => step.id);
+  if (unfinished.length === 0) return null;
+  if (hidden.length > 0 && unfinished.every((id) => hidden.includes(id))) return null;
+  const hide = (): void => {
+    try {
+      window.localStorage.setItem(HIDDEN_KEY, JSON.stringify(unfinished));
+    } catch {
+      // Storage refused (a locked-down browser): hidden for this visit only.
+    }
+    setHidden(unfinished);
+  };
   const done = steps.filter((step) => step.state === 'done').length;
   // The first step that is not finished is the one to do now.
   const next = steps.find((step) => step.state !== 'done');
@@ -46,9 +74,19 @@ export function SetupChecklist({ steps }: { steps: Step[] }): ReactNode {
             <T k="setup.subtitle" />
           </p>
         </div>
-        <span className="text-sm font-medium text-slate-600">
-          <T k="setup.progress" vars={{ done, total: steps.length }} />
-        </span>
+        <div className="flex items-baseline gap-3">
+          <span className="text-sm font-medium text-slate-600">
+            <T k="setup.progress" vars={{ done, total: steps.length }} />
+          </span>
+          <button
+            type="button"
+            onClick={hide}
+            title={t('setup.hide.hint')}
+            className="rounded-md px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <T k="setup.hide" />
+          </button>
+        </div>
       </header>
       <ol className="divide-y divide-slate-100 border-t border-slate-200">
         {steps.map((step, index) => {

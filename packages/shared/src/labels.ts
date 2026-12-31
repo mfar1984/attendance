@@ -1181,6 +1181,8 @@ export const LABELS = {
   'setup.subtitle': 'Sistem ini disediakan mengikut urutan. Setiap langkah bergantung pada langkah sebelumnya.',
   'setup.progress': '{done} daripada {total} siap',
   'setup.next': 'Seterusnya',
+  'setup.hide': 'Sembunyikan',
+  'setup.hide.hint': 'Sembunyikan senarai ini di pelayar ini. Ia muncul semula apabila ada langkah yang belum siap bertambah.',
   'setup.organisation': 'Lokasi dan jabatan',
   'setup.organisation.why': 'Tempat staf bekerja dan unit mereka. Staf dan terminal merujuk kepada kedua-duanya.',
   'setup.organisation.partial': '{count} lokasi, {total} jabatan. Kedua-duanya diperlukan.',
