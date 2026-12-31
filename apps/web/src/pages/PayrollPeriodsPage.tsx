@@ -344,13 +344,13 @@ function PeriodsTab(): ReactNode {
               {row.payslipCount}
             </td>
             <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
-              {row.totalGross.toFixed(2)}
+              {amount(row.totalGross)}
             </td>
             <td className="px-2 py-2 text-right text-xs tabular-nums text-rose-700">
-              {row.totalDeductions.toFixed(2)}
+              {amount(row.totalDeductions)}
             </td>
             <td className="px-2 py-2 text-right text-xs font-medium tabular-nums text-slate-800">
-              {row.totalNet.toFixed(2)}
+              {amount(row.totalNet)}
             </td>
             <td className="px-2 py-2">
               {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
@@ -732,7 +732,7 @@ function ActionDialog({
     t('pay.period.notice.processed', {
       code: row.code,
       count: run.staffCount,
-      net: run.totalNet.toFixed(2),
+      net: amount(run.totalNet),
     });
 
   const submit = async (): Promise<void> => {
@@ -790,7 +790,11 @@ function ActionDialog({
       title={<T k={copy.title} vars={{ code: row.code }} />}
       titleText={t(copy.title, { code: row.code })}
       width={action === 'pay' ? 'lg' : 'md'}
-      onClose={onClose}
+      /*
+        Once a run has finished the period on the list is out of date, whichever way the dialog is
+        closed. Only the footer button refreshed it; the corner X left the row at DRAFT and 0 slips.
+      */
+      onClose={result === null ? onClose : () => void onDone(processed(result))}
     >
       <div className="space-y-4">
         <Feedback error={error} />
@@ -808,7 +812,7 @@ function ActionDialog({
                 }
               />
               <Detail label={<T k="pay.period.column.staff" />} value={String(row.payslipCount)} />
-              <Detail label={<T k="pay.period.column.net" />} value={row.totalNet.toFixed(2)} />
+              <Detail label={<T k="pay.period.column.net" />} value={amount(row.totalNet)} />
             </DetailGrid>
 
             {/* What this does and what it cannot undo, at the moment of deciding. */}
@@ -877,9 +881,9 @@ function ActionDialog({
                   k="pay.period.process.done"
                   vars={{
                     staff: result.staffCount,
-                    gross: result.totalGross.toFixed(2),
-                    deductions: result.totalDeductions.toFixed(2),
-                    net: result.totalNet.toFixed(2),
+                    gross: amount(result.totalGross),
+                    deductions: amount(result.totalDeductions),
+                    net: amount(result.totalNet),
                   }}
                 />
                 {result.reimbursementCount > 0 && (
@@ -889,7 +893,7 @@ function ActionDialog({
                       k="pay.period.process.reimbursed"
                       vars={{
                         count: result.reimbursementCount,
-                        amount: result.totalReimbursement.toFixed(2),
+                        amount: amount(result.totalReimbursement),
                       }}
                     />
                   </>
@@ -1085,28 +1089,28 @@ function PayslipsTab(): ReactNode {
                 </td>
                 <td className="px-2 py-2 text-xs text-slate-600">{row.department ?? '—'}</td>
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
-                  {row.basicSalary.toFixed(2)}
+                  {amount(row.basicSalary)}
                 </td>
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
-                  {row.allowanceAmount.toFixed(2)}
+                  {amount(row.allowanceAmount)}
                 </td>
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
-                  {row.overtimeAmount.toFixed(2)}
+                  {amount(row.overtimeAmount)}
                 </td>
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
-                  {row.gross.toFixed(2)}
+                  {amount(row.gross)}
                 </td>
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-rose-700">
-                  {row.totalDeductions.toFixed(2)}
+                  {amount(row.totalDeductions)}
                 </td>
                 <td className="px-2 py-2 text-right text-xs font-medium tabular-nums text-slate-900">
-                  {row.netPay.toFixed(2)}
+                  {amount(row.netPay)}
                   {/* Said here because gross minus deductions no longer equals net on this row. */}
                   {row.reimbursementAmount > 0 && (
                     <span className="block text-[10px] font-normal text-sky-700">
                       <T
                         k="pay.payslip.list.reimbursed"
-                        vars={{ amount: row.reimbursementAmount.toFixed(2) }}
+                        vars={{ amount: amount(row.reimbursementAmount) }}
                       />
                     </span>
                   )}
@@ -1279,7 +1283,7 @@ function PayslipDialog({
                   <span className="text-slate-700">
                     <T k="pay.payslip.detail.gross" />
                   </span>
-                  <span className="tabular-nums text-slate-900">{row.gross.toFixed(2)}</span>
+                  <span className="tabular-nums text-slate-900">{amount(row.gross)}</span>
                 </div>
               </div>
 
@@ -1303,7 +1307,7 @@ function PayslipDialog({
                     <T k="pay.payslip.detail.totalDeductions" />
                   </span>
                   <span className="tabular-nums text-rose-700">
-                    {row.totalDeductions.toFixed(2)}
+                    {amount(row.totalDeductions)}
                   </span>
                 </div>
               </div>
@@ -1334,7 +1338,7 @@ function PayslipDialog({
                     <T k="pay.payslip.detail.totalReimbursements" />
                   </span>
                   <span className="tabular-nums text-sky-800">
-                    {row.reimbursementAmount.toFixed(2)}
+                    {amount(row.reimbursementAmount)}
                   </span>
                 </div>
                 <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
@@ -1348,7 +1352,7 @@ function PayslipDialog({
               <span className="text-sm font-medium">
                 <T k="pay.payslip.detail.net" />
               </span>
-              <span className="text-lg font-semibold tabular-nums">{row.netPay.toFixed(2)}</span>
+              <span className="text-lg font-semibold tabular-nums">{amount(row.netPay)}</span>
             </div>
 
             {/*
