@@ -7,6 +7,8 @@
  *   sambung      adds the scans from the last run up to now, so a demo days after `jana` still
  *                has a normal day on the dashboard. Run it on the morning of the demo.
  *   buang        removes every demo row and puts back what the demo changed.
+ *   kemas        tidies the demo's review queue: duplicate findings out, findings older than a
+ *                week answered with a note. jana and sambung do this too.
  *   set-semula   `buang` then `jana`: a fresh demo dated from today.
  *
  * Every command that writes needs `--sahkan` and `--sandaran <file.sql>`: a plain mysqldump of
@@ -66,7 +68,7 @@ import { addDateOnlyDays, dateOnlyFromKey, dateOnlyKey, eachDateOnly, timeOnDate
 import { Writer, registry } from './demo/daftar.mts';
 import { executeRemoval, planRemoval, tableCount, tableExists, type RemovalPlan } from './demo/padam.mts';
 import { PEOPLE } from './demo/data-hospital.mts';
-import { RECEIPT_FILES, SHIFT_TIMES, isDemoReceiptPath, generate, simulateDay, type Context, type DemoLoginDetail, type Shift } from './demo/penjana.mts';
+import { RECEIPT_FILES, SETTLE_AFTER_DAYS, SHIFT_TIMES, isDemoReceiptPath, generate, simulateDay, tidyExceptions, type Context, type DemoLoginDetail, type Shift } from './demo/penjana.mts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -537,10 +539,38 @@ async function jana(): Promise<void> {
   const { logins, staffIds } = await generate(writer, ctx);
   writeAccounts(accountsFile, logins);
   await settleScanCursor(staffIds);
+  await tidy(ctx);
   const listed = (await registry()).added;
   await report('Ditambah (seperti tersenarai dalam demo_data_rows):', { removed: new Map(), nulled: new Map(), steps: [] }, new Map([...listed].map(([table, ids]) => [table, ids.length])));
   for (const warning of ctx.warnings) console.log(`  Amaran: ${warning}`);
   console.log(`\nSiap dalam ${String(Math.round((Date.now() - started) / 1000))} saat. ${String(logins.length)} akaun demo; butiran log masuk ditulis ke ${accountsFile}.`);
+}
+
+/** The demo HR account, which answers the demo's findings; null if the demo has none. */
+async function demoHrAccount(accountIds: number[]): Promise<number | null> {
+  if (accountIds.length === 0) return null;
+  const found = await db().userAccount.findFirst({
+    where: { id: { in: accountIds }, role: { name: { startsWith: 'Pegawai Sumber Manusia' } } },
+    select: { id: true },
+  });
+  return found?.id ?? null;
+}
+
+/** Duplicates out, findings older than a week answered. Shared by jana, sambung and kemas. */
+async function tidy(ctx: Context): Promise<void> {
+  const { added: demo } = await registry();
+  const demoStaff = demo.get('staff') ?? [];
+  const result = await tidyExceptions(demoStaff, await demoHrAccount(demo.get('user_accounts') ?? []), ctx.today, ctx.now, ctx.tz);
+  console.log(
+    `Rekod bermasalah demo: ${String(result.duplicates)} baris berganda dibuang, ${String(result.settled)} dapatan lebih ${String(SETTLE_AFTER_DAYS)} hari diselesaikan dengan catatan, ${String(result.open)} masih terbuka.`,
+  );
+}
+
+async function kemas(): Promise<void> {
+  const { added: demo } = await registry();
+  if ((demo.get('staff') ?? []).length === 0) fail('Tiada data demo. Jalankan "jana" dahulu.');
+  const ctx = context();
+  await tidy(ctx);
 }
 
 async function sambung(): Promise<void> {
@@ -598,6 +628,7 @@ async function sambung(): Promise<void> {
   await writer.listWhere('attendance_records', `staffId IN (${list(demoStaff)})`);
   await writer.listWhere('attendance_exceptions', `staffId IN (${list(demoStaff)})`);
   await settleScanCursor(demoStaff);
+  await tidy(ctx);
   console.log(`Disambung: ${String(rows.length)} imbasan baharu dari ${cutoff.toISOString()} hingga sekarang; kehadiran ${dateOnlyKey(fromDay)} hingga ${dateOnlyKey(ctx.today)} dikira semula.`);
 }
 
@@ -612,6 +643,7 @@ async function main(): Promise<void> {
     checkBackup(option('--sandaran'));
     if (command === 'jana') await jana();
     else if (command === 'sambung') await sambung();
+    else if (command === 'kemas') await kemas();
     else if (command === 'buang') await buang();
     else if (command === 'set-semula') {
       checkAccountsFile(option('--fail-akaun'));

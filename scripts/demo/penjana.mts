@@ -34,6 +34,7 @@ import {
   dateOnlyKey,
   eachDateOnly,
   timeOnDateOnly,
+  zonedDateOnly,
 } from '../../apps/server/src/time.js';
 import {
   APPLICANTS,
@@ -111,6 +112,13 @@ const SHIFT_TIMES: Record<Shift | 'O', { start: string; end: string; nextDay: bo
   M: { start: '21:00', end: '07:00', nextDay: true },
   O: { start: '08:00', end: '17:00', nextDay: false },
 };
+
+/**
+ * How long after a block's end a check-out still counts, in every demo pattern. Overtime in the
+ * simulated days stays inside it: a check-out later than this is not matched to the day, so it
+ * was raised as a missing check-out and its overtime was never measured.
+ */
+export const DEMO_GRACE_AFTER_MINUTES = 120;
 
 const MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 
@@ -211,7 +219,7 @@ export async function generate(w: Writer, ctx: Context): Promise<{ logins: DemoL
       endsNextDay: nextDay,
       breakMinutes,
       graceBeforeMinutes: 60,
-      graceAfterMinutes: 120,
+      graceAfterMinutes: DEMO_GRACE_AFTER_MINUTES,
     });
     return id;
   };
@@ -918,7 +926,8 @@ export function simulateDay(
   let overtime = false;
   const otChance = ['KEC', 'MAK', 'SEL', 'WAD'].includes(person.dept) && shift !== 'O' ? 0.06 : 0.025;
   if (r() < otChance) {
-    checkOut = minutes(flexi ? checkIn : end, (flexi ? 9 * 60 : 0) + between(r, 65, 170));
+    // Up to ten minutes inside the scan window; one draw, as before, so the later rolls are unchanged.
+    checkOut = minutes(flexi ? checkIn : end, (flexi ? 9 * 60 : 0) + between(r, 65, DEMO_GRACE_AFTER_MINUTES - 10));
     overtime = true;
   } else if (r() < 0.015) {
     checkOut = minutes(end, -between(r, 20, 70));
@@ -928,6 +937,76 @@ export function simulateDay(
   const scans: Array<{ at: Date; direction: 'in' | 'out' }> = [{ at: checkIn, direction: 'in' }];
   if (checkOut) scans.push({ at: checkOut, direction: 'out' });
   return { scans, overtime, absent: false };
+}
+
+/** Open findings older than this many days are answered in the demo data. */
+export const SETTLE_AFTER_DAYS = 7;
+
+/**
+ * The kinds the engine derives and clears on every rebuild: only these can be the same finding twice.
+ * Two identical rows of another kind (two unreadable faces at one door on one day) are two events.
+ */
+const DERIVED_KINDS = new Set(['missing_check_out', 'missing_check_in', 'outside_roster']);
+
+const SETTLE_NOTES: Record<string, string> = {
+  missing_check_out: 'Disahkan dengan penyelia: staf terlupa mengimbas keluar.',
+  missing_check_in: 'Disahkan dengan penyelia: staf terlupa mengimbas masuk.',
+};
+
+/**
+ * Tidies the demo's review queue: one row per finding, and nothing older than a week left open.
+ *
+ * Six weeks of simulated days leave a long list of forgotten scans that nobody would still have
+ * open in a running hospital; on the screen it read as a queue HR had abandoned. The older ones
+ * are answered the way HR answers them, the next working morning, with a note, and the last week
+ * stays open to work through live. A resolved finding is not raised again by a rebuild, so the
+ * answer holds. Duplicates (the same open finding twice, left by two rebuilds that ran at once
+ * before the engine guarded against it) keep their oldest row; only for the kinds the engine derives.
+ */
+export async function tidyExceptions(
+  staffIds: number[],
+  resolvedBy: number | null,
+  today: Date,
+  now: Date,
+  tz: string,
+): Promise<{ duplicates: number; settled: number; open: number }> {
+  if (staffIds.length === 0) return { duplicates: 0, settled: 0, open: 0 };
+  const prisma = db();
+  const open = await prisma.attendanceException.findMany({
+    where: { staffId: { in: staffIds }, resolvedAt: null },
+    orderBy: { id: 'asc' },
+    select: { id: true, kind: true, staffId: true, workDate: true, detail: true, occurredAt: true },
+  });
+  const seen = new Set<string>();
+  const extra: number[] = [];
+  const kept: typeof open = [];
+  for (const row of open) {
+    const identity = [row.kind, String(row.staffId), row.workDate?.toISOString() ?? '', row.detail ?? ''].join('|');
+    if (DERIVED_KINDS.has(row.kind) && seen.has(identity)) extra.push(row.id);
+    else {
+      seen.add(identity);
+      kept.push(row);
+    }
+  }
+  if (extra.length > 0) await prisma.attendanceException.deleteMany({ where: { id: { in: extra } } });
+
+  const cutoff = addDateOnlyDays(today, -SETTLE_AFTER_DAYS);
+  let settled = 0;
+  for (const row of kept) {
+    const workDate = row.workDate ?? zonedDateOnly(row.occurredAt, tz);
+    if (workDate >= cutoff) continue;
+    const answered = timeOnDateOnly(addDateOnlyDays(workDate, 1), '10:30', tz);
+    await prisma.attendanceException.update({
+      where: { id: row.id },
+      data: {
+        resolvedAt: answered > now ? now : answered,
+        resolvedBy,
+        resolutionNote: SETTLE_NOTES[row.kind] ?? 'Disemak oleh sumber manusia.',
+      },
+    });
+    settled += 1;
+  }
+  return { duplicates: extra.length, settled, open: kept.length - settled };
 }
 
 /** The stored name of a demo receipt, named the way an upload is: `expense-<id>-<ms>.pdf`. */
