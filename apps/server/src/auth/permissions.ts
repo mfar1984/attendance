@@ -111,6 +111,16 @@ export function screenLabel(key: string): string {
   return screen === undefined ? key : LABELS[screen.labelKey];
 }
 
+/** The label key of a screen's name, for a message the screen translates; the key itself if unknown. */
+export function screenLabelKey(key: string): string {
+  return findScreen(key)?.labelKey ?? key;
+}
+
+/** The label key of an action's name; the action itself if unknown. */
+export function actionLabelKey(action: string): string {
+  return ACTION_LABELS[action] ?? action;
+}
+
 /** The source wording for one action, for the same reason. */
 export function actionLabel(action: string): string {
   const labelKey = ACTION_LABELS[action];

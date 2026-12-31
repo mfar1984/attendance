@@ -15,6 +15,8 @@ import type {
   MaritalStatusValue,
 } from '@attendance/shared';
 
+import { messageFromKey } from './message-labels';
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -39,9 +41,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   if (!response.ok) {
     const detail = isRecord(payload) ? payload : {};
+    // The reader's language when the server named the message by its label key.
+    const translated =
+      typeof detail['messageKey'] === 'string'
+        ? messageFromKey(detail['messageKey'], isRecord(detail['messageParams']) ? detail['messageParams'] : undefined)
+        : null;
     throw new ApiError(
       response.status,
-      typeof detail['error'] === 'string' ? detail['error'] : `Permintaan gagal (${response.status})`,
+      translated ??
+        (typeof detail['error'] === 'string' ? detail['error'] : `Permintaan gagal (${response.status})`),
       typeof detail['code'] === 'string' ? detail['code'] : undefined,
     );
   }

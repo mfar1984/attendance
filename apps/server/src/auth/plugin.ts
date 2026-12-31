@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import { loadEnv } from '../env.js';
-import { forbidden, unauthorized } from '../http.js';
-import { actionLabel, screenLabel } from './permissions.js';
+import { HttpError, unauthorized } from '../http.js';
+import { actionLabel, actionLabelKey, screenLabel, screenLabelKey } from './permissions.js';
 import { attachAppUser } from '../mobile/tokens.js';
 import { can, resolveSession, type AuthenticatedUser } from './service.js';
 
@@ -85,7 +85,13 @@ export function requireAnyPermission(screens: string[], action: string) {
     if (!request.user) throw unauthorized();
     const user = request.user;
     if (!screens.some((screen) => can(user, screen, action))) {
-      throw forbidden(`Peranan anda tiada kebenaran "${action}" untuk mana-mana skrin berkenaan`);
+      throw new HttpError(
+        403,
+        `Peranan anda tiada kebenaran "${actionLabel(action)}" untuk mana-mana skrin berkenaan`,
+        'forbidden',
+        'error.forbidden.anyScreen',
+        { action: actionLabelKey(action) },
+      );
     }
   };
 }
@@ -104,8 +110,12 @@ export function assertCan(user: AuthenticatedUser, screen: string, action: strin
       Resolved to the source wording here. The refusal is prose the caller reads, and the
       registry holds keys — a message naming `action.edit` would explain nothing.
     */
-    throw forbidden(
+    throw new HttpError(
+      403,
       `Peranan anda tiada kebenaran "${actionLabel(action)}" untuk ${screenLabel(screen)}`,
+      'forbidden',
+      'error.forbidden.permission',
+      { action: actionLabelKey(action), screen: screenLabelKey(screen) },
     );
   }
 }

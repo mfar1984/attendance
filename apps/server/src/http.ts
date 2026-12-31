@@ -9,6 +9,13 @@ export class HttpError extends Error {
     readonly status: number,
     message: string,
     readonly code?: string,
+    /**
+     * The message as a label key, with label keys or plain values for its slots. Sent alongside
+     * the source wording so the screen can show the reader's language; a client that ignores it
+     * still has `error`.
+     */
+    readonly messageKey?: string,
+    readonly messageParams?: Record<string, string>,
   ) {
     super(message);
     this.name = 'HttpError';
@@ -17,10 +24,14 @@ export class HttpError extends Error {
 
 export const badRequest = (message: string, code?: string): HttpError =>
   new HttpError(400, message, code);
-export const unauthorized = (message = 'Sesi tidak sah atau telah tamat'): HttpError =>
-  new HttpError(401, message, 'unauthorized');
-export const forbidden = (message = 'Tiada kebenaran untuk tindakan ini'): HttpError =>
-  new HttpError(403, message, 'forbidden');
+export const unauthorized = (message?: string): HttpError =>
+  message === undefined
+    ? new HttpError(401, 'Sesi tidak sah atau telah tamat', 'unauthorized', 'error.unauthorized.default')
+    : new HttpError(401, message, 'unauthorized');
+export const forbidden = (message?: string): HttpError =>
+  message === undefined
+    ? new HttpError(403, 'Tiada kebenaran untuk tindakan ini', 'forbidden', 'error.forbidden.default')
+    : new HttpError(403, message, 'forbidden');
 export const notFound = (message = 'Rekod tidak dijumpai'): HttpError =>
   new HttpError(404, message, 'not_found');
 export const conflict = (message: string, code?: string): HttpError =>
@@ -144,7 +155,11 @@ export function userAgent(request: FastifyRequest): string | undefined {
 
 export function sendError(reply: FastifyReply, error: unknown): FastifyReply {
   if (error instanceof HttpError) {
-    return reply.status(error.status).send({ error: error.message, code: error.code });
+    return reply.status(error.status).send({
+      error: error.message,
+      code: error.code,
+      ...(error.messageKey === undefined ? {} : { messageKey: error.messageKey, messageParams: error.messageParams ?? {} }),
+    });
   }
   // Input that failed a schema is the caller's mistake, not a fault here.
   if (error instanceof z.ZodError) return sendError(reply, validationError(error));

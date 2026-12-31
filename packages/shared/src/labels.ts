@@ -1151,6 +1151,10 @@ export const LABELS = {
 
   'records.row.defaultShift': 'lalai',
   'records.row.working': 'sedang bekerja',
+  'error.forbidden.permission': 'Peranan anda tiada kebenaran "{action}" untuk {screen}',
+  'error.forbidden.anyScreen': 'Peranan anda tiada kebenaran "{action}" untuk mana-mana skrin berkenaan',
+  'error.forbidden.default': 'Tiada kebenaran untuk tindakan ini',
+  'error.unauthorized.default': 'Sesi tidak sah atau telah tamat',
   'records.row.blocks': '{count} blok',
   'records.row.expand': 'butiran rekod',
   'pay.settings.group.attendance': 'Potongan kehadiran',

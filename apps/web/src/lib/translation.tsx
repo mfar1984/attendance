@@ -12,6 +12,7 @@ import {
 import { LABELS, type LabelKey } from '@attendance/shared';
 
 import { api } from './api';
+import { setMessageEntries } from './message-labels';
 import { useAuth } from './auth';
 
 /**
@@ -147,6 +148,11 @@ export function TranslationProvider({ children }: { children: ReactNode }): Reac
       // Not being able to remember the mode is not worth failing over.
     }
   }, []);
+
+  // Refusals are built in `api.ts`, outside React; it reads the same dictionary from here.
+  useEffect(() => {
+    setMessageEntries(payload?.entries ?? {});
+  }, [payload]);
 
   const value = useMemo<TranslationContextValue>(
     () => ({
