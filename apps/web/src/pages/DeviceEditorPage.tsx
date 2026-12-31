@@ -60,6 +60,7 @@ import {
   PROTOCOL_LABELS,
   VENDOR_LABELS,
   formatDateTime,
+  formatTime,
   lookupsApi,
 } from '../lib/operations-api';
 import { T, TEnum, useLabels } from '../lib/translation';
@@ -557,14 +558,14 @@ function LiveSection({
               /* Named differently from a live reading, because it is not one. */
               <T
                 k="device.editor.live.snapshotAt"
-                vars={{ time: new Date(snapshotAt).toLocaleString('ms-MY') }}
+                vars={{ time: formatDateTime(snapshotAt) }}
               />
             ) : readAt === null ? (
               <T k="device.editor.live.reading" />
             ) : (
               <T
                 k="device.editor.live.readAt"
-                vars={{ time: readAt.toLocaleTimeString('ms-MY') }}
+                vars={{ time: formatTime(readAt.toISOString()) }}
               />
             )}
           </span>

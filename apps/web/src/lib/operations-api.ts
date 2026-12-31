@@ -389,13 +389,31 @@ export function clockFormat(): '12' | '24' {
   return clock;
 }
 
+/**
+ * The `Intl` locale the date and time formatters write in.
+ *
+ * Module-level for the same reason as the clock: the formatters are called from cells that have no
+ * hook to ask. Set by the translation provider when the dictionary arrives. Until 1 Jan 2027 every
+ * formatter passed `'ms-MY'`, so an English reader saw "09:30 PG" and Malay month names. Starts as
+ * Malay, which is what the interface shows before any dictionary loads.
+ */
+let dateLocale = 'ms-MY';
+
+export function setDateLocale(tag: string): void {
+  dateLocale = tag;
+}
+
+export function formatterLocale(): string {
+  return dateLocale;
+}
+
 /** `HH:mm:ss`, or `h:mm:ss AM` where the organisation prefers it. */
 export function formatTime(iso: string | null): string {
   if (iso === null) return '—';
   const when = new Date(iso);
   return Number.isNaN(when.getTime())
     ? '—'
-    : when.toLocaleTimeString('ms-MY', { hour12: clock === '12' });
+    : when.toLocaleTimeString(dateLocale, { hour12: clock === '12' });
 }
 
 /**
@@ -410,7 +428,7 @@ export function formatShortTime(iso: string | null): string {
   const when = new Date(iso);
   return Number.isNaN(when.getTime())
     ? '—'
-    : when.toLocaleTimeString('ms-MY', {
+    : when.toLocaleTimeString(dateLocale, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: clock === '12',
@@ -429,7 +447,7 @@ export function formatDate(iso: string | null): string {
   const when = new Date(iso);
   return Number.isNaN(when.getTime())
     ? '—'
-    : when.toLocaleDateString('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    : when.toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 /**
@@ -455,7 +473,7 @@ export function formatDateTime(iso: string | null): string {
   const when = new Date(iso);
   return Number.isNaN(when.getTime())
     ? '—'
-    : when.toLocaleString('ms-MY', {
+    : when.toLocaleString(dateLocale, {
         day: '2-digit',
         month: '2-digit',
         hour: '2-digit',

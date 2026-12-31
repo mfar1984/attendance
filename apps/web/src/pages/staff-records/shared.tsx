@@ -5,6 +5,7 @@ import { Upload } from 'lucide-react';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '../../components/ui';
+import { clockFormat, formatterLocale } from '../../lib/operations-api';
 import { fileSize } from '../../lib/staff-records-api';
 import { T, useLabels } from '../../lib/translation';
 
@@ -24,7 +25,14 @@ export function formatStamp(iso: string | null): string {
   if (iso === null) return '—';
   const when = new Date(iso);
   if (Number.isNaN(when.getTime())) return '—';
-  return when.toLocaleString('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return when.toLocaleString(formatterLocale(), {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: clockFormat() === '12',
+  });
 }
 
 /** Picks one file; checks the size before anything is sent. */

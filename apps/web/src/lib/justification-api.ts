@@ -1,6 +1,7 @@
 import type { LabelKey } from '@attendance/shared';
 
 import { api } from './api';
+import { clockFormat, formatterLocale } from './operations-api';
 
 /**
  * The supervisor's justification queue.
@@ -148,5 +149,9 @@ export const justificationApi = {
 /** `HH:mm` from an ISO instant, in the reader's zone. Timestamps, not calendar dates. */
 export function clockTime(iso: string | null): string {
   if (iso === null) return '—';
-  return new Date(iso).toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(formatterLocale(), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: clockFormat() === '12',
+  });
 }

@@ -17,7 +17,7 @@ import { StatTile } from '../components/ui';
 import type { DashboardDevice, DashboardException, DashboardScan } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
-import { EXCEPTION_LABELS } from '../lib/operations-api';
+import { EXCEPTION_LABELS, formatterLocale } from '../lib/operations-api';
 import { T, useLabels } from '../lib/translation';
 
 const METHOD_ICONS: Record<string, typeof ScanFace> = {
@@ -414,13 +414,13 @@ function CapacityBar({ enrolled, capacity }: { enrolled: number; capacity: numbe
 function formatTime(iso: string): string {
   const when = new Date(iso);
   if (Number.isNaN(when.getTime())) return '—';
-  return when.toLocaleTimeString('ms-MY', { hour12: false });
+  return when.toLocaleTimeString(formatterLocale(), { hour12: false });
 }
 
 function formatDateTime(iso: string): string {
   const when = new Date(iso);
   if (Number.isNaN(when.getTime())) return '—';
-  return when.toLocaleString('ms-MY', {
+  return when.toLocaleString(formatterLocale(), {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',

@@ -13,6 +13,7 @@ import { CardSectionTabs } from './layout/SectionTabs';
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
+import { formatterLocale } from '../lib/operations-api';
 import { T, useLabels } from '../lib/translation';
 
 /**
@@ -693,7 +694,7 @@ export function PanelFooter({
             {' · '}
             <T k="panel.footer.readAt" />{' '}
             <time dateTime={generatedAt}>
-              {new Date(generatedAt).toLocaleTimeString('ms-MY', { hour12: false })}
+              {new Date(generatedAt).toLocaleTimeString(formatterLocale(), { hour12: false })}
             </time>
           </>
         )}

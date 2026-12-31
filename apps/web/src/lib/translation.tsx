@@ -13,6 +13,7 @@ import { LABELS, type LabelKey } from '@attendance/shared';
 
 import { api } from './api';
 import { setMessageEntries } from './message-labels';
+import { setDateLocale } from './operations-api';
 import { useAuth } from './auth';
 
 /**
@@ -108,11 +109,15 @@ export function TranslationProvider({ children }: { children: ReactNode }): Reac
          */
         const last = remembered();
         const query = last === null ? '' : `?locale=${encodeURIComponent(last)}`;
-        setPayload(await api.get<DictionaryPayload>(`/api/translations/public${query}`));
+        const shown = await api.get<DictionaryPayload>(`/api/translations/public${query}`);
+        // Before the payload, so the first render in the new language already writes its dates.
+        setDateLocale(intlLocale(shown.locale));
+        setPayload(shown);
         return;
       }
       const query = wanted === null ? '' : `?locale=${encodeURIComponent(wanted)}`;
       const loaded = await api.get<DictionaryPayload>(`/api/translations/dictionary${query}`);
+      setDateLocale(intlLocale(loaded.locale));
       setPayload(loaded);
       try {
         window.localStorage.setItem(LOCALE_KEY, loaded.locale);

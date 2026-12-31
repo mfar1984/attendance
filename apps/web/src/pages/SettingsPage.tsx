@@ -32,6 +32,7 @@ import {
 import { Button } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
+import { formatterLocale } from '../lib/operations-api';
 import { asText, settingsApi, type SettingsPayload } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
 import { BackupTab } from '../components/BackupTab';
@@ -348,7 +349,7 @@ function GeneralTab(): ReactNode {
                       k="settings.timeFormat.option"
                       vars={{
                         clock: t(clockKey),
-                        sample: sample.toLocaleTimeString('ms-MY', { hour12 }),
+                        sample: sample.toLocaleTimeString(formatterLocale(), { hour12 }),
                       }}
                     />
                   </label>

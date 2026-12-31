@@ -8,6 +8,7 @@ import { StaffPicker } from '../components/StaffPicker';
 import { Badge, Button, CheckCard, Field, SelectField, TextArea } from '../components/ui';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { formatterLocale } from '../lib/operations-api';
 import {
   ROW_SOURCES,
   SUMMARY_SOURCES,
@@ -1468,7 +1469,7 @@ function LogsTab(): ReactNode {
         {rows.map((row) => (
           <tr key={row.id} className="border-b border-slate-100">
             <td className="px-5 py-2.5 text-xs whitespace-nowrap text-slate-600">
-              {new Date(row.generatedAt).toLocaleString('ms-MY', { dateStyle: 'medium', timeStyle: 'short' })}
+              {new Date(row.generatedAt).toLocaleString(formatterLocale(), { dateStyle: 'medium', timeStyle: 'short' })}
             </td>
             <td className="px-2 py-2.5 text-xs">
               <T k={`statutory.log.kind.${row.kind}`} />
