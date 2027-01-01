@@ -1226,6 +1226,12 @@ export const LABELS = {
   'error.forbidden.anyScreen': 'Peranan anda tiada kebenaran "{action}" untuk mana-mana skrin berkenaan',
   'error.forbidden.default': 'Tiada kebenaran untuk tindakan ini',
   'error.unauthorized.default': 'Sesi tidak sah atau telah tamat',
+  'error.approval.ownRequest':
+    'Anda tidak boleh memutuskan permohonan anda sendiri. Pelulus lain perlu memutuskannya; batalkan permohonan ini jika ia tidak lagi diperlukan.',
+  'error.approval.ownJustification':
+    'Anda tidak boleh memutuskan justifikasi anda sendiri. Pelulus lain perlu memutuskannya.',
+  'error.approval.ownRecord':
+    'Anda tidak boleh memutuskan rekod tentang diri anda sendiri. Pegawai lain yang ada kebenaran perlu memutuskannya.',
   'records.row.blocks': '{count} blok',
   'records.row.expand': 'butiran rekod',
   'pay.settings.group.attendance': 'Potongan kehadiran',

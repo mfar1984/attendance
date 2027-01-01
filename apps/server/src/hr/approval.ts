@@ -8,8 +8,10 @@
  * The whole point is that the chain is data. An organisation adds a second approver by
  * adding a row, not by asking for a release.
  */
+import { LABELS } from '@attendance/shared';
+
 import { db } from '../db.js';
-import { conflict, forbidden } from '../http.js';
+import { HttpError, conflict, forbidden } from '../http.js';
 import { defaultTemplate, type TemplateEvent } from './email-template.js';
 
 /**
@@ -544,16 +546,29 @@ export async function assertChainIdle(
  * person who settles it. Rejecting is refused as well as approving — withdrawing one's own
  * request is what the cancel route is for, and a "rejection" by its own applicant would read in
  * the trail as a decision somebody else made.
+ *
+ * `kind` only picks the wording. A justification has no cancel route, so its refusal does not
+ * point at one; a `record` is something the back office keyed in about the person (an award, a
+ * loan, an appraisal) rather than something they filed, and settling it for yourself is the
+ * same conflict of interest. The refusal carries its label key, so the reader's language is
+ * shown; `own_request` is the code whatever the wording.
  */
+const OWN_DECISION_KEY = {
+  request: 'error.approval.ownRequest',
+  justification: 'error.approval.ownJustification',
+  record: 'error.approval.ownRecord',
+} as const;
+
+export type OwnDecisionKind = keyof typeof OWN_DECISION_KEY;
+
 export function assertNotOwnRequest(
   applicantStaffId: number,
   user: { staffId: number },
+  kind: OwnDecisionKind = 'request',
 ): void {
   if (applicantStaffId === user.staffId) {
-    throw forbidden(
-      'Anda tidak boleh memutuskan permohonan anda sendiri. Pelulus lain perlu memutuskannya; ' +
-        'batalkan permohonan ini jika ia tidak lagi diperlukan.',
-    );
+    const key = OWN_DECISION_KEY[kind];
+    throw new HttpError(403, LABELS[key], 'own_request', key);
   }
 }
 

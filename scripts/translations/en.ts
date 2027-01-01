@@ -901,6 +901,12 @@ export const EN_LABELS_ATTENDANCE: Partial<Record<LabelKey, string>> = {
   'error.forbidden.anyScreen': 'Your role does not have the "{action}" permission for any of these screens',
   'error.forbidden.default': 'You do not have permission for this action',
   'error.unauthorized.default': 'Your session is invalid or has expired',
+  'error.approval.ownRequest':
+    'You cannot decide your own request. Another approver has to decide it; cancel the request if it is no longer needed.',
+  'error.approval.ownJustification':
+    'You cannot decide your own justification. Another approver has to decide it.',
+  'error.approval.ownRecord':
+    'You cannot decide a record about yourself. Another officer with the permission has to decide it.',
   'records.row.blocks': '{count} blocks',
   'records.row.expand': 'record detail',
   'pay.settings.group.attendance': 'Attendance deductions',

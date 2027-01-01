@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requirePermission } from '../auth/plugin.js';
 import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
+import { assertNotOwnRequest } from '../hr/approval.js';
 import {
   JUSTIFIABLE_STATUSES,
   JUSTIFICATION_DECISIONS,
@@ -289,6 +290,12 @@ export async function justificationRoutes(app: FastifyInstance): Promise<void> {
         },
       });
       if (!existing) throw notFound('Justifikasi tidak dijumpai');
+      /*
+       * Before any other check, as the request modules do: whoever explained their own day is not
+       * the one who accepts the explanation. There is no chain and no delegation here, so this one
+       * comparison is the whole rule.
+       */
+      assertNotOwnRequest(existing.staffId, request.user, 'justification');
 
       const refusal = checkDecision({
         current: existing.status as JustificationStatus,
