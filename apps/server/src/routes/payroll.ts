@@ -29,8 +29,8 @@ import {
 } from '../hr/payroll.js';
 import { runPeriod, payrollSettings } from '../hr/payroll-run.js';
 import { lindungAffectedPeriods, loadLindungSchedule } from '../hr/lindung.js';
-import { moduleSettings, settingIsOn } from '../hr/approval.js';
-import { conflict, forbidden, notFound, parseBody } from '../http.js';
+import { assertNotOwnRequest, moduleSettings, settingIsOn } from '../hr/approval.js';
+import { conflict, forbidden, notFound, parseBody, unauthorized } from '../http.js';
 import { contributionBandRoutes, isPayrollAdmin } from './contribution-bands.js';
 import { recordActivity } from '../logging/activity.js';
 import { notify } from '../notify/dispatch.js';
@@ -2144,6 +2144,9 @@ async function compensationRoutes(app: FastifyInstance, shared: Shared): Promise
               },
             });
         if (!existing) throw notFound('Rekod tidak dijumpai');
+        if (!request.user) throw unauthorized();
+        // Nobody approves or cancels an award paid to themselves; another officer decides it.
+        assertNotOwnRequest(existing.staffId, request.user, 'record');
 
         if (body.action === 'approve') {
           if (existing.status !== 'pending') {
@@ -2766,6 +2769,12 @@ async function compensationRoutes(app: FastifyInstance, shared: Shared): Promise
               include: { staff: { select: { fullName: true } } },
             });
         if (!existing) throw notFound('Rekod tidak dijumpai');
+        if (!request.user) throw unauthorized();
+        /*
+         * Nor a loan or advance to themselves: approving starts money flowing to them, and
+         * cancelling stops the deductions that pay it back. Another officer decides it.
+         */
+        assertNotOwnRequest(existing.staffId, request.user, 'record');
 
         if (body.action === 'approve' && existing.status !== 'pending') {
           throw conflict(`Rekod ini sudah "${existing.status}".`);

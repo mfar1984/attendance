@@ -30,7 +30,7 @@ import {
   type PeriodStatus,
   type Refusal,
 } from '../hr/kpi.js';
-import { moduleSettings, settingIsOn } from '../hr/approval.js';
+import { assertNotOwnRequest, moduleSettings, settingIsOn } from '../hr/approval.js';
 import { conflict, forbidden, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { notify } from '../notify/dispatch.js';
@@ -1655,6 +1655,8 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
         include: { period: { select: { status: true } } },
       });
       if (!existing) throw notFound('Penilaian tidak dijumpai');
+      // The person assessed does not send their own review back, any more than they finalise it.
+      assertNotOwnRequest(existing.staffId, request.user, 'record');
       /*
        * Not in a closed period. Scoring is refused there, so a review reopened in one could never
        * be saved or submitted again — sent back to a reviewer who has no way to answer.
@@ -1713,6 +1715,12 @@ export async function kpiRoutes(app: FastifyInstance): Promise<void> {
         include: { staff: { select: { fullName: true } } },
       });
       if (!existing) throw notFound('Penilaian tidak dijumpai');
+      /*
+       * The reviewer is never the person assessed (`checkReviewer`), but finalising is a second
+       * signature, held by whoever has `approve`. Without this an HR officer could finalise their
+       * own grade, and the grade is what the KPI bonus is paid from.
+       */
+      assertNotOwnRequest(existing.staffId, request.user, 'record');
       if (!assignmentTransitionAllowed(existing.status as AssignmentStatus, 'finalised')) {
         throw conflict(
           `Hanya penilaian yang sudah dihantar boleh dimuktamadkan. Ini "${existing.status}".`,
