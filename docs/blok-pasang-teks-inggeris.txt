@@ -1,0 +1,95 @@
+PASANG TEKS INGGERIS (BERDIRI SENDIRI) — f402a44 -> 8f6e541. Untuk Claude di pelayan.
+STATUS: SUDAH DIPASANG di production 31 Dis 2026 (servis berhenti 16:48:23–16:52:18). JANGAN tampal semula.
+Disimpan sebagai rujukan dan templat; P7 dibetulkan selepas pemasangan (lihat nota di hujung).
+Isi 8f6e541 (4 commit di atas f402a44): butiran Rekod Bermasalah dan loceng amaran ikut bahasa paparan
+(termasuk baris lama), arahan `data-demo.mts kemas` diterima, dan ujian. TIADA migrasi, tiada pakej
+baharu, tiada perubahan connector/agent. Pangkalan data hanya menerima 44 terjemahan Inggeris baharu.
+Servis berhenti dari P3 hingga P6: anggaran 3–5 minit (build:prod 51 saat di laptop). Terminal
+menyimpan imbasan dan menghantarnya semula apabila servis hidup.
+Jangan papar isi .env, my.cnf atau fail unit. Jangan ubah tetapan, pengguna, peranan atau kod.
+Jika mana-mana "->" tidak dipenuhi atau arahan gagal: BERHENTI. Jika servis sedang dihentikan
+(P3 hingga P6), jalankan UNDUR U1–U4 supaya servis hidup semula pada f402a44, kemudian laporkan.
+
+P0  Keadaan, sebelum apa-apa (baca sahaja):
+    source <S>/vars.sh; cd "$REPO"; git log --oneline -1; git status --short; git fetch origin && git log --oneline -1 origin/main
+      -> HEAD f402a44; status kosong; origin/main 8f6e541
+    source <S>/vars.sh; cd "$REPO"; git diff --stat f402a44 8f6e541 -- apps/server/prisma package-lock.json apps/agent; echo "(beza selesai)"
+      -> tiada baris sebelum "(beza selesai)" (tiada migrasi, pakej atau agent)
+P1  Angka SEBELUM (baca sahaja). Cipta fail pertanyaan sekali, kemudian simpan angka dan terjemahan:
+    source <S>/vars.sh; cat > $S/semak-ti.sql <<'EOF'
+SELECT CONCAT('super_admin_tindakan=', SUM(JSON_LENGTH(r.permissions, CONCAT('$."', k.k, '"')))) FROM roles r, JSON_TABLE(JSON_KEYS(r.permissions), '$[*]' COLUMNS(k VARCHAR(100) PATH '$')) k WHERE r.name = 'Super Admin';
+SELECT CONCAT('rekod_demo=', COUNT(*), ' cap=', IFNULL(BIT_XOR(CRC32(CONCAT_WS('|', staffId, workDate, status, IFNULL(checkInAt, ''), IFNULL(checkOutAt, '')))), 0)) FROM attendance_records WHERE workDate < CURDATE() AND staffId IN (SELECT rowId FROM demo_data_rows WHERE tableName = 'staff');
+SELECT CONCAT('dapatan_demo=', COUNT(*), ' terbuka=', IFNULL(SUM(resolvedAt IS NULL), 0)) FROM attendance_exceptions WHERE workDate < CURDATE() AND staffId IN (SELECT rowId FROM demo_data_rows WHERE tableName = 'staff');
+SELECT CONCAT('daftar_demo=', COUNT(*)) FROM demo_data_rows;
+EOF
+    source <S>/vars.sh; $M -N < $S/semak-ti.sql | tee $S/angka-sebelum-ti.txt
+      -> super_admin_tindakan=302 (jika bukan 302: BERHENTI), dan tiga baris nombor lain
+    source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-sebelum-ti.txt; wc -l < $S/terjemahan-sebelum-ti.txt
+P2  Sandaran pangkalan data (servis masih hidup; --single-transaction memberi salinan yang konsisten):
+    source <S>/vars.sh; F=$S/pra-teks-inggeris-$(date +%F-%H%M).sql; $D > $F && tail -1 $F && sha256sum $F && echo "$F" > $S/sandaran-ti.txt
+      -> "-- Dump completed on ...", satu baris sha256
+P3  source <S>/vars.sh; sudo systemctl stop $UNIT; date +%T        (servis berhenti dari sini)
+P4  source <S>/vars.sh; cd "$REPO"; git merge --ff-only 8f6e541 && git log --oneline -1
+      -> 8f6e541 ujian: loceng amaran lulus semakan jenis skrip
+P5  source <S>/vars.sh; cd "$REPO"; npm run build:prod && ls -l apps/server/dist/main.js apps/web/dist/index.html
+      -> kedua-dua fail bertarikh sekarang
+P6  source <S>/vars.sh; sudo systemctl start $UNIT; sleep 5; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:$PORT/api/health; date +%T
+      -> 200 (servis hidup semula dari sini)
+    source <S>/vars.sh; journalctl -u $UNIT --since "5 min ago" --no-pager | grep -iE "error|fail" | head
+      -> tiada baris baharu yang serius
+P7  Terjemahan Inggeris bagi 44 label baharu (TAMBAH SAHAJA; terjemahan sedia ada tidak ditulis ganti).
+    Seed hanya mengisi label yang sudah didaftarkan oleh servis yang sedang hidup. Restart dan
+    /api/health TIDAK mendaftarkannya; hanya bacaan terjemahan (P7a) yang mendaftarkannya. Jangan
+    langkau P7a atau P7b.
+P7a source <S>/vars.sh; curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$PORT/api/translations/public?locale=en"
+      -> 200 (lain, contoh 503 mod penyelenggaraan: BERHENTI)
+P7b source <S>/vars.sh; cd "$REPO"; K=$(node --input-type=module -e "const m = await import('@attendance/shared'); console.log(m.labelEntries().length)"); L=$($M -N -e "SELECT COUNT(*) FROM translation_labels WHERE retiredAt IS NULL"); echo "kod=$K db=$L"; [ "$K" = "$L" ] && echo "LABEL BERDAFTAR" || echo "BELUM BERDAFTAR"
+      -> LABEL BERDAFTAR (jika BELUM: tunggu 10 saat, ulang P7a dan P7b sekali; masih BELUM: BERHENTI)
+P7c source <S>/vars.sh; cd "$REPO"; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/seed-translations.mts en --tambah-sahaja | tee $S/seed-ti.txt; echo "kunci_tiada=$(grep -c 'TIADA dalam DB' $S/seed-ti.txt)"
+      -> "ditulis      : 44" dan kunci_tiada=0. "liputan 100.0%" dan "Setiap label diterjemah" BUKAN
+         bukti: kedua-duanya dikira atas label yang sudah berdaftar sahaja, dan tetap muncul walaupun 0 ditulis.
+P7d source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-selepas-ti.txt; echo "berubah=$(LC_ALL=C comm -23 $S/terjemahan-sebelum-ti.txt $S/terjemahan-selepas-ti.txt | wc -l) ditambah=$(LC_ALL=C comm -13 $S/terjemahan-sebelum-ti.txt $S/terjemahan-selepas-ti.txt | wc -l)"
+      -> berubah=0 ditambah=44
+    JANGAN jalankan seed-translations tanpa --tambah-sahaja.
+P8  Angka SELEPAS: Super Admin dan rekod demo tidak berubah:
+    source <S>/vars.sh; $M -N < $S/semak-ti.sql > $S/angka-selepas-ti.txt; diff $S/angka-sebelum-ti.txt $S/angka-selepas-ti.txt && echo "ANGKA SAMA"
+      -> "ANGKA SAMA" (super_admin_tindakan=302). Jika berbeza: laporkan kedua-dua fail; JANGAN undur sendiri.
+P9  source <S>/vars.sh; cd "$REPO"; git status --short; git log --oneline -1; systemctl is-active $UNIT
+      -> status kosong; 8f6e541; active
+
+LAPORAN: output P0 hingga P9 seperti tertulis, laluan + sha256 sandaran, masa P3 dan P6 (tempoh servis
+berhenti). Tiada kata laluan dan tiada isi .env.
+
+Selepas itu, di pelayar (pemilik): tekan Ctrl+F5 sekali untuk memuat versi baharu. Paparan Inggeris:
+Problem Records (lajur Detail) dan kad Problem Records di Home kini Inggeris, contoh "Block 1: scanned in
+at 06:41 with no scan out"; loceng di header Inggeris, contoh "Unresolved problem records: 13". Paparan
+Melayu tidak berubah. Super Admin kekal 302/302.
+
+UNDUR KE f402a44 (hanya bila diminta, atau seperti di atas jika langkah gagal semasa servis berhenti).
+Anggaran servis berhenti 2–4 minit. Pangkalan data TIDAK perlu dipulihkan: kod lama berjalan biasa
+dengan 44 terjemahan tambahan itu (diraptai). Butiran dan loceng kembali Melayu.
+U1  source <S>/vars.sh; sudo systemctl stop $UNIT
+U2  source <S>/vars.sh; cd "$REPO"; git checkout f402a44 && git log --oneline -1          -> f402a44
+U3  source <S>/vars.sh; cd "$REPO"; npm run build:prod && ls -l apps/server/dist/main.js apps/web/dist/index.html
+U4  source <S>/vars.sh; sudo systemctl start $UNIT; sleep 5; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:$PORT/api/health   -> 200
+    (Repo kini "detached HEAD" pada f402a44. Untuk memasang semula kemudian: git checkout main, kemudian P4–P9.)
+U5  HANYA jika pangkalan data rosak (bukan sebahagian undur biasa; memadam imbasan yang tiba selepas P2):
+    stop; source <S>/vars.sh; $M < $(cat $S/sandaran-ti.txt); start.
+
+NOTA SELEPAS PEMASANGAN (31 Dis): P7 versi asal ("curl -s ... > /dev/null" kemudian seed, disemak hanya
+dengan "liputan 100.0%") perlu dua larian di pelayan. Larian pertama menulis 0 kerana 44 label baharu
+belum didaftarkan dalam translation_labels ketika seed berjalan; seed tetap memaparkan "liputan 100.0%"
+dan "Setiap label diterjemah" dan keluar dengan kod 0. Hanya baris "44 kunci dalam fail TIADA dalam DB"
+dan semakan comm (ditambah=0) yang menunjukkannya. Status HTTP curl dibuang, jadi sebab bacaan itu tidak
+mendaftarkan label pada larian pertama tidak dapat dilihat daripada laporan. P7a–P7d di atas kini
+memaparkan status, mengesahkan bilangan label kod = DB sebelum seed, dan menolak output dengan kunci
+tiada. Gejala larian pertama dihasilkan semula di laptop (seed sebelum bacaan: ditulis 0, liputan
+100.0%, 44 kunci TIADA, kod keluar 0), dan P7a–P7d diraptai: 200, kod=6640 db=6640, ditulis 44,
+kunci_tiada=0, berubah=0 ditambah=44.
+
+Diraptai di laptop (31 Dis) pada salinan pangkalan data dalam keadaan sebelum pemasangan, dengan pelayan
+hasil build:prod: kesihatan 200; terjemahan berubah=0 ditambah=44; angka sebelum = selepas
+(super_admin_tindakan=302, rekod demo 3600 dengan cap sama, dapatan 24, daftar 14814); skrin Inggeris:
+13 butiran, kad Home dan 7 item loceng tanpa Bahasa Melayu, 0 ralat konsol. Undur: f402a44 dibina dan
+berjalan pada salinan yang sama (kesihatan 200, angka sama, 0 ralat konsol). Suite 70/70, semakan jenis
+dan build:prod lulus pada 8f6e541.

@@ -1,0 +1,36 @@
+BAHAGIAN A (BERDIRI SENDIRI) — KEBENARAN SUPER ADMIN. Untuk Claude di pelayan, pada f402a44 seperti
+sekarang. Servis TIDAK dihentikan. Satu UPDATE pada satu baris `roles`; yang lain baca sahaja.
+Jangan papar isi .env, my.cnf atau fail unit selain yang diminta. Jangan ubah nama peranan, jangan cuba
+nama lain, dan jangan ubah, salin atau tampal semula kod. Jika mana-mana "->" tidak dipenuhi atau
+arahan gagal: BERHENTI dan laporkan output setakat itu.
+
+A0  source <S>/vars.sh; cd "$REPO"; git log --oneline -1; git status --short
+      -> f402a44 ...; status kosong
+A1  Pangkalan data yang sama dengan servis (nama sahaja):
+    source <S>/vars.sh; cd "$REPO"; $M -N -e "SELECT DATABASE();"; node --env-file=.env -e "console.log(new URL(process.env.DATABASE_URL).pathname.slice(1))"; systemctl cat $UNIT | grep -oE '^(EnvironmentFile=\S+|Environment=.?DATABASE_URL)'; echo "(unit selesai)"
+      -> dua nama pertama SAMA, dan tiada baris unit sebelum "(unit selesai)". Jika unit memaparkan
+         EnvironmentFile atau DATABASE_URL, servis mungkin memakai pangkalan data lain: laporkan baris itu
+         (laluan sahaja) dan BERHENTI.
+A2  Baris peranan, sebelum:
+    source <S>/vars.sh; $M -e "SELECT r.id, CONCAT('[', r.name, ']') AS nama, LENGTH(r.name) AS panjang, JSON_LENGTH(r.permissions) AS skrin, SUM(JSON_LENGTH(r.permissions, CONCAT('\$.\"', k.k, '\"'))) AS tindakan FROM roles r, JSON_TABLE(JSON_KEYS(r.permissions), '\$[*]' COLUMNS(k VARCHAR(100) PATH '\$')) k WHERE LOWER(r.name) LIKE '%super%' GROUP BY r.id, r.name; SELECT COUNT(*) AS sepadan_tepat FROM roles WHERE name = 'Super Admin'; SELECT DATA_TYPE AS jenis_lajur FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'roles' AND COLUMN_NAME = 'permissions';"
+      -> satu baris [Super Admin], panjang 11, dijangka 57 skrin / 226 tindakan; sepadan_tepat 1;
+         jenis_lajur json. Jika di sini SUDAH 76 / 302 sedangkan laman memaparkan 226: $M bukan
+         pangkalan data servis; BERHENTI.
+A3  source <S>/vars.sh; cd "$REPO"; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/sync-super-admin.mts; grep -c UPDATE scripts/sync-super-admin.sql; grep -o "WHERE name = '[^']*'" scripts/sync-super-admin.sql
+      -> output penuh skrip ("Skrin dalam registry: 76", "Jumlah kotak semak:   302", senarai hr.*);
+         1; WHERE name = 'Super Admin'
+A4  source <S>/vars.sh; cd "$REPO"; $M -e "$(cat scripts/sync-super-admin.sql) SELECT ROW_COUNT() AS dikemas_kini;"; rm -f scripts/sync-super-admin.sql; git status --short
+      -> dikemas_kini 1 (0 hanya jika A2 sudah 302: MySQL mengira baris yang BERUBAH); status kosong
+A5  Semakan selepas, berhenti jika bukan 302:
+    source <S>/vars.sh; T=$($M -N -e "SELECT SUM(JSON_LENGTH(r.permissions, CONCAT('\$.\"', k.k, '\"'))) FROM roles r, JSON_TABLE(JSON_KEYS(r.permissions), '\$[*]' COLUMNS(k VARCHAR(100) PATH '\$')) k WHERE r.name = 'Super Admin';"); echo "tindakan=$T"; [ "$T" = "302" ] && echo "OK 302" || echo "BERHENTI: bukan 302; laporkan A0 hingga A5"
+A6  Tunggu 2 minit, kemudian ulang A5 -> masih "OK 302" (tiada proses lain menulis semula peranan itu).
+
+LAPORAN: output A0 hingga A6 seperti tertulis. Tiada kata laluan dan tiada isi .env.
+
+Selepas itu, di pelayar (pemilik): muat semula halaman; log keluar tidak perlu (kebenaran dibaca daripada
+pangkalan data pada setiap permintaan). Tetapan › Peranan: Super Admin 302/302. Menu: Latihan, Aduan
+Staf, Tempahan Bilik, Surat Tawaran, Mula & Berhenti Kerja, Rekod Staf. Aduan Staf bagi Super Admin
+dibuka tanpa ralat tetapi KOSONG, dengan sengaja; aduan demo ditunjukkan melalui akaun HR demo.
+
+Diraptai di laptop (31 Dis) pada salinan pangkalan data dengan Super Admin 57/226: A2 57/226, A4
+dikemas_kini 1, A5 "OK 302" (76/302); larian kedua A4 dikemas_kini 0 dan A5 masih "OK 302".

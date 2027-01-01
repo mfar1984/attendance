@@ -1,0 +1,7 @@
+{
+  "task_id": "task-attendance-terminal-roster-tab-2026-11-13",
+  "task_description": "Build a \"Dari Terminal\" (From the terminal) tab in the Staff Directory: pull a terminal's own user roster through the already-built but never-connected `people.list()` capability, store it as a dated reading in its own new Prisma table, and review it into staff mappings with no automatic import. The pull is a background job with a DB-backed single-flight guard (never a synchronous browser request); protocols that cannot be asked — ZKTeco TA Push, and anything behind a connector, because AgentProxyDriver does not declare listPeople — say so through declares()/supports()/unavailableReason() rather than showing an empty table. The new deviceId-carrying table is classified on the SWEPT side of apps/server/src/devices/removal.ts. Includes one separable unrelated fix: the device editor's reboot control reports a queued restart as already under way because it drops the `pending` field the server already sends. This is the only work in the repo today that changes the schema; the migration is hand-written additive SQL. apps/agent must stay untouched and AGENT_VERSION must not be bumped.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}

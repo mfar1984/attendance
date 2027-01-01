@@ -1,0 +1,64 @@
+fix: terminal yang bisu di belakang connector hidup tidak lagi kekal ONLINE
+
+`SiteState.report()` pada connector tiada had keusangan: terminal yang pernah dilihat
+sekali dilaporkan `online` pada setiap heartbeat selepas itu, tidak kira berapa lama
+dahulu. Bagi protokol callback (`ta-push`) tiada apa yang mendail unit itu — itu memang
+reka bentuknya — jadi ketiadaan hubungan tidak kelihatan. Device 6 `Pejabat Faeez` hijau
+selama ~18 jam atas satu handshake yang dijalankan dengan tangan.
+
+Ditutup di CLOUD, pada satu-satunya penulis lajur itu bagi terminal connector: route
+heartbeat. Heartbeat sudah membawa bukti (`lastSeenAt`) bersama tuntutan (`status`), jadi
+cloud boleh menolak tuntutan yang buktinya tidak menyokong.
+
+CLOUD-ONLY. `apps/agent` TIDAK disentuh, jadi `AGENT_VERSION` kekal `0.3.2`.
+Tiada kemas kini connector di mana-mana tapak, tiada deploy berperingkat, tiada migrasi
+(tiada perubahan skema; keempat lajur sudah ditulis oleh route yang sama).
+
+Mengapa pada ketibaan dan bukan sapuan: sapuan di sebelah `strandSilentAgentDevices` akan
+bergelut dengan heartbeat — sapuan tulis `offline`, beat seterusnya (≤60s) tulis `online`
+tanpa had itu balik. Lencana berkelip setiap minit, lebih buruk daripada tiada peraturan.
+
+Had diterbitkan, bukan ditekan: `TA_PUSH_POLL_SECONDS = 30` dinamakan dalam
+`packages/terminal-drivers/src/zkteco/protocol.ts` — ia `Delay=` yang handshake iklankan
+dan setiap poll itu ialah isyarat hidup pada protokol ini. `TERMINAL_SILENCE_MS` =
+30 poll × 30s = 15 minit, lebih sempit daripada `AGENT_SILENCE_MS` (30 minit) supaya
+terminal bisu muncul sebelum tapak gelap. `iclock.ts` cloud kini menggunakan pemalar yang
+sama; `test-agent-listener.mts` memaku `Delay=` connector kepadanya supaya menukar satu
+hujung menggagalkan ujian yang menamakan hujung yang lain.
+
+Dua pembaikan sampingan dalam blok `data` yang sama:
+- `lastSeenAt` tidak lagi ditimpa dengan null — restart connector (memori kosong) tidak
+  memadam bukti bila terminal benar-benar melaporkan.
+- `lastErrorAt` hanya bergerak bila mesejnya berubah — beat 60 saat dahulu menolaknya ke
+  hadapan dan mengubur bila keadaan itu bermula.
+
+Lima kes (ditegakkan dengan assertion, bukan prosa):
+| Keadaan                                  | Status disimpan |
+|------------------------------------------|-----------------|
+| ZKTeco ta-push poll normal               | online          |
+| ZKTeco ta-push dicabut sejam lalu        | offline + prosa |
+| ZKTeco ta-push belum pernah dail         | unknown         |
+| Hikvision isapi ditarik normal (dikecuali)| online         |
+| Connector restart 60s lalu               | unknown         |
+
+Device 6 selepas deploy: OFFLINE dalam satu beat, lajur SEEN kekal `12/11 19:38`, prosa
+keusangan pada baris yang diluaskan, dan loceng amaran mengiranya. Kalau connector 7
+direstart selepas itu: BELUM DIPERIKSA dengan SEEN masih `12/11 19:38`. Tidak pernah hijau
+lagi sampai terminal itu benar-benar mendail masuk.
+
+Arahan yang dijalankan:
+  packages\shared  npx tsc --build                        -> 0 LULUS
+  apps\server      npx tsc --noEmit                       -> 0 LULUS
+  apps\web         npx tsc --noEmit                       -> 0 LULUS
+  apps\web         npx vite build                         -> 0 LULUS (built in 1.32s)
+  apps\agent       npx tsc --noEmit                       -> 0 LULUS
+  scripts/missing-en.mts                                  -> registry=4471 english=4471
+                                                             missing=0 stale=0
+                                                             placeholderDrift=0 identical=178
+  satu-baris orphan (.kiro/steering/translation.md)        -> KUNCI=4471 YATIM=0
+  scripts/test-agent-liveness.mts                          -> Semua lulus (0)
+      67 semakan, termasuk kelima-lima kes di atas secara tulen DAN melalui
+      buildApp()+inject('/agent/heartbeat'); dijalankan dua kali, baris ujian dibersihkan
+      (devices/agents LIKE 'UJIAN-LIVE-%' = 0)
+  scripts/test-agent-listener.mts                          -> Semua lulus (0)
+  scripts/test-agent-routes.mts                            -> Semua lulus (0)

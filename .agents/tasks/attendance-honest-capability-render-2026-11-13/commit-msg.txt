@@ -1,0 +1,96 @@
+fix: notis pembuangan berhenti bercanggah dengan dirinya, dan had kapasiti dinamakan seperti yang sebenarnya
+
+Enam penemuan semakan terhadap f28390c. Tiada pelayan disentuh: web, registri label, dan
+dua skrip bukti sahaja.
+
+1 (penyekat) — Notis pembuangan bercanggah dengan dirinya.
+
+`reportRemoval` menghantar `count: removal.length` kepada `staff.deactivate.done` ("dibuang
+dari {count} terminal") lalu menambah `staff.deactivate.pending`. Dengan satu terminal ZKTeco
+bergilir kedua-dua nombor itu 1: satu notis mengesahkan pembuangan berlaku, kemudian
+menafikannya — pada satu-satunya keadaan bergilir yang akibatnya ialah bekas staf yang masih
+boleh membuka pintu.
+
+Ia kini mengira baris yang **disahkan**, seperti `reportSync` dan kedua-dua laluan muka sudah
+lakukan, dan jatuh kepada ayat tanpa kiraan apabila tiada yang disahkan — bentuk yang
+`staffForm.saved` ada di sebelah `staffForm.saved.enrolled`. Dibetulkan dalam helper yang
+dikongsi, jadi dialog dan cabang matikan dalam borang staf bergerak bersama.
+
+  'staff.deactivate.done.recordOnly': '{name} dinyahaktifkan.'   (baharu, tanpa kiraan)
+
+2 (penyekat) — Ayat asal-usul menyalahnyatakan had Hikvision.
+
+`device.detail.enrolled.source` berkata had itu "angka model … bukan laporan dari terminal".
+Itu palsu pada ISAPI: `devices/health.ts:148` menulis `Device.faceCapacity` daripada
+`driver.identity.capacity()`, dan driver Hikvision menjawabnya daripada
+`/ISAPI/Intelligent/FDLib/capabilities` (`FDRecordDataMaxNum`) — skema sendiri
+mendokumenkannya sebagai "read from the device". Operator yang diberitahu had itu milik kita
+boleh cuba menaikkannya dan memindahkan penolakan itu kepada terminal.
+
+Dan skrin memang tidak dapat membezakan: baris yang diprob dan yang belum memegang nombor yang
+sama. Jadi ia dinamakan dengan satu-satunya dakwaan yang benar pada kedua-dua protokol — had
+yang sistem ini kuatkuasakan, dibaca dari unit pada protokol yang menerbitkannya dan angka model
+pada yang tidak. `dashboard.devices.subtitle` dan dua komen kod dibetulkan sekali.
+
+Ditinggalkan: `device.health.counts.undeclared.note` kekal "had model". Ia hanya dirender pada
+baris yang protokolnya tiada `readCounts`, di mana penyebutnya memang `SENSEFACE_3A.faces`.
+
+3 — "belum mengesahkan" bertembung dengan lencana BELUM DISAHKAN pada tab yang sama.
+
+Notis tolak-semula dirender dalam `Feedback` di atas `SettingsStack` yang baris identitinya
+membawa `<Badge>BELUM DISAHKAN</Badge>` daripada `!row.confirmed` — manusia mengesahkan
+pemetaan ID, bukan unit mengutip arahan. Satu kata kerja, dua fakta tidak berkaitan, satu skrin.
+
+Seluruh keluarga bergilir ditukar kepada "belum mengutip", bukan hanya yang bertembung:
+peraturan registri ialah satu perkataan satu konsep. "Dikutip" ialah perbendaharaan kata
+pemasangan ini sendiri untuk protokol callback, dan ia menamakan apa yang akan mengubah
+keadaannya. Lima label; lencana dan `app.status.pendingTerminal` tidak berubah.
+
+4 — Lalai tersimpan masih boleh muncul di bawah "Dibaca dari unit".
+
+`health.ts` menganggap kapasiti sebagai nasihat dan menelan `capacity()` yang gagal sambil
+mengekalkan `counts()` yang berjaya, jadi sel itu boleh menerima dua separuhnya secara
+berasingan. `check.faceCapacity ?? device.faceCapacity` mengisi separuh kedua daripada lajur
+tersimpan — yang pada baris belum diprob ialah lalai skema — dalam lajur yang kini dikepalai
+sebagai bacaan. Lebih sempit daripada penggantian pembilang yang sudah dibuang, kelas yang sama.
+
+Penyebut kini dilukis hanya apabila prob ini membacanya. `device.health.capacity.unread.note`
+(baharu) menamakan had yang dikuatkuasakan dalam baris yang dikembangkan, jadi ia masih dicapai.
+
+5 — Simpanan yang semuanya bergilir dilaporkan dalam jalur bertona kejayaan.
+
+Pertukaran itu diterima pada semakan; ia kini direkodkan dalam docblock registri
+(`staffForm.sync.pending.note`, `staffForm.saved.pending`) supaya pembaca seterusnya tidak
+menerbitkannya semula. Menahan dialog pada laluan yang tiada apa gagal akan meninggalkan
+direktori tanpa baris yang baru dicipta, yang terbaca sebagai simpanan yang gagal.
+
+6 — Dua tempat panggilan `pending` tidak terbukti pada masa jalan.
+
+`DELETE /api/staff/:id/face` dan cabang `active: false` pada `PATCH /api/staff/:id` kedua-duanya
+memandu rendering baharu dan tiada satu pun disuntik. Kedua-duanya kini ada. Satu baris staf
+kedua dicipta untuk cabang matikan, kerana `removeStaffFromDevices` memadam baris pendaftaran —
+laluan mana pun yang berjalan dahulu akan meninggalkan yang lain tanpa apa untuk dibuang.
+
+Tiada perubahan skema, jadi TIADA MIGRASI. `AGENT_VERSION` kekal 0.3.2 — `apps/agent` tidak
+disentuh. Tiada laluan `apps/server` dalam commit ini.
+
+Yang dijalankan, dan hasilnya:
+  cd packages\shared; npx tsc --build                            -> 0
+  cd apps\server;     npx tsc --noEmit                           -> 0
+  cd apps\web;        npx tsc --noEmit                           -> 0
+  cd apps\web;        npx vite build                             -> 0 (1.33s)
+  node ... scripts/missing-en.mts                                -> registry=4486
+      english=4486 missing=0 stale=0 placeholderDrift=0 identical=178
+  satu-baris label yatim (.kiro/steering/translation.md)          -> KUNCI=4486 YATIM=0
+
+Bukti masa jalan (mengkompil bukan bukti; kedua-duanya `buildApp()` + `app.inject()`, tiada
+port, tiada kata laluan):
+  scripts/test-staff-sync-pending.mts   -> 32 semakan, Semua lulus (21 sebelum ini)
+      baharu: `DELETE /api/staff/:id/face` -> `ok:true pending:true`, kunci ada, dan
+      `"pending":true` dalam badan mentah route itu juga; `PATCH /api/staff/:id` dengan
+      `active:false` -> `{ sync: [], removal: [1 baris] }` dengan `ok:true pending:true` dan
+      sifar baris disahkan — input tepat yang notis tanpa kiraan itu wujud untuknya
+  scripts/test-device-capabilities.mts  -> 44 semakan, Semua lulus (40 sebelum ini)
+      baharu: prob ISAPI yang tidak dapat dihubungi menjawab `faceCapacity: null` dengan kunci
+      ada — jadi `null` memang bergerak pada medan itu, yang menjadikan cabang
+      `check.faceCapacity !== null` satu perbezaan sebenar dan bukan cabang yang tidak berjalan

@@ -1,0 +1,70 @@
+Dua tab armada mengikut keupayaan pemandu, dan kiraan dail-keluar yang jujur
+
+Senarai Peranti › Mod Sambungan dan Kesihatan & Jam merender dari
+`DeviceRow.capabilities` — medan yang `/api/devices` sudah hantar setiap baris
+sejak 8a79c16, dan yang skrin ini tidak pernah baca. Tiada suis protokol dalam
+pelayar: tiga pembantu (`canDo`, `why`, `undeclared`) ialah pass-through kepada
+`declares`/`supports`/`unavailableReason` dalam `@attendance/shared`, nama dan
+semantik yang sama seperti `DeviceEditorPage`.
+
+Kesihatan & Jam
+- Sel JAM dan MOD JAM yang kosong kerana protokol tiada bacaan jam sekarang
+  berkata "Tiada pada protokol", dengan ayat penuh sebagai tooltip dan nama
+  boleh capai yang menamakan lajurnya. Sengkang kekal untuk nilai yang memang
+  tiada — iaitu operasi yang ada tetapi tiada bacaan diperoleh. Baris yang
+  dikembang membawa nota `tone="info"`, bukan ambar: protokol yang lebih kecil
+  bukan kerosakan. Gating dalam `devices/health.ts` TIDAK disentuh; ia betul.
+- Satu medan NTP armada tidak lagi kelihatan meliputi baris yang tidak boleh
+  dicapainya. Butang jam per baris hanya dilukis bila protokol mengisytiharkan
+  `configureNtp`, dilumpuhkan dengan sebab pemandu bila diisytihar tetapi tidak
+  tersedia; hint medan menamakan terminal yang dikecualikan, dan medan itu
+  hilang bila tiada baris mengisytiharkannya.
+
+Mod Sambungan
+- Blok "Endpoint terminal dail-keluar" menyatakan bahawa kiraannya mengukur
+  pendengar `/iclock` pelayan INI sahaja. Terminal yang ditugaskan kepada
+  connector menamakan connectornya, dan nota di ATAS kiraan berkata handshakenya
+  mendarat pada pendengar connector lalu direlay — jadi sifar itu bukan ZKTeco
+  rosak. Bila tiada terminal menuding ke pelayan ini, subtajuk tidak lagi
+  berkata "tudingkan terminal ke alamat di bawah" dan nota menyatakan alamat
+  sebenar ialah alamat LAN connector, dalam tab Connector.
+- Butang "Arahkan terminal ke pelayan ini" kini memerlukan `configureCallback`
+  selain `agentId === null`. Terminal dail-keluar tiada sasaran push untuk
+  ditulis, jadi butangnya menghantar `/hik/events` dan gagal di route.
+- EVENT VIA PUSH 1127 di sebelah "Hubungan terakhir: belum pernah" ialah dua
+  kiraan berbeza dalam satu grid: `pushedEvents`/`pulledEvents` ialah kiraan
+  `raw_events` (tahan restart), manakala heartbeat, gagal-dibaca dan hubungan
+  terakhir hidup dalam objek skop-modul `ingest/routes.ts` dan bermula semula
+  pada setiap restart. Setiap tile sekarang menyatakan tempohnya, dan "belum
+  pernah" hanya dipakai bila log pun kosong.
+
+Tiada perubahan skema, jadi tiada migrasi. `apps/agent` tidak disentuh, jadi
+`AGENT_VERSION` tidak dinaikkan. Tiada perubahan pada bentuk balasan route.
+
+Dijalankan, bukan hanya dikompil
+- `node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/test-device-capabilities.mts`
+  (baharu) — 24/24 "ok", "Semua lulus". `buildApp()` + `app.inject()`, tiada port
+  dan tiada kata laluan. Membuktikan bentuk `GET /api/devices` yang skrin ini
+  sekarang bergantung padanya: setiap baris membawa kunci `capabilities`, dan
+  jawapannya per protokol — ISAPI terus (readClock/configureNtp/configureCallback
+  semua diisytihar), ta-push terus dan ta-push melalui connector (ketiga-tiganya
+  tidak diisytihar), ISAPI melalui connector (readClock + configureNtp diisytihar,
+  configureCallback tidak), dan `dahua-cgi` menjawab `capabilities: null`. Juga
+  `GET /api/ingest/stats`: `pushedEvents`/`pulledEvents` nombor dan `lastContactAt`
+  hadir sebagai cap masa atau null — kedua-duanya memilih perkataan "hubungan
+  terakhir". `tsc` tidak menolak medan yang hilang dari `select`, dan
+  `capabilities` yang tiba `undefined` tidak akan membaling: setiap pembantu
+  menjawab "tidak diisytihar", jadi setiap sel jam akan berkata "Tiada pada
+  protokol" dan setiap butang hilang, pada setiap terminal, tanpa satu baris log.
+
+Semakan DONE, semuanya lulus
+- `cd packages\shared; npx tsc --build` — keluar 0
+- `cd apps\server; npx tsc --noEmit` — keluar 0
+- `cd apps\web; npx tsc --noEmit; npx vite build` — keluar 0, built in 6.56s
+- `node node_modules/tsx/dist/cli.mjs scripts/missing-en.mts` —
+  `registry=4471 english=4471 missing=0 stale=0 placeholderDrift=0 identical=178`
+- satu baris label yatim (steering `translation`) — `KUNCI=4471 YATIM=0`
+
+Tidak dijalankan, dan dinyatakan: tiada verifikasi terhadap perkakasan, dan tab
+Senarai tidak diubah — lajur JAM di sana merender `clockDriftS` dengan sengkang
+yang sama, dan ia di luar skop dua tab armada ini.

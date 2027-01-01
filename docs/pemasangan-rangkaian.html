@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<title>Panduan Pemasangan Rangkaian — Sistem Kehadiran</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #e2e8f0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: #1e293b; font-size: 8.7pt; line-height: 1.32;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page {
+    width: 297mm; height: 210mm; margin: 8mm auto; padding: 9mm 11mm 7mm;
+    background: #fff; overflow: hidden; position: relative;
+    display: flex; flex-direction: column; gap: 3.2mm;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, .18);
+    page-break-after: always; break-after: page;
+  }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  @media print {
+    html, body { background: #fff; }
+    .page { margin: 0; box-shadow: none; }
+    .hint { display: none; }
+  }
+  .hint { text-align: center; color: #475569; font-size: 9pt; padding-top: 6mm; }
+
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm;
+           border-bottom: 2px solid #1d4ed8; padding-bottom: 2.4mm; }
+  .kicker { font-size: 7.6pt; letter-spacing: .12em; text-transform: uppercase; color: #1d4ed8; font-weight: 700; }
+  h1 { margin: .6mm 0 0; font-size: 16pt; line-height: 1.15; color: #0f172a; }
+  .sub { margin: .8mm 0 0; color: #475569; font-size: 9.2pt; }
+  .tag { flex: none; text-align: right; font-size: 8pt; color: #475569; }
+  .tag b { display: inline-block; padding: 1mm 3mm; border-radius: 99px; color: #fff; font-size: 8.4pt; }
+  .tag .net { background: #1d4ed8; } .tag .lan { background: #047857; }
+
+  .diagram { border: 1px solid #cbd5e1; border-radius: 3mm; background: #f8fafc; padding: 1.5mm 2mm; }
+  .diagram svg { display: block; width: 100%; height: 72mm; }
+
+  .cols { display: grid; gap: 3.2mm; flex: 1; min-height: 0; }
+  .cols.three { grid-template-columns: 1.18fr 1fr 1fr; }
+  .card { border: 1px solid #cbd5e1; border-radius: 2.5mm; padding: 2.4mm 3mm; background: #fff; }
+  .card h2 { margin: 0 0 1.4mm; font-size: 10pt; color: #0f172a; display: flex; align-items: center; gap: 1.6mm; }
+  .card h2 i { flex: none; width: 4.6mm; height: 4.6mm; border-radius: 1.2mm; background: #1d4ed8; color: #fff;
+               font-style: normal; font-size: 7.6pt; font-weight: 700; display: grid; place-items: center; }
+  .card.ok h2 i { background: #047857; } .card.warn h2 i { background: #b45309; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 8pt; }
+  th { text-align: left; font-size: 7.2pt; letter-spacing: .06em; text-transform: uppercase; color: #64748b;
+       border-bottom: 1px solid #cbd5e1; padding: 0 1.2mm 1mm 0; }
+  td { vertical-align: top; padding: .8mm 1.2mm .8mm 0; border-bottom: 1px solid #e2e8f0; }
+  tr:last-child td { border-bottom: 0; }
+  td b { color: #0f172a; }
+  .pill { display: inline-block; padding: .2mm 1.8mm; border-radius: 99px; font-size: 7.4pt; font-weight: 700; white-space: nowrap; }
+  .p-static { background: #dbeafe; color: #1e40af; }
+  .p-dhcp { background: #dcfce7; color: #166534; }
+  .p-yes { background: #fee2e2; color: #991b1b; }
+  .p-no { background: #e2e8f0; color: #334155; }
+
+  ol, ul { margin: 0; padding-left: 4.4mm; }
+  li { margin-bottom: .7mm; }
+  li:last-child { margin-bottom: 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8pt; background: #eef2f7; padding: 0 .9mm; border-radius: .8mm; }
+  .note { margin-top: 1.4mm; padding: 1.2mm 2mm; border-radius: 1.6mm; font-size: 7.9pt; }
+  .note.amber { background: #fef3c7; color: #78350f; }
+  .note.green { background: #dcfce7; color: #14532d; }
+  .note.blue { background: #dbeafe; color: #1e3a8a; }
+  footer { display: flex; justify-content: space-between; font-size: 7.4pt; color: #64748b; }
+
+
+  /* Halaman 3 & 4: kedudukan fizikal */
+  .diagram.tall svg { height: 91mm; }
+  .cols.two { grid-template-columns: 1.5fr 1fr; }
+  .cable { fill: none; stroke: #334155; stroke-width: 2.4; }
+  .cable.wan { stroke: #1d4ed8; }
+  .cable.off { stroke: #94a3b8; stroke-dasharray: 6 5; }
+  .dev-t { font-size: 12px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+  .dev-s { font-size: 10px; fill: #334155; text-anchor: middle; }
+  .dev-ip { font-family: Consolas, monospace; font-size: 10px; fill: #0f172a; text-anchor: middle; }
+  .dev-b { font-size: 9.5px; font-weight: 700; text-anchor: middle; }
+  .port { font-size: 8.5px; fill: #475569; text-anchor: middle; }
+  .legend { font-size: 10px; fill: #334155; }
+  /* SVG */
+  .zone { fill: #fff; stroke: #94a3b8; stroke-width: 1.2; stroke-dasharray: 6 4; }
+  .zone-t { font-size: 11px; font-weight: 700; fill: #475569; letter-spacing: .08em; }
+  .box { fill: #fff; stroke: #334155; stroke-width: 1.4; }
+  .box.b { fill: #eff6ff; stroke: #1d4ed8; } .box.g { fill: #ecfdf5; stroke: #047857; } .box.s { fill: #f1f5f9; stroke: #64748b; }
+  .t1 { font-size: 13px; font-weight: 700; fill: #0f172a; }
+  .t2 { font-size: 10.5px; fill: #334155; }
+  .t3 { font-size: 10px; fill: #1d4ed8; font-weight: 700; }
+  .mono { font-family: Consolas, monospace; font-size: 10.5px; fill: #0f172a; }
+  .ln { fill: none; stroke-width: 2; }
+  .ln.blue { stroke: #1d4ed8; } .ln.green { stroke: #047857; } .ln.grey { stroke: #64748b; } .ln.red { stroke: #dc2626; stroke-dasharray: 5 4; }
+  .lab { font-size: 10.5px; font-weight: 700; }
+  .lab.blue { fill: #1d4ed8; } .lab.green { fill: #047857; } .lab.grey { fill: #475569; } .lab.red { fill: #b91c1c; }
+  .lab2 { font-size: 9.6px; fill: #475569; }
+</style>
+</head>
+<body>
+
+<!-- ============================== HALAMAN 1 ============================== -->
+<section class="page">
+  <header>
+    <div>
+      <div class="kicker">Halaman 1 daripada 4 · Panduan pemasangan rangkaian</div>
+      <h1>Pemasangan melalui Internet: Terminal Hikvision → Connector (Pi) → Server</h1>
+      <p class="sub">Guna cara ini apabila server berada di luar tapak (cloud / pejabat lain). Connector di tapak menjadi jambatan antara terminal dan server.</p>
+    </div>
+    <div class="tag"><b class="net">Connector MESTI ada internet</b><br>Terminal tidak perlu internet</div>
+  </header>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1100 290" role="img" aria-label="Terminal menghantar imbasan ke Connector dalam LAN; Connector menghantar keluar ke server melalui internet">
+      <defs>
+        <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d4ed8"/></marker>
+        <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#047857"/></marker>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker>
+      </defs>
+
+      <!-- LAN zone -->
+      <rect class="zone" x="8" y="8" width="700" height="274" rx="12"/>
+      <text class="zone-t" x="24" y="29">TAPAK · RANGKAIAN TEMPATAN (LAN) — contoh 192.168.1.0/24</text>
+
+      <!-- Terminals -->
+      <rect class="box" x="26" y="48" width="188" height="88" rx="8"/>
+      <text class="t1" x="40" y="70">Terminal Hikvision 1</text>
+      <text class="t2" x="40" y="87">Pintu utama</text>
+      <text class="mono" x="40" y="106">192.168.1.250</text>
+      <text class="t3" x="40" y="124">IP STATIC · tiada internet</text>
+
+      <rect class="box" x="26" y="170" width="188" height="88" rx="8"/>
+      <text class="t1" x="40" y="192">Terminal Hikvision 2</text>
+      <text class="t2" x="40" y="209">Pintu belakang</text>
+      <text class="mono" x="40" y="228">192.168.1.251</text>
+      <text class="t3" x="40" y="246">IP STATIC · tiada internet</text>
+
+      <!-- Connector -->
+      <rect class="box b" x="452" y="84" width="232" height="140" rx="10"/>
+      <text class="t1" x="468" y="108">Connector (Raspberry Pi)</text>
+      <text class="mono" x="468" y="127">192.168.1.10  ·  port 8080</text>
+      <text class="t3" x="468" y="145">IP STATIC · MESTI ada internet</text>
+      <text class="t2" x="468" y="166">• Terima imbasan daripada terminal</text>
+      <text class="t2" x="468" y="181">• Simpan di cakera jika internet putus</text>
+      <text class="t2" x="468" y="196">• Hantar sendiri bila talian pulih</text>
+      <text class="t2" x="468" y="211">• Dikemas kini dari skrin server</text>
+
+      <!-- Terminal <-> Connector -->
+      <path class="ln green" d="M214 80 H330 Q350 80 350 100 V112 Q350 128 370 128 H450" marker-end="url(#ag)"/>
+      <path class="ln green" d="M214 226 H330 Q350 226 350 206 V196 Q350 180 370 180 H450" marker-end="url(#ag)"/>
+      <text class="lab green" x="226" y="52">① PUSH imbasan (serta-merta)</text>
+      <text class="lab2" x="226" y="66">HTTP → 192.168.1.10:8080  /hik/events</text>
+      <path class="ln grey" d="M450 154 H300 Q286 154 286 146 V140 M286 168 V162 Q286 154 300 154" />
+      <path class="ln grey" d="M286 140 V124 Q286 112 270 112 H216" marker-end="url(#ab)" style="stroke:#64748b"/>
+      <path class="ln grey" d="M286 168 V184 Q286 196 270 196 H216" marker-end="url(#ab)" style="stroke:#64748b"/>
+      <text class="lab grey" x="226" y="262">② TARIK log tertinggal (setiap 60 saat)</text>
+      <text class="lab2" x="226" y="276">Connector → terminal · ISAPI HTTPS :443</text>
+
+      <!-- Router -->
+      <rect class="box s" x="732" y="112" width="104" height="84" rx="8"/>
+      <text class="t1" x="784" y="140" text-anchor="middle">Router /</text>
+      <text class="t1" x="784" y="156" text-anchor="middle">Firewall</text>
+      <text class="t2" x="784" y="176" text-anchor="middle">NAT biasa</text>
+
+      <!-- Server -->
+      <rect class="box g" x="904" y="62" width="188" height="150" rx="10"/>
+      <text class="t1" x="918" y="86">Server Sistem Kehadiran</text>
+      <text class="t2" x="918" y="103">Cloud / pusat data</text>
+      <text class="mono" x="918" y="123">https://domain-anda</text>
+      <text class="t3" x="918" y="141" style="fill:#047857">Alamat awam tetap + HTTPS</text>
+      <text class="t2" x="918" y="162">• Kira kehadiran di sini sahaja</text>
+      <text class="t2" x="918" y="177">• Admin buka melalui pelayar</text>
+      <text class="t2" x="918" y="192">• Beri arahan bila Connector tanya</text>
+
+      <!-- Connector -> Router -> Server -->
+      <path class="ln blue" d="M684 140 H730" marker-end="url(#ab)"/>
+      <path class="ln blue" d="M836 140 H902" marker-end="url(#ab)"/>
+      <text class="lab blue" x="870" y="32" text-anchor="middle">③ KELUAR sahaja · HTTPS :443</text>
+      <text class="lab2" x="870" y="46" text-anchor="middle">Connector yang menghubungi server, bukan sebaliknya</text>
+      <path class="ln blue" d="M870 50 V132" style="stroke-width:1;stroke-dasharray:2 3"/>
+
+      <text class="lab grey" x="869" y="160" text-anchor="middle" style="font-size:9.5px;letter-spacing:.1em">INTERNET</text>
+      <path class="ln red" d="M902 178 H842" marker-end="url(#ar)"/>
+      <text class="lab red" x="870" y="232" text-anchor="middle">✕ Tiada port masuk dibuka</text>
+      <text class="lab2" x="870" y="246" text-anchor="middle">Tidak perlu port-forward, IP awam</text>
+      <text class="lab2" x="870" y="259" text-anchor="middle">atau VPN di tapak</text>
+      <path class="ln red" d="M870 220 V184" style="stroke-width:1;stroke-dasharray:2 3"/>
+    </svg>
+  </div>
+
+  <div class="cols three">
+    <div class="card">
+      <h2><i>IP</i>Static IP atau DHCP?</h2>
+      <table>
+        <tr><th>Peranti</th><th>Alamat IP</th><th>Internet</th><th>Sebab</th></tr>
+        <tr><td><b>Terminal Hikvision</b></td><td><span class="pill p-static">STATIC</span></td><td><span class="pill p-no">Tidak perlu</span></td><td>Connector mencari terminal mengikut alamat ini untuk menarik log.</td></tr>
+        <tr><td><b>Connector (Pi)</b></td><td><span class="pill p-static">STATIC</span></td><td><span class="pill p-yes">WAJIB</span></td><td>Terminal menghantar imbasan ke alamat ini. Jika berubah, imbasan tidak sampai.</td></tr>
+        <tr><td><b>Server</b></td><td><span class="pill p-static">Domain tetap</span></td><td><span class="pill p-yes">WAJIB</span></td><td>Connector perlu satu alamat HTTPS yang tidak berubah.</td></tr>
+        <tr><td><b>PC / telefon lain</b></td><td><span class="pill p-dhcp">DHCP</span></td><td>—</td><td>Tiada kaitan; biarkan seperti biasa.</td></tr>
+      </table>
+      <div class="note blue"><b>DHCP router boleh terus hidup.</b> Pilih alamat static di luar julat DHCP (cth. julat DHCP .100–.199, peranti static .10 dan .250), atau guna "DHCP reservation" pada router — kesannya sama.</div>
+    </div>
+
+    <div class="card ok">
+      <h2><i>✓</i>Langkah pemasangan</h2>
+      <ol>
+        <li>Tetapkan <b>IP static</b> pada setiap terminal dan catat kata laluan adminnya.</li>
+        <li>Sambung Pi ke <b>LAN yang sama</b> dengan terminal; beri IP static.</li>
+        <li>Di server: <b>Terminal &amp; Connector → Connector</b>, daftar Connector baharu dan salin token pendaftarannya.</li>
+        <li>Pada Pi, isi tetapan: <code>CLOUD_URL</code> (alamat server), <code>ENROL_TOKEN</code>, <code>LAN_HOST</code> (IP Pi), <code>INGEST_PASSWORD</code>; kemudian hidupkan servis.</li>
+        <li>Di server: tambah terminal dan pilih Connector itu sebagai laluannya.</li>
+        <li>Tab <b>Push Setup</b>: isi IP <b>Connector</b> dan port 8080, tekan nama terminal.</li>
+        <li>Imbas sekali dan semak di <b>Live Monitor</b>.</li>
+      </ol>
+    </div>
+
+    <div class="card warn">
+      <h2><i>!</i>Perlu tahu</h2>
+      <ul>
+        <li><b>Internet Connector:</b> keluar sahaja ke server (HTTPS 443) dan ke GitHub untuk kemas kini. Tiada port masuk.</li>
+        <li><b>Internet putus:</b> terminal terus berfungsi; Connector simpan imbasan di cakera dan menghantarnya semula secara automatik.</li>
+        <li><b>Kelewatan biasa:</b> arahan 15 saat; perubahan tetapan terminal kira-kira 60 saat.</li>
+        <li><b>Banyak terminal:</b> satu Connector boleh melayan semua terminal dalam LAN yang sama.</li>
+        <li><b>Jam:</b> pastikan jam Pi betul (NTP), kerana waktu imbasan bergantung padanya.</li>
+      </ul>
+      <div class="note amber"><b>Urutan kemas kini:</b> kemas kini server dahulu, kemudian tekan Kemas kini pada Connector di skrin server — Pi akan mengambil kod baharu daripada GitHub.</div>
+    </div>
+  </div>
+
+  <footer><span>Sistem Kehadiran · Panduan pemasangan rangkaian</span><span>Alamat IP dalam rajah ialah contoh sahaja · Halaman 1 / 4</span></footer>
+</section>
+
+<!-- ============================== HALAMAN 2 ============================== -->
+<section class="page">
+  <header>
+    <div>
+      <div class="kicker">Halaman 2 daripada 4 · Panduan pemasangan rangkaian</div>
+      <h1>Pemasangan Tempatan (LAN sahaja): Terminal Hikvision → Server</h1>
+      <p class="sub">Guna cara ini apabila server berada di bangunan yang sama dengan terminal. Tiada Connector, tiada Raspberry Pi, dan tiada internet diperlukan untuk kehadiran.</p>
+    </div>
+    <div class="tag"><b class="lan">Internet TIDAK diperlukan</b><br>Connector tidak digunakan</div>
+  </header>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1100 290" role="img" aria-label="Terminal menghantar imbasan terus ke server dalam LAN yang sama">
+      <rect class="zone" x="8" y="8" width="868" height="274" rx="12"/>
+      <text class="zone-t" x="24" y="29">SATU RANGKAIAN TEMPATAN (LAN) — contoh 192.168.1.0/24</text>
+
+      <rect class="box" x="26" y="48" width="188" height="88" rx="8"/>
+      <text class="t1" x="40" y="70">Terminal Hikvision 1</text>
+      <text class="t2" x="40" y="87">Pintu utama</text>
+      <text class="mono" x="40" y="106">192.168.1.250</text>
+      <text class="t3" x="40" y="124">IP STATIC</text>
+
+      <rect class="box" x="26" y="170" width="188" height="88" rx="8"/>
+      <text class="t1" x="40" y="192">Terminal Hikvision 2</text>
+      <text class="t2" x="40" y="209">Pintu belakang</text>
+      <text class="mono" x="40" y="228">192.168.1.251</text>
+      <text class="t3" x="40" y="246">IP STATIC</text>
+
+      <rect class="box g" x="452" y="76" width="236" height="156" rx="10"/>
+      <text class="t1" x="468" y="100">Server Sistem Kehadiran</text>
+      <text class="t2" x="468" y="117">PC / server di tapak · mod terus</text>
+      <text class="mono" x="468" y="137">192.168.1.102  ·  port 8080</text>
+      <text class="t3" x="468" y="155" style="fill:#047857">IP STATIC (wajib)</text>
+      <text class="t2" x="468" y="176">• Terima imbasan terus daripada terminal</text>
+      <text class="t2" x="468" y="191">• Kira kehadiran dan simpan data</text>
+      <text class="t2" x="468" y="206">• Hidup 24 jam; buka port 8080</text>
+      <text class="t2" x="468" y="221">  pada firewall PC itu</text>
+
+      <path class="ln green" d="M214 80 H330 Q350 80 350 100 V112 Q350 128 370 128 H450" marker-end="url(#ag)"/>
+      <path class="ln green" d="M214 226 H330 Q350 226 350 206 V196 Q350 180 370 180 H450" marker-end="url(#ag)"/>
+      <text class="lab green" x="226" y="52">① PUSH imbasan (serta-merta)</text>
+      <text class="lab2" x="226" y="66">HTTP → 192.168.1.102:8080  /hik/events</text>
+      <path class="ln grey" d="M450 154 H300 Q286 154 286 146 V140 M286 168 V162 Q286 154 300 154"/>
+      <path class="ln grey" d="M286 140 V124 Q286 112 270 112 H216" marker-end="url(#ab)" style="stroke:#64748b"/>
+      <path class="ln grey" d="M286 168 V184 Q286 196 270 196 H216" marker-end="url(#ab)" style="stroke:#64748b"/>
+      <text class="lab grey" x="226" y="262">② TARIK log tertinggal</text>
+      <text class="lab2" x="226" y="276">Server → terminal · ISAPI HTTPS :443</text>
+
+      <rect class="box s" x="718" y="62" width="142" height="74" rx="8"/>
+      <text class="t1" x="730" y="84">PC admin / HR</text>
+      <text class="t2" x="730" y="101">Pelayar web</text>
+      <text class="t3" x="730" y="119" style="fill:#166534">DHCP boleh</text>
+      <path class="ln blue" d="M718 100 H690" marker-end="url(#ab)"/>
+
+      <rect class="box s" x="718" y="172" width="142" height="74" rx="8"/>
+      <text class="t1" x="730" y="194">Router / Switch</text>
+      <text class="t2" x="730" y="211">Sambung semua peranti</text>
+      <text class="t2" x="730" y="228">DHCP untuk PC biasa</text>
+      <text class="lab blue" x="789" y="152" text-anchor="middle">③ http://192.168.1.102:8080</text>
+
+      <rect x="906" y="62" width="186" height="170" rx="10" fill="#fff" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4"/>
+      <text class="t1" x="999" y="88" text-anchor="middle" style="fill:#64748b">Internet</text>
+      <text class="lab red" x="999" y="108" text-anchor="middle">Tidak diperlukan</text>
+      <text class="t2" x="920" y="132">Pilihan sahaja, untuk:</text>
+      <text class="t2" x="920" y="148">• peta dalam dialog lokasi</text>
+      <text class="t2" x="920" y="163">• e-mel / Telegram / SMS</text>
+      <text class="t2" x="920" y="178">• akses dari luar bangunan</text>
+      <text class="t2" x="920" y="193">• kemas kini sistem</text>
+      <path class="ln red" d="M862 208 H902" style="stroke-width:1.6"/>
+      <text class="lab2" x="999" y="218" text-anchor="middle">Kehadiran tetap berjalan tanpanya</text>
+    </svg>
+  </div>
+
+  <div class="cols three">
+    <div class="card">
+      <h2><i>IP</i>Static IP atau DHCP?</h2>
+      <table>
+        <tr><th>Peranti</th><th>Alamat IP</th><th>Internet</th><th>Sebab</th></tr>
+        <tr><td><b>Terminal Hikvision</b></td><td><span class="pill p-static">STATIC</span></td><td><span class="pill p-no">Tidak perlu</span></td><td>Server mencari terminal mengikut alamat ini.</td></tr>
+        <tr><td><b>Server</b></td><td><span class="pill p-static">STATIC</span></td><td><span class="pill p-no">Tidak perlu</span></td><td>Terminal menghantar imbasan ke alamat ini; pengguna juga membukanya di pelayar.</td></tr>
+        <tr><td><b>PC admin / HR</b></td><td><span class="pill p-dhcp">DHCP</span></td><td>—</td><td>Hanya membuka sistem melalui pelayar.</td></tr>
+        <tr><td><b>Connector (Pi)</b></td><td colspan="2"><span class="pill p-no">Tidak digunakan</span></td><td>Server sudah berada dalam LAN yang sama.</td></tr>
+      </table>
+      <div class="note blue"><b>Peraturan mudah:</b> apa-apa yang peranti lain perlu <i>cari</i> (terminal, server) mesti static. Apa-apa yang hanya <i>mencari</i> (PC, telefon) boleh DHCP.</div>
+    </div>
+
+    <div class="card ok">
+      <h2><i>✓</i>Langkah pemasangan</h2>
+      <ol>
+        <li>Beri <b>IP static</b> pada PC server dan pastikan ia tidak tidur (sleep).</li>
+        <li>Benarkan <b>port 8080 masuk</b> pada firewall PC server.</li>
+        <li>Tetapkan <b>IP static</b> pada setiap terminal, dalam LAN yang sama.</li>
+        <li>Di sistem: <b>Terminal &amp; Connector → Terminal</b>, tambah terminal dengan IP dan kata laluan adminnya. Jangan pilih Connector.</li>
+        <li>Tab <b>Push Setup</b>: isi IP <b>server</b> seperti yang terminal nampak (bukan <code>localhost</code>) dan port 8080, tekan nama terminal.</li>
+        <li>Tunggu kira-kira 30 saat; Heartbeats sepatutnya naik.</li>
+        <li>Imbas sekali dan semak di <b>Live Monitor</b>.</li>
+      </ol>
+    </div>
+
+    <div class="card warn">
+      <h2><i>!</i>Perlu tahu</h2>
+      <ul>
+        <li><b>Server mati = imbasan tertangguh.</b> Terminal simpan log sendiri; server menariknya semula apabila hidup.</li>
+        <li><b>Jam tanpa internet:</b> tetapkan jam PC server dengan betul; sistem membandingkan jam terminal dengannya.</li>
+        <li><b>Sandaran:</b> data hanya ada pada PC itu. Simpan salinan sandaran ke cakera lain.</li>
+        <li><b>VLAN berasingan:</b> terminal dan server mesti boleh saling berhubung pada port 8080 dan 443.</li>
+      </ul>
+      <div class="note green"><b>Pilih yang mana?</b> Server di bangunan yang sama → cara ini (Halaman 2). Server di cloud atau beberapa cawangan → guna Connector (Halaman 1). Kedua-duanya boleh bercampur dalam satu sistem.</div>
+    </div>
+  </div>
+
+  <footer><span>Sistem Kehadiran · Panduan pemasangan rangkaian</span><span>Alamat IP dalam rajah ialah contoh sahaja · Halaman 2 / 4</span></footer>
+</section>
+
+<!-- ============================== HALAMAN 3 ============================== -->
+<section class="page">
+  <header>
+    <div>
+      <div class="kicker">Halaman 3 daripada 4 · Kedudukan fizikal peranti</div>
+      <h1>Pendawaian dengan Internet: di mana Switch, Connector (Pi) dan Terminal</h1>
+      <p class="sub">Semua peranti tapak disambung ke <b>switch yang sama</b> dengan kabel LAN. Hanya router yang bersambung ke internet; Pi dan terminal berada di belakangnya.</p>
+    </div>
+    <div class="tag"><b class="net">Dengan internet · guna Connector</b><br>Server berada di luar tapak</div>
+  </header>
+
+  <div class="diagram tall">
+    <svg viewBox="0 0 1100 400" role="img" aria-label="Internet ke router, router ke switch, switch ke Connector Pi, terminal dan PC">
+      <defs>
+        <!-- Terminal pengecam wajah: badan, skrin, kamera, garis wajah. Warna jalur = jenama. -->
+        <symbol id="term" viewBox="0 0 60 84">
+          <rect x="4" y="2" width="52" height="80" rx="7" fill="#1e293b"/>
+          <rect x="9" y="14" width="42" height="50" rx="3" fill="#e0f2fe"/>
+          <circle cx="24" cy="8" r="2" fill="#94a3b8"/><circle cx="36" cy="8" r="2" fill="#94a3b8"/>
+          <circle cx="30" cy="32" r="8" fill="none" stroke="#0369a1" stroke-width="2"/>
+          <path d="M16 58 Q30 40 44 58" fill="none" stroke="#0369a1" stroke-width="2"/>
+          <path d="M13 20 v-3 h3 M47 20 v-3 h-3 M13 58 v3 h3 M47 58 v3 h-3" fill="none" stroke="#0369a1" stroke-width="1.4"/>
+          <rect x="9" y="68" width="42" height="9" rx="2" fill="currentColor"/>
+        </symbol>
+        <symbol id="pi" viewBox="0 0 84 60">
+          <rect x="2" y="4" width="80" height="52" rx="5" fill="#15803d"/>
+          <rect x="10" y="12" width="22" height="18" fill="#0f172a"/><rect x="38" y="12" width="14" height="14" fill="#334155"/>
+          <rect x="62" y="8" width="18" height="14" fill="#cbd5e1"/><rect x="62" y="26" width="18" height="12" fill="#cbd5e1"/>
+          <g fill="#facc15"><circle cx="12" cy="46" r="2"/><circle cx="19" cy="46" r="2"/><circle cx="26" cy="46" r="2"/><circle cx="33" cy="46" r="2"/><circle cx="40" cy="46" r="2"/><circle cx="47" cy="46" r="2"/></g>
+        </symbol>
+        <symbol id="pc" viewBox="0 0 80 64">
+          <rect x="6" y="2" width="68" height="44" rx="4" fill="#334155"/><rect x="11" y="7" width="58" height="34" fill="#e2e8f0"/>
+          <rect x="34" y="46" width="12" height="8" fill="#64748b"/><rect x="22" y="54" width="36" height="5" rx="2" fill="#64748b"/>
+        </symbol>
+        <symbol id="tower" viewBox="0 0 56 84">
+          <rect x="4" y="2" width="48" height="80" rx="5" fill="#065f46"/>
+          <rect x="11" y="10" width="34" height="7" rx="2" fill="#a7f3d0"/><rect x="11" y="22" width="34" height="7" rx="2" fill="#a7f3d0"/><rect x="11" y="34" width="34" height="7" rx="2" fill="#a7f3d0"/>
+          <circle cx="28" cy="64" r="6" fill="#34d399"/>
+        </symbol>
+        <symbol id="router" viewBox="0 0 110 64">
+          <path d="M22 26 V4 M88 26 V4" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+          <rect x="4" y="26" width="102" height="32" rx="6" fill="#334155"/>
+          <g fill="#4ade80"><circle cx="20" cy="42" r="3"/><circle cx="32" cy="42" r="3"/><circle cx="44" cy="42" r="3"/></g>
+          <g fill="#cbd5e1"><rect x="60" y="36" width="9" height="11"/><rect x="72" y="36" width="9" height="11"/><rect x="84" y="36" width="9" height="11"/></g>
+        </symbol>
+        <symbol id="cloud" viewBox="0 0 140 84">
+          <path d="M40 72 C16 72 8 54 16 42 C12 24 34 14 46 24 C54 6 90 4 98 26 C120 22 134 42 124 58 C120 68 110 72 100 72 Z" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.6" stroke-linejoin="round"/>
+        </symbol>
+      </defs>
+      <!-- Baris 1: server, internet, router -->
+      <use href="#tower" x="52" y="14" width="50" height="76"/>
+      <text class="dev-t" x="77" y="106">Server (cloud)</text>
+      <text class="dev-ip" x="77" y="120">https://domain-anda</text>
+
+      <use href="#cloud" x="250" y="18" width="130" height="76"/>
+      <text class="dev-t" x="315" y="62">INTERNET</text>
+      <text class="dev-s" x="315" y="108">Talian ISP (fiber / 4G)</text>
+
+      <use href="#router" x="520" y="20" width="120" height="70"/>
+      <text class="dev-t" x="580" y="106">Router / Modem ISP</text>
+      <text class="dev-ip" x="580" y="120">192.168.1.1 · DHCP .100–.199</text>
+
+      <path class="cable wan" d="M104 56 H250"/>
+      <path class="cable wan" d="M380 56 H524"/>
+      <text class="port" x="177" y="48">HTTPS 443</text>
+      <text class="port" x="452" y="48">port WAN</text>
+
+      <!-- Sempadan tapak -->
+      <rect class="zone" x="20" y="134" width="1068" height="258" rx="12" style="fill:none"/>
+      <rect x="20" y="2" width="1068" height="390" rx="12" fill="none" stroke="none"/>
+      <text class="zone-t" x="700" y="60">↑ LUAR TAPAK</text>
+      <text class="zone-t" x="700" y="78" style="fill:#1d4ed8">Router ialah SATU-SATUNYA pintu ke internet</text>
+      <text class="zone-t" x="36" y="386">DALAM TAPAK (LAN) — semua kabel pergi ke switch</text>
+      <text class="lab green" x="1072" y="386" text-anchor="end">Laluan imbasan: Terminal → Switch → Connector (Pi) → Switch → Router → Internet → Server</text>
+
+      <!-- Router -> switch -->
+      <path class="cable" d="M580 124 V150"/>
+      <text class="port" x="640" y="142">port LAN → uplink switch</text>
+
+      <!-- Switch -->
+      <rect x="90" y="150" width="960" height="52" rx="6" fill="#0f172a"/><rect x="141" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="145" y="176" width="10" height="8" fill="#0f172a"/><circle cx="150" cy="195" r="2.2" fill="#4ade80"/><rect x="321" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="325" y="176" width="10" height="8" fill="#0f172a"/><circle cx="330" cy="195" r="2.2" fill="#4ade80"/><rect x="501" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="505" y="176" width="10" height="8" fill="#0f172a"/><circle cx="510" cy="195" r="2.2" fill="#4ade80"/><rect x="681" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="685" y="176" width="10" height="8" fill="#0f172a"/><circle cx="690" cy="195" r="2.2" fill="#4ade80"/><rect x="861" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="865" y="176" width="10" height="8" fill="#0f172a"/><circle cx="870" cy="195" r="2.2" fill="#4ade80"/><rect x="1001" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="1005" y="176" width="10" height="8" fill="#0f172a"/><circle cx="1010" cy="195" r="2.2" fill="#4ade80"/>
+      <text x="570" y="165" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#f8fafc;letter-spacing:.3em">SWITCH RANGKAIAN</text>
+      <path class="cable" d="M150 202 V232"/><path class="cable" d="M330 202 V232"/><path class="cable" d="M510 202 V232"/><path class="cable off" d="M690 202 V232"/><path class="cable" d="M870 202 V232"/><path class="cable" d="M1010 202 V232"/>
+
+      <!-- Baris 3: peranti -->
+      <use href="#pi" x="108" y="234" width="84" height="60"/>
+      <text class="dev-t" x="150" y="310">Connector (Pi)</text>
+      <text class="dev-ip" x="150" y="324">192.168.1.10</text>
+      <text class="dev-b" x="150" y="338" fill="#1d4ed8">STATIC · perlu internet</text>
+      <text class="dev-s" x="150" y="352">dalam bilik rak / dekat switch</text>
+
+      <g style="color:#dc2626"><use href="#term" x="300" y="234" width="60" height="84"/></g>
+      <text class="dev-t" x="330" y="334">Hikvision</text>
+      <text class="dev-ip" x="330" y="348">192.168.1.250</text>
+      <text class="dev-b" x="330" y="362" fill="#047857">STATIC · disokong</text>
+
+      <g style="color:#16a34a"><use href="#term" x="480" y="234" width="60" height="84"/></g>
+      <text class="dev-t" x="510" y="334">ZKTeco</text>
+      <text class="dev-ip" x="510" y="348">192.168.1.251</text>
+      <text class="dev-b" x="510" y="362" fill="#047857">STATIC · disokong</text>
+
+      <g style="color:#94a3b8" opacity=".55"><use href="#term" x="660" y="234" width="60" height="84"/></g>
+      <text class="dev-t" x="690" y="334" style="fill:#64748b">Dahua</text>
+      <text class="dev-s" x="690" y="348">boleh didaftar</text>
+      <text class="dev-b" x="690" y="362" fill="#b45309">BELUM boleh dibaca</text>
+
+      <use href="#pc" x="832" y="240" width="76" height="60"/>
+      <text class="dev-t" x="870" y="316">PC admin / HR</text>
+      <text class="dev-b" x="870" y="330" fill="#166534">DHCP</text>
+      <text class="dev-s" x="870" y="344">buka server melalui internet</text>
+
+      <use href="#pc" x="976" y="244" width="68" height="54"/>
+      <text class="dev-t" x="1010" y="316">PC lain</text>
+      <text class="dev-b" x="1010" y="330" fill="#166534">DHCP</text>
+
+      <!-- Laluan imbasan -->
+    </svg>
+  </div>
+
+  <div class="cols two">
+    <div class="card">
+      <h2><i>▣</i>Di mana setiap peranti disambung</h2>
+      <table>
+        <tr><th>Peranti</th><th>Sambung ke</th><th>Alamat IP</th><th>Catatan</th></tr>
+        <tr><td><b>Router / modem ISP</b></td><td>Talian internet (WAN) dan switch (LAN)</td><td>—</td><td>Biarkan DHCP hidup untuk PC biasa.</td></tr>
+        <tr><td><b>Switch</b></td><td>Satu port LAN router</td><td>—</td><td>Switch biasa (unmanaged) sudah cukup. PoE hanya jika model terminal menyokongnya.</td></tr>
+        <tr><td><b>Connector (Pi)</b></td><td>Mana-mana port switch, dengan kabel LAN</td><td><span class="pill p-static">STATIC</span></td><td>Guna kabel, bukan Wi-Fi. Letak dekat switch, dengan bekalan kuasa yang stabil.</td></tr>
+        <tr><td><b>Terminal</b> (Hikvision / ZKTeco)</td><td>Mana-mana port switch yang sama</td><td><span class="pill p-static">STATIC</span></td><td>Tidak perlu jalan ke internet. Kabel LAN dari pintu terus ke switch.</td></tr>
+        <tr><td><b>PC pengguna</b></td><td>Switch atau Wi-Fi</td><td><span class="pill p-dhcp">DHCP</span></td><td>Tiada tetapan khas.</td></tr>
+      </table>
+    </div>
+    <div class="card warn">
+      <h2><i>!</i>Peraturan pendawaian</h2>
+      <ul>
+        <li><b>Pi dan terminal mesti dalam rangkaian yang sama</b> (subnet/VLAN yang sama), supaya terminal boleh menghantar ke Pi pada port 8080.</li>
+        <li><b>Pi di belakang router, bukan di hadapannya.</b> Ia hanya perlu akses keluar; jangan beri IP awam atau port-forward.</li>
+        <li><b>Beberapa switch?</b> Boleh bersambung berantai, asalkan semuanya satu rangkaian.</li>
+        <li><b>Bangunan / cawangan lain</b> dengan router sendiri perlukan Pi sendiri.</li>
+      </ul>
+      <div class="note amber"><b>Jenama:</b> Hikvision dan ZKTeco ada pemacu dalam sistem ini. Dahua boleh direkod tetapi belum ada pemacu, jadi imbasannya belum boleh dibaca.</div>
+    </div>
+  </div>
+
+  <footer><span>Sistem Kehadiran · Panduan pemasangan rangkaian</span><span>Alamat IP dalam rajah ialah contoh sahaja · Halaman 3 / 4</span></footer>
+</section>
+
+<!-- ============================== HALAMAN 4 ============================== -->
+<section class="page">
+  <header>
+    <div>
+      <div class="kicker">Halaman 4 daripada 4 · Kedudukan fizikal peranti</div>
+      <h1>Pendawaian Tempatan (LAN sahaja): di mana Switch, Server dan Terminal</h1>
+      <p class="sub">Server mengambil tempat Connector: ia disambung ke <b>switch yang sama</b> dengan terminal. Tiada Pi. Talian internet tidak diperlukan.</p>
+    </div>
+    <div class="tag"><b class="lan">Tanpa internet · tiada Connector</b><br>Server berada di tapak</div>
+  </header>
+
+  <div class="diagram tall">
+    <svg viewBox="0 0 1100 400" role="img" aria-label="Router ke switch, switch ke server tempatan, terminal dan PC; internet pilihan">
+      <g opacity=".5"><use href="#cloud" x="250" y="18" width="130" height="76"/></g>
+      <text class="dev-t" x="315" y="62" style="fill:#64748b">INTERNET</text>
+      <text class="dev-b" x="315" y="108" fill="#b91c1c">Pilihan · tidak diperlukan</text>
+      <path class="cable off" d="M380 56 H524"/>
+      <text class="port" x="452" y="48">boleh dicabut</text>
+
+      <use href="#router" x="520" y="20" width="120" height="70"/>
+      <text class="dev-t" x="580" y="106">Router (atau tiada)</text>
+      <text class="dev-ip" x="580" y="120">192.168.1.1 · DHCP .100–.199</text>
+
+      <text class="zone-t" x="700" y="52">Router hanya memberi alamat DHCP kepada PC.</text>
+      <text class="zone-t" x="700" y="70" style="fill:#047857">Tanpa router pun boleh: switch sahaja,</text>
+      <text class="zone-t" x="700" y="88" style="fill:#047857">dengan semua alamat ditetapkan secara static.</text>
+
+      <rect class="zone" x="20" y="134" width="1068" height="258" rx="12" style="fill:none"/>
+      <text class="zone-t" x="36" y="386">SATU RANGKAIAN TEMPATAN (LAN) — semua kabel pergi ke switch</text>
+      <text class="lab green" x="1072" y="386" text-anchor="end">Laluan imbasan: Terminal → Switch → Server  ·  Pelayar PC → Switch → Server</text>
+
+      <path class="cable" d="M580 124 V150"/>
+      <text class="port" x="640" y="142">port LAN → uplink switch</text>
+
+      <rect x="90" y="150" width="960" height="52" rx="6" fill="#0f172a"/><rect x="141" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="145" y="176" width="10" height="8" fill="#0f172a"/><circle cx="150" cy="195" r="2.2" fill="#4ade80"/><rect x="321" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="325" y="176" width="10" height="8" fill="#0f172a"/><circle cx="330" cy="195" r="2.2" fill="#4ade80"/><rect x="501" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="505" y="176" width="10" height="8" fill="#0f172a"/><circle cx="510" cy="195" r="2.2" fill="#4ade80"/><rect x="681" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="685" y="176" width="10" height="8" fill="#0f172a"/><circle cx="690" cy="195" r="2.2" fill="#4ade80"/><rect x="861" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="865" y="176" width="10" height="8" fill="#0f172a"/><circle cx="870" cy="195" r="2.2" fill="#4ade80"/><rect x="1001" y="172" width="18" height="16" rx="2" fill="#94a3b8"/><rect x="1005" y="176" width="10" height="8" fill="#0f172a"/><circle cx="1010" cy="195" r="2.2" fill="#4ade80"/>
+      <text x="570" y="165" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#f8fafc;letter-spacing:.3em">SWITCH RANGKAIAN</text>
+      <path class="cable" d="M150 202 V232"/><path class="cable" d="M330 202 V232"/><path class="cable" d="M510 202 V232"/><path class="cable off" d="M690 202 V232"/><path class="cable" d="M870 202 V232"/><path class="cable" d="M1010 202 V232"/>
+
+      <use href="#tower" x="122" y="234" width="56" height="84"/>
+      <text class="dev-t" x="150" y="334">Server (PC di tapak)</text>
+      <text class="dev-ip" x="150" y="348">192.168.1.102 : 8080</text>
+      <text class="dev-b" x="150" y="362" fill="#1d4ed8">STATIC · hidup 24 jam</text>
+
+      <g style="color:#dc2626"><use href="#term" x="300" y="234" width="60" height="84"/></g>
+      <text class="dev-t" x="330" y="334">Hikvision</text>
+      <text class="dev-ip" x="330" y="348">192.168.1.250</text>
+      <text class="dev-b" x="330" y="362" fill="#047857">STATIC · disokong</text>
+
+      <g style="color:#16a34a"><use href="#term" x="480" y="234" width="60" height="84"/></g>
+      <text class="dev-t" x="510" y="334">ZKTeco</text>
+      <text class="dev-ip" x="510" y="348">192.168.1.251</text>
+      <text class="dev-b" x="510" y="362" fill="#047857">STATIC · disokong</text>
+
+      <g style="color:#94a3b8" opacity=".55"><use href="#term" x="660" y="234" width="60" height="84"/></g>
+      <text class="dev-t" x="690" y="334" style="fill:#64748b">Dahua</text>
+      <text class="dev-s" x="690" y="348">boleh didaftar</text>
+      <text class="dev-b" x="690" y="362" fill="#b45309">BELUM boleh dibaca</text>
+
+      <use href="#pc" x="832" y="240" width="76" height="60"/>
+      <text class="dev-t" x="870" y="316">PC admin / HR</text>
+      <text class="dev-b" x="870" y="330" fill="#166534">DHCP</text>
+      <text class="dev-ip" x="870" y="344">http://192.168.1.102:8080</text>
+
+      <use href="#pc" x="976" y="244" width="68" height="54"/>
+      <text class="dev-t" x="1010" y="316">PC lain</text>
+      <text class="dev-b" x="1010" y="330" fill="#166534">DHCP</text>
+    </svg>
+  </div>
+
+  <div class="cols two">
+    <div class="card">
+      <h2><i>▣</i>Di mana setiap peranti disambung</h2>
+      <table>
+        <tr><th>Peranti</th><th>Sambung ke</th><th>Alamat IP</th><th>Catatan</th></tr>
+        <tr><td><b>Switch</b></td><td>Pusat semua kabel</td><td>—</td><td>Switch biasa (unmanaged) sudah cukup.</td></tr>
+        <tr><td><b>Server (PC di tapak)</b></td><td>Mana-mana port switch, dengan kabel LAN</td><td><span class="pill p-static">STATIC</span></td><td>Guna kabel, bukan Wi-Fi. Jangan biar tidur; guna UPS jika boleh.</td></tr>
+        <tr><td><b>Terminal</b> (Hikvision / ZKTeco)</td><td>Mana-mana port switch yang sama</td><td><span class="pill p-static">STATIC</span></td><td>Kabel LAN dari pintu terus ke switch.</td></tr>
+        <tr><td><b>Router</b></td><td>Satu port switch</td><td>—</td><td>Hanya untuk DHCP dan internet pilihan. Boleh ditiadakan.</td></tr>
+        <tr><td><b>PC pengguna</b></td><td>Switch atau Wi-Fi rangkaian yang sama</td><td><span class="pill p-dhcp">DHCP</span></td><td>Buka alamat server dalam pelayar.</td></tr>
+      </table>
+    </div>
+    <div class="card warn">
+      <h2><i>!</i>Peraturan pendawaian</h2>
+      <ul>
+        <li><b>Server dan terminal mesti dalam rangkaian yang sama</b>, supaya terminal boleh menghantar ke server pada port 8080.</li>
+        <li><b>Tiada Pi di sini.</b> Server sendiri yang menerima imbasan dan membaca terminal.</li>
+        <li><b>Tiada router?</b> Tetapkan semua alamat secara static, termasuk PC pengguna.</li>
+        <li><b>Wi-Fi tetamu</b> biasanya diasingkan; PC di situ tidak akan nampak server.</li>
+      </ul>
+      <div class="note green"><b>Beza dengan Halaman 3:</b> kotak "Connector (Pi)" digantikan oleh server itu sendiri, dan talian internet menjadi pilihan. Kedudukan switch dan terminal sama sahaja.</div>
+    </div>
+  </div>
+
+  <footer><span>Sistem Kehadiran · Panduan pemasangan rangkaian</span><span>Alamat IP dalam rajah ialah contoh sahaja · Halaman 4 / 4</span></footer>
+</section>
+
+<p class="hint">Untuk PDF: Ctrl+P → Destination "Save as PDF" → Layout <b>Landscape</b> → Margins <b>None</b> → hidupkan "Background graphics".</p>
+</body>
+</html>

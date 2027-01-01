@@ -1,0 +1,10 @@
+ARAHAN PENDEK UNTUK CLAUDE DI PELAYAN (31 Dis 2026). Kod kekal f402a44: jangan pull, build atau ubah kod.
+
+(2) SUPER ADMIN 302 (hanya jika skrin Tetapan > Peranan tidak berjaya). Tampal ayat ini:
+
+Di repo pelayan, source <S>/vars.sh, laporkan dahulu jumlah tindakan Super Admin dalam lajur roles.permissions, kemudian jalankan "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/sync-super-admin.mts" dan "$M -e \"$(cat scripts/sync-super-admin.sql)\"", padam scripts/sync-super-admin.sql, dan laporkan jumlah itu sekali lagi; ia mesti 302, jika tidak berhenti dan laporkan, dan jangan ubah apa-apa lain.
+
+(4) MIGRASI 005-020 (baca sahaja). Tampal ayat ini bersama arahannya:
+
+Jalankan arahan baca sahaja ini dan laporkan outputnya sahaja (dijangka "16/16  tiada"; jika tidak, lajur kedua menyenaraikan nombor migrasi yang tiada):
+source <S>/vars.sh; $M -e "SELECT CONCAT(SUM(x.ada > 0), '/16') AS migrasi_ada, IFNULL(GROUP_CONCAT(IF(x.ada = 0, x.m, NULL) ORDER BY x.m), 'tiada') AS migrasi_tiada FROM (SELECT l.m, IF(l.c = '', (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = l.t), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = l.t AND COLUMN_NAME = l.c)) AS ada FROM (SELECT '005' m,'staff' t,'lindungStatusFrom' c UNION ALL SELECT '006','staff','bankAccountEncrypted' UNION ALL SELECT '007','expense_requests','payslipId' UNION ALL SELECT '008','payroll_payslips','halfDayAbsences' UNION ALL SELECT '009','payroll_lindung_rates','phaseEndsOn' UNION ALL SELECT '010','payroll_payslips','unpaidLeaveDeduction' UNION ALL SELECT '011','payroll_payslips','statutoryNotes' UNION ALL SELECT '012','kpi_scores','selfComment' UNION ALL SELECT '013','staff','reportsToId' UNION ALL SELECT '014','room_bookings','' UNION ALL SELECT '015','attendance_allowance_rules','' UNION ALL SELECT '016','hr_approval_records','delegationId' UNION ALL SELECT '017','statutory_file_logs','' UNION ALL SELECT '018','announcement_acks','' UNION ALL SELECT '019','push_providers','' UNION ALL SELECT '020','demo_data_rows','') l) x;"

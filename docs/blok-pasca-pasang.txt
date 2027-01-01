@@ -1,0 +1,84 @@
+BLOK PASCA PASANG — untuk Claude di pelayan production (demo). Laksanakan mengikut urutan.
+Gunakan vars.sh yang sama seperti blok pemasangan: `source <S>/vars.sh` (laluan penuh).
+Jangan papar isi .env, my.cnf atau fail akaun demo. Jangan ubah nama peranan, kata laluan,
+terminal, connector atau integrasi. Jika mana-mana semakan tidak seperti dijangka: BERHENTI
+dan laporkan output itu.
+
+======================================================================================
+BAHAGIAN A — KEBENARAN SUPER ADMIN (boleh dibuat SEKARANG; kod f047997 sudah cukup;
+             servis tidak perlu dihentikan)
+======================================================================================
+A1  source <S>/vars.sh; $M -e "SELECT id, name, systemRole, status FROM roles ORDER BY id;"
+      -> mesti ada satu baris bernama tepat 'Super Admin'. Jika tiada (nama lain), BERHENTI
+         dan laporkan senarai ini; jangan ubah nama dan jangan cuba nama lain.
+A2  source <S>/vars.sh; $M -e "SELECT r.name, JSON_LENGTH(r.permissions) AS skrin, SUM(JSON_LENGTH(r.permissions, CONCAT('\$.\"', k.k, '\"'))) AS tindakan FROM roles r, JSON_TABLE(JSON_KEYS(r.permissions), '\$[*]' COLUMNS(k VARCHAR(100) PATH '\$')) k WHERE r.name = 'Super Admin' GROUP BY r.id, r.name;"
+      -> SEBELUM: dijangka 57 skrin / 226 tindakan
+A3  source <S>/vars.sh; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/sync-super-admin.mts | head -2
+      -> "Skrin dalam registry: 76" dan "Jumlah kotak semak:   302"
+A4  source <S>/vars.sh; grep -c UPDATE scripts/sync-super-admin.sql; grep -o "WHERE name = '[^']*'" scripts/sync-super-admin.sql
+      -> 1 dan WHERE name = 'Super Admin'
+A5  source <S>/vars.sh; $M -e "$(cat scripts/sync-super-admin.sql) SELECT ROW_COUNT() AS dikemas_kini;"
+      -> dikemas_kini = 1   (0 bermaksud tiada baris sepadan: BERHENTI dan laporkan)
+A6  source <S>/vars.sh; rm -f scripts/sync-super-admin.sql; git status --short
+      -> kosong
+A7  Ulang A2 -> SELEPAS: 76 skrin / 302 tindakan
+A8  (Tiada log keluar diperlukan: kebenaran dibaca daripada pangkalan data pada setiap permintaan.)
+    Muat semula pelayar Super Admin: Tetapan › Peranan menunjukkan Super Admin 302/302; menu kini ada
+    Latihan, Aduan Staf, Tempahan Bilik, Surat Tawaran, Mula & Berhenti Kerja dan Rekod Staf.
+    Aduan Staf bagi Super Admin: halaman dibuka tanpa ralat tetapi senarai KOSONG — itu dijangka.
+    Hanya pengendali yang dilantik melihat aduan (sulit). Pengendali demo ialah akaun HR demo
+    (dilantik oleh jana); gunakan akaun itu untuk menunjukkan aduan. JANGAN lantik Super Admin.
+
+======================================================================================
+BAHAGIAN B — PEMBETULAN KOD (HANYA selepas pemilik memberi kebenaran push dan
+             origin/main = f402a44)
+======================================================================================
+B0  source <S>/vars.sh; git fetch origin && git log --oneline -1 origin/main     -> f402a44
+      (jika lain: BERHENTI sebelum apa-apa dan laporkan)
+B1  Angka SEBELUM (baca sahaja):
+    source <S>/vars.sh; $M -e "SELECT kind, SUM(resolvedAt IS NULL) AS terbuka, COUNT(*) AS jumlah FROM attendance_exceptions GROUP BY kind;"
+    source <S>/vars.sh; $M -e "SELECT IF(staffId IN (SELECT rowId FROM demo_data_rows WHERE tableName='staff'), 'demo', 'bukan demo') AS staf, COUNT(*) AS kumpulan_berganda, SUM(n - 1) AS baris_lebihan FROM (SELECT staffId, COUNT(*) AS n FROM attendance_exceptions WHERE resolvedAt IS NULL AND kind IN ('missing_check_out','missing_check_in','outside_roster') GROUP BY kind, staffId, workDate, IFNULL(detail, '') HAVING COUNT(*) > 1) x GROUP BY 1;"
+    source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-sebelum-pp.txt; wc -l < $S/terjemahan-sebelum-pp.txt
+    source <S>/vars.sh; $M -e "SELECT COUNT(*) AS staf_bukan_demo_bergaji FROM staff s WHERE s.active = 1 AND s.basicSalary > 0 AND s.id NOT IN (SELECT rowId FROM demo_data_rows WHERE tableName='staff');"
+      (nombor sahaja; jangan senaraikan nama atau gaji)
+B2  source <S>/vars.sh; sudo systemctl stop $UNIT
+    Tambah ke vars.sh: TS3=<tarikh-jam sekarang, contoh 2027-01-02-0930>
+    source <S>/vars.sh; $D > $S/pra-pasca-pasang-$TS3.sql && tail -1 $S/pra-pasca-pasang-$TS3.sql   -> "-- Dump completed on ..."
+    source <S>/vars.sh; sha256sum $S/pra-pasca-pasang-$TS3.sql >> $S/sha256-$TS.txt
+B3  source <S>/vars.sh; git pull --ff-only && git log --oneline -1          -> f402a44
+    source <S>/vars.sh; git diff --stat f047997 HEAD -- apps/server/prisma package-lock.json
+      -> KOSONG (tiada migrasi, tiada pakej baharu). Jika tidak kosong: BERHENTI dan laporkan.
+B4  source <S>/vars.sh; npm run build:prod && ls -l apps/server/dist/main.js apps/web/dist/index.html
+B5  Kemas rekod bermasalah demo (staf demo SAHAJA; staf lain tidak disentuh):
+    source <S>/vars.sh; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts kemas --sahkan --sandaran $S/pra-pasca-pasang-$TS3.sql
+      -> "Rekod bermasalah demo: N baris berganda dibuang, M dapatan lebih 7 hari diselesaikan dengan
+          catatan, K masih terbuka." dan "Sambungan keluar yang disekat sepanjang larian: 0"
+B6  source <S>/vars.sh; sudo systemctl start $UNIT; sleep 5; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:$PORT/api/health   -> 200
+    source <S>/vars.sh; journalctl -u $UNIT --since "5 min ago" --no-pager | grep -iE "error|fail" | head
+B7  Terjemahan Inggeris bagi 6 label baharu (diperbetulkan 31 Dis 2026) (TAMBAH SAHAJA; terjemahan sedia ada tidak ditulis ganti).
+    Seed hanya mengisi label yang sudah didaftarkan oleh servis yang sedang hidup. Restart dan
+    /api/health TIDAK mendaftarkannya; hanya bacaan terjemahan (B7a) yang mendaftarkannya. Jangan
+    langkau B7a atau B7b.
+B7a source <S>/vars.sh; curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$PORT/api/translations/public?locale=en"
+      -> 200 (lain, contoh 503 mod penyelenggaraan: BERHENTI)
+B7b source <S>/vars.sh; cd "$REPO"; K=$(node --input-type=module -e "const m = await import('@attendance/shared'); console.log(m.labelEntries().length)"); L=$($M -N -e "SELECT COUNT(*) FROM translation_labels WHERE retiredAt IS NULL"); echo "kod=$K db=$L"; [ "$K" = "$L" ] && echo "LABEL BERDAFTAR" || echo "BELUM BERDAFTAR"
+      -> LABEL BERDAFTAR (jika BELUM: tunggu 10 saat, ulang B7a dan B7b sekali; masih BELUM: BERHENTI)
+B7c source <S>/vars.sh; cd "$REPO"; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/seed-translations.mts en --tambah-sahaja | tee $S/seed-pp.txt; echo "kunci_tiada=$(grep -c 'TIADA dalam DB' $S/seed-pp.txt)"
+      -> "ditulis      : 6" dan kunci_tiada=0. "liputan 100.0%" dan "Setiap label diterjemah" BUKAN
+         bukti: kedua-duanya dikira atas label yang sudah berdaftar sahaja, dan tetap muncul walaupun 0 ditulis.
+B7d source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-selepas-pp.txt; echo "berubah=$(LC_ALL=C comm -23 $S/terjemahan-sebelum-pp.txt $S/terjemahan-selepas-pp.txt | wc -l) ditambah=$(LC_ALL=C comm -13 $S/terjemahan-sebelum-pp.txt $S/terjemahan-selepas-pp.txt | wc -l)"
+      -> berubah=0 ditambah=6
+    JANGAN jalankan seed-translations tanpa --tambah-sahaja.
+B8  Angka SELEPAS: ulang dua pertanyaan pertama B1.
+      -> berganda bagi 'demo' tiada lagi; "missing_check_out" terbuka berkurang dengan banyak.
+      Baris berganda bagi 'bukan demo' (jika ada) TIDAK disentuh: laporkan bilangannya sahaja.
+
+LAPORAN KEPADA SAYA (Bahasa Melayu, ringkas)
+  A: output A1 (id dan nama peranan sahaja), A2 sebelum/selepas, A5 dikemas_kini.
+  B: commit, laluan + sha256 sandaran, output B1/B8, B3 diff --stat, bina, B5, kesihatan, B7 comm,
+     staf_bukan_demo_bergaji. Apa-apa amaran. JANGAN sertakan kata laluan, kunci 2FA atau isi .env.
+
+UNDUR B (hanya bila saya minta)
+  stop; git checkout f047997; npm run build:prod; start. (Tiada migrasi, jadi kod lama berjalan
+  terus.) Dapatan yang diselesaikan oleh `kemas` kekal diselesaikan; untuk memulihkan sepenuhnya:
+  stop; $M < $S/pra-pasca-pasang-$TS3.sql; start.

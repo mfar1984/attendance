@@ -1,0 +1,82 @@
+{
+  "verdict": "APPROVED",
+  "pass": 2,
+  "reviewed": "20aad03..HEAD (f28390c, fe594c7); 89f3ff2...HEAD also contains 20aad03, the parallel workflow's commit",
+  "priorFindingsClosed": [
+    {
+      "id": 1,
+      "label": "Removal notice contradicts itself",
+      "closed": true,
+      "how": "reportRemoval partitions into failed / waiting / confirmed and passes `confirmed` to staff.deactivate.done; new count-free staff.deactivate.done.recordOnly carries the nothing-confirmed case, which is also what a staff member assigned to no terminal gets. Fixed in the shared helper, so the deactivate dialog and the staff form's switch-off branch move together."
+    },
+    {
+      "id": 2,
+      "label": "Provenance sentence misstated the Hikvision limit",
+      "closed": true,
+      "how": "device.detail.enrolled.source now names the ceiling this system enforces and states that it is read from the unit on a protocol that publishes one and a model figure on one that does not, with the screen unable to tell which. dashboard.devices.subtitle and two code comments corrected with it; report.md's source table now reads 'Mixed, and indistinguishable here'."
+    },
+    {
+      "id": 3,
+      "label": "'belum mengesahkan' collided with the BELUM DISAHKAN badge",
+      "closed": true,
+      "how": "The whole pending family moved to 'belum mengutip' (five labels, both languages). app.status.pendingTerminal and the badge are unchanged; the English side moved from 'have not confirmed' to 'have not collected'."
+    },
+    {
+      "id": 4,
+      "label": "A stored default could appear under 'Dibaca dari unit'",
+      "closed": true,
+      "how": "The denominator is drawn only when `check.faceCapacity !== null`, with no cross-source fallback; new device.health.capacity.unread.note names the enforced limit in the expanded row and says plainly it is not what the probe read. The nullability is proved on the wire: an unreachable ISAPI probe answers faceCapacity: null with the key present."
+    },
+    {
+      "id": 5,
+      "label": "A queued-only save is reported in a success-toned strip",
+      "closed": true,
+      "how": "Trade-off accepted at review and now recorded in the docblocks of staffForm.sync.pending.note and staffForm.saved.pending, plus a comment on the English side."
+    },
+    {
+      "id": 6,
+      "label": "Two pending call sites unproven at runtime",
+      "closed": true,
+      "how": "test-staff-sync-pending.mts 21 -> 32 checks. DELETE /api/staff/:id/face answers ok:true pending:true with the key present and \"pending\":true in the raw body; PATCH /api/staff/:id with active:false answers { sync: [], removal: [1 row] } with ok:true pending:true and zero confirmed rows. A second staff row is created for the switch-off because removeStaffFromDevices deletes the enrolment rows."
+    }
+  ],
+  "findings": [
+    {
+      "id": 1,
+      "label": "Reboot reports a queued restart as under way",
+      "confidence": "confirmed",
+      "blocking": false,
+      "preExisting": true,
+      "where": "apps/web/src/pages/DeviceEditorPage.tsx DiagnosticsTab.reboot(); apps/server/src/devices/terminal.ts:622",
+      "issue": "POST /api/devices/:id/terminal/reboot returns { ok, connectionDropped, pending: !ack.confirmed }. The browser types the reply as { ok, connectionDropped } and renders device.editor.reboot.sent ('{name} sedang restart…') on every protocol, then tells the operator to press Probe after two minutes. On ta-push the command is queued and the route has already written status: 'offline', so the screen asserts a restart that may not have begun. Same defect class and the same type-omission mechanism as DeviceSyncOutcome.pending.",
+      "action": "Declare pending on that reply and either give the queued case its own wording or record why it is left. Out of scope as a blocker because the path is unchanged by this diff, but it appears in neither column of report.md's 'call sites changed vs left' table, so the class is not fully mapped."
+    },
+    {
+      "id": 2,
+      "label": "counts.undeclared.note infers capacity provenance from a readCounts gate",
+      "confidence": "confirmed",
+      "blocking": false,
+      "where": "packages/shared/src/labels.ts and scripts/translations/en.ts (device.health.counts.undeclared.note), gated on noCountsOnProtocol in DevicesPage HealthPanel",
+      "issue": "The note renders where the protocol does not declare readCounts and asserts the List tab's denominator is 'had model' / 'a model limit'. That is true for every row that can currently reach it, and proved for ta-push, but only because the one driver without readCounts is also the one whose capacity comes from SENSEFACE_3A.faces. The gate is a declaration about the user count; the claim is about the capacity. Prior finding 2 removed the same claim from the sibling string for being unprovable per row.",
+      "action": "State the dependency in the registry docblock so a future driver that lacks the count but publishes a real limit does not inherit a false sentence."
+    }
+  ],
+  "verified": {
+    "defectA": "Health & Clock cell capability-gated via noCountsOnProtocol (declares(readCounts)), shaped like noClockOnProtocol; no cross-source fallback on either half; marker vs dash keeps 'no such call' apart from 'declared, nothing read', and both arrive as enrolled: null — proved. check.enrolled !== null rather than a truthiness test, so a genuine zero reading still renders. List tab, dashboard and the editor's Placement heading renamed rather than gated, with the decision argued: /api/devices and /api/dashboard both send _count.enrolments over Device.faceCapacity, and ZKTeco declares readCapacity while answering from a datasheet constant, so a capability gate would explain nothing.",
+    "defectB": "pending declared on DeviceSyncOutcome and FaceResult; three states per row with an amber app.status.pendingTerminal chip; per-path consequence sentences for save, re-push, removal, face enrol and face removal. Every web consumer of those two types now branches on pending — grep found no others.",
+    "runtimeProof": "test-staff-sync-pending.mts (32 checks) asserts \"pending\":true in the raw body exactly once, so neither a flag lost in jsonSafe nor one true for every row passes; corroborated against deviceEnrolment.syncedAt null, a queued device_commands row and staff.numOfFace still 0. test-device-capabilities.mts (44 checks) probes per device via POST /api/devices/:id/check rather than the fleet sweep, and checkAllDevices() maps checkDevice() unchanged, so the proved payload is the one the screen reads.",
+    "agentVersionUnchanged": "0.3.2 in packages/shared/src/schemas/agent.ts; git diff empty for apps/agent and schemas/agent.ts across 89f3ff2...HEAD",
+    "noMigration": "git diff empty for apps/server/prisma across 89f3ff2...HEAD",
+    "sharedDistRebuilt": "packages/shared/dist/labels.js carries app.status.pendingTerminal, staff.deactivate.done.recordOnly, device.health.capacity.unread.note and device.editor.assigned",
+    "coordinationRespected": "f28390c and fe594c7 touch no apps/server path; agent-liveness.ts, agent/routes.ts and iclock.ts appear in the base-to-HEAD range only because they belong to 20aad03, the parallel workflow's per-device staleness bound",
+    "noProtocolGateInBrowser": "the only ta-push matches under apps/web are comments explaining why one must not be written, plus PROTOCOL_LABELS",
+    "translationParity": "every new and reworded key has an English counterpart with matching placeholders, including the three dashboard.devices.capacity.aria now takes; device.editor.enrolled keeps its Identity-tab call site, so the rename did not orphan it",
+    "fixturesSwept": "dev database holds only Rumah Mayat (isapi, faceCapacity 1500, 3 enrolment rows — matching the before/after table); no ujian- staff, roles or queued device_commands remain"
+  },
+  "notes": [
+    "The half-read Health cell (count read, ceiling not) needs a live unit whose capability endpoint fails while its count endpoint works, so the combination is not reproduced end to end; the nullability the branch depends on is proved, and the render degrades to a bare count.",
+    "A connector row still renders a permanent dash in the Health capacity column with nothing on that tab explaining that nothing probed it. Noted in the first pass, unchanged, and strictly better than the 3/1500 it used to show.",
+    "Checks were not re-run, as instructed; the recorded results are internally consistent with the tree (registry 4486 keys, 15 new across the range, placeholder parity on both sides)."
+  ],
+  "reviewDoc": "f:/Programming/attendance/.agents/tasks/attendance-honest-capability-render-2026-11-13/review.md"
+}

@@ -1,0 +1,120 @@
+PASANG PEMBETULAN RAPTAI (BERDIRI SENDIRI) — 8f6e541 -> a365b2a. Untuk Claude di pelayan.
+STATUS: BELUM DILULUSKAN, TIDAK BOLEH DIJALANKAN LAGI. Gunakan HANYA selepas pemilik sendiri berkata
+"push" DAN cawangan refs/heads/pembetulan-raptai-5jan sudah digabung ke main dan di-push (kedua-duanya
+belum dibuat). P0 BERHENTI jika origin/main bukan a365b2a.
+Isi a365b2a (17 commit di atas 8f6e541, semuanya web/pelayan, tiada migrasi, tiada pakej baharu, tiada
+perubahan connector/agent, AGENT_VERSION atau install-agent.sh):
+  - Kosmetik raptai: baris slip gaji, tarikh/masa, toast aras, nota OT/tuntutan dalam bahasa pembaca;
+    amaran resit tuntutan ikut kategori; X dialog proses gaji menyegar senarai; julat lalai Sebab Lewat;
+    baki cuti staf; "1j 30m jam"; nama ID dalam toast Rekod Bermasalah.
+  - Kelulusan: pemohon tidak boleh meluluskan/menolak Sebab Lewat sendiri; KPI (muktamad/buka semula),
+    bonus/komisen dan pinjaman/pendahuluan tidak boleh diputuskan oleh staf yang berkenaan. Mesej
+    penolakan berkunci, BM dan EN.
+  - 2FA Pilihan: tetapan baharu di Tetapan > Integrasi > Keselamatan. Selepas pemasangan ia KEKAL
+    "Wajib untuk akaun admin" (tiada baris tetapan; REQUIRE_ADMIN_2FA memutuskan seperti dahulu) sehingga
+    pemilik sendiri menukarnya di skrin.
+Pangkalan data hanya menerima 65 terjemahan Inggeris baharu; 5 label lama bersara (teks Melayunya sama,
+kunci baharu supaya teks Inggeris semasa sampai melalui tambah-sahaja).
+Servis berhenti dari P3 hingga P6: anggaran 3–5 minit. Terminal menyimpan imbasan dan menghantarnya
+semula apabila servis hidup. Jalankan SELEPAS demo atau sekurang-kurangnya 2 jam sebelum T, dan SEBELUM
+langkah PAGI 5 JAN (`sambung`), bukan antara `sambung` dan demo.
+Jangan papar isi .env, my.cnf atau fail unit. Jangan ubah tetapan, pengguna, peranan atau kod.
+Jika mana-mana "->" tidak dipenuhi atau arahan gagal: BERHENTI. Jika servis sedang dihentikan
+(P3 hingga P6), jalankan UNDUR U1–U4 supaya servis hidup semula pada 8f6e541, kemudian laporkan.
+
+P0  Keadaan, sebelum apa-apa (baca sahaja):
+    source <S>/vars.sh; cd "$REPO"; git log --oneline -1; git status --short; git fetch origin && git log --oneline -1 origin/main
+      -> HEAD 8f6e541; status kosong; origin/main a365b2a (APA-APA LAIN, termasuk 8f6e541: BERHENTI,
+         main belum di-push)
+    source <S>/vars.sh; cd "$REPO"; git diff --stat 8f6e541 a365b2a -- apps/server/prisma package-lock.json apps/agent apps/web/public/install-agent.sh; echo "(beza selesai)"
+      -> tiada baris sebelum "(beza selesai)" (tiada migrasi, pakej, agent atau skrip pasang agent)
+    2FA (baca sahaja; hanya bilangan dicetak, bukan isi .env):
+    source <S>/vars.sh; cd "$REPO"; echo "2fa_mati=$(grep -ciE '^REQUIRE_ADMIN_2FA=["'"'"']?(false|0|no|off|n|disabled)["'"'"']?[[:space:]]*$' .env) baris_tetapan=$($M -N -e "SELECT COUNT(*) FROM settings WHERE \`key\`='security.twoFactorMode'")"
+      -> 2fa_mati=0 baris_tetapan=0. Jika 2fa_mati bukan 0: BERHENTI dan laporkan. (Kod baharu sentiasa
+         meminta kod daripada akaun admin yang sudah mendaftar 2FA; dengan REQUIRE_ADMIN_2FA dimatikan,
+         kod lama tidak memintanya, jadi log masuk akaun demo akan berubah.)
+P1  Angka SEBELUM (baca sahaja). Fail pertanyaan dari pemasangan lalu dipakai semula:
+    source <S>/vars.sh; ls -l $S/semak-ti.sql && $M -N < $S/semak-ti.sql | tee $S/angka-sebelum-pr.txt
+      -> super_admin_tindakan=302 (jika bukan 302: BERHENTI), dan tiga baris nombor lain
+      (jika $S/semak-ti.sql tiada: BERHENTI dan laporkan; jangan cipta pertanyaan lain)
+    source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-sebelum-pr.txt; wc -l < $S/terjemahan-sebelum-pr.txt
+    source <S>/vars.sh; $M -N -e "SELECT COUNT(*) FROM user_accounts WHERE accountType='admin' AND status='active' AND totpSecretEncrypted IS NULL" | sed 's/^/admin_tanpa_2fa=/'
+      -> catat nombor itu (untuk U0)
+P2  Sandaran pangkalan data (servis masih hidup):
+    source <S>/vars.sh; F=$S/pra-pembetulan-raptai-$(date +%F-%H%M).sql; $D > $F && tail -1 $F && sha256sum $F && echo "$F" > $S/sandaran-pr.txt
+      -> "-- Dump completed on ...", satu baris sha256
+    source <S>/vars.sh; cd "$REPO"; T=$S/dist-8f6e541-$(date +%F-%H%M).tgz; tar czf $T apps/server/dist apps/web/dist && sha256sum $T
+P3  source <S>/vars.sh; sudo systemctl stop $UNIT; date +%T        (servis berhenti dari sini)
+P4  source <S>/vars.sh; cd "$REPO"; git merge --ff-only a365b2a && git log --oneline -1
+      -> a365b2a keselamatan: buang tanda baca berganda di bawah pilihan 2FA
+P5  source <S>/vars.sh; cd "$REPO"; npm run build:prod && ls -l apps/server/dist/main.js apps/web/dist/index.html
+      -> kedua-dua fail bertarikh sekarang
+P6  source <S>/vars.sh; sudo systemctl start $UNIT; sleep 5; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:$PORT/api/health; date +%T
+      -> 200 (servis hidup semula dari sini)
+    source <S>/vars.sh; journalctl -u $UNIT --since "5 min ago" --no-pager | grep -iE "error|fail" | head
+      -> tiada baris baharu yang serius
+P7  Terjemahan Inggeris bagi 65 label baharu (TAMBAH SAHAJA; terjemahan sedia ada tidak ditulis ganti).
+    Seed hanya mengisi label yang sudah didaftarkan oleh servis yang hidup. Restart dan /api/health TIDAK
+    mendaftarkannya; hanya bacaan terjemahan (P7a) yang mendaftarkannya. Jangan langkau P7a atau P7b.
+P7a source <S>/vars.sh; curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$PORT/api/translations/public?locale=en"
+      -> 200 (lain, contoh 503 mod penyelenggaraan: BERHENTI)
+P7b source <S>/vars.sh; cd "$REPO"; K=$(node --input-type=module -e "const m = await import('@attendance/shared'); console.log(m.labelEntries().length)"); L=$($M -N -e "SELECT COUNT(*) FROM translation_labels WHERE retiredAt IS NULL"); echo "kod=$K db=$L"; [ "$K" = "$L" ] && echo "LABEL BERDAFTAR" || echo "BELUM BERDAFTAR"
+      -> kod=6700 db=6700, LABEL BERDAFTAR (jika BELUM: tunggu 10 saat, ulang P7a dan P7b sekali; masih
+         BELUM: BERHENTI)
+P7c source <S>/vars.sh; cd "$REPO"; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/seed-translations.mts en --tambah-sahaja | tee $S/seed-pr.txt; echo "kunci_tiada=$(grep -c 'TIADA dalam DB' $S/seed-pr.txt)"
+      -> "ditulis      : 65" dan kunci_tiada=0. "liputan 100.0%" dan "Setiap label diterjemah" BUKAN bukti.
+      Jika ada baris "dikekalkan : N label ...": SALIN senarai itu ke laporan, jangan ubah apa-apa. Itu
+      teks Inggeris dalam DB yang berbeza daripada fail (suntingan Alih Bahasa atau teks lama).
+P7d source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-selepas-pr.txt; echo "berubah=$(LC_ALL=C comm -23 $S/terjemahan-sebelum-pr.txt $S/terjemahan-selepas-pr.txt | wc -l) ditambah=$(LC_ALL=C comm -13 $S/terjemahan-sebelum-pr.txt $S/terjemahan-selepas-pr.txt | wc -l)"
+      -> berubah=0 ditambah=65
+    JANGAN jalankan seed-translations tanpa --tambah-sahaja.
+P8  Angka SELEPAS: Super Admin dan rekod demo tidak berubah:
+    source <S>/vars.sh; $M -N < $S/semak-ti.sql > $S/angka-selepas-pr.txt; diff $S/angka-sebelum-pr.txt $S/angka-selepas-pr.txt && echo "ANGKA SAMA"
+      -> "ANGKA SAMA" (super_admin_tindakan=302). Jika berbeza: laporkan kedua-dua fail; JANGAN undur sendiri.
+    source <S>/vars.sh; $M -N -e "SELECT COUNT(*) FROM settings WHERE \`key\`='security.twoFactorMode'" | sed 's/^/baris_tetapan_2fa=/'
+      -> baris_tetapan_2fa=0 (2FA kekal Wajib; hanya pemilik menukarnya di skrin)
+P9  source <S>/vars.sh; cd "$REPO"; git status --short; git log --oneline -1; systemctl is-active $UNIT
+      -> status kosong; a365b2a; active
+
+LAPORAN: output P0 hingga P9 seperti tertulis, laluan + sha256 sandaran, masa P3 dan P6 (tempoh servis
+berhenti), dan senarai "dikekalkan" jika ada. Tiada kata laluan, tiada kod 2FA dan tiada isi .env.
+
+Selepas itu, di pelayar (pemilik): Ctrl+F5 sekali. Log masuk seperti biasa (akaun admin yang ada 2FA masih
+diminta kod). Tetapan > Integrasi > tab Keselamatan menunjukkan kumpulan "Pengesahan Dua Faktor (2FA)"
+dengan "Wajib untuk akaun admin" dan "Belum dipilih di skrin ini, jadi mengikut fail persekitaran
+pelayan". Paparan Inggeris: Slip Gaji Saya menunjukkan "Basic pay", "EPF (employee)", "Approved overtime
+(3.50 hours)"; pengumuman tanpa "PG"; penolakan keputusan atas permohonan/rekod sendiri dalam bahasa
+Inggeris. Paparan Melayu tidak berubah selain teks baharu.
+
+UNDUR KE 8f6e541 (hanya bila diminta, atau seperti di atas jika langkah gagal semasa servis berhenti).
+Pangkalan data TIDAK perlu dipulihkan: kod lama berjalan biasa dengan 65 terjemahan tambahan itu, 5 label
+yang bersara dihidupkan semula oleh kod lama pada bacaan terjemahan pertama dengan teks lamanya, dan baris
+tetapan 2FA (jika ada) diabaikan oleh kod lama.
+U0  AMARAN 2FA (baca sahaja), sebelum U1:
+    source <S>/vars.sh; $M -N -e "SELECT COUNT(*) FROM user_accounts WHERE accountType='admin' AND status='active' AND totpSecretEncrypted IS NULL" | sed 's/^/admin_tanpa_2fa=/'
+      -> jika lebih besar daripada nombor P1: ada admin yang mematikan 2FA atau 2FA-nya ditetapkan semula
+         semasa "Pilihan". Kod lama mewajibkan 2FA untuk admin, jadi akaun itu TIDAK boleh log masuk
+         selepas undur, dan 2FA tidak boleh didaftar semula dari skrin. LAPORKAN kepada pemilik dahulu
+         dan tunggu keputusannya sebelum U1 (kecuali servis sedang dihentikan kerana langkah gagal).
+U1  source <S>/vars.sh; sudo systemctl stop $UNIT
+U2  source <S>/vars.sh; cd "$REPO"; git checkout 8f6e541 && git log --oneline -1          -> 8f6e541
+U3  source <S>/vars.sh; cd "$REPO"; npm run build:prod && ls -l apps/server/dist/main.js apps/web/dist/index.html
+U4  source <S>/vars.sh; sudo systemctl start $UNIT; sleep 5; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:$PORT/api/health   -> 200
+    (Repo kini "detached HEAD" pada 8f6e541. Untuk memasang semula kemudian: git checkout main, kemudian P4–P9.)
+U5  HANYA jika pangkalan data rosak (memadam imbasan yang tiba selepas P2):
+    stop; source <S>/vars.sh; $M < $(cat $S/sandaran-pr.txt); start.
+
+Diraptai di laptop (1 Jan, 10:31–10:35) pada salinan raptai attendance_demo, pelayan bermula pada 8f6e541
+dengan terjemahan sudah dibaca, seperti production:
+  P0: origin/main = 8f6e541 -> BERHENTI (blok belum boleh dijalankan; raptai diteruskan dengan hash
+      tempatan); beza migrasi/pakej/agent kosong; 2fa_mati=0 baris_tetapan=0.
+  P1: 302, rekod_demo=3641, dapatan_demo=24, daftar_demo=14814; 6878 nilai terjemahan; admin_tanpa_2fa=0.
+  P3 10:31:56, P6 10:33:01 (200, tiada ralat log). P7a 200; kod=6700 db=6700; ditulis 65, kunci_tiada=0,
+  tiada "dikekalkan"; berubah=0 ditambah=65. P8 ANGKA SAMA (302), baris_tetapan_2fa=0. P9 a365b2a, 200.
+  Akaun demo selepas pasang (lalai Wajib): HR dan penyelia tanpa kod 401 (diminta kod), dengan kod 200;
+  staf tanpa kod 200. Sama seperti sebelum pasang.
+  Undur: U0 admin_tanpa_2fa=0; U4 200; kod lama 6640 = db aktif 6640; ANGKA SAMA; halaman 200.
+  U0 juga diraptai dalam keadaan buruk (pada 74af6b9, sama kecuali satu tanda baca): selepas Pilihan,
+  penyelia mematikan 2FA di Profil dan 2FA HR ditetapkan semula -> admin_tanpa_2fa=2; selepas undur, kod
+  lama menolak kedua-duanya 403 "Akaun admin perlu menyiapkan 2FA sebelum log masuk". Itulah sebab U0.
+Keputusan ujian: lihat docs/laporan-raptai-5jan.md.

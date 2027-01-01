@@ -1,0 +1,191 @@
+ARAHAN PEMASANGAN PRODUCTION — panel admin + data demo hospital (demo Selasa 5 Jan 2027)
+Daripada pemilik sistem. Saya membenarkan langkah di bawah pada pelayan ini sahaja.
+
+PERATURAN (wajib sepanjang kerja)
+- Kerja di mesin CLOUD ini sahaja. Jangan log masuk ke mesin agent/connector di tapak.
+- Jika mana-mana langkah gagal atau angka tidak seperti dijangka: BERHENTI, jangan teruskan,
+  laporkan output kepada saya. Jangan "betulkan" dengan cara lain.
+- Jangan cetak rahsia: isi .env, kata laluan pangkalan data, kata laluan atau kunci 2FA akaun demo.
+  Jangan `cat`/`head`/`less` fail akaun demo atau fail .cnf.
+- Jangan ubah: .env (jangan tambah DEMO_MODE), nginx, tetapan sistem, akaun atau kata laluan sedia
+  ada, peranti/terminal/pemetaan, integrasi, fail yang dijejak git.
+- Jangan guna `prisma db push` atau `prisma migrate`. Jangan `git push`. Tiada emel/SMS dihantar.
+- Pemboleh ubah shell tidak kekal antara arahan anda: mulakan SETIAP arahan dengan
+  `source <S>/vars.sh` (laluan penuh), seperti ditunjukkan di bawah. vars.sh tidak mengandungi rahsia.
+- Catat masa setiap langkah.
+
+LANGKAH 0 — KENAL PASTI DAN SEDIAKAN vars.sh
+  systemctl list-units --type=service --all | grep -i attend
+  systemctl cat <unit> | grep -E 'WorkingDirectory|ExecStart|User'
+  cd <direktori repo>     (yang ada .env dan folder apps/)
+  git log --oneline -1    -> dijangka e3df0de
+  git status --short      -> mesti kosong; jika ada fail, BERHENTI dan laporkan
+  git fetch origin && git log --oneline -1 origin/main   -> dijangka f047997
+      Jika bukan f047997: BERHENTI SEKARANG dan laporkan (servis masih hidup, tiada apa-apa diubah).
+  whoami ; df -h . $HOME  -> ruang cukup (saiz pangkalan data x3 + storan)
+  Pilih direktori sandaran S di LUAR repo: /root/sandaran jika anda root, jika tidak
+  $HOME/sandaran-attendance. Kemudian:
+    mkdir -p <S> && chmod 700 <S>
+    node --env-file=.env -e 'const u=new URL(process.env.DATABASE_URL);require("fs").writeFileSync(process.argv[1],"[client]\nuser="+decodeURIComponent(u.username)+"\npassword=\""+decodeURIComponent(u.password)+"\"\nhost="+u.hostname+"\nport="+(u.port||3306)+"\n",{mode:0o600});console.log("db="+u.pathname.slice(1))' <S>/my.cnf
+  STORAGE_DIR: `grep -E '^STORAGE_DIR' .env` (tiada = lalai "storage", relatif kepada WorkingDirectory
+  servis). Tentukan laluan mutlak dan pastikan ia wujud.
+  Tulis <S>/vars.sh (isi nilai sebenar; tiada kata laluan):
+    REPO=<direktori repo>; UNIT=<unit>; PORT=<port servis>; DB=<nama_db>; S=<S>
+    STORAGE=<STORAGE_DIR mutlak>; AKAUN=$S/akaun-demo.txt
+    SVCUSER=<nilai User= dalam unit; root jika tiada>
+    M="mysql --defaults-extra-file=$S/my.cnf $DB"
+    D="mysqldump --defaults-extra-file=$S/my.cnf --single-transaction --routines --triggers --no-tablespaces $DB"
+    cd "$REPO"
+  Angka SEBELUM:
+    source <S>/vars.sh; $M -e "SELECT (SELECT COUNT(*) FROM staff) staf,(SELECT COUNT(*) FROM user_accounts) akaun,
+     (SELECT COUNT(*) FROM roles) peranan,(SELECT COUNT(*) FROM devices) peranti,
+     (SELECT COUNT(*) FROM device_enrolments) daftar_terminal,(SELECT COUNT(*) FROM audit_log) audit,
+     (SELECT COUNT(*) FROM translation_values) terjemahan,(SELECT COUNT(*) FROM punches) imbasan;
+     SELECT id,name,active FROM devices ORDER BY id;
+     SELECT id,email,status,roleId FROM user_accounts ORDER BY id;
+     SELECT id,name,MD5(CAST(permissions AS CHAR)) FROM roles ORDER BY id;
+     SELECT \`key\`,MD5(CAST(value AS CHAR)) FROM settings WHERE \`key\` NOT LIKE 'attendance.auto.%'
+       AND \`key\` NOT LIKE 'notify.%' AND \`key\` <> 'integration.holidays.lastSync' ORDER BY \`key\`;" > $S/sebelum.txt
+    source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-sebelum.txt
+    source <S>/vars.sh; $M -N -e "SELECT COUNT(*) FROM punches WHERE rawEventId IS NOT NULL OR deviceId IS NOT NULL" > $S/imbasan-terminal-sebelum.txt
+    source <S>/vars.sh; $M -N -e "SELECT id,module,level,IFNULL(approverAccountId,0),IFNULL(approverRoleId,0),active,IFNULL(note,'') FROM hr_approval_levels ORDER BY id" > $S/rantaian-sebelum.txt; wc -l < $S/rantaian-sebelum.txt
+      (rantaian kelulusan asal; dibandingkan selepas "buang". Catat bilangan baris ke laporan.)
+    source <S>/vars.sh; $M -N -e "SELECT COUNT(*) FROM hr_approval_levels WHERE module IN ('leave','overtime','claim','expenses')" > $S/rantaian-sebelum-4modul.txt
+
+LANGKAH 1 — SANDARAN PENUH (DISAHKAN)
+  source <S>/vars.sh; sudo systemctl stop $UNIT
+  Tambah ke vars.sh satu baris tetap: TS=<tarikh-jam sekarang, contoh 2027-01-01-2130>
+  source <S>/vars.sh; $D > $S/pra-production-demo-$TS.sql
+  source <S>/vars.sh; head -5 $S/pra-production-demo-$TS.sql | grep -E "MySQL dump|MariaDB dump"; tail -1 $S/pra-production-demo-$TS.sql
+      -> ada pengepala, dan baris akhir "-- Dump completed on ..."
+  source <S>/vars.sh; grep -c '^CREATE TABLE' $S/pra-production-demo-$TS.sql ; $M -N -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'"
+      -> dua nombor sama
+  Ujian pulih (jika pengguna DB boleh CREATE DATABASE; jika ditolak, langkau dan laporkan):
+    mysql --defaults-extra-file=<S>/my.cnf -e "CREATE DATABASE semak_sandaran_demo"
+    mysql --defaults-extra-file=<S>/my.cnf semak_sandaran_demo < <S>/pra-production-demo-<TS>.sql
+    bandingkan COUNT(*) staff, punches, payroll_payslips, user_accounts, translation_values -> sama
+    mysql --defaults-extra-file=<S>/my.cnf -e "DROP DATABASE semak_sandaran_demo"
+  source <S>/vars.sh; cp .env $S/env-$TS && chmod 600 $S/env-$TS
+  source <S>/vars.sh; sudo tar czf $S/storage-pra-production-demo-$TS.tgz -C "$STORAGE" .
+  source <S>/vars.sh; sudo tar tzf $S/storage-pra-production-demo-$TS.tgz | grep -vc '/$' ; sudo find "$STORAGE" -type f | wc -l
+      -> dua nombor sama
+  source <S>/vars.sh; sha256sum $S/*-$TS* > $S/sha256-$TS.txt; ls -lh $S
+  Beritahu saya laluan dan saiz; saya akan menyalinnya keluar dari pelayan.
+  (Servis kekal dihentikan hingga langkah 5.)
+
+LANGKAH 2 — KOD
+  source <S>/vars.sh; git fetch origin && git log --oneline -1 origin/main     -> f047997
+      (jika bukan f047997: sudo systemctl start $UNIT, kemudian BERHENTI dan laporkan; jangan pasang commit lain)
+  source <S>/vars.sh; git pull --ff-only && git log --oneline -1               -> f047997
+  source <S>/vars.sh; git diff --stat e3df0de HEAD -- package-lock.json
+      -> jika ADA perubahan: npm ci ; jika kosong (dijangka): langkau
+  source <S>/vars.sh; git diff --stat e3df0de HEAD -- apps/agent packages/shared/src/schemas/agent.ts
+      -> mesti kosong (connector tidak terjejas; AGENT_VERSION sama, tiada kemas kini ditawarkan)
+
+LANGKAH 3 — MIGRASI 005 HINGGA 020 (mengikut urutan)
+  source <S>/vars.sh; for f in apps/server/prisma/migrations/0{05,06,07,08,09,10,11,12,13,14,15,16,17,18,19,20}-*.sql; do echo "== $f"; $M < "$f" || { echo "BERHENTI: $f gagal"; break; }; done
+  Jika ada yang gagal: BERHENTI, jangan mula servis, laporkan.
+  Semakan (jawapan dijangka di hujung):
+  source <S>/vars.sh; $M -e "SELECT COUNT(*) AS lajur_baharu FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND (TABLE_NAME,COLUMN_NAME) IN (('staff','lindungStatus'),('staff','lindungStatusFrom'),('staff','bankAccountEncrypted'),('staff','bankName'),('staff','childrenCount'),('staff','citizenship'),('staff','dateOfBirth'),('staff','epfNo'),('staff','maritalStatus'),('staff','socsoNo'),('staff','spouseWorking'),('staff','taxNo'),('payroll_payslips','lindungEmployee'),('payroll_payslips','reimbursementAmount'),('payroll_payslips','halfDayLeaves'),('payroll_payslips','halfDayAbsences'),('payroll_payslips','unpaidLeaveDays'),('payroll_payslips','unpaidLeaveDeduction'),('payroll_payslips','statutoryBasis'),('payroll_payslips','statutoryNotes'),('claim_requests','payslipId'),('expense_requests','payslipId'),('leave_types','allowHalfDay'),('leave_types','prorata'),('leave_types','deductPay'),('leave_requests','halfDay'),('attendance_records','leaveHalf'),('roster_entries','leaveHalf'),('payroll_lindung_rates','phaseEndsOn'),('kpi_periods','selfAssessment'),('kpi_assignments','selfStatus'),('kpi_assignments','selfSubmittedAt'),('kpi_scores','selfScore'),('kpi_scores','selfComment'));"   -> 34
+  source <S>/vars.sh; $M -e "SELECT COUNT(*) FROM payroll_contribution_bands;"   -> 260
+  source <S>/vars.sh; $M -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('offer_letter_templates','offer_letters','checklist_templates','checklist_template_items','staff_checklists','staff_checklist_tasks','complaint_categories','complaint_handlers','complaint_handler_history','complaints','complaint_attachments','complaint_actions','complaint_access_logs','training_courses','training_sessions','training_attendees','staff_certificates','rooms','room_bookings','attendance_allowance_rules','shift_flexi_rules','shift_detect_groups','shift_detect_group_shifts','shift_detect_members','shift_detections','approval_delegations','staff_bulk_batches','statutory_tax_years','statutory_tax_reliefs','statutory_pcb_suggestions','statutory_file_templates','statutory_file_logs','staff_documents','staff_document_access_logs','staff_permits','staff_probations','company_assets','asset_loans','staff_insurances','staff_career_entries','announcements','announcement_targets','announcement_acks','app_tokens','app_punches','app_photo_access_logs','push_devices','push_providers','demo_data_rows');"   -> 49
+  source <S>/vars.sh; $M -e "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='staff' AND COLUMN_NAME='reportsToId'; SELECT COUNT(*) FROM app_tokens; SELECT COUNT(*) FROM demo_data_rows;"   -> 1, 0, 0
+  Jalankan gelung migrasi sekali lagi (selamat diulang), kemudian ulang semakan 34 / 260 / 49:
+  angka mesti sama.
+
+LANGKAH 4 — BINA
+  source <S>/vars.sh; npm run build:prod && ls -l apps/server/dist/main.js apps/web/dist/index.html
+  Jika bina gagal: jangan mula servis; laporkan.
+
+LANGKAH 5 — MULA
+  source <S>/vars.sh; sudo systemctl start $UNIT && sudo systemctl status $UNIT --no-pager | head -12
+  source <S>/vars.sh; journalctl -u $UNIT -n 80 --no-pager    -> tiada "Unknown column", tiada ralat Prisma
+  source <S>/vars.sh; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:$PORT/api/health   -> 200
+
+LANGKAH 6 — TERJEMAHAN INGGERIS (selepas servis hidup; TAMBAH SAHAJA; diperbetulkan 31 Dis 2026)
+    Seed hanya mengisi label yang sudah didaftarkan oleh servis yang sedang hidup. Restart dan
+    /api/health TIDAK mendaftarkannya; hanya bacaan terjemahan (L6a) yang mendaftarkannya. Jangan
+    langkau L6a atau L6b.
+L6a source <S>/vars.sh; curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$PORT/api/translations/public?locale=en"
+      -> 200 (lain, contoh 503 mod penyelenggaraan: BERHENTI)
+L6b source <S>/vars.sh; cd "$REPO"; K=$(node --input-type=module -e "const m = await import('@attendance/shared'); console.log(m.labelEntries().length)"); L=$($M -N -e "SELECT COUNT(*) FROM translation_labels WHERE retiredAt IS NULL"); echo "kod=$K db=$L"; [ "$K" = "$L" ] && echo "LABEL BERDAFTAR" || echo "BELUM BERDAFTAR"
+      -> LABEL BERDAFTAR (jika BELUM: tunggu 10 saat, ulang L6a dan L6b sekali; masih BELUM: BERHENTI)
+L6c source <S>/vars.sh; cd "$REPO"; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/seed-translations.mts en --tambah-sahaja | tee $S/seed.txt; echo "kunci_tiada=$(grep -c 'TIADA dalam DB' $S/seed.txt)"
+      -> "ditulis      : N (bilangan label baharu)" dan kunci_tiada=0. Senarai "dikekalkan" ialah suntingan Alih Bahasa yang TIDAK
+         diubah; salin senarai itu ke laporan. "liputan 100.0%" dan "Setiap label diterjemah" BUKAN
+         bukti: kedua-duanya dikira atas label yang sudah berdaftar sahaja, dan tetap muncul walaupun 0 ditulis.
+L6d source <S>/vars.sh; $M -N -e "SELECT CONCAT(labelId,'|',locale,'|',MD5(text)) FROM translation_values" | LC_ALL=C sort > $S/terjemahan-selepas.txt; echo "berubah=$(LC_ALL=C comm -23 $S/terjemahan-sebelum.txt $S/terjemahan-selepas.txt | wc -l) ditambah=$(LC_ALL=C comm -13 $S/terjemahan-sebelum.txt $S/terjemahan-selepas.txt | wc -l)"
+      -> berubah=0 ditambah=N (bilangan label baharu)
+    JANGAN jalankan seed-translations tanpa --tambah-sahaja.
+
+LANGKAH 7 — KEBENARAN SKRIN BAHARU UNTUK SUPER ADMIN (tambahan sahaja)
+  source <S>/vars.sh; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/sync-super-admin.mts
+  source <S>/vars.sh; grep -c "UPDATE" scripts/sync-super-admin.sql; grep -o "WHERE name = '[^']*'" scripts/sync-super-admin.sql
+    -> 1, dan WHERE name = 'Super Admin'
+  source <S>/vars.sh; $M < scripts/sync-super-admin.sql && rm scripts/sync-super-admin.sql && git status --short   -> kosong
+
+LANGKAH 8 — DATA DEMO
+  8a. Semak (servis hidup, tiada tulisan pangkalan data):
+    source <S>/vars.sh; sudo -u $SVCUSER mkdir -p "$STORAGE/receipts"; ls -ld "$STORAGE/receipts"
+      (folder resit dimiliki pengguna servis, supaya muat naik sebenar kemudian tidak terjejas)
+    source <S>/vars.sh; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts semak --hari-demo 2027-01-05 --storan "$STORAGE"
+      Baris "Jika jana dijalankan sekarang (...)" mesti menyebut "resit <STORAGE>/receipts".
+      Jika ia menolak folder storan (tidak dijumpai atau tidak boleh ditulis): BERHENTI dan laporkan.
+    Salin keseluruhan output ke laporan. Staf "dikekalkan" mesti staf yang ada akaun, pendaftaran
+    terminal atau imbasan terminal sebenar. Jika bilangan itu kelihatan salah (contoh 0, atau hampir
+    semua staf), BERHENTI dan laporkan.
+  8b. Jana (servis dihentikan seketika supaya pekerja latar tidak menulis kursor imbasan serentak;
+      connector menyimpan imbasan dalam spool dan menghantarnya semula selepas itu):
+    source <S>/vars.sh; sudo systemctl stop $UNIT
+    Tambah ke vars.sh: TS2=<tarikh-jam sekarang>
+    source <S>/vars.sh; $D > $S/pra-demo-$TS2.sql && tail -1 $S/pra-demo-$TS2.sql    -> "-- Dump completed on ..."
+    RANTAIAN DEMO = YA (dipilih pemilik): --rantaian-demo disertakan dalam arahan jana di bawah.
+    source <S>/vars.sh; node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts jana --sahkan --sandaran $S/pra-demo-$TS2.sql --fail-akaun $AKAUN --hari-demo 2027-01-05 --rantaian-demo --storan "$STORAGE"
+      -> mesti berakhir "Sambungan keluar yang disekat sepanjang larian: 0"
+    source <S>/vars.sh; ls -lt "$STORAGE"/receipts/expense-*.pdf | head -4; F1=$(ls -1t "$STORAGE"/receipts/expense-*.pdf | head -1); sudo -u $SVCUSER head -c 5 "$F1"; echo
+      -> 4 fail resit demo baharu; baris akhir "%PDF-" (pengguna servis boleh membacanya)
+    source <S>/vars.sh; chmod 600 $AKAUN; ls -l $AKAUN        (JANGAN papar isinya)
+    source <S>/vars.sh; sudo systemctl start $UNIT; sleep 5; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:$PORT/api/health   -> 200
+
+LANGKAH 9 — SEMAKAN SELEPAS PASANG
+  Ulang pertanyaan "Angka SEBELUM" ke $S/selepas.txt, kemudian `diff $S/sebelum.txt $S/selepas.txt`:
+  - peranti (id,name,active): SAMA;  daftar_terminal: SAMA
+  - user_accounts: semua baris lama SAMA; bertambah tepat 3 (akaun demo)
+  - roles: semua baris lama SAMA kecuali Super Admin (kebenaran ditambah); bertambah tepat 3
+  - settings (tanpa kunci kursor): SAMA;  audit_log: >= sebelum
+  - staf: berkurang (staf ujian dibuang) dan bertambah 60 staf demo
+  - imbasan terminal sebenar: ulang pertanyaan imbasan-terminal; mesti >= sebelum
+  source <S>/vars.sh; journalctl -u $UNIT --since "15 min ago" --no-pager | grep -iE "error|fail" | head
+  source <S>/vars.sh; $M -e "SELECT COUNT(*) FROM demo_data_rows; SELECT value FROM settings WHERE \`key\`='attendance.auto.punchCursor'; SELECT MAX(id) FROM punches;"
+  Rantaian kelulusan demo:
+  source <S>/vars.sh; $M -e "SELECT l.module,l.level,r.name FROM hr_approval_levels l LEFT JOIN roles r ON r.id=l.approverRoleId WHERE l.module IN ('leave','overtime','claim','expenses') ORDER BY l.module,l.level; SELECT tableName,COUNT(*) FROM demo_data_rows WHERE payload IS NOT NULL GROUP BY tableName;"
+    -> 8 baris: claim, expenses, leave, overtime masing-masing aras 1 "Penyelia Jabatan" dan aras 2
+       "Pegawai Sumber Manusia" (nama mungkin berakhiran "(Demo)"). Registri: hr_approval_levels#lama
+       = nombor dalam $S/rantaian-sebelum-4modul.txt (salinan rantaian asal); fail#resit = 4;
+       hr_module_settings = suis ciri yang diubah.
+  source <S>/vars.sh; sudo find "$STORAGE" -type f | wc -l     -> bilangan fail storan langkah 1 + 4
+  Simpan <S>/my.cnf (mod 600) untuk langkah pagi 5 Jan; padam selepas demo.
+
+LAPORAN KEPADA SAYA (Bahasa Melayu, ringkas)
+  Commit sebelum/selepas; laluan, saiz dan sha256 sandaran; keputusan ujian pulih; keputusan setiap
+  migrasi dan semakan; bina; output terjemahan (angka + senarai dikekalkan + comm = 0); Super Admin;
+  output semak dan jana; perbandingan sebelum/selepas; rantaian kelulusan (8 baris, kiraan registri,
+  bilangan baris rantaian-sebelum.txt); 4 resit dan semakan %PDF-; laluan fail akaun demo (bukan isinya);
+  apa-apa amaran. JANGAN sertakan kata laluan atau kunci 2FA.
+
+PAGI 5 JAN (hanya bila saya minta; terbaik 09:20 atau lebih lewat, sekurang-kurangnya 15 minit sebelum demo; senarai semak: docs/demo-selasa.md)
+  source <S>/vars.sh; sudo systemctl stop $UNIT
+  source <S>/vars.sh; F=$S/pra-sambung-$(date +%F-%H%M).sql; $D > $F && tail -1 $F && node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/data-demo.mts sambung --sahkan --sandaran $F
+  source <S>/vars.sh; sudo systemctl start $UNIT
+
+UNDUR (hanya bila saya minta)
+  A. Buang data demo: stop; sandaran baharu seperti di atas; data-demo.mts buang --sahkan --sandaran <fail>; start.
+     (Memulihkan suis modul dan rantaian kelulusan asal dan memadam 4 resit demo; staf ujian lama
+     tidak kembali.) Kemudian sahkan rantaian asal kembali sama tepat:
+     source <S>/vars.sh; $M -N -e "SELECT id,module,level,IFNULL(approverAccountId,0),IFNULL(approverRoleId,0),active,IFNULL(note,'') FROM hr_approval_levels ORDER BY id" | diff $S/rantaian-sebelum.txt - && echo RANTAIAN SAMA
+     source <S>/vars.sh; $M -N -e "SELECT COUNT(*) FROM demo_data_rows"; ls "$STORAGE"/receipts/ | wc -l    -> 0; bilangan resit sebenar sahaja
+  B. Undur kod: stop; git checkout e3df0de; npm ci; npm run build:prod; start. Migrasi hanya menambah,
+     jadi kod lama berjalan dengan skema baharu.
+  C. Undur penuh: stop; sandaran "sebelum-undur"; $M < $S/pra-production-demo-$TS.sql;
+     sudo tar xzf $S/storage-pra-production-demo-$TS.tgz -C "$STORAGE"; git checkout e3df0de; npm ci;
+     npm run build:prod; start.
