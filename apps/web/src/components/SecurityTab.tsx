@@ -477,7 +477,8 @@ function TwoFactorGroup({
           ) : (
             <T k="security.twoFactor.source.environment" vars={{ mode: modeLabel(status.environmentMode) }} />
           )}
-          {' · '}
+          {/* The source sentence ends with its own full stop. */}
+          {' '}
           <T k="security.twoFactor.adminsWithout" vars={{ count: status.adminsWithout }} />
         </p>
       </SettingRow>
