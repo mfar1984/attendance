@@ -8,6 +8,7 @@ import { Button, Field } from '../components/ui';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { T, useLabels } from '../lib/translation';
+import { afterCredentialEdit, afterRefusal, LOGIN_START, loginPayload, type LoginFlow } from './login-flow';
 
 /**
  * Built inside the component rather than at module scope.
@@ -15,15 +16,15 @@ import { T, useLabels } from '../lib/translation';
  * The messages come from the registry, and the registry is only resolved once the dictionary
  * has loaded. A schema frozen at import time would keep whatever wording was current then.
  */
-function buildSchema(t: (key: LabelKey) => string) {
-  return z.object({
+function buildSchema(t: (key: LabelKey) => string, step: LoginFlow['step']) {
+  const credentials = {
     email: z.email(t('login.error.email')),
     password: z.string().min(1, t('login.error.password')),
-    totp: z
-      .string()
-      .regex(/^\d{6}$/, t('login.error.totp'))
-      .optional(),
-  });
+  };
+  // The code is checked only on the step that shows its field; step one sends none.
+  return step === 'code'
+    ? z.object({ ...credentials, totp: z.string().regex(/^\d{6}$/, t('login.error.totp')) })
+    : z.object({ ...credentials, totp: z.string().optional() });
 }
 
 /** The rising lights on the sign-in panel: where, how big, how slow, and how far in at load. */
@@ -50,6 +51,8 @@ export function LoginPage(): ReactNode {
   const [totp, setTotp] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string; totp?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
+  // Step one: email and password. Step two (code) only after the server asked for it.
+  const [flow, setFlow] = useState<LoginFlow>(LOGIN_START);
   const [pending, setPending] = useState(false);
   const [reveal, setReveal] = useState(false);
   // The organisation's own logo where one was uploaded; the mark otherwise.
@@ -68,17 +71,25 @@ export function LoginPage(): ReactNode {
     return <Navigate to={from} replace />;
   }
 
+  /** Editing the email or password goes back to step one: the new pair is checked first. */
+  function editCredentials(apply: () => void): void {
+    apply();
+    const next = afterCredentialEdit(flow);
+    if (next !== flow) {
+      setFlow(next);
+      setTotp('');
+      setFormError(null);
+      setErrors((current) => ({ ...current, totp: undefined }));
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setFormError(null);
 
     // Validated with the same library the server uses so the two cannot drift
     // apart about what counts as acceptable input.
-    const result = buildSchema(t).safeParse({
-      email,
-      password,
-      totp: totp.length > 0 ? totp : undefined,
-    });
+    const result = buildSchema(t, flow.step).safeParse(loginPayload(flow, { email, password, totp }));
 
     if (!result.success) {
       const fields = z.flattenError(result.error).fieldErrors;
@@ -93,12 +104,18 @@ export function LoginPage(): ReactNode {
     setErrors({});
     setPending(true);
     try {
-      await signIn(result.data);
+      await signIn(loginPayload(flow, { email: result.data.email, password: result.data.password, totp }));
       navigate('/', { replace: true });
     } catch (error) {
       // The server answers with one generic message for bad credentials so the
-      // response cannot be used to discover which addresses have accounts.
-      setFormError(error instanceof ApiError ? error.message : t('login.error.unreachable'));
+      // response cannot be used to discover which addresses have accounts. It answers
+      // `totp_required` only after the password was right, for an account that has 2FA:
+      // that moves to the code step and is not shown as an error.
+      const next = afterRefusal(flow, error instanceof ApiError ? error.code : undefined);
+      setFlow(next.flow);
+      if (next.showError) {
+        setFormError(error instanceof ApiError ? error.message : t('login.error.unreachable'));
+      }
     } finally {
       setPending(false);
     }
@@ -266,7 +283,10 @@ export function LoginPage(): ReactNode {
               autoComplete="username"
               autoFocus
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                editCredentials(() => setEmail(value));
+              }}
               error={errors.email}
               placeholder={t('login.email.placeholder')}
             />
@@ -278,7 +298,10 @@ export function LoginPage(): ReactNode {
                 name="password"
                 autoComplete="current-password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  editCredentials(() => setPassword(value));
+                }}
                 error={errors.password}
                 className="pr-10"
               />
@@ -294,25 +317,35 @@ export function LoginPage(): ReactNode {
               </button>
             </div>
 
-            <Field
-              label={<T k="login.totp" />}
-              type="text"
-              name="totp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={totp}
-              onChange={(event) => setTotp(event.target.value.replace(/\D/g, ''))}
-              error={errors.totp}
-              /*
-                Worded for both 2FA policies, because this page cannot know which is in force without
-                telling an unauthenticated visitor whether admin accounts may be password-only.
-              */
-              hint={t('login.totp.hintAny')}
-              // Not a label: a digit mask is the same in every language.
-              placeholder="000000"
-              className="font-mono tracking-[0.35em]"
-            />
+            {flow.step === 'code' && (
+              <>
+                {flow.askForCode && formError === null && (
+                  // A plain notice, not an error: the password was right and this is the next step.
+                  <p
+                    role="status"
+                    className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"
+                  >
+                    <T k="login.totp.prompt" />
+                  </p>
+                )}
+                <Field
+                  label={<T k="login.totp" />}
+                  type="text"
+                  name="totp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  // Mounted only on this step, so this moves the cursor here when the step opens.
+                  autoFocus
+                  maxLength={6}
+                  value={totp}
+                  onChange={(event) => setTotp(event.target.value.replace(/\D/g, ''))}
+                  error={errors.totp}
+                  // Not a label: a digit mask is the same in every language.
+                  placeholder="000000"
+                  className="font-mono tracking-[0.35em]"
+                />
+              </>
+            )}
 
             <Button type="submit" disabled={pending} className="w-full py-2.5">
               {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}

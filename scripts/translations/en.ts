@@ -95,6 +95,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'login.totp': '2FA Code',
   'login.totp.hint': 'Required for administrator accounts. Leave blank for staff accounts.',
   'login.totp.hintAny': 'If your account has 2FA, enter the 6-digit code from your authenticator app. If not, leave it blank.',
+  'login.totp.prompt': 'Password accepted. This account is protected by 2FA: enter the 6-digit code from your authenticator app.',
   'login.submit': 'Sign In',
   'login.title': 'Sign in',
   'login.subtitle': 'Enter your account email and password.',

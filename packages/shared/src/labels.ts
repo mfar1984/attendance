@@ -211,6 +211,8 @@ export const LABELS = {
   'login.totp.hint': 'Wajib untuk akaun admin. Biarkan kosong untuk akaun staf.',
   'login.totp.hintAny':
     'Jika akaun anda ada 2FA, masukkan kod 6 digit daripada aplikasi pengesah. Jika tiada, biarkan kosong.',
+  'login.totp.prompt':
+    'Kata laluan diterima. Akaun ini dilindungi 2FA: masukkan kod 6 digit daripada aplikasi pengesah anda.',
   'login.submit': 'Log Masuk',
   'login.title': 'Log masuk',
   'login.subtitle': 'Masukkan emel dan kata laluan akaun anda.',
