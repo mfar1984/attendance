@@ -5,16 +5,16 @@ import { extname, join, resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-import { isSelfServiceOnly } from '@attendance/shared';
+import { LABELS, isSelfServiceOnly } from '@attendance/shared';
 
 import { SESSION_COOKIE, requireAuth } from '../auth/plugin.js';
-import { hashPassword, verifyPassword } from '../auth/service.js';
+import { hashPassword, registerFailedLogin, verifyPassword } from '../auth/service.js';
 import { hashSessionToken } from '../crypto.js';
 import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
-import { conflict, notFound, parseBody, unauthorized } from '../http.js';
+import { HttpError, conflict, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
-import { assertPasswordAcceptable } from '../security/policy.js';
+import { assertPasswordAcceptable, twoFactorPolicy } from '../security/policy.js';
 
 /**
  * A person's own record.
@@ -124,6 +124,15 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
       },
       photo,
       language: await languageChoice(account.locale),
+      /**
+       * 2FA, as the login sees it: `enrolled` is what the login checks. Turning it off is offered
+       * only while the policy makes it optional, and only for an account that has one.
+       */
+      twoFactor: await (async () => {
+        const { mode } = await twoFactorPolicy();
+        const enrolled = account.totpSecretEncrypted !== null;
+        return { mode, enrolled, mayDisable: enrolled && mode === 'optional' };
+      })(),
       /** So the form can state the rule before somebody trips it. */
       limits: { maxPhotoBytes: MAX_BYTES, passwordMinLength: (await policyMinimum()) },
     });
@@ -333,6 +342,79 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
       note: 'Kata laluan ditukar. Setiap peranti lain yang log masuk dengan kata laluan lama telah dikeluarkan.',
     };
   });
+
+  /**
+   * Turns off one's own 2FA. Only while the policy makes 2FA optional (`security/policy.ts`).
+   *
+   * The current password is required, as for a password change: a session left open on an
+   * unlocked machine must not be enough to strip the second factor from the account. A wrong
+   * password counts towards the same lockout as the login, so this is not a place to guess it
+   * more cheaply, and a locked account is refused before the password is looked at.
+   */
+  app.post(
+    '/api/profile/two-factor/disable',
+    { preHandler: requireAuth, config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
+    async (request) => {
+      if (!request.user) throw unauthorized();
+      const body = parseBody(
+        z.strictObject({ password: z.string().min(1, 'Kata laluan semasa diperlukan').max(200) }),
+        request.body,
+      );
+
+      const account = await db().userAccount.findUnique({
+        where: { id: request.user.accountId },
+        include: { staff: { select: { fullName: true } } },
+      });
+      if (!account?.passwordHash) throw conflict('Akaun ini tiada kata laluan.');
+
+      const refuse = (status: number, key: keyof typeof LABELS & `profile.twoFactor.refuse.${string}`, code: string) =>
+        new HttpError(status, LABELS[key], code, key);
+
+      if (account.lockedUntil !== null && account.lockedUntil > new Date()) {
+        throw refuse(403, 'profile.twoFactor.refuse.locked', 'account_locked');
+      }
+      if (account.totpSecretEncrypted === null) {
+        throw refuse(409, 'profile.twoFactor.refuse.none', 'two_factor_none');
+      }
+      if ((await twoFactorPolicy()).mode !== 'optional') {
+        throw refuse(409, 'profile.twoFactor.refuse.required', 'two_factor_required');
+      }
+
+      if (!(await verifyPassword(account.passwordHash, body.password))) {
+        await registerFailedLogin(account.id, account.failedLoginCount, {
+          label: account.staff.fullName,
+          ipAddress: request.ip,
+          reason: 'Kata laluan salah semasa mematikan 2FA',
+        });
+        throw refuse(409, 'profile.twoFactor.refuse.password', 'wrong_password');
+      }
+
+      await db().userAccount.update({
+        where: { id: account.id },
+        data: { totpSecretEncrypted: null, totpConfirmedAt: null, failedLoginCount: 0 },
+      });
+      await db().auditLog.create({
+        data: {
+          accountId: account.id,
+          actorLabel: account.staff.fullName,
+          action: 'update',
+          entityType: 'UserAccount',
+          entityId: String(account.id),
+          changes: { twoFactor: { before: 'on', after: 'off' } },
+          reason: 'Dimatikan sendiri dari Profil',
+        },
+      });
+      await recordActivity({
+        request,
+        action: 'profile.two_factor_disabled',
+        category: 'auth',
+        level: 'warn',
+        detail: '2FA sendiri dimatikan (dasar: pilihan)',
+      });
+
+      return { ok: true };
+    },
+  );
 
   /**
    * Serves an avatar.

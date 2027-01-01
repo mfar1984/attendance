@@ -1,12 +1,13 @@
+import { LABELS } from '@attendance/shared';
 import argon2 from 'argon2';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 
 import { decryptSecret, encryptSecret, hashSessionToken, newSessionToken } from '../crypto.js';
 import { db } from '../db.js';
 import { loadEnv } from '../env.js';
-import { forbidden, unauthorized } from '../http.js';
+import { HttpError, forbidden, unauthorized } from '../http.js';
 import { logger } from '../logger.js';
-import { securityPolicy } from '../security/policy.js';
+import { securityPolicy, twoFactorPolicy } from '../security/policy.js';
 import { hashPassword, needsRehash, verifyPassword } from './password.js';
 
 export { hashPassword, verifyPassword } from './password.js';
@@ -123,25 +124,32 @@ export async function login(input: {
    * Staff app accounts are exempt by design: enforcing TOTP across thousands of
    * phones is not workable, so those rely on device binding instead.
    *
-   * When a code is supplied it is always verified, even with enforcement off. A
-   * setting that silently ignores a submitted credential is worse than no
-   * setting, because it makes a broken authenticator look like it is working.
+   * An account that has an authenticator is always asked for its code, whatever the policy: the
+   * policy decides only whether an admin WITHOUT one may sign in (`security/policy.ts`). Before
+   * the policy existed, turning `REQUIRE_ADMIN_2FA` off also let an enrolled account skip its
+   * code, which meant a second factor somebody set up could stop protecting them without their
+   * knowing. A submitted code is always verified, and a wrong one counts towards the lockout.
    */
+  const { mode: twoFactorMode } = await twoFactorPolicy();
   if (account.accountType === 'admin' && account.totpSecretEncrypted) {
-    if (input.totp) {
-      if (!verifyTotp(account.totpSecretEncrypted, input.totp)) {
-        await registerFailedLogin(account.id, account.failedLoginCount, {
-          label: account.staff.fullName,
-          ipAddress: input.ipAddress,
-          reason: 'Kod 2FA tidak sah',
-        });
-        throw unauthorized('Kod 2FA tidak sah');
-      }
-    } else if (env.REQUIRE_ADMIN_2FA) {
-      throw unauthorized('Kod 2FA diperlukan');
+    if (!input.totp) {
+      throw new HttpError(401, LABELS['error.login.totpRequired'], 'totp_required', 'error.login.totpRequired');
     }
-  } else if (account.accountType === 'admin' && env.REQUIRE_ADMIN_2FA) {
-    throw forbidden('Akaun admin perlu menyiapkan 2FA sebelum log masuk');
+    if (!verifyTotp(account.totpSecretEncrypted, input.totp)) {
+      await registerFailedLogin(account.id, account.failedLoginCount, {
+        label: account.staff.fullName,
+        ipAddress: input.ipAddress,
+        reason: 'Kod 2FA tidak sah',
+      });
+      throw new HttpError(401, LABELS['error.login.totpInvalid'], 'unauthorized', 'error.login.totpInvalid');
+    }
+  } else if (account.accountType === 'admin' && twoFactorMode === 'required') {
+    throw new HttpError(
+      403,
+      LABELS['error.login.totpSetupRequired'],
+      'totp_setup_required',
+      'error.login.totpSetupRequired',
+    );
   }
   const token = newSessionToken();
   const expiresAt = new Date(Date.now() + env.SESSION_TTL_HOURS * 3_600_000);

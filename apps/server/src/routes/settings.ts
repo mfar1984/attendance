@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { parseStateCodes } from '@attendance/shared';
+import { LABELS, parseStateCodes } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -22,14 +22,14 @@ import { can, hashPassword } from '../auth/service.js';
 import { decryptSecret, encryptSecret } from '../crypto.js';
 import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
-import { clientIp, conflict, forUpdate, notFound, parseBody, unauthorized } from '../http.js';
+import { HttpError, clientIp, conflict, forUpdate, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { revokeAccountTokens } from '../mobile/tokens.js';
 import { addressAllowedByList, invalidateMaintenance } from '../maintenance/mode.js';
 import { invalidateIngestAllowList } from '../ingest/iclock.js';
 import { MINIMUM_RAW_EVENT_MONTHS, previewPurge, runPurge } from '../retention/purge.js';
 import { brandingStatus } from './branding.js';
-import { assertPasswordAcceptable, securityPolicy } from '../security/policy.js';
+import { assertPasswordAcceptable, securityPolicy, twoFactorPolicy } from '../security/policy.js';
 
 /**
  * Settings the operator controls at runtime.
@@ -226,7 +226,8 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
           // The value in force: a saved setting when there is one, the deploy-time one otherwise.
           driftWarnSeconds: (await attendanceTuning()).driftWarnSeconds,
           syncIntervalSeconds: env.SYNC_INTERVAL_SECONDS,
-          requireAdmin2fa: env.REQUIRE_ADMIN_2FA,
+          // The policy in force: the Security screen's choice when made, the deploy-time one otherwise.
+          requireAdmin2fa: (await twoFactorPolicy()).mode === 'required',
           ingestPath: '/hik/events',
           /** The transport ceiling for the logo upload, so the screen can state it. */
           maxUploadBytes: 1024 * 1024,
@@ -730,7 +731,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
        * password once the policy was lowered and let a short one through to a 409 once it was
        * raised.
        */
-      limits: { passwordMinLength: policy.passwordMinLength },
+      limits: { passwordMinLength: policy.passwordMinLength, twoFactorMode: (await twoFactorPolicy()).mode },
       generatedAt: new Date().toISOString(),
       rows: rows.map(({ totpConfirmedAt, ...row }) => ({
         ...row,
@@ -960,7 +961,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     return jsonSafe({
       id: account.id,
       noteKey:
-        body.accountType === 'admin' && env.REQUIRE_ADMIN_2FA
+        body.accountType === 'admin' && (await twoFactorPolicy()).mode === 'required'
           ? ('users.create.needs2fa' satisfies LabelKey)
           : undefined,
     });
@@ -978,6 +979,8 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         password: z.string().min(8).max(200).optional(),
         /** Clears the device binding so a replacement phone can be paired. */
         resetDeviceBinding: z.boolean().optional(),
+        /** Removes the account's authenticator, for a lost or replaced phone. */
+        resetTwoFactor: z.boolean().optional(),
       }),
       request.body,
     );
@@ -1008,6 +1011,29 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     if (body.status === 'pending') assertCan(request.user, screen, 'edit');
     if (body.password !== undefined) assertCan(request.user, screen, 'reset');
     if (body.resetDeviceBinding === true) assertCan(request.user, screen, 'unbind');
+    // A credential, like the password: the same `reset` grant.
+    if (body.resetTwoFactor === true) assertCan(request.user, screen, 'reset');
+
+    /*
+     * Not your own. Turning off your own 2FA is done from Profile, which asks for your password;
+     * this route does not, so allowing it here would be a way round that check.
+     */
+    if (body.resetTwoFactor === true && id === request.user.accountId) {
+      throw new HttpError(
+        409,
+        LABELS['users.twoFactor.refuse.self'],
+        'two_factor_reset_self',
+        'users.twoFactor.refuse.self',
+      );
+    }
+    if (body.resetTwoFactor === true && existing.totpSecretEncrypted === null) {
+      throw new HttpError(
+        409,
+        LABELS['users.twoFactor.refuse.none'],
+        'two_factor_none',
+        'users.twoFactor.refuse.none',
+      );
+    }
 
     /**
      * Refuses to suspend your own login.
@@ -1039,6 +1065,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         ...(body.allowAppCheckIn !== undefined ? { allowAppCheckIn: body.allowAppCheckIn } : {}),
         ...(body.password !== undefined ? { passwordHash: await hashPassword(body.password) } : {}),
         ...(body.resetDeviceBinding === true ? { boundDeviceId: null, boundDeviceAt: null } : {}),
+        ...(body.resetTwoFactor === true ? { totpSecretEncrypted: null, totpConfirmedAt: null } : {}),
         // Any of these changes clears a lockout: an operator acting on the account
         // is the intervention the lockout was waiting for.
         ...(body.status !== undefined || body.password !== undefined
@@ -1096,10 +1123,21 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
             ...(body.resetDeviceBinding === true
               ? { boundDevice: { before: existing.boundDeviceId, after: null } }
               : {}),
+            // Only that it moved; the secret is never written anywhere.
+            ...(body.resetTwoFactor === true ? { twoFactor: { before: 'on', after: 'reset' } } : {}),
           }),
         ) as object,
       },
     });
+    if (body.resetTwoFactor === true) {
+      await recordActivity({
+        request,
+        action: 'user.two_factor_reset',
+        category: 'auth',
+        level: 'warn',
+        detail: `2FA ${existing.staff.fullName} (${existing.email}) ditetapkan semula oleh pentadbir`,
+      });
+    }
 
     return jsonSafe({ id, staffName: existing.staff.fullName });
   });

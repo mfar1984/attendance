@@ -1140,6 +1140,8 @@ export function settingScreen(settingKey: string): string {
     organisation, which is where the fallthrough would have put it.
   */
   if (settingKey.startsWith('ingest.')) return 'settings.devices';
+  // The 2FA policy (`security/policy.ts`) belongs with the rest of the login policy.
+  if (settingKey.startsWith('security.')) return 'settings.security';
   if (settingKey.startsWith('retention.')) return 'settings.maintenance';
   if (settingKey.startsWith('maintenance.')) return 'settings.maintenance';
   if (settingKey.startsWith('logging.')) return 'settings.maintenance';

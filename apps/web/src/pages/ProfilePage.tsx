@@ -10,6 +10,7 @@ import {
   MapPin,
   Save,
   ShieldCheck,
+  ShieldOff,
   TriangleAlert,
   User,
 } from 'lucide-react';
@@ -549,6 +550,11 @@ export function ProfilePage(): ReactNode {
       </PanelActions>
 
       <PasswordSection minLength={data.limits.passwordMinLength} />
+
+      {/* Staff accounts never use 2FA, so the section would describe nothing for them. */}
+      {data.managed.accountType === 'admin' && (
+        <TwoFactorSection status={data.twoFactor} onChanged={() => void load()} />
+      )}
     </PanelCard>
   );
 }
@@ -694,6 +700,92 @@ function PhotoRow({
  * The current password is required, unlike the administrator reset. A session left open on
  * an unlocked machine must not be enough to lock the owner out of their own account.
  */
+/**
+ * One's own 2FA. Turning it off is offered only while the Security policy makes it optional, and
+ * asks for the current password (the server checks it and counts a wrong one towards the lockout).
+ */
+function TwoFactorSection({
+  status,
+  onChanged,
+}: {
+  status: ProfilePayload['twoFactor'];
+  onChanged: () => void;
+}): ReactNode {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const { t } = useLabels();
+
+  async function disable(): Promise<void> {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await profileApi.disableTwoFactor({ password });
+      setPassword('');
+      setNotice(t('profile.twoFactor.disabled'));
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('app.error.save'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PanelSection
+        icon={<ShieldCheck className="size-4" aria-hidden />}
+        title={<T k="profile.group.twoFactor" />}
+        subtitle={<T k={status.enrolled ? 'profile.twoFactor.status.on' : 'profile.twoFactor.status.off'} />}
+      />
+
+      {(error !== null || notice !== null) && (
+        <PanelBody className="pb-0">
+          <Feedback error={error} notice={notice} />
+        </PanelBody>
+      )}
+
+      {status.enrolled && status.mode === 'required' && (
+        <PanelBody>
+          <PanelNote>
+            <T k="profile.twoFactor.requiredNote" />
+          </PanelNote>
+        </PanelBody>
+      )}
+
+      {status.mayDisable && (
+        <>
+          <SettingsStack>
+            <SettingsGroup title={<T k="profile.twoFactor.disable" />} icon={<ShieldOff className="size-3.5" aria-hidden />}>
+              <ChannelHint>
+                <T k="profile.twoFactor.disable.hint" />
+              </ChannelHint>
+              <SettingRow label={<T k="profile.twoFactor.password" />} required>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  aria-label={t('profile.twoFactor.password')}
+                  className={cn(CONTROL, 'max-w-80')}
+                />
+              </SettingRow>
+            </SettingsGroup>
+          </SettingsStack>
+          <PanelActions>
+            <Button onClick={() => void disable()} disabled={busy || password.length === 0}>
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ShieldOff className="size-4" aria-hidden />}
+              <T k="profile.twoFactor.disable" />
+            </Button>
+          </PanelActions>
+        </>
+      )}
+    </>
+  );
+}
+
 function PasswordSection({ minLength }: { minLength: number }): ReactNode {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');

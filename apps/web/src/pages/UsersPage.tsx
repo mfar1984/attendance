@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  ShieldOff,
   Smartphone,
   Trash2,
   TriangleAlert,
@@ -204,6 +205,7 @@ function AccountsPanel({
   const [resetting, setResetting] = useState<UserRow | null>(null);
   const [suspending, setSuspending] = useState<UserRow | null>(null);
   const [removing, setRemoving] = useState<UserRow | null>(null);
+  const [resettingTwoFactor, setResettingTwoFactor] = useState<UserRow | null>(null);
   const { t } = useLabels();
   const { can } = useAuth();
 
@@ -375,6 +377,7 @@ function AccountsPanel({
             onSuspend={() => setSuspending(row)}
             onReactivate={() => void reactivate(row)}
             onDelete={() => setRemoving(row)}
+            onResetTwoFactor={() => setResettingTwoFactor(row)}
           />
         ))}
       </RecordTable>
@@ -455,6 +458,33 @@ function AccountsPanel({
         />
       )}
 
+      {resettingTwoFactor !== null && (
+        <RemoveDialog
+          title={<T k="users.twoFactor.reset.title" vars={{ email: resettingTwoFactor.email }} />}
+          titleText={t('users.twoFactor.reset.title', { email: resettingTwoFactor.email })}
+          description={
+            <>
+              <T k="users.twoFactor.reset.body" />
+              {data?.limits.twoFactorMode === 'required' && (
+                <>
+                  {' '}
+                  <T k="users.twoFactor.reset.bodyRequired" />
+                </>
+              )}
+            </>
+          }
+          submitLabel={<T k="users.twoFactor.reset.submit" />}
+          onConfirm={async () => {
+            await usersApi.update(resettingTwoFactor.id, { resetTwoFactor: true });
+            setResettingTwoFactor(null);
+            setError(null);
+            setNotice(t('users.twoFactor.reset.done', { email: resettingTwoFactor.email }));
+            refresh();
+          }}
+          onClose={() => setResettingTwoFactor(null)}
+        />
+      )}
+
       {removing !== null && (
         <RemoveDialog
           title={<T k="users.remove.title" vars={{ email: removing.email }} />}
@@ -485,6 +515,7 @@ function AccountRow({
   onSuspend,
   onReactivate,
   onDelete,
+  onResetTwoFactor,
 }: {
   row: UserRow;
   admin: boolean;
@@ -496,9 +527,10 @@ function AccountRow({
   onSuspend: () => void;
   onReactivate: () => void;
   onDelete: () => void;
+  onResetTwoFactor: () => void;
 }): ReactNode {
   const { t } = useLabels();
-  const { can } = useAuth();
+  const { can, session } = useAuth();
   const locked = row.lockedUntil !== null && new Date(row.lockedUntil) > new Date();
   const suspended = row.status === 'suspended';
   // A login that outlived its person: the directory says gone, the account still opens.
@@ -623,6 +655,18 @@ function AccountRow({
                 label={t('users.action.reset')}
                 tone="success"
                 onClick={onReset}
+              />
+            )}
+            {/*
+              Not on one's own row: turning off your own 2FA is done from Profile, with your
+              password. The server refuses it here as well.
+            */}
+            {admin && row.twoFactorEnabled && can(screen, 'reset') && row.id !== session?.accountId && (
+              <RowAction
+                icon={<ShieldOff className="size-4" aria-hidden />}
+                label={t('users.twoFactor.reset')}
+                tone="warn"
+                onClick={onResetTwoFactor}
               />
             )}
             {/*

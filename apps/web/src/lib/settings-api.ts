@@ -299,7 +299,7 @@ export interface UserPage extends Paged<UserRow> {
   /** Counted ignoring the status filter, so selecting one does not zero the rest. */
   statuses: Record<UserStatus, number>;
   /** The security policy's minimum, so the dialogs enforce the rule the server applies. */
-  limits: { passwordMinLength: number };
+  limits: { passwordMinLength: number; twoFactorMode?: TwoFactorMode };
   generatedAt: string;
 }
 
@@ -386,6 +386,7 @@ export const usersApi = {
       allowAppCheckIn?: boolean;
       password?: string;
       resetDeviceBinding?: boolean;
+      resetTwoFactor?: boolean;
     },
   ) => api.patch<{ id: number; staffName?: string }>(`/api/users/${id}`, input),
 };
@@ -1078,9 +1079,21 @@ export interface SecurityPolicy {
   rotationGraceHours: number;
 }
 
+export type TwoFactorMode = 'required' | 'optional';
+
+export interface TwoFactorStatus {
+  mode: TwoFactorMode;
+  /** `setting` once chosen on the Security screen; `environment` while the deploy value decides. */
+  source: 'setting' | 'environment';
+  environmentMode: TwoFactorMode;
+  /** Active admin accounts with no authenticator. */
+  adminsWithout: number;
+}
+
 export interface SecurityConfig {
   policy: SecurityPolicy;
   defaults: SecurityPolicy;
+  twoFactor: TwoFactorStatus;
   /**
    * Fixed at deploy time, shown read-only. Presenting these as editable would be
    * presenting a control that silently does nothing.
@@ -1148,6 +1161,8 @@ export const apiAdminApi = {
 
   security: () => api.get<SecurityConfig>('/api/security-config'),
   saveSecurity: (input: SecurityPolicy) => api.put<{ ok: boolean }>('/api/security-config', input),
+  saveTwoFactor: (mode: TwoFactorMode) =>
+    api.put<{ ok: boolean; twoFactor: TwoFactorStatus }>('/api/security-config/two-factor', { mode }),
 };
 
 // ---------------------------------------------------------------------------
@@ -1214,6 +1229,8 @@ export interface ProfilePayload {
   managed: ProfileManaged;
   photo: { set: boolean; url: string | null; bytes: number | null };
   language: ProfileLanguage;
+  /** 2FA as the login sees it. `mayDisable` only while the policy makes it optional. */
+  twoFactor: { mode: TwoFactorMode; enrolled: boolean; mayDisable: boolean };
   limits: { maxPhotoBytes: number; passwordMinLength: number };
 }
 
@@ -1231,6 +1248,9 @@ export const profileApi = {
 
   changePassword: (input: { currentPassword: string; newPassword: string }) =>
     api.post<{ ok: boolean; note: string }>('/api/profile/password', input),
+
+  disableTwoFactor: (input: { password: string }) =>
+    api.post<{ ok: boolean }>('/api/profile/two-factor/disable', input),
 
   uploadPhoto: async (file: File) => {
     const form = new FormData();

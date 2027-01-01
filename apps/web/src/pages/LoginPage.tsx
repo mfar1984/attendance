@@ -304,7 +304,11 @@ export function LoginPage(): ReactNode {
               value={totp}
               onChange={(event) => setTotp(event.target.value.replace(/\D/g, ''))}
               error={errors.totp}
-              hint={t('login.totp.hint')}
+              /*
+                Worded for both 2FA policies, because this page cannot know which is in force without
+                telling an unauthenticated visitor whether admin accounts may be password-only.
+              */
+              hint={t('login.totp.hintAny')}
               // Not a label: a digit mask is the same in every language.
               placeholder="000000"
               className="font-mono tracking-[0.35em]"

@@ -7,6 +7,7 @@ import {
   Save,
   Server,
   ShieldCheck,
+  Smartphone,
   TriangleAlert,
   UserX,
 } from 'lucide-react';
@@ -14,7 +15,13 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
-import { apiAdminApi, type SecurityConfig, type SecurityPolicy } from '../lib/settings-api';
+import {
+  apiAdminApi,
+  type SecurityConfig,
+  type SecurityPolicy,
+  type TwoFactorMode,
+  type TwoFactorStatus,
+} from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
 import { CONTROL, ChannelHint, SettingRow } from './ChannelForm';
 import { Feedback } from './Dialog';
@@ -34,9 +41,11 @@ import { Button } from './ui';
  * Authentication policy and the live security posture.
  *
  * Every control here is one the server actually reads. The fixtures that are decided at
- * deploy time — whether administrators must use a second factor, how long a session lasts —
- * are shown but not editable: they are read once at boot, so a switch for them would be a
- * control that silently does nothing, which is worse than no control at all.
+ * deploy time — how long a session lasts, the connector mode — are shown but not editable:
+ * they are read once at boot, so a switch for them would be a control that silently does
+ * nothing, which is worse than no control at all. Whether administrators must use a second
+ * factor is read on every login, so it is a real control here; the deploy-time value is only
+ * its default until somebody chooses.
  *
  * Separate from the API tab on purpose. Deciding the lockout policy and deciding who may
  * mint API tokens are different jobs, and they are held by different people.
@@ -311,6 +320,20 @@ export function SecurityTab(): ReactNode {
           </PanelNote>
         </SettingsGroup>
 
+        <TwoFactorGroup
+          status={data.twoFactor}
+          editable={editable}
+          onSaved={async () => {
+            setError(null);
+            setNotice(t('security.twoFactor.saved'));
+            await load();
+          }}
+          onError={(message) => {
+            setNotice(null);
+            setError(message);
+          }}
+        />
+
         <SettingsGroup
           title={<T k="security.group.env" />}
           icon={<Server className="size-3.5" aria-hidden />}
@@ -319,7 +342,7 @@ export function SecurityTab(): ReactNode {
           <div className="my-2 space-y-3">
             <KeyValueList>
               <KeyValue
-                label={<T k="security.env.require2fa" />}
+                label={<T k="security.env.require2faDefault" />}
                 value={
                   <span
                     className={
@@ -357,20 +380,6 @@ export function SecurityTab(): ReactNode {
               />
             </PanelNote>
 
-            {!data.environment.requireAdmin2fa && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                <T
-                  k="security.env.no2fa"
-                  vars={{
-                    emphasis: (
-                      <strong className="font-medium">
-                        <T k="security.env.no2fa.emphasis" />
-                      </strong>
-                    ),
-                  }}
-                />
-              </PanelNote>
-            )}
           </div>
         </SettingsGroup>
       </SettingsStack>
@@ -398,6 +407,94 @@ export function SecurityTab(): ReactNode {
 }
 
 // ---------------------------------------------------------------------------
+
+/**
+ * Whether admin accounts must have 2FA (`security/policy.ts` on the server).
+ *
+ * Saved on its own, not with the policy above: flipping it is a different act from changing a
+ * number, and the server records it as one.
+ */
+function TwoFactorGroup({
+  status,
+  editable,
+  onSaved,
+  onError,
+}: {
+  status: TwoFactorStatus;
+  editable: boolean;
+  onSaved: () => Promise<void>;
+  onError: (message: string) => void;
+}): ReactNode {
+  const { t } = useLabels();
+  const [mode, setMode] = useState<TwoFactorMode>(status.mode);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => setMode(status.mode), [status.mode]);
+
+  const modeLabel = (value: TwoFactorMode): string =>
+    t(value === 'required' ? 'security.twoFactor.mode.required' : 'security.twoFactor.mode.optional');
+
+  async function save(): Promise<void> {
+    setBusy(true);
+    try {
+      await apiAdminApi.saveTwoFactor(mode);
+      await onSaved();
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : t('app.error.save'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SettingsGroup
+      title={<T k="security.group.twoFactor" />}
+      icon={<Smartphone className="size-3.5" aria-hidden />}
+      subtitle={<T k="security.group.twoFactor.subtitle" />}
+    >
+      <SettingRow label={<T k="security.twoFactor.mode" />} hint={<T k="security.twoFactor.mode.hint" />}>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={mode}
+            disabled={!editable || busy}
+            onChange={(event) => setMode(event.target.value as TwoFactorMode)}
+            aria-label={t('security.twoFactor.mode')}
+            className={cn(CONTROL, 'max-w-64 disabled:bg-slate-50 disabled:text-slate-500')}
+          >
+            <option value="required">{modeLabel('required')}</option>
+            <option value="optional">{modeLabel('optional')}</option>
+          </select>
+          {editable && (
+            <Button onClick={() => void save()} disabled={busy || mode === status.mode}>
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
+              <T k="security.twoFactor.save" />
+            </Button>
+          )}
+        </div>
+        <p className="mt-1.5 text-[11px] text-slate-500">
+          {status.source === 'setting' ? (
+            <T k="security.twoFactor.source.setting" />
+          ) : (
+            <T k="security.twoFactor.source.environment" vars={{ mode: modeLabel(status.environmentMode) }} />
+          )}
+          {' · '}
+          <T k="security.twoFactor.adminsWithout" vars={{ count: status.adminsWithout }} />
+        </p>
+      </SettingRow>
+
+      {mode === 'optional' && (
+        <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="my-2">
+          <T k="security.twoFactor.warning" />
+        </PanelNote>
+      )}
+      {mode === 'required' && status.mode === 'optional' && status.adminsWithout > 0 && (
+        <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="my-2">
+          <T k="security.twoFactor.requiredWarning" />
+        </PanelNote>
+      )}
+    </SettingsGroup>
+  );
+}
 
 function NumberInput({
   value,

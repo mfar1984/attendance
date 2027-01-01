@@ -468,14 +468,10 @@ function GeneralTab(): ReactNode {
               />
             </KeyValueList>
 
+            {/* The policy in force, which is now chosen on the Security screen. */}
             {!data.environment.requireAdmin2fa && (
               <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                <T
-                  k="settings.env.no2fa"
-                  vars={{
-                    flag: <code className="font-mono">REQUIRE_ADMIN_2FA</code>,
-                  }}
-                />
+                <T k="settings.env.twoFactorOptional" />
               </PanelNote>
             )}
           </div>

@@ -1,4 +1,5 @@
 import { db } from '../db.js';
+import { loadEnv } from '../env.js';
 import { conflict } from '../http.js';
 
 /**
@@ -39,6 +40,49 @@ let cache: { at: number; value: SecurityPolicy } | null = null;
 
 export function invalidatePolicy(): void {
   cache = null;
+  twoFactorCache = null;
+}
+
+/**
+ * Whether an administrator account must have a second factor to sign in.
+ *
+ * `required` is what the system has always done: an admin with no authenticator is refused. In
+ * `optional`, an admin who never set one up signs in with the password alone, and nobody is made
+ * to set one up. An account that has one is asked for its code in both modes — a second factor
+ * somebody set up is not switched off behind their back by a policy change; they can turn it off
+ * themselves from their profile, with their password.
+ *
+ * Stored as a row in `settings` rather than a column of `security_config`, so no migration is
+ * needed. With no row the deploy-time `REQUIRE_ADMIN_2FA` decides, exactly as before, so an
+ * installation behaves the same until somebody changes this on the Security screen.
+ */
+export type TwoFactorMode = 'required' | 'optional';
+export const TWO_FACTOR_MODES = ['required', 'optional'] as const;
+export const TWO_FACTOR_SETTING_KEY = 'security.twoFactorMode';
+
+export interface TwoFactorPolicy {
+  mode: TwoFactorMode;
+  /** `setting` once chosen on the screen; `environment` while the deploy-time value decides. */
+  source: 'setting' | 'environment';
+  /** What the deploy-time value alone would give. */
+  environmentMode: TwoFactorMode;
+}
+
+let twoFactorCache: { at: number; value: TwoFactorPolicy } | null = null;
+
+export async function twoFactorPolicy(): Promise<TwoFactorPolicy> {
+  if (twoFactorCache !== null && Date.now() - twoFactorCache.at < 5000) return twoFactorCache.value;
+
+  const environmentMode: TwoFactorMode = loadEnv().REQUIRE_ADMIN_2FA ? 'required' : 'optional';
+  const row = await db().setting.findUnique({ where: { key: TWO_FACTOR_SETTING_KEY } });
+  const stored = row?.value;
+  const value: TwoFactorPolicy =
+    stored === 'required' || stored === 'optional'
+      ? { mode: stored, source: 'setting', environmentMode }
+      : { mode: environmentMode, source: 'environment', environmentMode };
+
+  twoFactorCache = { at: Date.now(), value };
+  return value;
 }
 
 export async function securityPolicy(): Promise<SecurityPolicy> {

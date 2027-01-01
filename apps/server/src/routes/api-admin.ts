@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { LabelKey } from '@attendance/shared';
+import { LABELS, type LabelKey } from '@attendance/shared';
 import { z } from 'zod';
 
 import { invalidateApiSettings, rateLimitState } from '../api/guard.js';
@@ -14,10 +14,17 @@ import { requirePermission } from '../auth/plugin.js';
 import { encryptSecret } from '../crypto.js';
 import { db, jsonSafe } from '../db.js';
 import { loadEnv } from '../env.js';
-import { conflict, forUpdate, notFound, parseBody, unauthorized } from '../http.js';
+import { HttpError, conflict, forUpdate, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { NOTIFICATION_TRIGGERS, sanitiseTriggers } from '../notify/triggers.js';
-import { DEFAULT_POLICY, invalidatePolicy, securityPolicy } from '../security/policy.js';
+import {
+  DEFAULT_POLICY,
+  TWO_FACTOR_MODES,
+  TWO_FACTOR_SETTING_KEY,
+  invalidatePolicy,
+  securityPolicy,
+  twoFactorPolicy,
+} from '../security/policy.js';
 
 /**
  * Administration of the public API, its tokens, the webhook subscriptions and the
@@ -647,6 +654,7 @@ export async function apiAdminRoutes(app: FastifyInstance): Promise<void> {
       return jsonSafe({
         policy,
         defaults: DEFAULT_POLICY,
+        twoFactor: await twoFactorStatus(),
         /**
          * Fixed at deploy time, shown read-only.
          *
@@ -709,6 +717,89 @@ export async function apiAdminRoutes(app: FastifyInstance): Promise<void> {
       return jsonSafe({ ok: true });
     },
   );
+
+  /**
+   * Whether admin accounts must have 2FA (`security/policy.ts`).
+   *
+   * Its own route, not a field of the policy PUT above, so the screen's "save policy" cannot flip
+   * it as a side effect of changing a number, and so the change is recorded as the one act it is.
+   * The same permission guards both.
+   */
+  app.put(
+    '/api/security-config/two-factor',
+    { preHandler: requirePermission('settings.security', 'edit') },
+    async (request) => {
+      if (!request.user) throw unauthorized();
+      const body = parseBody(z.strictObject({ mode: z.enum(TWO_FACTOR_MODES) }), request.body);
+      const before = await twoFactorPolicy();
+
+      /*
+       * Refused when it would lock the caller out.
+       *
+       * There is no screen for setting up an authenticator, so an admin without one who makes 2FA
+       * required cannot sign in again to undo it. The same reasoning as maintenance mode refusing
+       * an address that is not on its own list.
+       */
+      if (body.mode === 'required') {
+        const self = await db().userAccount.findUnique({
+          where: { id: request.user.accountId },
+          select: { accountType: true, totpSecretEncrypted: true },
+        });
+        if (self?.accountType === 'admin' && self.totpSecretEncrypted === null) {
+          throw new HttpError(
+            409,
+            LABELS['security.twoFactor.refuse.selfLockout'],
+            'two_factor_self_lockout',
+            'security.twoFactor.refuse.selfLockout',
+          );
+        }
+      }
+
+      await db().setting.upsert({
+        where: { key: TWO_FACTOR_SETTING_KEY },
+        create: { key: TWO_FACTOR_SETTING_KEY, value: body.mode, secret: false, updatedBy: request.user.accountId },
+        update: { value: body.mode, updatedBy: request.user.accountId },
+      });
+      invalidatePolicy();
+
+      await db().auditLog.create({
+        data: {
+          accountId: request.user.accountId,
+          actorLabel: request.user.fullName,
+          action: 'update',
+          entityType: 'SecurityConfig',
+          entityId: TWO_FACTOR_SETTING_KEY,
+          changes: { twoFactorMode: { before: before.mode, after: body.mode, beforeSource: before.source } },
+        },
+      });
+      await recordActivity({
+        request,
+        action: 'security.two_factor_mode',
+        category: 'auth',
+        level: 'warn',
+        detail:
+          body.mode === 'optional'
+            ? `2FA admin: ${before.mode} -> pilihan (akaun tanpa 2FA dilindungi kata laluan sahaja)`
+            : `2FA admin: ${before.mode} -> wajib`,
+      });
+
+      return jsonSafe({ ok: true, twoFactor: await twoFactorStatus() });
+    },
+  );
+}
+
+/** The policy in force, and how many active admin accounts have no authenticator. */
+async function twoFactorStatus(): Promise<{
+  mode: 'required' | 'optional';
+  source: 'setting' | 'environment';
+  environmentMode: 'required' | 'optional';
+  adminsWithout: number;
+}> {
+  const policy = await twoFactorPolicy();
+  const adminsWithout = await db().userAccount.count({
+    where: { accountType: 'admin', status: 'active', totpSecretEncrypted: null },
+  });
+  return { ...policy, adminsWithout };
 }
 
 function tokenStatus(
