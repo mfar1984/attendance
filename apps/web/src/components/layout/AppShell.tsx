@@ -1,11 +1,12 @@
 import { isSelfServiceOnly, type LabelKey } from '@attendance/shared';
-import { Loader2, Menu, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Clock, Loader2, Menu, RefreshCw, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { dashboardApi, type DashboardPayload } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { navOwner, staffNavOwner } from '../../lib/nav';
+import { HoverTip } from '../InfoTip';
 import { SectionTabsProvider } from './SectionTabs';
 import { T, useLabels } from '../../lib/translation';
 import { HeaderMenu } from './HeaderMenu';
@@ -161,6 +162,43 @@ export function AppShell(): ReactNode {
             <T k={titleKey} />
           </h1>
 
+          {/*
+            Two faults that stop scans counting properly while nothing else looks wrong: a
+            terminal whose clock is out, and one that cannot be reached. They were full-width
+            banners under this header on every screen; the owner asked for less on the page, so
+            each is a short label here with the full sentence behind it. Still on every screen,
+            and never hidden while the fault lasts.
+          */}
+          {drifting.length > 0 && (
+            <HeaderAlert
+              icon={<Clock className="size-4" />}
+              count={drifting.length}
+              short={t('shell.drift.short', { count: drifting.length })}
+              full={[
+                drifting.length === 1
+                  ? t('shell.drift.one', {
+                      name: drifting[0]!.name,
+                      drift: formatDrift(drifting[0]!.clockDriftSeconds!, t),
+                    })
+                  : t('shell.drift.many', { count: drifting.length }),
+                // Not a label: `timeMode` is the device's own field name.
+                drifting.some((device) => device.clockMode === 'manual') ? ' (timeMode: manual)' : '',
+                `. ${t('shell.drift.consequence')}`,
+              ].join('')}
+            />
+          )}
+          {offline.length > 0 && (
+            <HeaderAlert
+              icon={<WifiOff className="size-4" />}
+              count={offline.length}
+              short={t('shell.offline.short', { count: offline.length })}
+              full={t('shell.offline', {
+                count: offline.length,
+                names: offline.map((device) => device.name).join(', '),
+              })}
+            />
+          )}
+
           <button
             type="button"
             onClick={() => void load()}
@@ -186,56 +224,43 @@ export function AppShell(): ReactNode {
           </div>
         )}
 
-        {/*
-          Clock drift is promoted to a persistent banner because it is the one
-          fault that corrupts every record while producing no error anywhere: the
-          terminal keeps working, scans keep arriving, and the timestamps are
-          simply wrong. Nothing in the terminal's own interface reports it.
-        */}
-        {drifting.length > 0 && (
-          <div
-            role="status"
-            className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2.5 md:px-6 text-sm text-amber-900"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <p>
-              {/*
-                Kept as whole sentences with `{name}` slots rather than assembled from
-                fragments. The count and the terminal name do not sit in the same position in
-                every language, and concatenating around them produces something ungrammatical
-                as soon as the clause order differs.
-              */}
-              {drifting.length === 1
-                ? t('shell.drift.one', {
-                    name: drifting[0]!.name,
-                    drift: formatDrift(drifting[0]!.clockDriftSeconds!, t),
-                  })
-                : t('shell.drift.many', { count: drifting.length })}
-              {/* Not a label: `timeMode` is the device's own field name. */}
-              {drifting.some((device) => device.clockMode === 'manual') && ' (timeMode: manual)'}.{' '}
-              {t('shell.drift.consequence')}
-            </p>
-          </div>
-        )}
-
-        {offline.length > 0 && (
-          <div
-            role="status"
-            className="border-b border-rose-200 bg-rose-50 px-3 py-2.5 md:px-6 text-sm text-rose-800"
-          >
-            {t('shell.offline', {
-              count: offline.length,
-              names: offline.map((device) => device.name).join(', '),
-            })}
-          </div>
-        )}
-
         <main id="kandungan" className="flex-1 overflow-y-auto bg-slate-100 px-3 py-4 md:px-6 md:py-5">
           <SectionTabsProvider>
             <Outlet context={context} />
           </SectionTabsProvider>
         </main>
       </div>
+    </div>
+  );
+}
+
+/** A standing fault, short enough for the header. The whole sentence opens on hover or tap. */
+function HeaderAlert({
+  icon,
+  count,
+  short,
+  full,
+}: {
+  icon: ReactNode;
+  /** All a phone has room for beside the account menu. */
+  count: number;
+  short: string;
+  full: string;
+}): ReactNode {
+  return (
+    <div role="status" className="flex shrink-0">
+      <HoverTip
+        label={short}
+        text={full}
+        className="flex items-center gap-2 rounded-[1px] bg-rose-50 px-2.5 py-1.5 text-[13px] font-medium text-rose-800 max-sm:gap-1 max-sm:px-1.5"
+      >
+        <span aria-hidden className="size-2 shrink-0 rounded-full bg-rose-600 max-sm:hidden" />
+        <span className="max-sm:hidden">{short}</span>
+        <span aria-hidden className="flex items-center gap-1 sm:hidden">
+          {icon}
+          {count}
+        </span>
+      </HoverTip>
     </div>
   );
 }

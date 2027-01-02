@@ -1,5 +1,13 @@
 import type { LabelKey } from '@attendance/shared';
-import { LABELS, parseStateCodes } from '@attendance/shared';
+import {
+  DeviceProtocol,
+  DeviceVendor,
+  LABELS,
+  parseStateCodes,
+  protocolHasDriver,
+  VENDOR_PROTOCOLS,
+} from '@attendance/shared';
+import { TA_PUSH_POLL_SECONDS } from '@attendance/terminal-drivers';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -26,10 +34,33 @@ import { HttpError, clientIp, conflict, forUpdate, notFound, parseBody, unauthor
 import { recordActivity } from '../logging/activity.js';
 import { revokeAccountTokens } from '../mobile/tokens.js';
 import { addressAllowedByList, invalidateMaintenance } from '../maintenance/mode.js';
-import { invalidateIngestAllowList } from '../ingest/iclock.js';
+import { INGEST_PATH } from '../ingest/routes.js';
+import { ICLOCK_PATH, invalidateIngestAllowList } from '../ingest/iclock.js';
 import { MINIMUM_RAW_EVENT_MONTHS, previewPurge, runPurge } from '../retention/purge.js';
 import { brandingStatus } from './branding.js';
 import { assertPasswordAcceptable, securityPolicy, twoFactorPolicy } from '../security/policy.js';
+
+/**
+ * How each registered terminal brand reaches this server.
+ *
+ * One address and one interval used to be shown for the whole installation, and both were
+ * Hikvision's. A ZKTeco unit posts somewhere else, is never polled, and cannot be asked for its
+ * clock, so the facts are stated per brand. A brand with no driver says so here rather than being
+ * left out, because its name already appears elsewhere in the application.
+ */
+function terminalBrands(syncSeconds: number) {
+  const facts: Record<string, { path: string; delivery: 'reconciled' | 'pushed'; seconds: number; readsClock: boolean }> = {
+    [DeviceProtocol.isapi]: { path: INGEST_PATH, delivery: 'reconciled', seconds: syncSeconds, readsClock: true },
+    // `readClock` is absent from the TA Push driver: the protocol cannot be asked for the time.
+    [DeviceProtocol.taPush]: { path: ICLOCK_PATH, delivery: 'pushed', seconds: TA_PUSH_POLL_SECONDS, readsClock: false },
+  };
+  return Object.values(DeviceVendor).flatMap((vendor) =>
+    VENDOR_PROTOCOLS[vendor].map((protocol) => ({
+      vendor,
+      link: protocolHasDriver(protocol) ? (facts[protocol] ?? null) : null,
+    })),
+  );
+}
 
 /**
  * Settings the operator controls at runtime.
@@ -228,7 +259,8 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
           syncIntervalSeconds: env.SYNC_INTERVAL_SECONDS,
           // The policy in force: the Security screen's choice when made, the deploy-time one otherwise.
           requireAdmin2fa: (await twoFactorPolicy()).mode === 'required',
-          ingestPath: '/hik/events',
+          ingestPath: INGEST_PATH,
+          brands: terminalBrands(env.SYNC_INTERVAL_SECONDS),
           /** The transport ceiling for the logo upload, so the screen can state it. */
           maxUploadBytes: 1024 * 1024,
         },

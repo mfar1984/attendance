@@ -20,6 +20,11 @@
   --color-brand-600: oklch(0.55 0.16 250);
   --color-brand-500: oklch(0.62 0.16 250);
   --color-brand-100: oklch(0.94 0.03 250);
+
+  /* The side menu, and the bubbles that explain a field. */
+  --color-rail: #18212d;
+  --color-rail-text: #c3cbd6;
+  --color-rail-muted: #8b97a7;
 }
 
 @layer base {

@@ -1,4 +1,4 @@
-﻿import type { LabelKey } from '@attendance/shared';
+﻿import type { DeviceVendor, LabelKey } from '@attendance/shared';
 
 import { api } from './api';
 import type { Paged } from './operations-api';
@@ -33,6 +33,17 @@ export interface SettingsPayload {
     syncIntervalSeconds: number;
     requireAdmin2fa: boolean;
     ingestPath: string;
+    /** `link` is null for a brand this release has no driver for. */
+    brands: Array<{
+      vendor: DeviceVendor;
+      link: {
+        path: string;
+        /** `reconciled`: sent at once and pulled again. `pushed`: only ever sent by the terminal. */
+        delivery: 'reconciled' | 'pushed';
+        seconds: number;
+        readsClock: boolean;
+      } | null;
+    }>;
     maxUploadBytes: number;
   };
   editableKeys: string[];

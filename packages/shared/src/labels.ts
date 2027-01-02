@@ -813,6 +813,8 @@ export const LABELS = {
   'shell.drift.consequence': 'Rekod yang direkod sekarang mewarisi kesilapan ini.',
   'shell.drift.forward': 'ke hadapan',
   'shell.drift.backward': 'ke belakang',
+  'shell.offline.short': '{count} terminal offline',
+  'shell.drift.short': '{count} jam terminal salah',
   'shell.offline':
     '{count} terminal offline: {names}. Imbasan semasa ini tidak akan diterima sehingga sambungan kembali.',
 
@@ -5379,6 +5381,36 @@ export const LABELS = {
   'settings.env.ingestPath': 'Laluan ingest',
   'settings.env.no2fa':
     '2FA admin dimatikan. Satu akaun admin boleh mengubah rekod kehadiran ribuan orang — hidupkan {flag} sebelum sistem digunakan secara sebenar.',
+
+  // Halaman Umum, reka bentuk Januari 2027.
+  'settings.discard': 'Batal perubahan',
+  'settings.state.saved': 'Semua perubahan disimpan',
+  'settings.state.invalid': 'Isi tempoh scan berulang dahulu',
+  'settings.datetime.example': 'Laporan akan memaparkan {sample}',
+  'settings.upload.hint': 'Klik kotak untuk memilih gambar. Ia disimpan serta-merta.',
+  'settings.upload.pick': 'Pilih gambar: {label}',
+  'settings.upload.delete': 'Padam: {label}',
+  'settings.upload.deleted': 'Dipadam',
+  'settings.upload.undo': 'Kembalikan',
+  'settings.upload.done': 'Disimpan',
+  'settings.server.group': 'Pelayan',
+  'settings.server.clock.hint': 'Jam terminal boleh tersasar sebanyak ini sebelum amaran muncul.',
+  'settings.server.twoFactor.on': 'Wajib',
+  'settings.server.twoFactor.off': 'Pilihan',
+  'settings.brands.group': 'Jenama terminal',
+  'settings.brands.hint': 'Cara setiap jenama menghantar imbasan ke pelayan ini. Terminal di lokasi yang ada connector sendiri dihantar melalui connector itu.',
+  'settings.brands.name': 'Jenama',
+  'settings.brands.status': 'Status',
+  'settings.brands.path': 'Alamat penerima',
+  'settings.brands.scans': 'Imbasan',
+  'settings.brands.clock': 'Semakan jam',
+  'settings.brands.supported': 'Disokong',
+  'settings.brands.unsupported': 'Belum disokong',
+  'settings.brands.reconciled': 'Dihantar serta-merta, disemak semula setiap {seconds} saat',
+  'settings.brands.pushed': 'Dihantar oleh terminal, melapor setiap {seconds} saat',
+  'settings.brands.clock.yes': 'Ada',
+  'settings.brands.clock.no': 'Tidak boleh dibaca',
+  'settings.brands.none': 'Tiada',
 
   'settings.general.hint': 'Logo dan favicon disimpan sebaik dimuat naik, bukan dengan butang ini.',
 

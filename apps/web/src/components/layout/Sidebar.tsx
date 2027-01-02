@@ -1,5 +1,5 @@
 import type { ApprovalQueue, LabelKey } from '@attendance/shared';
-import { ChevronDown, ChevronsLeft, ChevronsRight, ScanFace } from 'lucide-react';
+import { ChevronDown, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
@@ -21,12 +21,10 @@ import { T, useLabels } from '../../lib/translation';
 type PendingCounts = Partial<Record<ApprovalQueue, number>>;
 
 /**
- * Light rail rather than a dark one.
+ * Dark rail, chosen by the owner with the General Settings redesign of January 2027.
  *
- * The application body is white cards on a light grey field, and a dark rail beside it
- * reads as a separate application docked to the side. Sharing the surface makes the whole
- * window one object, and it gives the active entry somewhere to stand out — on a dark rail
- * every row already looks emphasised, so the selected one has to shout.
+ * It was light before, to share a surface with the page. Quiet on purpose: one grey for every
+ * row, white for the selected one, and counts without a warning colour.
  *
  * Groups collapse, and only one is open at a time: the one holding the screen you are on.
  * Each heading is the row itself, so the closed rail is ten short rows under three headings,
@@ -42,9 +40,9 @@ type PendingCounts = Partial<Record<ApprovalQueue, number>>;
  */
 
 const BADGE_TONES = {
-  neutral: 'bg-slate-100 text-slate-600',
-  warning: 'bg-amber-100 text-amber-800',
-  live: 'bg-emerald-100 text-emerald-700',
+  neutral: 'bg-white/10 text-slate-100',
+  warning: 'bg-white/15 text-white',
+  live: 'bg-white/10 text-slate-100',
 } as const;
 
 /** Where the open set used to be kept. Cleared once, so no stale state outlives the change. */
@@ -132,7 +130,7 @@ export function Sidebar({
     <nav
       aria-label={t('shell.nav.aria')}
       className={cn(
-        'flex h-full flex-col border-r border-slate-200 bg-white transition-[width,translate] duration-200',
+        'flex h-full flex-col bg-rail text-rail-text transition-[width,translate] duration-200',
         // On a phone the rail took most of the screen and squeezed the page into a strip.
         'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-xl',
         !mobileOpen && 'max-md:-translate-x-full',
@@ -144,7 +142,7 @@ export function Sidebar({
         child — so the two bottom rules meet as one line across the window without either
         height being hardcoded to match the other.
       */}
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-slate-200 px-3 py-3">
+      <div className="flex shrink-0 items-center gap-2.5 border-b border-white/10 px-3 py-3">
         {collapsed ? (
           /*
             Only the toggle when collapsed. There is room for the mark or the toggle, not
@@ -155,24 +153,18 @@ export function Sidebar({
             onClick={onToggle}
             aria-expanded={false}
             aria-label={t('shell.sidebar.open')}
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            className="grid size-8 shrink-0 place-items-center rounded-[1px] text-rail-muted hover:bg-white/10 hover:text-white"
           >
             <ChevronsRight className="size-4" aria-hidden />
           </button>
         ) : (
           <>
-            <span
-              aria-hidden
-              className="bg-brand-600 grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm"
-            >
-              <ScanFace className="size-4" />
-            </span>
             {/*
               The brand alone. The connection mode used to sit under it on every screen; it is a
               fact about how terminals are reached, so it now reads on Tetapan › Terminal, where
               somebody looking into terminals will see it.
             */}
-            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">
+            <p className="min-w-0 flex-1 truncate py-1.5 pl-2.5 text-sm font-semibold text-white">
               <T k="app.brand" />
             </p>
             <button
@@ -180,7 +172,7 @@ export function Sidebar({
               onClick={onToggle}
               aria-expanded
               aria-label={t('shell.sidebar.close')}
-              className="shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="shrink-0 rounded-md p-1.5 text-rail-muted hover:bg-white/10 hover:text-white"
             >
               <ChevronsLeft className="size-4" aria-hidden />
             </button>
@@ -222,7 +214,7 @@ export function Sidebar({
         ))}
 
         {standalone.length > 0 && sections.length > 0 && (
-          <hr className="mx-1 my-2 border-slate-200" />
+          <hr className="mx-1 my-2 border-white/10" />
         )}
 
         {domains.map((domain, domainIndex) => (
@@ -241,18 +233,17 @@ export function Sidebar({
               word. The collapsed rail separates domains with a rule instead, which is what the
               eye uses at that width.
 
-              `slate-500`, not `slate-400`: at 11px this is still text somebody reads to find a
-              domain, and `slate-400` on white is around 3:1 — the same reason the group titles
-              use 500.
+              `rail-muted` is about 5.5:1 on the rail: at 11px this is still text somebody reads
+              to find a domain.
             */}
             {!collapsed && (
-              <p className="px-2 pb-0.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+              <p className="px-2 pb-0.5 text-[11px] font-semibold tracking-wider text-rail-muted uppercase">
                 <T k={domain.labelKey} />
               </p>
             )}
 
             {collapsed && domainIndex > 0 && (
-              <hr className="mx-1 mb-2 border-slate-200" aria-hidden />
+              <hr className="mx-1 mb-2 border-white/10" aria-hidden />
             )}
 
             <ul className="space-y-0.5">
@@ -331,11 +322,11 @@ function TopRow({
       end={item.to === '/'}
       title={collapsed ? t(item.labelKey) : undefined}
       className={cn(
-        'group relative flex items-center gap-2.5 rounded-lg py-1.5 text-sm max-md:py-2',
+        'group relative flex items-center gap-2.5 rounded-[1px] py-1.5 text-sm max-md:py-2',
         collapsed ? 'justify-center px-0' : 'px-2.5',
         active
-          ? 'bg-brand-100 text-brand-700 font-medium'
-          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+          ? 'bg-white/10 text-white font-medium'
+          : 'text-rail-text hover:bg-white/5 hover:text-white',
       )}
     >
       {/* A bar on the leading edge, so the selected row is identifiable without relying
@@ -343,14 +334,14 @@ function TopRow({
       <span
         aria-hidden
         className={cn(
-          'bg-brand-600 absolute top-1.5 bottom-1.5 -left-2 w-0.5 rounded-r',
+          'bg-brand-500 absolute top-1.5 bottom-1.5 -left-2 w-0.5 rounded-r',
           active ? 'opacity-100' : 'opacity-0',
         )}
       />
       <Icon
         className={cn(
           'size-4 shrink-0',
-          active ? 'text-brand-700' : 'text-slate-500 group-hover:text-slate-700',
+          active ? 'text-white' : 'text-rail-muted group-hover:text-white',
         )}
         aria-hidden
       />
@@ -362,7 +353,7 @@ function TopRow({
           {badge && (
             <span
               className={cn(
-                'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                'shrink-0 rounded-[1px] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
                 BADGE_TONES[badge.tone],
               )}
             >
@@ -468,14 +459,14 @@ function Section({
         onClick={onToggle}
         aria-expanded={expanded}
         className={cn(
-          'group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm max-md:py-2',
-          holdsCurrent ? 'text-brand-700 font-medium' : 'text-slate-700 hover:bg-slate-100',
+          'group flex w-full items-center gap-2.5 rounded-[1px] px-2.5 py-1.5 text-sm max-md:py-2',
+          holdsCurrent ? 'text-white font-medium' : 'text-rail-text hover:bg-white/5 hover:text-white',
         )}
       >
         <Icon
           className={cn(
             'size-4 shrink-0',
-            holdsCurrent ? 'text-brand-700' : 'text-slate-500 group-hover:text-slate-700',
+            holdsCurrent ? 'text-white' : 'text-rail-muted group-hover:text-white',
           )}
           aria-hidden
         />
@@ -488,7 +479,7 @@ function Section({
             aria-label={t('shell.sidebar.pending', { count: waiting })}
             title={t('shell.sidebar.pending', { count: waiting })}
             className={cn(
-              'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+              'shrink-0 rounded-[1px] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
               BADGE_TONES.warning,
             )}
           >
@@ -499,7 +490,7 @@ function Section({
           !expanded && (
             <span
               aria-label={t('shell.sidebar.attention')}
-              className="size-1.5 shrink-0 rounded-full bg-amber-500"
+              className="size-1.5 shrink-0 rounded-full bg-rose-400"
             />
           )
         )}
@@ -525,13 +516,13 @@ function Section({
                     it stays put whatever a row's height turns out to be. */}
                 <span
                   aria-hidden
-                  className="absolute top-0 bottom-0 left-[1.1rem] w-px bg-slate-200"
+                  className="absolute top-0 bottom-0 left-[1.1rem] w-px bg-white/10"
                 />
                 <span
                   aria-hidden
                   className={cn(
-                    'absolute top-1/2 left-[calc(1.1rem-2.5px)] size-1.5 -translate-y-1/2 rounded-full ring-2 ring-white',
-                    active ? 'bg-brand-600' : 'bg-slate-300',
+                    'absolute top-1/2 left-[calc(1.1rem-2.5px)] size-1.5 -translate-y-1/2 rounded-full ring-2 ring-rail',
+                    active ? 'bg-white' : 'bg-slate-600',
                   )}
                 />
 
@@ -539,10 +530,10 @@ function Section({
                   to={item.to}
                   end={item.to === '/'}
                   className={cn(
-                    'flex items-center gap-2 rounded-lg py-1 pr-2 pl-2 text-[13px] max-md:py-1.5',
+                    'flex items-center gap-2 rounded-[1px] py-1 pr-2 pl-2 text-[13px] max-md:py-1.5',
                     active
-                      ? 'bg-brand-100 text-brand-700 font-medium'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                      ? 'bg-white/10 text-white font-medium'
+                      : 'text-rail-text hover:bg-white/5 hover:text-white',
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">
@@ -551,7 +542,7 @@ function Section({
                   {badge && (
                     <span
                       className={cn(
-                        'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                        'shrink-0 rounded-[1px] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
                         BADGE_TONES[badge.tone],
                       )}
                     >
@@ -658,15 +649,15 @@ function CollapsedSection({
         aria-label={t(titleKey)}
         title={t(titleKey)}
         className={cn(
-          'relative flex w-full items-center justify-center rounded-lg py-2',
-          holdsCurrent ? 'bg-brand-100 text-brand-700' : 'text-slate-500 hover:bg-slate-100',
+          'relative flex w-full items-center justify-center rounded-[1px] py-2',
+          holdsCurrent ? 'bg-white/10 text-white' : 'text-rail-muted hover:bg-white/5 hover:text-white',
         )}
       >
         <Icon className="size-4" aria-hidden />
         {warns && (
           <span
             aria-hidden
-            className="absolute top-1 right-1.5 size-1.5 rounded-full bg-amber-500"
+            className="absolute top-1 right-1.5 size-1.5 rounded-full bg-rose-400"
           />
         )}
       </button>
@@ -675,9 +666,9 @@ function CollapsedSection({
         <div
           role="menu"
           style={{ top: place.top, left: place.left, maxHeight: `calc(100dvh - ${String(place.top)}px - 8px)` }}
-          className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
+          className="fixed z-50 w-56 overflow-y-auto rounded-[1px] border border-white/10 bg-rail shadow-xl"
         >
-          <p className="border-b border-slate-200 px-3 py-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+          <p className="border-b border-white/10 px-3 py-2 text-[11px] font-semibold tracking-wider text-rail-muted uppercase">
             <T k={titleKey} />
           </p>
           <ul className="py-1">
@@ -695,8 +686,8 @@ function CollapsedSection({
                     className={cn(
                       'flex items-center gap-2 px-3 py-2 text-sm',
                       active
-                        ? 'bg-brand-100 text-brand-700 font-medium'
-                        : 'text-slate-600 hover:bg-slate-50',
+                        ? 'bg-white/10 text-white font-medium'
+                        : 'text-rail-text hover:bg-white/5 hover:text-white',
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">
@@ -705,7 +696,7 @@ function CollapsedSection({
                     {badge && (
                       <span
                         className={cn(
-                          'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                          'shrink-0 rounded-[1px] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
                           BADGE_TONES[badge.tone],
                         )}
                       >
