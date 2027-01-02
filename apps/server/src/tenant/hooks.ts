@@ -13,7 +13,7 @@ import { logger } from '../logger.js';
 import { hashAppToken, readAppBearer } from '../mobile/tokens.js';
 import { countChange, resolveAdministrator, visitingUser, type AdministratorSession } from './administrators.js';
 import { runInTenant, tenancyEnabled, type Tenant } from './context.js';
-import { findTenant, locate, tenantForEmail, tenantIdFromDigest, type TenantRecord } from './control.js';
+import { findTenant, locate, tenantForEmail, tenantOfDigest, type TenantRecord } from './control.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -120,8 +120,7 @@ async function placeByCredential(request: FastifyRequest): Promise<void> {
     return;
   }
   if (path === INGEST_PATH) {
-    const id = tenantIdFromDigest(request.headers.authorization);
-    if (id !== null) request.tenant = (await findTenant(id)) ?? undefined;
+    request.tenant = (await tenantOfDigest(request.headers.authorization)) ?? undefined;
     return;
   }
   if (under(path, AGENT_PATH)) {

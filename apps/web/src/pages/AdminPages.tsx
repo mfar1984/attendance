@@ -35,7 +35,7 @@ import {
 } from '../lib/admin-api';
 import { ApiError } from '../lib/api';
 import { cn } from '../lib/cn';
-import { formatDate, formatTime } from '../lib/operations-api';
+import { formatDate, formatShortTime } from '../lib/operations-api';
 import { intlLocale, T, useLabels } from '../lib/translation';
 
 const STATUSES: ReadonlyArray<{ id: TenantStatus; state: SheetState; label: LabelKey }> = [
@@ -98,7 +98,7 @@ function When({ at, empty }: { at: string | null; empty: LabelKey }): ReactNode 
     <T k={empty} />
   ) : (
     <span className="tabular-nums">
-      {formatDate(at)}, {formatTime(at)}
+      {formatDate(at)}, {formatShortTime(at)}
     </span>
   );
 }
@@ -114,7 +114,7 @@ function List({
   children: ReactNode;
 }): ReactNode {
   return (
-    <div className="overflow-x-auto px-4 md:px-6">
+    <div className="relative overflow-x-auto px-4 md:px-6">
       <table
         className={cn(
           'w-full text-left text-sm text-slate-800 [&_:is(td,th)]:pr-5 [&_:is(td,th):last-child]:pr-0 [&_td]:py-3 [&_tbody_th]:py-3 [&_tbody>tr]:border-t [&_tbody>tr]:border-slate-200',
@@ -477,6 +477,7 @@ export function NewTenantPage(): ReactNode {
 
 function size(bytes: number): string {
   const megabytes = bytes / 1024 / 1024;
+  if (bytes === 0) return '0 MB';
   return megabytes >= 1024 ? `${(megabytes / 1024).toFixed(1)} GB` : `${megabytes.toFixed(megabytes < 10 ? 1 : 0)} MB`;
 }
 

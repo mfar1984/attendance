@@ -79,6 +79,7 @@ check('potong gaji MATI secara lalai', /`deductPay` TINYINT\(1\) NOT NULL DEFAUL
 
 console.log('\nTetapan jenis cuti dan larian gaji');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
+const { settleNotifications } = await import('../apps/server/src/notify/dispatch.js');
 const { loadEnv } = await import('../apps/server/src/env.js');
 const { recomputeDay } = await import('../apps/server/src/attendance/engine.js');
 const { parsePeriod } = await import('../apps/server/src/reports/aggregate.js');
@@ -277,6 +278,8 @@ try {
   await prisma.staff.delete({ where: { id: person.id } });
   await prisma.leaveType.deleteMany({ where: { id: { in: typeIds } } });
   await prisma.activityLog.deleteMany({ where: { createdAt: { gte: startedAt }, actorLabel: 'Penguji Cuti Tanpa Gaji' } });
+  // A message still going out would open the database again, and the process would not end.
+  await settleNotifications();
   await disconnectDb();
 }
 

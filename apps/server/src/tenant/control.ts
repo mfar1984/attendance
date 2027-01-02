@@ -5,7 +5,7 @@ import { createPool, type Pool, type PoolConnection, type UpsertResult } from 'm
 
 import { isLoopback } from '../db.js';
 import { loadEnv, parseDatabaseUrl } from '../env.js';
-import { HttpError, notFound } from '../http.js';
+import { HttpError } from '../http.js';
 import { logger } from '../logger.js';
 import { currentTenant, forgetTenantState, type Tenant, type TenantStatus } from './context.js';
 
@@ -221,7 +221,9 @@ export async function findTenant(id: number): Promise<TenantRecord | null> {
 
 export async function tenantOrFail(id: number): Promise<TenantRecord> {
   const tenant = await findTenant(id);
-  if (tenant === null) throw notFound('Tenant tidak dijumpai');
+  if (tenant === null) {
+    throw new HttpError(404, LABELS['error.tenant.missing'], 'not_found', 'error.tenant.missing');
+  }
   return tenant;
 }
 
@@ -377,20 +379,39 @@ export function newToken(): string {
  * scans as another's. The username names the tenant, so the request is placed before its body is
  * read, and the password is derived rather than stored: sixteen characters, the firmware's limit.
  */
-export function ingestCredentials(tenantId: number): { username: string; password: string } {
+export function ingestCredentials(tenant: Pick<Tenant, 'id' | 'databaseName'>): {
+  username: string;
+  password: string;
+} {
   const env = loadEnv();
+  if (isOriginal(tenant.databaseName)) {
+    return { username: env.INGEST_USERNAME, password: env.INGEST_PASSWORD };
+  }
   return {
-    username: `${env.INGEST_USERNAME}-t${String(tenantId)}`,
+    username: `${env.INGEST_USERNAME}-t${String(tenant.id)}`,
     password: createHmac('sha256', Buffer.from(env.ENCRYPTION_KEY, 'hex'))
-      .update(`ingest:${String(tenantId)}`)
+      .update(`ingest:${String(tenant.id)}`)
       .digest('base64url')
       .replace(/[-_]/g, 'x')
       .slice(0, 16),
   };
 }
 
-export function tenantIdFromDigest(header: string | undefined): number | null {
+/** The tenant a push says it is from. The password still has to be that tenant's. */
+export async function tenantOfDigest(header: string | undefined): Promise<TenantRecord | null> {
   const username = /\busername="([^"]*)"/i.exec(header ?? '')?.[1];
-  const match = username === undefined ? null : /-t(\d{1,9})$/.exec(username);
-  return match === null ? null : Number(match[1]);
+  if (username === undefined) return null;
+  if (username === loadEnv().INGEST_USERNAME) {
+    return (await listTenants()).find((tenant) => isOriginal(tenant.databaseName)) ?? null;
+  }
+  const id = /-t(\d{1,9})$/.exec(username)?.[1];
+  return id === undefined ? null : findTenant(Number(id));
+}
+
+/**
+ * Whether this is the organisation the installation served before there were tenants: the one in
+ * `DATABASE_URL`. Its terminals were given the server's own credentials, and go on using them.
+ */
+function isOriginal(databaseName: string): boolean {
+  return parseDatabaseUrl(loadEnv().DATABASE_URL).database === databaseName;
 }

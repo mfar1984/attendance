@@ -1,3 +1,6 @@
+import { mkdir, readdir, rename } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+
 import { LABELS, type StateCode } from '@attendance/shared';
 import { createConnection, type Connection } from 'mariadb';
 import { createTransport } from 'nodemailer';
@@ -14,7 +17,7 @@ import { TWO_FACTOR_SETTING_KEY, assertPasswordAcceptable, securityPolicy } from
 import { installDefaultPattern, installLeaveTypes, installStartingData } from '../starting-data.js';
 import { ensureSupportAccount } from './administrators.js';
 import { englishLabels, migrations, schemaSql } from './assets.js';
-import { runInTenant, type Tenant } from './context.js';
+import { backupPath, runInTenant, storagePath, type Tenant } from './context.js';
 import {
   controlPool,
   controlRows,
@@ -141,6 +144,10 @@ export async function migrateTenant(tenant: Tenant): Promise<void> {
       });
     }
   });
+  await runInTenant(tenant, async () => {
+    await syncLabels();
+    await addMissingEnglish();
+  });
 }
 
 async function fill(input: NewTenant, email: string): Promise<void> {
@@ -183,10 +190,10 @@ async function fill(input: NewTenant, email: string): Promise<void> {
   await ensureSupportAccount();
 }
 
-async function installWording(prisma: PrismaClient, locale: 'ms' | 'en'): Promise<void> {
-  await ensureSource();
-  await syncLabels();
-  await prisma.translationLocale.create({ data: { code: 'en', name: 'English', active: true } });
+/** Adds the English this version has and the tenant does not. Words the tenant changed are kept. */
+async function addMissingEnglish(): Promise<void> {
+  const prisma = db();
+  if ((await prisma.translationLocale.findUnique({ where: { code: 'en' } })) === null) return;
   const words = await englishLabels();
   const labels = await prisma.translationLabel.findMany({ select: { id: true, key: true } });
   await prisma.translationValue.createMany({
@@ -194,10 +201,75 @@ async function installWording(prisma: PrismaClient, locale: 'ms' | 'en'): Promis
       const text = words[key]?.trim();
       return text ? [{ labelId: id, locale: 'en', text }] : [];
     }),
+    skipDuplicates: true,
   });
+}
+
+async function installWording(prisma: PrismaClient, locale: 'ms' | 'en'): Promise<void> {
+  await ensureSource();
+  await syncLabels();
+  await prisma.translationLocale.create({ data: { code: 'en', name: 'English', active: true } });
+  await addMissingEnglish();
   if (locale === 'en') {
     await prisma.translationLocale.updateMany({ data: { isDefault: false } });
     await prisma.translationLocale.update({ where: { code: 'en' }, data: { isDefault: true } });
+  }
+}
+
+/**
+ * Makes the organisation this installation already serves its first tenant.
+ *
+ * Its database stays where it is and nothing in it is changed but the account visits act through.
+ * Its stored files and backups move into the tenant's own folder. Run with the service stopped.
+ */
+export async function adoptExisting(input: {
+  name: string;
+  type: TenantType;
+  ownerEmail: string;
+}): Promise<TenantRecord> {
+  const database = parseDatabaseUrl(loadEnv().DATABASE_URL).database;
+  const ownerEmail = input.ownerEmail.trim().toLowerCase();
+  const source = quoteName(database);
+  const [owner] = await controlRows<{ fullName: string }>(
+    `SELECT s.fullName FROM ${source}.user_accounts a JOIN ${source}.staff s ON s.id = a.staffId WHERE a.email = ?`,
+    [ownerEmail],
+  );
+  if (owner === undefined) throw notFound(`Tiada akaun ${ownerEmail} dalam ${database}`);
+  const [locale] = await controlRows<{ code: string }>(
+    `SELECT code FROM ${source}.translation_locales WHERE isDefault = 1`,
+  );
+
+  const id = await controlTransaction(async (connection) => {
+    const row = await connection.query<{ insertId: number }>(
+      `INSERT INTO tenants (slug, name, type, locale, database_name, status, ready, owner_name, owner_email, created_at)
+       VALUES (?, ?, ?, ?, ?, 'active', 1, ?, ?, ?)`,
+      [newToken(), input.name, input.type, locale?.code === 'en' ? 'en' : 'ms', database, owner.fullName, ownerEmail, new Date()],
+    );
+    await connection.query('UPDATE tenants SET slug = ? WHERE id = ?', [slugOf(row.insertId, input.name), row.insertId]);
+    // Fails on an email another tenant has, and then none of this has happened.
+    await connection.query(`INSERT INTO tenant_emails (email, tenant_id) SELECT LOWER(email), ? FROM ${source}.user_accounts`, [
+      row.insertId,
+    ]);
+    return row.insertId;
+  });
+  invalidateTenants();
+  const tenant = await tenantOrFail(id);
+  await runInTenant(tenant, async () => {
+    await ensureSupportAccount();
+    await syncLabels();
+    await addMissingEnglish();
+    await moveInto(resolve(loadEnv().STORAGE_DIR), storagePath());
+    await moveInto(resolve(loadEnv().BACKUP_DIR), backupPath());
+  });
+  return tenant;
+}
+
+/** Everything in `from` but the tenants' own folders. Undone by moving it back. */
+async function moveInto(from: string, to: string): Promise<void> {
+  const names = await readdir(from).catch(() => []);
+  await mkdir(to, { recursive: true });
+  for (const name of names) {
+    if (name !== 'tenants') await rename(join(from, name), join(to, name));
   }
 }
 

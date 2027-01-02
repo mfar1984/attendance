@@ -72,6 +72,7 @@ check('kendiri: belum mula, dibuka', open({}), null);
 // ---------------------------------------------------------------------------
 section('Laluan sebenar (DB dev)');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
+const { settleNotifications } = await import('../apps/server/src/notify/dispatch.js');
 const { HttpError, sendError } = await import('../apps/server/src/http.js');
 const { selfRoutes } = await import('../apps/server/src/routes/self.js');
 const { selfRequestRoutes, selfUploadRoutes } = await import('../apps/server/src/routes/self-requests.js');
@@ -585,6 +586,8 @@ try {
   const left = await prisma.staff.count({ where: { employeeNo: { endsWith: `-${stamp}` } } });
   check('tiada staf ujian tertinggal', left, 0);
   await app.close();
+  // A message still going out would open the database again, and the process would not end.
+  await settleNotifications();
   await disconnectDb();
 }
 

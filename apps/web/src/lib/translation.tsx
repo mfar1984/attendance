@@ -97,7 +97,11 @@ export function TranslationProvider({ children }: { children: ReactNode }): Reac
    */
   const { display, session, administrator, loading: sessionLoading } = useAuth();
   const signedIn = session !== null && session !== undefined;
-  const wanted = display?.locale ?? null;
+  /*
+   * An administrator keeps one language through every tenant they enter. Following each tenant's
+   * own would change the words under them at every visit.
+   */
+  const wanted = administrator !== null ? (remembered() ?? 'en') : (display?.locale ?? null);
 
   const [payload, setPayload] = useState<DictionaryPayload | null>(null);
   const [showNumbers, setShow] = useState(() => {

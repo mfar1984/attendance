@@ -114,7 +114,13 @@ try {
   check('jenis cuti dan pola kerja ada', await runInTenant(A, async () => [(await db().leaveType.count()) > 0, await db().workPattern.count()]), [true, 1]);
   const defaultLocale = (tenant: typeof A) => runInTenant(tenant, () => db().translationLocale.findFirst({ where: { isDefault: true } }).then((row) => row?.code));
   check('bahasa lalai ikut pilihan', [await defaultLocale(A), await defaultLocale(B)], ['en', 'ms']);
+  const english = (key: string) => runInTenant(A, () => db().translationValue.findFirst({ where: { locale: 'en', label: { key } } }));
+  await runInTenant(A, async () => {
+    await db().translationValue.updateMany({ where: { locale: 'en', label: { key: 'login.title' } }, data: { text: 'Ditukar tenant' } });
+    await db().translationValue.deleteMany({ where: { locale: 'en', label: { key: 'login.email' } } });
+  });
   await migrateTenant(A);
+  check('naik taraf: perkataan baharu ditambah, yang ditukar tenant kekal', [(await english('login.email')) !== null, (await english('login.title'))?.text], [true, 'Ditukar tenant']);
   check('migrasi boleh diulang tanpa mengubah data', await runInTenant(A, () => db().staff.count()), 2);
 
   section('Gagal mencipta: tiada yang tertinggal');
@@ -237,7 +243,7 @@ try {
     const challenge = String((await ask('POST', '/hik/events', { headers: { 'content-type': 'application/json' }, payload: '{}' })).headers['www-authenticate']);
     return (await ask('POST', '/hik/events', { headers: { 'content-type': 'application/json', authorization: digest(username, password, challenge) }, payload: '{}' })).status;
   };
-  const [credA, credB] = [control.ingestCredentials(A.id), control.ingestCredentials(B.id)];
+  const [credA, credB] = [control.ingestCredentials(A), control.ingestCredentials(B)];
   check('kelayakan push berbeza setiap tenant', credA.password === credB.password, false);
   check('push dengan kelayakan sendiri melepasi pengesahan', (await push(credA.username, credA.password)) !== 401, true);
   check('push dengan nama Beta dan kata laluan Alfa ditolak', await push(credB.username, credA.password), 401);

@@ -99,9 +99,9 @@ export function db(): PrismaClient {
 }
 
 export async function disconnectDb(): Promise<void> {
-  const open = [...clients.values()];
+  // Forgotten only once closed: work still finishing would otherwise open a pool nobody closes.
+  await Promise.all([...clients.values()].map((client) => client.$disconnect()));
   clients.clear();
-  await Promise.all(open.map((client) => client.$disconnect()));
 }
 
 /**

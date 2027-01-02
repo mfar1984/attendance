@@ -133,6 +133,7 @@ check('separuh hari dan prorata lalai MATI', (statements.match(/TINYINT\(1\) NOT
 // ---------------------------------------------------------------------------
 section('Laluan sebenar (DB dev)');
 const { db, disconnectDb } = await import('../apps/server/src/db.js');
+const { settleNotifications } = await import('../apps/server/src/notify/dispatch.js');
 const { loadEnv } = await import('../apps/server/src/env.js');
 const { recomputeDay } = await import('../apps/server/src/attendance/engine.js');
 const { summarise, parsePeriod } = await import('../apps/server/src/reports/aggregate.js');
@@ -449,6 +450,8 @@ try {
   await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
   await prisma.leaveType.deleteMany({ where: { id: { in: typeIds } } });
   await prisma.shift.deleteMany({ where: { id: { in: shiftIds } } });
+  // A message still going out would open the database again, and the process would not end.
+  await settleNotifications();
   await disconnectDb();
 }
 

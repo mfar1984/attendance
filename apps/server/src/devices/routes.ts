@@ -658,7 +658,6 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: requirePermission('settings.devices', 'sync') },
     async (request) => {
       const device = await requireDevice(idParam(request.params));
-      const env = loadEnv();
 
       const body = parseBody(
         z.object({

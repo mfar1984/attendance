@@ -4,6 +4,9 @@
  *   node dist/tenant/cli.js administrator <email> <name...>      a new administrator
  *   node dist/tenant/cli.js administrator-password <email>       a new password for one
  *   node dist/tenant/cli.js migrate                              every tenant to this version
+ *   node dist/tenant/cli.js adopt <type> <owner's email> <name...>
+ *                                                                the organisation in DATABASE_URL
+ *                                                                becomes a tenant; service stopped
  *
  * Administrators are made here and nowhere else: one can enter every tenant, so the first has to
  * come from whoever holds the server, and so should the rest.
@@ -15,8 +18,8 @@ import { loadDotEnvIfNeeded } from '../bootstrap.js';
 loadDotEnvIfNeeded();
 
 const { createAdministrator, resetAdministrator } = await import('./administrators.js');
-const { closeControl, listTenants } = await import('./control.js');
-const { migrateTenant } = await import('./provision.js');
+const { TENANT_TYPES, closeControl, listTenants } = await import('./control.js');
+const { adoptExisting, migrateTenant } = await import('./provision.js');
 const { disconnectDb } = await import('../db.js');
 
 const [command, email, ...rest] = process.argv.slice(2);
@@ -52,7 +55,16 @@ async function run(): Promise<number> {
     }
     return failed === 0 ? 0 : 1;
   }
-  console.error('Usage: administrator <email> <name> | administrator-password <email> | migrate');
+  if (command === 'adopt') {
+    const [type, ownerEmail, ...name] = process.argv.slice(3);
+    const known = TENANT_TYPES.find((each) => each === type);
+    if (known !== undefined && ownerEmail !== undefined && name.length > 0) {
+      const tenant = await adoptExisting({ type: known, ownerEmail, name: name.join(' ') });
+      console.log(`${tenant.name} is tenant ${String(tenant.id)}; its files are in tenants/${tenant.slug}`);
+      return 0;
+    }
+  }
+  console.error('Usage: administrator <email> <name> | administrator-password <email> | adopt <type> <owner email> <name> | migrate');
   return 2;
 }
 

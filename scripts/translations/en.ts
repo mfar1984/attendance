@@ -9306,5 +9306,6 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'error.tenant.suspended': 'This organisation is suspended. Contact the system administrator.',
   'error.tenant.email': 'This email is already used.',
   'error.tenant.name': 'This name is already used.',
+  'error.tenant.missing': 'This tenant could not be found.',
   'error.tenant.ownPage': 'This page belongs to the tenant\'s own users.',
 };

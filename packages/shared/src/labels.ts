@@ -10432,6 +10432,7 @@ export const LABELS = {
   'error.tenant.suspended': 'Organisasi ini digantung. Hubungi pentadbir sistem.',
   'error.tenant.email': 'Emel ini sudah digunakan.',
   'error.tenant.name': 'Nama ini sudah digunakan.',
+  'error.tenant.missing': 'Tenant ini tidak dijumpai.',
   'error.tenant.ownPage': 'Halaman ini milik pengguna tenant sendiri.',
 } as const;
 

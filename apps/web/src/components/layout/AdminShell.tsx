@@ -5,7 +5,7 @@ import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../../lib/auth';
 import { cn } from '../../lib/cn';
-import { T, useLabels } from '../../lib/translation';
+import { rememberLocale, T, useLabels, useTranslation } from '../../lib/translation';
 
 const ITEMS: ReadonlyArray<{ to: string; label: LabelKey; icon: LucideIcon; also?: RegExp }> = [
   { to: '/pusat', label: 'admin.tenants', icon: Building2, also: /^\/pusat\/(?:baharu|tenant\/)/ },
@@ -17,6 +17,7 @@ const ITEMS: ReadonlyArray<{ to: string; label: LabelKey; icon: LucideIcon; also
 export function AdminShell(): ReactNode {
   const { session, administrator, loading, signOut } = useAuth();
   const { t } = useLabels();
+  const { locale, refresh } = useTranslation();
   const { pathname } = useLocation();
 
   if (loading) {
@@ -74,6 +75,18 @@ export function AdminShell(): ReactNode {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex min-h-[53px] items-center justify-end gap-3 border-b border-slate-200 bg-white px-3 py-2 md:px-6">
           <span className="min-w-0 truncate text-sm font-medium text-slate-700">{administrator.name}</span>
+          <select
+            aria-label={t('admin.field.language')}
+            value={locale}
+            onChange={(event) => {
+              rememberLocale(event.target.value);
+              void refresh();
+            }}
+            className="h-9 rounded-[1px] border border-slate-300 bg-white px-2 text-sm text-slate-700"
+          >
+            <option value="en">English</option>
+            <option value="ms">Bahasa Melayu</option>
+          </select>
           <button
             type="button"
             onClick={() => void signOut()}
