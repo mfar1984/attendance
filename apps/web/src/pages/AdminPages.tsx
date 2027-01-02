@@ -1,16 +1,28 @@
 /**
- * The administrator's screens: every tenant, the administrators, and who entered which tenant.
+ * The administrator's screens over all tenants: the list, a new one, and the log.
  */
 import { STATES, type LabelKey } from '@attendance/shared';
-import { ArrowLeft } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
 
-import { Dialog } from '../components/Dialog';
+import { List, useLoaded, When } from '../components/AdminParts';
+import {
+  BackToTenants,
+  EndsOn,
+  LetterFields,
+  NO_LETTER,
+  PeriodFields,
+  Status,
+  STATUSES,
+  today,
+  wrongOrder,
+  yearFrom,
+  type LetterDraft,
+  type TenantArrival,
+} from '../components/TenantParts';
 import {
   COLUMNS,
   EmptyList,
-  Fact,
   Field,
   FIELD,
   Outcome,
@@ -20,137 +32,11 @@ import {
   SheetButton,
   SheetPage,
   StateFilter,
-  StateText,
   Toolbar,
-  type SheetState,
 } from '../components/SettingsSheet';
-import {
-  adminApi,
-  TENANT_TYPES,
-  type Invitation,
-  type TenantDetail,
-  type TenantStatus,
-  type TenantType,
-  type Visit,
-} from '../lib/admin-api';
+import { adminApi, TENANT_TYPES, type Action, type TenantStatus, type TenantType, type Visit } from '../lib/admin-api';
 import { ApiError } from '../lib/api';
-import { cn } from '../lib/cn';
-import { formatDate, formatShortTime } from '../lib/operations-api';
 import { intlLocale, T, useLabels } from '../lib/translation';
-
-const STATUSES: ReadonlyArray<{ id: TenantStatus; state: SheetState; label: LabelKey }> = [
-  { id: 'active', state: 'ok', label: 'admin.status.active' },
-  { id: 'pending', state: 'waiting', label: 'admin.status.pending' },
-  { id: 'suspended', state: 'bad', label: 'admin.status.suspended' },
-];
-
-function Status({ status }: { status: TenantStatus }): ReactNode {
-  const shown = STATUSES.find((each) => each.id === status) ?? STATUSES[1]!;
-  return (
-    <StateText state={shown.state}>
-      <T k={shown.label} />
-    </StateText>
-  );
-}
-
-/** Something read once and again on request, with the message when it could not be. */
-function useLoaded<Value>(read: () => Promise<Value>): {
-  value: Value | null;
-  busy: boolean;
-  error: string | null;
-  reload: () => void;
-} {
-  const { t } = useLabels();
-  const [value, setValue] = useState<Value | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [turn, setTurn] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    setBusy(true);
-    read()
-      .then(
-        (result) => {
-          if (!current) return;
-          setValue(result);
-          setError(null);
-        },
-        (cause: unknown) => {
-          if (current) setError(cause instanceof Error ? cause.message : t('admin.error.load'));
-        },
-      )
-      .finally(() => {
-        if (current) setBusy(false);
-      });
-    return () => {
-      current = false;
-    };
-    // `t` changes when the dictionary arrives, which is no reason to read again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [read, turn]);
-
-  return { value, busy, error, reload: useCallback(() => setTurn((n) => n + 1), []) };
-}
-
-function When({ at, empty }: { at: string | null; empty: LabelKey }): ReactNode {
-  return at === null ? (
-    <T k={empty} />
-  ) : (
-    <span className="tabular-nums">
-      {formatDate(at)}, {formatShortTime(at)}
-    </span>
-  );
-}
-
-/** A list across the whole sheet. Scrolls sideways on a phone rather than squeezing its columns. */
-function List({
-  columns,
-  minWidth,
-  children,
-}: {
-  columns: ReadonlyArray<{ label: LabelKey; end?: boolean; hidden?: boolean }>;
-  minWidth: string;
-  children: ReactNode;
-}): ReactNode {
-  return (
-    <div className="relative overflow-x-auto px-4 md:px-6">
-      <table
-        className={cn(
-          'w-full text-left text-sm text-slate-800 [&_:is(td,th)]:pr-5 [&_:is(td,th):last-child]:pr-0 [&_td]:py-3 [&_tbody_th]:py-3 [&_tbody>tr]:border-t [&_tbody>tr]:border-slate-200',
-          minWidth,
-        )}
-      >
-        <thead>
-          <tr className="text-[13px] text-slate-500">
-            {columns.map(({ label, end, hidden }) => (
-              <th key={label} scope="col" className={cn('py-2.5 font-medium whitespace-nowrap', end && 'text-right')}>
-                <span className={hidden ? 'sr-only' : undefined}>
-                  <T k={label} />
-                </span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
-function BackToTenants(): ReactNode {
-  const { t } = useLabels();
-  return (
-    <Link
-      to="/pusat"
-      aria-label={t('admin.back')}
-      title={t('admin.back')}
-      className="mr-2 grid size-9 shrink-0 place-items-center rounded-[1px] border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-    >
-      <ArrowLeft className="size-4" aria-hidden />
-    </Link>
-  );
-}
 
 // ---------------------------------------------------------------------------
 
@@ -202,7 +88,9 @@ export function TenantsPage(): ReactNode {
             <StateFilter
               active={status}
               onChange={(id) => setStatus(id as TenantStatus | undefined)}
-              options={STATUSES.map(({ id, state, label }) => ({
+              options={STATUSES.filter(
+                ({ id, usual }) => usual || status === id || tenants.some((tenant) => tenant.status === id),
+              ).map(({ id, state, label }) => ({
                 id,
                 state,
                 label: <T k={label} />,
@@ -219,13 +107,14 @@ export function TenantsPage(): ReactNode {
             </div>
           ) : (
             <List
-              minWidth="min-w-[860px]"
+              minWidth="min-w-[980px]"
               columns={[
                 { label: 'admin.column.tenant' },
                 { label: 'admin.column.owner' },
                 { label: 'admin.column.staff', end: true },
                 { label: 'admin.column.terminals', end: true },
                 { label: 'admin.column.activity' },
+                { label: 'admin.column.ends' },
                 { label: 'admin.column.status' },
                 { label: 'admin.column.actions', hidden: true },
               ]}
@@ -263,6 +152,9 @@ export function TenantsPage(): ReactNode {
                       </td>
                     </>
                   )}
+                  <td className="whitespace-nowrap">
+                    <EndsOn date={tenant.endsOn} />
+                  </td>
                   <td>
                     <Status status={tenant.status} />
                   </td>
@@ -281,7 +173,10 @@ export function TenantsPage(): ReactNode {
             </List>
           )}
           <p className="border-t border-slate-200 px-4 py-3 text-[13px] text-slate-500 tabular-nums md:px-6">
-            {t('panel.footer.showing', { shown: number.format(shown.length), total: number.format(tenants.length) })}
+            {t('panel.footer.showing', {
+              shown: number.format(shown.length),
+              total: number.format(tenants.length),
+            })}
           </p>
         </>
       )}
@@ -291,12 +186,15 @@ export function TenantsPage(): ReactNode {
 
 // ---------------------------------------------------------------------------
 
-type Problems = Partial<Record<'name' | 'ownerName' | 'ownerEmail', string>>;
+type Problems = Partial<Record<'name' | 'ownerName' | 'ownerEmail' | 'endsOn', string>>;
 
 export function NewTenantPage(): ReactNode {
   const { t } = useLabels();
   const navigate = useNavigate();
+  const [letter, setLetter] = useState<LetterDraft>(NO_LETTER);
   const [form, setForm] = useState({
+    startsOn: today(),
+    endsOn: yearFrom(today()),
     name: '',
     type: 'company' as TenantType,
     registrationNo: '',
@@ -321,6 +219,7 @@ export function NewTenantPage(): ReactNode {
       ...(form.name.trim() === '' ? { name: t('admin.error.name') } : {}),
       ...(form.ownerName.trim() === '' ? { ownerName: t('admin.error.owner') } : {}),
       ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.ownerEmail.trim()) ? {} : { ownerEmail: t('admin.error.email') }),
+      ...(wrongOrder(form) ? { endsOn: t('error.tenant.period') } : {}),
     };
     setProblems(found);
     setError(null);
@@ -332,9 +231,24 @@ export function NewTenantPage(): ReactNode {
         ...form,
         ownerEmail: form.ownerEmail.trim(),
         holidayState: form.holidayState === '' ? null : form.holidayState,
+        startsOn: form.startsOn || null,
+        endsOn: form.endsOn || null,
       });
+      let letterProblem: string | null = null;
+      if (letter.file !== null) {
+        // The tenant exists by now, so a letter that fails is reported on its page, to be added there.
+        await adminApi.addLetter(made.tenant.id, { ...letter, file: letter.file }).catch((cause: unknown) => {
+          letterProblem = cause instanceof Error ? cause.message : t('admin.error.load');
+        });
+      }
       // Carried in the page's own state: the link is shown once and is nowhere else.
-      void navigate(`/pusat/tenant/${String(made.tenant.id)}`, { replace: true, state: made.invitation });
+      void navigate(`/pusat/tenant/${String(made.tenant.id)}`, {
+        replace: true,
+        state: {
+          invitation: made.invitation,
+          letterProblem,
+        } satisfies TenantArrival,
+      });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : t('admin.error.load');
       const code = cause instanceof ApiError ? cause.code : undefined;
@@ -437,6 +351,22 @@ export function NewTenantPage(): ReactNode {
               </Field>
             </div>
           </Row>
+          <Row title="admin.group.period" help={t('admin.group.period.help')}>
+            <div className={COLUMNS}>
+              <PeriodFields
+                startsOn={form.startsOn}
+                endsOn={form.endsOn}
+                disabled={busy}
+                problem={problems.endsOn}
+                onChange={change}
+              />
+            </div>
+          </Row>
+          <Row title="admin.group.letters" help={t('admin.group.letters.help')}>
+            <div className={COLUMNS}>
+              <LetterFields value={letter} onChange={setLetter} disabled={busy} />
+            </div>
+          </Row>
           <Row title="admin.group.data" help={t('admin.group.data.help')}>
             <div className={COLUMNS}>
               <Field id="holidayState" label="admin.field.holidays">
@@ -475,298 +405,161 @@ export function NewTenantPage(): ReactNode {
 
 // ---------------------------------------------------------------------------
 
-function size(bytes: number): string {
-  const megabytes = bytes / 1024 / 1024;
-  if (bytes === 0) return '0 MB';
-  return megabytes >= 1024 ? `${(megabytes / 1024).toFixed(1)} GB` : `${megabytes.toFixed(megabytes < 10 ? 1 : 0)} MB`;
-}
+const ACTIONS: Record<string, LabelKey> = {
+  'tenant.create': 'admin.action.tenant.create',
+  'tenant.edit': 'admin.action.tenant.edit',
+  'tenant.invite': 'admin.action.tenant.invite',
+  'tenant.suspend': 'admin.action.tenant.suspend',
+  'tenant.restore': 'admin.action.tenant.restore',
+  'tenant.delete': 'admin.action.tenant.delete',
+  'letter.add': 'admin.action.letter.add',
+  'letter.remove': 'admin.action.letter.remove',
+  'administrator.invite': 'admin.action.administrator.invite',
+  'administrator.off': 'admin.action.administrator.off',
+  'mail.change': 'admin.action.mail.change',
+  'account.password': 'admin.action.account.password',
+  'account.twoFactor': 'admin.action.account.twoFactor',
+};
 
-export function TenantPage(): ReactNode {
-  const { t, locale } = useLabels();
-  const id = Number(useParams()['id']);
-  const location = useLocation();
-  const read = useCallback(() => adminApi.tenant(id), [id]);
-  const { value: tenant, busy, error, reload } = useLoaded<TenantDetail>(read);
-  const [invitation, setInvitation] = useState<Invitation | null>(
-    (location.state as Invitation | null) ?? null,
-  );
-  const [working, setWorking] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
-  const closeDialog = useCallback(() => setAsking(false), []);
-
-  async function run(work: () => Promise<unknown>): Promise<void> {
-    setWorking(true);
-    setFailed(null);
-    try {
-      await work();
-      reload();
-    } catch (cause) {
-      setFailed(cause instanceof Error ? cause.message : t('admin.error.load'));
-    } finally {
-      setWorking(false);
-      setAsking(false);
-    }
-  }
-
-  if (tenant === null) {
-    return (
-      <SheetPage heading={<BackToTenants />}>
-        {() => (error !== null ? <Outcome error={error} /> : <EmptyList loading={busy}>{null}</EmptyList>)}
-      </SheetPage>
-    );
-  }
-
+export function LogPage(): ReactNode {
+  const { t } = useLabels();
+  const [tab, setTab] = useState('lawatan');
   return (
     <SheetPage
-      heading={
-        <>
-          <BackToTenants />
-          <span className="min-w-0 break-words">{tenant.name}</span>
-          <span className="ml-3 text-sm font-normal">
-            <Status status={tenant.status} />
-          </span>
-        </>
-      }
+      title="admin.visits"
+      help={t('admin.visits.help')}
+      tabsLabel={t('admin.log.tabs')}
+      tabs={[
+        { id: 'lawatan', label: 'admin.log.visits' },
+        { id: 'tindakan', label: 'admin.log.actions' },
+      ]}
+      active={tab}
+      onTab={setTab}
     >
-      {(slot) => (
-        <>
-          <SheetActions slot={slot}>
-            <SheetButton tone="primary" busy={working} onClick={() => void run(() => adminApi.enter(id))}>
-              <T k="admin.manage" />
-            </SheetButton>
-          </SheetActions>
-          <Outcome error={failed ?? error} />
-          <Row title="admin.group.organisation">
-            <div className={COLUMNS}>
-              <Fact label="admin.field.type" value={<T k={TENANT_TYPES[tenant.type]} />} />
-              <Fact label="admin.field.registration" value={tenant.registrationNo ?? <T k="admin.notGiven" />} />
-              <Fact label="admin.field.language" value={tenant.locale === 'ms' ? 'Bahasa Melayu' : 'English'} />
-              <Fact label="admin.field.created" value={formatDate(tenant.createdAt)} />
-            </div>
-          </Row>
-          <Row title="admin.group.owner">
-            <div className={COLUMNS}>
-              <Fact label="admin.field.fullName" value={tenant.ownerName} />
-              <Fact label="admin.field.email" value={tenant.ownerEmail} span={2} />
-            </div>
-            {tenant.status === 'pending' && (
-              <div className="mt-4 space-y-3">
-                {invitation !== null && <InvitationResult invitation={invitation} email={tenant.ownerEmail} />}
-                <SheetButton
-                  busy={working}
-                  onClick={() => void run(async () => setInvitation(await adminApi.invite(id)))}
-                >
-                  <T k="admin.invite.again" />
-                </SheetButton>
-              </div>
-            )}
-          </Row>
-          <Row title="admin.group.usage">
-            <div className={COLUMNS}>
-              <Fact
-                label="admin.column.staff"
-                value={
-                  tenant.staff === null ? (
-                    <T k="admin.unknown" />
-                  ) : (
-                    new Intl.NumberFormat(intlLocale(locale)).format(tenant.staff)
-                  )
-                }
-              />
-              <Fact
-                label="admin.field.terminals"
-                value={
-                  tenant.terminals === null ? (
-                    <T k="admin.unknown" />
-                  ) : tenant.terminals === 0 ? (
-                    <T k="admin.none" />
-                  ) : (
-                    `${String(tenant.terminalsOnline)} / ${String(tenant.terminals)}`
-                  )
-                }
-              />
-              <Fact label="admin.column.activity" value={<When at={tenant.lastActivityAt} empty="admin.never" />} />
-              <Fact label="admin.field.files" value={size(tenant.storedBytes)} />
-              <Fact label="admin.field.backup" value={<When at={tenant.lastBackupAt} empty="admin.notYet" />} />
-            </div>
-          </Row>
-          <Row title="admin.group.access" help={t('admin.group.access.help')}>
-            {tenant.status === 'suspended' ? (
-              <SheetButton busy={working} onClick={() => void run(() => adminApi.restore(id))}>
-                <T k="admin.restore" />
-              </SheetButton>
-            ) : (
-              <SheetButton tone="danger" disabled={working} onClick={() => setAsking(true)}>
-                <T k="admin.suspend" />
-              </SheetButton>
-            )}
-          </Row>
-          {asking && (
-            <Dialog title={t('admin.suspend.title', { name: tenant.name })} onClose={closeDialog}>
-              <p className="text-sm text-slate-700">
-                <T k="admin.group.access.help" />
-              </p>
-              <div className="mt-5 flex justify-end gap-2">
-                <SheetButton disabled={working} onClick={closeDialog}>
-                  <T k="admin.cancel" />
-                </SheetButton>
-                <SheetButton tone="danger" busy={working} onClick={() => void run(() => adminApi.suspend(id))}>
-                  <T k="admin.suspend" />
-                </SheetButton>
-              </div>
-            </Dialog>
-          )}
-        </>
-      )}
+      {() => (tab === 'lawatan' ? <Visits /> : <Actions />)}
     </SheetPage>
   );
 }
 
-function InvitationResult({ invitation, email }: { invitation: Invitation; email: string }): ReactNode {
-  const { t } = useLabels();
-  const [copied, setCopied] = useState(false);
-  if (invitation.sent) {
-    return (
-      <p role="status" className="text-sm text-slate-700">
-        <T k="admin.invite.sent" vars={{ email }} />
-      </p>
+function Actions(): ReactNode {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(30);
+  const read = useCallback(() => adminApi.actions(page, pageSize), [page, pageSize]);
+  const { value, busy, error } = useLoaded<{
+    total: number;
+    actions: Action[];
+  }>(read);
+  if (value === null || value.actions.length === 0) {
+    return error !== null ? (
+      <Outcome error={error} />
+    ) : (
+      <div className="px-4 md:px-6">
+        <EmptyList loading={busy && value === null}>
+          <T k="admin.actions.empty" />
+        </EmptyList>
+      </div>
     );
   }
   return (
-    <div role="status" className="max-w-2xl border-l-2 border-slate-400 pl-3 text-sm text-slate-700">
-      <p>
-        <T k="admin.invite.link" vars={{ email }} />
-      </p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <input
-          readOnly
-          aria-label={t('admin.invite.copy')}
-          value={invitation.link}
-          onFocus={(event) => event.target.select()}
-          className={cn(FIELD, 'min-w-0 flex-1 basis-60')}
-        />
-        <SheetButton
-          onClick={() => {
-            // Refused on a page not served over HTTPS; the address can still be selected and copied.
-            void navigator.clipboard?.writeText(invitation.link).then(
-              () => setCopied(true),
-              () => undefined,
-            );
-          }}
-        >
-          <T k={copied ? 'admin.invite.copied' : 'admin.invite.copy'} />
-        </SheetButton>
-      </div>
-    </div>
+    <>
+      <Outcome error={error} />
+      <List
+        minWidth="min-w-[640px]"
+        columns={[
+          { label: 'admin.column.administrator' },
+          { label: 'admin.column.action' },
+          { label: 'admin.column.subject' },
+          { label: 'admin.column.at' },
+        ]}
+      >
+        {value.actions.map((each) => {
+          const label = ACTIONS[each.action];
+          return (
+            <tr key={each.id}>
+              <th scope="row" className="font-semibold text-slate-900">
+                {each.administrator}
+              </th>
+              <td>{label === undefined ? each.action : <T k={label} />}</td>
+              <td className="break-words">{each.subject ?? '—'}</td>
+              <td className="whitespace-nowrap">
+                <When at={each.at} empty="admin.never" />
+              </td>
+            </tr>
+          );
+        })}
+      </List>
+      <Pager
+        shown={value.actions.length}
+        total={value.total}
+        page={page}
+        pageSize={pageSize}
+        onPage={setPage}
+        onPageSize={(next) => {
+          setPageSize(next);
+          setPage(1);
+        }}
+      />
+    </>
   );
 }
 
-// ---------------------------------------------------------------------------
-
-export function AdministratorsPage(): ReactNode {
-  const { t } = useLabels();
-  const { value, busy, error } = useLoaded(adminApi.administrators);
-  return (
-    <SheetPage title="admin.administrators" help={t('admin.administrators.help')}>
-      {() =>
-        value === null ? (
-          error !== null ? <Outcome error={error} /> : <EmptyList loading={busy}>{null}</EmptyList>
-        ) : (
-          <List
-            minWidth="min-w-[620px]"
-            columns={[
-              { label: 'admin.column.name' },
-              { label: 'admin.column.email' },
-              { label: 'admin.column.twoFactor' },
-              { label: 'admin.column.lastLogin' },
-            ]}
-          >
-            {value.administrators.map((each) => (
-              <tr key={each.id}>
-                <th scope="row" className="font-semibold text-slate-900">
-                  {each.name}
-                </th>
-                <td className="break-all">{each.email}</td>
-                <td>
-                  <StateText state={each.twoFactor ? 'ok' : 'bad'}>
-                    <T k={each.twoFactor ? 'admin.on' : 'admin.off'} />
-                  </StateText>
-                </td>
-                <td className="whitespace-nowrap">
-                  <When at={each.lastLoginAt} empty="admin.never" />
-                </td>
-              </tr>
-            ))}
-          </List>
-        )
-      }
-    </SheetPage>
-  );
-}
-
-export function VisitsPage(): ReactNode {
-  const { t } = useLabels();
+function Visits(): ReactNode {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(30);
   const read = useCallback(() => adminApi.visits(page, pageSize), [page, pageSize]);
   const { value, busy, error } = useLoaded<{ total: number; visits: Visit[] }>(read);
   return (
-    <SheetPage title="admin.visits" help={t('admin.visits.help')}>
-      {() => (
+    <>
+      <Outcome error={error} />
+      {value === null || value.visits.length === 0 ? (
+        error === null && (
+          <div className="px-4 md:px-6">
+            <EmptyList loading={busy && value === null}>
+              <T k="admin.visits.empty" />
+            </EmptyList>
+          </div>
+        )
+      ) : (
         <>
-          <Outcome error={error} />
-          {value === null || value.visits.length === 0 ? (
-            error === null && (
-              <div className="px-4 md:px-6">
-                <EmptyList loading={busy && value === null}>
-                  <T k="admin.visits.empty" />
-                </EmptyList>
-              </div>
-            )
-          ) : (
-            <>
-              <List
-                minWidth="min-w-[720px]"
-                columns={[
-                  { label: 'admin.column.administrator' },
-                  { label: 'admin.column.tenant' },
-                  { label: 'admin.column.entered' },
-                  { label: 'admin.column.left' },
-                  { label: 'admin.column.changes', end: true },
-                ]}
-              >
-                {value.visits.map((visit) => (
-                  <tr key={visit.id}>
-                    <th scope="row" className="font-semibold text-slate-900">
-                      {visit.administrator}
-                    </th>
-                    <td>{visit.tenant ?? '—'}</td>
-                    <td className="whitespace-nowrap">
-                      <When at={visit.enteredAt} empty="admin.never" />
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <When at={visit.leftAt} empty="admin.inside" />
-                    </td>
-                    <td className="text-right tabular-nums">{visit.changes}</td>
-                  </tr>
-                ))}
-              </List>
-              <Pager
-                shown={value.visits.length}
-                total={value.total}
-                page={page}
-                pageSize={pageSize}
-                onPage={setPage}
-                onPageSize={(next) => {
-                  setPageSize(next);
-                  setPage(1);
-                }}
-              />
-            </>
-          )}
+          <List
+            minWidth="min-w-[720px]"
+            columns={[
+              { label: 'admin.column.administrator' },
+              { label: 'admin.column.tenant' },
+              { label: 'admin.column.entered' },
+              { label: 'admin.column.left' },
+              { label: 'admin.column.changes', end: true },
+            ]}
+          >
+            {value.visits.map((visit) => (
+              <tr key={visit.id}>
+                <th scope="row" className="font-semibold text-slate-900">
+                  {visit.administrator}
+                </th>
+                <td>{visit.tenant ?? '—'}</td>
+                <td className="whitespace-nowrap">
+                  <When at={visit.enteredAt} empty="admin.never" />
+                </td>
+                <td className="whitespace-nowrap">
+                  <When at={visit.leftAt} empty="admin.inside" />
+                </td>
+                <td className="text-right tabular-nums">{visit.changes}</td>
+              </tr>
+            ))}
+          </List>
+          <Pager
+            shown={value.visits.length}
+            total={value.total}
+            page={page}
+            pageSize={pageSize}
+            onPage={setPage}
+            onPageSize={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
         </>
       )}
-    </SheetPage>
+    </>
   );
 }

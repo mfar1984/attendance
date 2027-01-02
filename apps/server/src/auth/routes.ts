@@ -1,13 +1,12 @@
-import { LABELS } from '@attendance/shared';
 import { isSelfServiceOnly } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { db } from '../db.js';
-import { HttpError, clientIp, parseBody, unauthorized, userAgent } from '../http.js';
+import { clientIp, parseBody, unauthorized, userAgent } from '../http.js';
 import { administratorLogin, endAdministratorSession, findAdministrator, type Administrator } from '../tenant/administrators.js';
 import { hasTenantContext, runInTenant, tenancyEnabled } from '../tenant/context.js';
-import { tenantForEmail } from '../tenant/control.js';
+import { closedBecause, findTenant, refusal, tenantForEmail, today } from '../tenant/control.js';
 import { SESSION_COOKIE, sessionCookieOptions, sessionToken } from './plugin.js';
 import { login, revokeSession, type AuthenticatedUser } from './service.js';
 
@@ -42,6 +41,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       /** The staff menu rather than the back office. See `isSelfServiceOnly`. */
       selfServiceOnly: isSelfServiceOnly(result.user.permissions),
       expiresAt: result.expiresAt,
+      endsOn: isSelfServiceOnly(result.user.permissions) ? null : result.endsOn,
       display: result.display,
     };
   });
@@ -67,9 +67,19 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         : { administrator, managing: { id: request.tenant?.id, name: request.tenant?.name } }),
       user: request.user,
       selfServiceOnly: isSelfServiceOnly(request.user.permissions),
+      endsOn: isSelfServiceOnly(request.user.permissions) ? null : await endingSoon(request.tenant?.id),
       display: await displayPreferences(request.user.locale),
     };
   });
+}
+
+const WARNING_DAYS = 30;
+
+/** The tenant's last day once it is near, so that its own people see it coming. */
+async function endingSoon(tenantId: number | undefined): Promise<string | null> {
+  const endsOn = tenantId === undefined ? null : ((await findTenant(tenantId))?.endsOn ?? null);
+  if (endsOn === null) return null;
+  return Date.parse(endsOn) - Date.parse(today()) <= WARNING_DAYS * 86_400_000 ? endsOn : null;
 }
 
 type DisplayPreferences = Awaited<ReturnType<typeof displayPreferences>>;
@@ -86,7 +96,7 @@ const CONSOLE_DISPLAY: Omit<DisplayPreferences, 'locale'> & { locale: string | n
 };
 
 type SignedIn = { token: string; expiresAt: Date } & (
-  | { user: AuthenticatedUser; display: DisplayPreferences }
+  | { user: AuthenticatedUser; display: DisplayPreferences; endsOn: string | null }
   | { user: null; administrator: Administrator }
 );
 
@@ -98,7 +108,7 @@ type SignedIn = { token: string; expiresAt: Date } & (
 async function signIn(input: Parameters<typeof login>[0]): Promise<SignedIn> {
   const here = async (): Promise<Extract<SignedIn, { user: AuthenticatedUser }>> => {
     const result = await login(input);
-    return { ...result, display: await displayPreferences(result.user.locale) };
+    return { ...result, display: await displayPreferences(result.user.locale), endsOn: null };
   };
   if (!tenancyEnabled()) return here();
 
@@ -109,11 +119,10 @@ async function signIn(input: Parameters<typeof login>[0]): Promise<SignedIn> {
   }
   const tenant = await tenantForEmail(input.email);
   if (tenant === null) throw unauthorized('Emel atau kata laluan tidak betul');
-  if (tenant.status === 'suspended') {
-    throw new HttpError(403, LABELS['error.tenant.suspended'], 'tenant_suspended', 'error.tenant.suspended');
-  };
+  const closed = closedBecause(tenant);
+  if (closed !== null) throw refusal(403, `error.tenant.${closed}`, `tenant_${closed}`);
   const result = await runInTenant(tenant, here);
-  return { ...result, token: `t${String(tenant.id)}.${result.token}` };
+  return { ...result, endsOn: await endingSoon(tenant.id), token: `t${String(tenant.id)}.${result.token}` };
 }
 
 /**

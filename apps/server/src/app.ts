@@ -20,7 +20,7 @@ import { ICLOCK_PATH, iclockRoutes } from './ingest/iclock.js';
 import { ingestRoutes, INGEST_PATH } from './ingest/routes.js';
 import { loggerOptions } from './logger.js';
 import { registerTenantHooks } from './tenant/hooks.js';
-import { administratorRoutes } from './tenant/routes.js';
+import { administratorRoutes, tenantLetterUploadRoutes } from './tenant/routes.js';
 import { registerMaintenanceHook } from './maintenance/mode.js';
 import { backupRoutes } from './routes/backup.js';
 import { brandingRoutes } from './routes/branding.js';
@@ -296,6 +296,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(async (scope) => {
     await scope.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 8, fieldSize: 4 * 1024 } });
     await scope.register(staffRecordUploadRoutes);
+    await scope.register(tenantLetterUploadRoutes);
   });
   await app.register(streamRoutes);
   await app.register(staffRoutes);

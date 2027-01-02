@@ -98,6 +98,13 @@ export function db(): PrismaClient {
   return client;
 }
 
+/** Closes one database's connections, before it is removed. */
+export async function disconnectFrom(database: string): Promise<void> {
+  const client = clients.get(database);
+  clients.delete(database);
+  await client?.$disconnect();
+}
+
 export async function disconnectDb(): Promise<void> {
   // Forgotten only once closed: work still finishing would otherwise open a pool nobody closes.
   await Promise.all([...clients.values()].map((client) => client.$disconnect()));

@@ -29,11 +29,13 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const form = body instanceof FormData;
   const response = await fetch(path, {
     method,
     credentials: 'same-origin',
-    headers: body ? { 'content-type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    // A form names its own type, with the boundary only the browser knows.
+    headers: body && !form ? { 'content-type': 'application/json' } : undefined,
+    body: form ? body : body ? JSON.stringify(body) : undefined,
   });
 
   const text = await response.text();
@@ -60,6 +62,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  postForm: <T>(path: string, form: FormData) => request<T>('POST', path, form),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
@@ -162,7 +165,12 @@ export interface DashboardPayload {
   recentScans: DashboardScan[];
   exceptions: DashboardException[];
   /** Setup steps in order. Absent from a server older than this screen. */
-  setup?: Array<{ id: string; state: 'todo' | 'partial' | 'done'; count: number; total: number }>;
+  setup?: Array<{
+    id: string;
+    state: 'todo' | 'partial' | 'done';
+    count: number;
+    total: number;
+  }>;
   /** Everything unresolved. `exceptions` is only the ten most recent of these. */
   exceptionsOpen?: number;
   devices: DashboardDevice[];
@@ -177,6 +185,8 @@ export interface SignedIn {
   administrator?: Administrator;
   /** The tenant an administrator is inside. */
   managing?: { id: number; name: string } | null;
+  /** The organisation's last day of access, once it is near. `YYYY-MM-DD`. */
+  endsOn?: string | null;
   display: DisplayPreferences;
 }
 
@@ -590,19 +600,19 @@ export const staffApi = {
     return api.get<StaffScanPage>(`/api/staff/${id}/scans?${params.toString()}`);
   },
   create: (values: StaffFormValues) =>
-    api.post<{ id: number; sync: DeviceSyncOutcome[]; identities: DeviceIdentityOutcome[] }>(
-      '/api/staff',
-      values,
-    ),
+    api.post<{
+      id: number;
+      sync: DeviceSyncOutcome[];
+      identities: DeviceIdentityOutcome[];
+    }>('/api/staff', values),
   update: (id: number, values: Partial<StaffFormValues>) =>
-    api.patch<{ id: number; sync: DeviceSyncOutcome[]; removal: DeviceSyncOutcome[] }>(
-      `/api/staff/${id}`,
-      values,
-    ),
-  deactivate: (id: number) =>
-    api.delete<{ id: number; removal: DeviceSyncOutcome[] }>(`/api/staff/${id}`),
-  resync: (id: number) =>
-    api.post<{ sync: DeviceSyncOutcome[] }>(`/api/staff/${id}/resync`),
+    api.patch<{
+      id: number;
+      sync: DeviceSyncOutcome[];
+      removal: DeviceSyncOutcome[];
+    }>(`/api/staff/${id}`, values),
+  deactivate: (id: number) => api.delete<{ id: number; removal: DeviceSyncOutcome[] }>(`/api/staff/${id}`),
+  resync: (id: number) => api.post<{ sync: DeviceSyncOutcome[] }>(`/api/staff/${id}/resync`),
   refreshCredentials: (id: number) =>
     api.post<{ numOfFace: number; numOfFp: number; numOfCard: number }>(
       `/api/staff/${id}/refresh-credentials`,
@@ -745,7 +755,12 @@ export interface RosterPerson {
 }
 
 export interface RosterPeoplePage {
-  device: { id: number; name: string; protocol: string; agentId: number | null };
+  device: {
+    id: number;
+    name: string;
+    protocol: string;
+    agentId: number | null;
+  };
   reading: RosterReading | null;
   attempt: RosterAttempt | null;
   rows: RosterPerson[];
@@ -763,12 +778,19 @@ export const terminalRosterApi = {
    * because a full unit holds 1500 people and no browser request can wait for that.
    */
   pull: (deviceId: number) =>
-    api.post<{ readingId: number; status: RosterReadingStatus; pending: boolean }>(
-      `/api/identity/roster/${deviceId}/pull`,
-    ),
+    api.post<{
+      readingId: number;
+      status: RosterReadingStatus;
+      pending: boolean;
+    }>(`/api/identity/roster/${deviceId}/pull`),
   reading: (
     deviceId: number,
-    params: { q?: string; filter?: 'all' | 'matched' | 'unmatched'; page: number; pageSize: number },
+    params: {
+      q?: string;
+      filter?: 'all' | 'matched' | 'unmatched';
+      page: number;
+      pageSize: number;
+    },
   ) => {
     const query = new URLSearchParams({
       page: String(params.page),

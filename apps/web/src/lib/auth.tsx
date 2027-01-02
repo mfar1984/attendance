@@ -17,6 +17,8 @@ interface AuthContextValue {
   administrator: Administrator | null;
   /** The tenant that administrator is inside, where `session` is the account the visit acts through. */
   managing: { id: number; name: string } | null;
+  /** The organisation's last day of access, once it is near and for those who run the system. */
+  endsOn: string | null;
   /** How this deployment writes dates, times and the organisation's own name. */
   display: DisplayPreferences | null;
   /** True until the initial session probe finishes. */
@@ -26,6 +28,8 @@ interface AuthContextValue {
   can: (module: string, action: string) => boolean;
   /** Called after the settings screen saves, so the change shows without a reload. */
   refreshDisplay: () => Promise<void>;
+  /** Reads the signed-in account again, after it was changed on a screen. */
+  refreshAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -34,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
   const [session, setSession] = useState<SessionUser | null>(null);
   const [administrator, setAdministrator] = useState<Administrator | null>(null);
   const [managing, setManaging] = useState<AuthContextValue['managing']>(null);
+  const [endsOn, setEndsOn] = useState<string | null>(null);
   const [display, setDisplayState] = useState<DisplayPreferences | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -55,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
       setSession(result.user);
       setAdministrator(result.administrator ?? null);
       setManaging(result.managing ?? null);
+      setEndsOn(result.endsOn ?? null);
       setDisplay(result.display);
     },
     [setDisplay],
@@ -124,9 +130,23 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     }
   }, [setDisplay]);
 
+  const refreshAccount = useCallback(async () => accept(await authApi.me()), [accept]);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ session, administrator, managing, display, loading, signIn, signOut, can, refreshDisplay }),
-    [session, administrator, managing, display, loading, signIn, signOut, can, refreshDisplay],
+    () => ({
+      session,
+      administrator,
+      managing,
+      endsOn,
+      display,
+      loading,
+      signIn,
+      signOut,
+      can,
+      refreshDisplay,
+      refreshAccount,
+    }),
+    [session, administrator, managing, endsOn, display, loading, signIn, signOut, can, refreshDisplay, refreshAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

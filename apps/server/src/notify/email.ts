@@ -82,7 +82,12 @@ export const ENCRYPTION_MODES = ['none', 'tls', 'ssl'] as const;
  * volume yet; a cached transport that holds a stale password after an edit is the
  * failure that would arrive first.
  */
-function buildTransport(profile: SmtpProfile): Transporter {
+export function buildTransport(
+  profile: Pick<
+    SmtpProfile,
+    'host' | 'port' | 'encryption' | 'timeoutSeconds' | 'authenticate' | 'username' | 'passwordEncrypted'
+  >,
+): Transporter {
   const timeout = Math.max(1, profile.timeoutSeconds) * 1000;
 
   return createTransport({

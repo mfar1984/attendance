@@ -1,19 +1,20 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { LABELS } from '@attendance/shared';
+import { LABELS, type LabelKey } from '@attendance/shared';
 import { createPool, type Pool, type PoolConnection, type UpsertResult } from 'mariadb';
 
 import { isLoopback } from '../db.js';
 import { loadEnv, parseDatabaseUrl } from '../env.js';
 import { HttpError } from '../http.js';
 import { logger } from '../logger.js';
+import { zoneOffsetMinutes } from '../time.js';
 import { currentTenant, forgetTenantState, type Tenant, type TenantStatus } from './context.js';
 
 /**
  * The central database: which tenants exist, who the administrators are, and which tenant an
  * email belongs to.
  *
- * It holds nothing from inside a tenant. Seven small tables read with plain SQL, because a second
+ * It holds nothing from inside a tenant. A few small tables read with plain SQL, because a second
  * Prisma schema would mean a second generated client for the sake of a handful of statements.
  */
 const TABLES = [
@@ -76,7 +77,61 @@ const TABLES = [
     expires_at DATETIME NOT NULL,
     KEY tenant_invitations_tenant (tenant_id)
   )`,
+  `CREATE TABLE IF NOT EXISTS tenant_letters (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT UNSIGNED NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    reference_no VARCHAR(120) NULL,
+    letter_date CHAR(10) NULL,
+    stored_name VARCHAR(64) NOT NULL,
+    mime VARCHAR(64) NOT NULL,
+    bytes INT UNSIGNED NOT NULL,
+    added_by VARCHAR(160) NOT NULL,
+    added_at DATETIME NOT NULL,
+    KEY tenant_letters_tenant (tenant_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS administrator_invitations (
+    token_hash CHAR(64) NOT NULL PRIMARY KEY,
+    administrator_id INT UNSIGNED NOT NULL,
+    expires_at DATETIME NOT NULL,
+    KEY administrator_invitations_administrator (administrator_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS administrator_actions (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    administrator_id INT UNSIGNED NOT NULL,
+    administrator_name VARCHAR(160) NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    subject VARCHAR(190) NULL,
+    at DATETIME NOT NULL,
+    ip_address VARCHAR(64) NULL,
+    KEY administrator_actions_at (at)
+  )`,
+  `CREATE TABLE IF NOT EXISTS control_settings (
+    name VARCHAR(40) NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
 ];
+
+/** Columns added since the tables above were first made. Dates are kept as `YYYY-MM-DD`. */
+const ADDED_COLUMNS = [
+  ['tenants', 'starts_on', 'CHAR(10) NULL'],
+  ['tenants', 'ends_on', 'CHAR(10) NULL'],
+] as const;
+
+async function addColumns(): Promise<void> {
+  const present = await controlPool().query<Array<{ t: string; c: string }>>(
+    'SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE()',
+  );
+  for (const [table, column, definition] of ADDED_COLUMNS) {
+    if (present.some((row) => row.t === table && row.c === column)) continue;
+    await controlPool()
+      .query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+      .catch((error: unknown) => {
+        // Another process starting at the same moment added it first.
+        if ((error as { errno?: number }).errno !== 1060) throw error;
+      });
+  }
+}
 
 let pool: Pool | null = null;
 let prepared: Promise<void> | null = null;
@@ -111,6 +166,7 @@ export function prepareControl(): Promise<void> {
     for (const table of TABLES) {
       await controlPool().query(`${table} ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     }
+    await addColumns();
   })().catch((error: unknown) => {
     prepared = null;
     throw error;
@@ -169,6 +225,9 @@ export interface TenantRecord extends Tenant {
   ownerName: string;
   ownerEmail: string;
   createdAt: Date;
+  /** First and last day the tenant may be used, both included. Null is no limit on that side. */
+  startsOn: string | null;
+  endsOn: string | null;
 }
 
 interface TenantRow {
@@ -183,6 +242,8 @@ interface TenantRow {
   owner_name: string;
   owner_email: string;
   created_at: Date;
+  starts_on: string | null;
+  ends_on: string | null;
 }
 
 /** Read on every request, so held briefly. A suspension made on this process applies at once. */
@@ -205,6 +266,8 @@ export async function listTenants(): Promise<TenantRecord[]> {
     ownerName: row.owner_name,
     ownerEmail: row.owner_email,
     createdAt: row.created_at,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
   }));
   cache = { at: Date.now(), rows: value };
   return value;
@@ -225,6 +288,39 @@ export async function tenantOrFail(id: number): Promise<TenantRecord> {
     throw new HttpError(404, LABELS['error.tenant.missing'], 'not_found', 'error.tenant.missing');
   }
   return tenant;
+}
+
+/** Today where the organisations are, as `YYYY-MM-DD`. */
+export function today(): string {
+  return new Date(Date.now() + zoneOffsetMinutes(new Date(), loadEnv().ORG_TIMEZONE) * 60_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Why nobody may sign in to this tenant at the moment, or null if they may.
+ *
+ * Worked out from the dates on every request rather than stored, so a period starts and ends at
+ * midnight with no job that has to run, and a new end date applies at once.
+ */
+export function closedBecause(tenant: TenantRecord): 'suspended' | 'scheduled' | 'expired' | null {
+  if (tenant.status === 'suspended') return 'suspended';
+  const day = today();
+  if (tenant.endsOn !== null && day > tenant.endsOn) return 'expired';
+  if (tenant.startsOn !== null && day < tenant.startsOn) return 'scheduled';
+  return null;
+}
+
+/** An error the administrator's screens show in the reader's own language. */
+export function refusal(
+  status: number,
+  key: LabelKey,
+  code: string,
+  params?: Record<string, string>,
+): HttpError {
+  const text = Object.entries(params ?? {}).reduce<string>(
+    (sentence, [slot, value]) => sentence.replaceAll(`{${slot}}`, value),
+    LABELS[key],
+  );
+  return new HttpError(status, text, code, key, params);
 }
 
 export async function setTenantStatus(id: number, status: TenantStatus): Promise<void> {
@@ -412,6 +508,6 @@ export async function tenantOfDigest(header: string | undefined): Promise<Tenant
  * Whether this is the organisation the installation served before there were tenants: the one in
  * `DATABASE_URL`. Its terminals were given the server's own credentials, and go on using them.
  */
-function isOriginal(databaseName: string): boolean {
+export function isOriginal(databaseName: string): boolean {
   return parseDatabaseUrl(loadEnv().DATABASE_URL).database === databaseName;
 }

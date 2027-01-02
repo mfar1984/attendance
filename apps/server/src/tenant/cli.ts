@@ -8,8 +8,8 @@
  *                                                                the organisation in DATABASE_URL
  *                                                                becomes a tenant; service stopped
  *
- * Administrators are made here and nowhere else: one can enter every tenant, so the first has to
- * come from whoever holds the server, and so should the rest.
+ * The first administrator is made here, by whoever holds the server. That one invites the others
+ * from the screen. The password command is the way back in when nobody can sign in any more.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -35,11 +35,13 @@ async function run(): Promise<number> {
   }
   if (command === 'administrator-password' && email !== undefined) {
     const password = newPassword();
-    if (!(await resetAdministrator(email, password))) {
+    const done = await resetAdministrator(email, password);
+    if (done === null) {
       console.error('No administrator has that email.');
       return 1;
     }
     console.log(`Password : ${password}`);
+    if (done.totpKey !== null) console.log(`TOTP key : ${done.totpKey}`);
     return 0;
   }
   if (command === 'migrate') {

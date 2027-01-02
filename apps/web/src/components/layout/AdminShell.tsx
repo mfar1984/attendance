@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { Building2, Loader2, LogOut, ScrollText, UsersRound, type LucideIcon } from 'lucide-react';
+import { Building2, Loader2, LogOut, Mail, ScrollText, UsersRound, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 
@@ -7,9 +7,24 @@ import { useAuth } from '../../lib/auth';
 import { cn } from '../../lib/cn';
 import { rememberLocale, T, useLabels, useTranslation } from '../../lib/translation';
 
-const ITEMS: ReadonlyArray<{ to: string; label: LabelKey; icon: LucideIcon; also?: RegExp }> = [
-  { to: '/pusat', label: 'admin.tenants', icon: Building2, also: /^\/pusat\/(?:baharu|tenant\/)/ },
-  { to: '/pusat/administrator', label: 'admin.administrators', icon: UsersRound },
+const ITEMS: ReadonlyArray<{
+  to: string;
+  label: LabelKey;
+  icon: LucideIcon;
+  also?: RegExp;
+}> = [
+  {
+    to: '/pusat',
+    label: 'admin.tenants',
+    icon: Building2,
+    also: /^\/pusat\/(?:baharu|tenant\/)/,
+  },
+  {
+    to: '/pusat/administrator',
+    label: 'admin.administrators',
+    icon: UsersRound,
+  },
+  { to: '/pusat/emel', label: 'admin.mail', icon: Mail },
   { to: '/pusat/log', label: 'admin.visits', icon: ScrollText },
 ];
 
@@ -74,7 +89,17 @@ export function AdminShell(): ReactNode {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex min-h-[53px] items-center justify-end gap-3 border-b border-slate-200 bg-white px-3 py-2 md:px-6">
-          <span className="min-w-0 truncate text-sm font-medium text-slate-700">{administrator.name}</span>
+          <NavLink
+            to="/pusat/akaun"
+            title={t('admin.account')}
+            className="min-w-0 truncate rounded-[1px] px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          >
+            {administrator.name}
+            <span className="sr-only">
+              {' '}
+              <T k="admin.account" />
+            </span>
+          </NavLink>
           <select
             aria-label={t('admin.field.language')}
             value={locale}

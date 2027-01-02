@@ -10,6 +10,7 @@ import { HoverTip } from '../InfoTip';
 import { SectionTabsProvider } from './SectionTabs';
 import { T, useLabels } from '../../lib/translation';
 import { HeaderMenu } from './HeaderMenu';
+import { formatDateOnly } from '../../lib/operations-api';
 import { ManagingBar } from './ManagingBar';
 import { Sidebar } from './Sidebar';
 
@@ -46,7 +47,7 @@ function isStaffPath(pathname: string): boolean {
 }
 
 export function AppShell(): ReactNode {
-  const { session, administrator, managing, loading: authLoading } = useAuth();
+  const { session, administrator, managing, endsOn, loading: authLoading } = useAuth();
   const { t } = useLabels();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -127,7 +128,13 @@ export function AppShell(): ReactNode {
   );
   const offline = (data?.devices ?? []).filter((device) => device.status === 'offline');
 
-  const context: ShellContext = { data, loading, error, reload: () => void load(), refreshTick };
+  const context: ShellContext = {
+    data,
+    loading,
+    error,
+    reload: () => void load(),
+    refreshTick,
+  };
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -154,6 +161,16 @@ export function AppShell(): ReactNode {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {managing !== null && <ManagingBar name={managing.name} />}
+        {endsOn !== null && (
+          <p role="status" className="border-b border-slate-300 bg-slate-200 px-3 py-2 text-sm text-slate-800 md:px-6">
+            <T
+              k="admin.ending"
+              vars={{
+                date: <strong className="font-semibold">{formatDateOnly(endsOn)}</strong>,
+              }}
+            />
+          </p>
+        )}
         <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 md:px-6">
           <button
             type="button"

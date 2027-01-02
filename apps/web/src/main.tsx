@@ -4,7 +4,10 @@ import { RouterProvider, createBrowserRouter } from 'react-router';
 
 import { AdminShell } from './components/layout/AdminShell';
 import { AppShell } from './components/layout/AppShell';
-import { AdministratorsPage, NewTenantPage, TenantPage, TenantsPage, VisitsPage } from './pages/AdminPages';
+import { AccountPage, AdministratorsPage, MailPage } from './pages/AdminAccountPages';
+import { AdministratorInvitationPage } from './pages/AdministratorInvitationPage';
+import { LogPage, NewTenantPage, TenantsPage } from './pages/AdminPages';
+import { TenantPage } from './pages/AdminTenantPage';
 import { InvitationPage } from './pages/InvitationPage';
 import './index.css';
 import { AuthProvider } from './lib/auth';
@@ -92,9 +95,22 @@ import { OrgChartPage } from './pages/OrgChartPage';
 import { UsersPage } from './pages/UsersPage';
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage />, errorElement: <NotFoundPage broken /> },
+  {
+    path: '/login',
+    element: <LoginPage />,
+    errorElement: <NotFoundPage broken />,
+  },
   // The candidate's answer link: no session and no shell, the token in the address is the credential.
-  { path: '/jemputan/:token', element: <InvitationPage />, errorElement: <NotFoundPage broken /> },
+  {
+    path: '/jemputan/pentadbir/:token',
+    element: <AdministratorInvitationPage />,
+    errorElement: <NotFoundPage broken />,
+  },
+  {
+    path: '/jemputan/:token',
+    element: <InvitationPage />,
+    errorElement: <NotFoundPage broken />,
+  },
   {
     path: '/pusat',
     element: <AdminShell />,
@@ -104,10 +120,16 @@ const router = createBrowserRouter([
       { path: 'baharu', element: <NewTenantPage /> },
       { path: 'tenant/:id', element: <TenantPage /> },
       { path: 'administrator', element: <AdministratorsPage /> },
-      { path: 'log', element: <VisitsPage /> },
+      { path: 'log', element: <LogPage /> },
+      { path: 'emel', element: <MailPage /> },
+      { path: 'akaun', element: <AccountPage /> },
     ],
   },
-  { path: '/tawaran/:token', element: <OfferResponsePage />, errorElement: <NotFoundPage broken /> },
+  {
+    path: '/tawaran/:token',
+    element: <OfferResponsePage />,
+    errorElement: <NotFoundPage broken />,
+  },
   {
     path: '/',
     element: <AppShell />,
@@ -147,7 +169,10 @@ const router = createBrowserRouter([
       { path: 'staf/import', element: <BulkImportPage /> },
       { path: 'staf/carta', element: <OrgChartPage /> },
       { path: 'staf/mula-berhenti', element: <ChecklistsPage /> },
-      { path: 'staf/mula-berhenti/templat', element: <ChecklistTemplatesPage /> },
+      {
+        path: 'staf/mula-berhenti/templat',
+        element: <ChecklistTemplatesPage />,
+      },
       { path: 'staf/aduan', element: <ComplaintsPage /> },
       { path: 'staf/aduan/tetapan', element: <ComplaintSettingsPage /> },
       { path: 'staf/rekod', element: <StaffDocumentsPage /> },
@@ -181,15 +206,27 @@ const router = createBrowserRouter([
       */
       { path: 'jadual/permohonan/tetapan', element: <LeaveSettingsPage /> },
       { path: 'hr/permohonan/lebih-masa', element: <OvertimePage /> },
-      { path: 'hr/permohonan/lebih-masa/tetapan', element: <OvertimeSettingsPage /> },
+      {
+        path: 'hr/permohonan/lebih-masa/tetapan',
+        element: <OvertimeSettingsPage />,
+      },
       { path: 'hr/permohonan/tuntutan', element: <ClaimsPage /> },
-      { path: 'hr/permohonan/tuntutan/tetapan', element: <ClaimSettingsPage /> },
+      {
+        path: 'hr/permohonan/tuntutan/tetapan',
+        element: <ClaimSettingsPage />,
+      },
       { path: 'hr/permohonan/perbelanjaan', element: <ExpensesPage /> },
-      { path: 'hr/permohonan/perbelanjaan/tetapan', element: <ExpenseSettingsPage /> },
+      {
+        path: 'hr/permohonan/perbelanjaan/tetapan',
+        element: <ExpenseSettingsPage />,
+      },
       { path: 'hr/pengambilan/iklan', element: <JobPostingsPage /> },
       { path: 'hr/pengambilan/pemohon', element: <ApplicantsPage /> },
       { path: 'hr/pengambilan/surat-tawaran', element: <OfferLettersPage /> },
-      { path: 'hr/pengambilan/surat-tawaran/templat', element: <OfferTemplatesPage /> },
+      {
+        path: 'hr/pengambilan/surat-tawaran/templat',
+        element: <OfferTemplatesPage />,
+      },
       { path: 'hr/pengambilan/arkib', element: <RecruitmentArchivePage /> },
       { path: 'hr/pengambilan/tetapan', element: <RecruitmentSettingsPage /> },
       { path: 'hr/kpi/templat', element: <KpiTemplatesPage /> },

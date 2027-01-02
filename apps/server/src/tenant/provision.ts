@@ -3,13 +3,12 @@ import { join, resolve } from 'node:path';
 
 import { LABELS, type StateCode } from '@attendance/shared';
 import { createConnection, type Connection } from 'mariadb';
-import { createTransport } from 'nodemailer';
 import type { PrismaClient } from '@prisma/client';
 
 import { hashPassword } from '../auth/service.js';
 import { db, isLoopback } from '../db.js';
 import { loadEnv, parseDatabaseUrl } from '../env.js';
-import { HttpError, conflict, notFound } from '../http.js';
+import { HttpError, notFound } from '../http.js';
 import { logger } from '../logger.js';
 import { FILE_PATTERN } from '../routes/backup.js';
 import { ensureSource, syncLabels } from '../routes/translations.js';
@@ -18,7 +17,7 @@ import { TWO_FACTOR_SETTING_KEY, assertPasswordAcceptable, securityPolicy } from
 import { installDefaultPattern, installLeaveTypes, installStartingData } from '../starting-data.js';
 import { ensureSupportAccount } from './administrators.js';
 import { englishLabels, migrations, schemaSql } from './assets.js';
-import { backupPath, runInTenant, storagePath, type Tenant } from './context.js';
+import { backupPath, forgetTenantState, runInTenant, storagePath, type Tenant } from './context.js';
 import {
   controlPool,
   controlRows,
@@ -30,10 +29,13 @@ import {
   isDuplicate,
   newToken,
   quoteName,
+  refusal,
   tenantOrFail,
   type TenantRecord,
   type TenantType,
 } from './control.js';
+import { CENTRAL_FOLDER } from './letters.js';
+import { sendMail } from './mail.js';
 
 export interface NewTenant {
   name: string;
@@ -45,6 +47,8 @@ export interface NewTenant {
   leaveTypes: boolean;
   /** The state whose public holidays to start with. Null for none. */
   holidayState: StateCode | null;
+  startsOn: string | null;
+  endsOn: string | null;
 }
 
 /**
@@ -100,9 +104,9 @@ async function reserveTenant(input: NewTenant, email: string): Promise<number> {
   try {
     return await controlTransaction(async (connection) => {
       const row = await connection.query<{ insertId: number }>(
-        `INSERT INTO tenants (slug, name, type, registration_no, locale, owner_name, owner_email, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newToken(), input.name, input.type, input.registrationNo, input.locale, input.ownerName, email, new Date()],
+        `INSERT INTO tenants (slug, name, type, registration_no, locale, owner_name, owner_email, created_at, starts_on, ends_on)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newToken(), input.name, input.type, input.registrationNo, input.locale, input.ownerName, email, new Date(), input.startsOn, input.endsOn],
       );
       await connection.query('INSERT INTO tenant_emails (email, tenant_id) VALUES (?, ?)', [email, row.insertId]);
       return row.insertId;
@@ -112,6 +116,61 @@ async function reserveTenant(input: NewTenant, email: string): Promise<number> {
     if (isDuplicate(error)) throw nameUsed();
     throw error;
   }
+}
+
+export interface TenantChanges {
+  name: string;
+  type: TenantType;
+  registrationNo: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  /** Only until the invitation is accepted. After that the person is the tenant's own to change. */
+  owner: { name: string; email: string } | null;
+}
+
+/** Returns whether the owner's email changed, which ends the invitation sent to the old one. */
+export async function editTenant(tenant: TenantRecord, input: TenantChanges): Promise<boolean> {
+  const email = input.owner?.email.trim().toLowerCase() ?? tenant.ownerEmail;
+  const moves = email !== tenant.ownerEmail;
+  if (input.owner !== null && tenant.status !== 'pending') throw refusal(409, 'error.tenant.accepted', 'conflict');
+  const [named] = await controlRows('SELECT id FROM tenants WHERE name = ? AND id <> ?', [input.name, tenant.id]);
+  if (named !== undefined) throw nameUsed();
+  if (moves) {
+    const [administrator] = await controlRows('SELECT id FROM administrators WHERE email = ?', [email]);
+    const [used] = await controlRows('SELECT email FROM tenant_emails WHERE email = ?', [email]);
+    if (administrator !== undefined || used !== undefined) throw emailUsed();
+  }
+  const own = quoteName(tenant.databaseName);
+  await controlTransaction(async (connection) => {
+    await connection.query(
+      `UPDATE tenants SET name = ?, type = ?, registration_no = ?, starts_on = ?, ends_on = ?, owner_name = ?, owner_email = ?
+        WHERE id = ?`,
+      [input.name, input.type, input.registrationNo, input.startsOn, input.endsOn, input.owner?.name ?? tenant.ownerName, email, tenant.id],
+    );
+    if (input.owner !== null) {
+      // In the tenant's database on the same connection, so the two never say different things.
+      const changed = await connection.query<{ affectedRows: number }>(
+        `UPDATE ${own}.user_accounts a JOIN ${own}.staff s ON s.id = a.staffId
+            SET a.email = ?, s.email = ?, s.fullName = ? WHERE a.email = ? AND a.passwordHash IS NULL`,
+        [email, email, input.owner.name, tenant.ownerEmail],
+      );
+      if (moves && changed.affectedRows === 0) throw refusal(409, 'error.tenant.accepted', 'conflict');
+    }
+    if (moves) {
+      await connection.query('UPDATE tenant_emails SET email = ? WHERE email = ? AND tenant_id = ?', [email, tenant.ownerEmail, tenant.id]);
+      await connection.query('DELETE FROM tenant_invitations WHERE tenant_id = ?', [tenant.id]);
+    }
+  });
+  invalidateTenants();
+  // What the organisation calls itself follows along, unless it has chosen something else since.
+  await runInTenant(tenant, () =>
+    db().setting.updateMany({
+      where: { key: 'organisation.name', value: { equals: tenant.name } },
+      data: { value: input.name },
+    }),
+  );
+  forgetTenantState(tenant.id);
+  return moves;
 }
 
 /** Names the tenant's folder. The number keeps it unique and the name keeps it readable. */
@@ -279,7 +338,7 @@ async function moveInto(from: string, to: string, belongs: (name: string) => boo
   const names = await readdir(from).catch(() => []);
   await mkdir(to, { recursive: true });
   for (const name of names) {
-    if (name !== 'tenants' && belongs(name)) await rename(join(from, name), join(to, name));
+    if (name !== 'tenants' && name !== CENTRAL_FOLDER && belongs(name)) await rename(join(from, name), join(to, name));
   }
 }
 
@@ -291,7 +350,7 @@ const INVITATION_DAYS = 7;
 
 /** Makes a new link, which ends any earlier one. Sent by mail where the server has mail set up. */
 export async function inviteOwner(tenant: TenantRecord, origin: string): Promise<{ link: string; sent: boolean }> {
-  if (tenant.status !== 'pending') throw conflict('Pemilik tenant ini sudah menerima jemputan.');
+  if (tenant.status !== 'pending') throw refusal(409, 'error.tenant.accepted', 'conflict');
   const token = newToken();
   await controlTransaction(async (connection) => {
     await connection.query('DELETE FROM tenant_invitations WHERE tenant_id = ?', [tenant.id]);
@@ -305,23 +364,14 @@ export async function inviteOwner(tenant: TenantRecord, origin: string): Promise
 }
 
 async function sendInvitation(tenant: TenantRecord, link: string): Promise<boolean> {
-  const { CONTROL_SMTP_URL: url, CONTROL_MAIL_FROM: from } = loadEnv();
-  if (!url || !from) return false;
   const malay = tenant.locale === 'ms';
-  try {
-    await createTransport(url).sendMail({
-      from,
-      to: { name: tenant.ownerName, address: tenant.ownerEmail },
-      subject: malay ? `Jemputan ke Pin TAMs: ${tenant.name}` : `Your Pin TAMs invitation: ${tenant.name}`,
-      text: malay
-        ? `Akaun ${tenant.name} dalam Pin TAMs telah dibuka untuk anda.\n\nTetapkan kata laluan anda di sini:\n${link}\n\nPautan ini sah selama ${String(INVITATION_DAYS)} hari.`
-        : `A Pin TAMs account for ${tenant.name} has been opened for you.\n\nSet your password here:\n${link}\n\nThis link works for ${String(INVITATION_DAYS)} days.`,
-    });
-    return true;
-  } catch (error) {
-    logger().error({ err: error, tenant: tenant.id }, 'The invitation could not be sent');
-    return false;
-  }
+  return sendMail({
+    to: { name: tenant.ownerName, address: tenant.ownerEmail },
+    subject: malay ? `Jemputan ke Pin TAMs: ${tenant.name}` : `Your Pin TAMs invitation: ${tenant.name}`,
+    text: malay
+      ? `Akaun ${tenant.name} dalam Pin TAMs telah dibuka untuk anda.\n\nTetapkan kata laluan anda di sini:\n${link}\n\nPautan ini sah selama ${String(INVITATION_DAYS)} hari.`
+      : `A Pin TAMs account for ${tenant.name} has been opened for you.\n\nSet your password here:\n${link}\n\nThis link works for ${String(INVITATION_DAYS)} days.`,
+  });
 }
 
 interface Invitation {
@@ -335,7 +385,7 @@ export async function findInvitation(token: string): Promise<Invitation> {
     'SELECT tenant_id, email FROM tenant_invitations WHERE token_hash = ? AND expires_at > ?',
     [hashToken(token), new Date()],
   );
-  if (row === undefined) throw notFound('Pautan ini tidak sah atau telah tamat.');
+  if (row === undefined) throw refusal(404, 'invite.invalid', 'not_found');
   const tenant = await tenantOrFail(row.tenant_id);
   const { passwordMinLength } = await runInTenant(tenant, securityPolicy);
   return { tenant, email: row.email, passwordMinLength };
@@ -347,7 +397,7 @@ export async function acceptInvitation(token: string, password: string): Promise
   const passwordHash = await hashPassword(password);
   // Taken before the password is set: of two people holding the link, one succeeds.
   const taken = await controlRun('DELETE FROM tenant_invitations WHERE token_hash = ?', [hashToken(token)]);
-  if (taken.affectedRows !== 1) throw notFound('Pautan ini tidak sah atau telah tamat.');
+  if (taken.affectedRows !== 1) throw refusal(404, 'invite.invalid', 'not_found');
   await runInTenant(tenant, () =>
     db().userAccount.update({ where: { email }, data: { passwordHash, status: 'active' } }),
   );

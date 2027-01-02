@@ -13,7 +13,7 @@ import { logger } from '../logger.js';
 import { hashAppToken, readAppBearer } from '../mobile/tokens.js';
 import { countChange, resolveAdministrator, visitingUser, type AdministratorSession } from './administrators.js';
 import { runInTenant, tenancyEnabled, type Tenant } from './context.js';
-import { findTenant, locate, tenantForEmail, tenantOfDigest, type TenantRecord } from './control.js';
+import { closedBecause, findTenant, locate, tenantForEmail, tenantOfDigest, type TenantRecord } from './control.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -104,9 +104,9 @@ function refuseMachine(request: FastifyRequest, reply: FastifyReply): true {
   return true;
 }
 
-/** A suspended tenant's people and integrations are refused; its terminals are not. */
+/** The people and integrations of a closed tenant are refused; its terminals are not. */
 function open(tenant: TenantRecord | null): TenantRecord | undefined {
-  return tenant === null || tenant.status === 'suspended' ? undefined : tenant;
+  return tenant === null || closedBecause(tenant) !== null ? undefined : tenant;
 }
 
 async function placeByCredential(request: FastifyRequest): Promise<void> {

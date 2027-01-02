@@ -6,22 +6,87 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { db } from '../db.js';
-import { clientIp, conflict, parseBody, unauthorized } from '../http.js';
+import { clientIp, parseBody, unauthorized } from '../http.js';
+import { MAX_DOCUMENT_BYTES } from '../hr/staff-records/files.js';
 import { logger } from '../logger.js';
 import { recordActivity } from '../logging/activity.js';
 import { publicOrigin } from '../net/public-origin.js';
-import { enterTenant, leaveTenant, type AdministratorSession } from './administrators.js';
+import {
+  ADMINISTRATOR_PASSWORD_MIN,
+  acceptAdministratorInvitation,
+  addAdministrator,
+  changeOwnPassword,
+  changeOwnTwoFactor,
+  confirmAdministrator,
+  deactivateAdministrator,
+  enterTenant,
+  findAdministratorInvitation,
+  inviteAgain,
+  leaveTenant,
+  listAdministrators,
+  recordAction,
+  renameAdministrator,
+  startTwoFactor,
+  type Administrator,
+  type AdministratorAction,
+  type AdministratorSession,
+} from './administrators.js';
 import { backupPath, runInTenant, storagePath, tenancyEnabled } from './context.js';
 import {
+  closedBecause,
   controlRows,
   listTenants,
+  isOriginal,
   quoteName,
+  refusal,
   setTenantStatus,
   tenantOrFail,
   TENANT_TYPES,
   type TenantRecord,
 } from './control.js';
-import { acceptInvitation, createTenant, findInvitation, inviteOwner } from './provision.js';
+import { LETTER_KINDS, addLetter, listLetters, removeLetter, sendLetter } from './letters.js';
+import { mailInput, mailSettings, removeMail, saveMail, sendMail, testMail } from './mail.js';
+import { acceptInvitation, createTenant, editTenant, findInvitation, inviteOwner } from './provision.js';
+import { removeTenant } from './remove.js';
+
+const administratorOnly = {
+  preHandler: async (request: FastifyRequest): Promise<void> => {
+    if (request.administrator === undefined) throw unauthorized();
+  },
+};
+const sessionOf = (request: FastifyRequest): AdministratorSession => {
+  if (request.administrator === undefined) throw unauthorized();
+  return request.administrator;
+};
+const idOf = (request: FastifyRequest): number =>
+  z.object({ id: z.coerce.number().int().positive() }).parse(request.params).id;
+const tenantOf = (request: FastifyRequest): Promise<TenantRecord> => tenantOrFail(idOf(request));
+
+const did = (request: FastifyRequest, action: AdministratorAction, subject: string | null = null): Promise<void> =>
+  recordAction(sessionOf(request), action, subject, clientIp(request) ?? null);
+
+const day = z.iso.date().nullable();
+const about = {
+  name: z.string().trim().min(1).max(160),
+  type: z.enum(TENANT_TYPES),
+  registrationNo: z
+    .string()
+    .trim()
+    .max(64)
+    .default('')
+    .transform((value) => value || null),
+  startsOn: day,
+  endsOn: day,
+};
+const inOrder = (period: { startsOn: string | null; endsOn: string | null }): void => {
+  if (period.startsOn !== null && period.endsOn !== null && period.endsOn < period.startsOn) {
+    throw refusal(400, 'error.tenant.period', 'period');
+  }
+};
+/** The signed-in administrator's own password and code, asked for again. */
+const proof = { password: z.string().min(1).max(200), totp: z.string().regex(/^\d{6}$/).optional() };
+const newPassword = z.string().min(ADMINISTRATOR_PASSWORD_MIN).max(200);
+const code = z.string().regex(/^\d{6}$/);
 
 /**
  * The administrator's own screens, and the page a new owner sets a password on.
@@ -30,18 +95,6 @@ import { acceptInvitation, createTenant, findInvitation, inviteOwner } from './p
  */
 export async function administratorRoutes(app: FastifyInstance): Promise<void> {
   if (!tenancyEnabled()) return;
-
-  const administratorOnly = {
-    preHandler: async (request: FastifyRequest): Promise<void> => {
-      if (request.administrator === undefined) throw unauthorized();
-    },
-  };
-  const sessionOf = (request: FastifyRequest): AdministratorSession => {
-    if (request.administrator === undefined) throw unauthorized();
-    return request.administrator;
-  };
-  const tenantOf = (request: FastifyRequest): Promise<TenantRecord> =>
-    tenantOrFail(z.object({ id: z.coerce.number().int().positive() }).parse(request.params).id);
 
   app.get('/api/administrator/tenants', administratorOnly, async () => ({
     tenants: await Promise.all(
@@ -52,9 +105,7 @@ export async function administratorRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/administrator/tenants', administratorOnly, async (request) => {
     const body = parseBody(
       z.object({
-        name: z.string().trim().min(1).max(160),
-        type: z.enum(TENANT_TYPES),
-        registrationNo: z.string().trim().max(64).default(''),
+        ...about,
         locale: z.enum(['ms', 'en']),
         ownerName: z.string().trim().min(1).max(120),
         ownerEmail: z.email('Emel tidak sah').max(190),
@@ -63,7 +114,9 @@ export async function administratorRoutes(app: FastifyInstance): Promise<void> {
       }),
       request.body,
     );
-    const tenant = await createTenant({ ...body, registrationNo: body.registrationNo || null });
+    inOrder(body);
+    const tenant = await createTenant(body);
+    await did(request, 'tenant.create', tenant.name);
     return { tenant: describe(tenant), invitation: await inviteOwner(tenant, publicOrigin(request)) };
   });
 
@@ -76,28 +129,77 @@ export async function administratorRoutes(app: FastifyInstance): Promise<void> {
         lastBackupAt: (await measure(backupPath())).newest,
       })),
     ]);
-    return { ...describe(tenant), ...usage, ...files };
+    return {
+      ...describe(tenant),
+      ...usage,
+      ...files,
+      letters: await listLetters(tenant.id),
+      removable: !isOriginal(tenant.databaseName),
+    };
   });
 
-  app.post('/api/administrator/tenants/:id/invitation', administratorOnly, async (request) =>
-    inviteOwner(await tenantOf(request), publicOrigin(request)),
-  );
+  app.put('/api/administrator/tenants/:id', administratorOnly, async (request) => {
+    const tenant = await tenantOf(request);
+    const body = parseBody(
+      z.object({
+        ...about,
+        owner: z.object({ name: z.string().trim().min(1).max(120), email: z.email().max(190) }).nullable(),
+      }),
+      request.body,
+    );
+    inOrder(body);
+    const moved = await editTenant(tenant, body);
+    await did(request, 'tenant.edit', body.name);
+    return { invitation: moved ? await inviteOwner(await tenantOrFail(tenant.id), publicOrigin(request)) : null };
+  });
+
+  app.post('/api/administrator/tenants/:id/delete', administratorOnly, async (request) => {
+    const tenant = await tenantOf(request);
+    const body = parseBody(z.object({ ...proof, name: z.string().max(200) }), request.body);
+    if (body.name.trim() !== tenant.name) throw refusal(400, 'error.tenant.deleteName', 'name_differs');
+    await confirmAdministrator(sessionOf(request), body);
+    await removeTenant(tenant);
+    await did(request, 'tenant.delete', tenant.name);
+    return { ok: true };
+  });
+
+  app.get('/api/administrator/tenants/:id/letters/:letter', administratorOnly, async (request, reply) => {
+    const { letter } = z.object({ letter: z.coerce.number().int().positive() }).parse(request.params);
+    return sendLetter(reply, await tenantOf(request), letter);
+  });
+
+  app.delete('/api/administrator/tenants/:id/letters/:letter', administratorOnly, async (request) => {
+    const tenant = await tenantOf(request);
+    const { letter } = z.object({ letter: z.coerce.number().int().positive() }).parse(request.params);
+    await removeLetter(tenant, letter);
+    await did(request, 'letter.remove', tenant.name);
+    return { ok: true };
+  });
+
+  app.post('/api/administrator/tenants/:id/invitation', administratorOnly, async (request) => {
+    const tenant = await tenantOf(request);
+    const invitation = await inviteOwner(tenant, publicOrigin(request));
+    await did(request, 'tenant.invite', tenant.name);
+    return invitation;
+  });
 
   app.post('/api/administrator/tenants/:id/suspend', administratorOnly, async (request) => {
     const tenant = await tenantOf(request);
-    if (tenant.status === 'suspended') throw conflict('Tenant ini sudah digantung.');
+    if (tenant.status === 'suspended') throw refusal(409, 'error.tenant.already', 'conflict');
     await setTenantStatus(tenant.id, 'suspended');
+    await did(request, 'tenant.suspend', tenant.name);
     return { ok: true };
   });
 
   app.post('/api/administrator/tenants/:id/restore', administratorOnly, async (request) => {
     const tenant = await tenantOf(request);
-    if (tenant.status !== 'suspended') throw conflict('Tenant ini tidak digantung.');
+    if (tenant.status !== 'suspended') throw refusal(409, 'error.tenant.already', 'conflict');
     // Back to where it was: an owner who never accepted the invitation still has to.
     const accepted = await runInTenant(tenant, () =>
       db().userAccount.findFirst({ where: { passwordHash: { not: null } }, select: { id: true } }),
     );
     await setTenantStatus(tenant.id, accepted === null ? 'pending' : 'active');
+    await did(request, 'tenant.restore', tenant.name);
     return { ok: true };
   });
 
@@ -117,25 +219,142 @@ export async function administratorRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
-  app.get('/api/administrator/administrators', administratorOnly, async () => ({
-    administrators: (
-      await controlRows<{ id: number; name: string; email: string; two_factor: number; last_login_at: Date | null }>(
-        `SELECT id, name, email, totp_secret_encrypted IS NOT NULL AS two_factor, last_login_at
-           FROM administrators WHERE active = 1 ORDER BY name`,
-      )
-    ).map((row) => ({
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      twoFactor: row.two_factor === 1,
-      lastLoginAt: row.last_login_at,
-    })),
+  app.get('/api/administrator/administrators', administratorOnly, async (request) => ({
+    administrators: await listAdministrators(),
+    me: sessionOf(request).administrator.id,
   }));
 
-  app.get('/api/administrator/visits', administratorOnly, async (request) => {
-    const query = z
+  const invite = async (request: FastifyRequest, made: { person: Administrator; token: string }) => {
+    await did(request, 'administrator.invite', made.person.email);
+    const link = `${publicOrigin(request)}/jemputan/pentadbir/${made.token}`;
+    return {
+      email: made.person.email,
+      link,
+      // Nobody has said which language this person reads, so it is in both.
+      sent: await sendMail({
+        to: { name: made.person.name, address: made.person.email },
+        subject: 'Your Pin TAMs administrator account / Akaun Administrator Pin TAMs',
+        text: `An administrator account in Pin TAMs has been opened for you. Set it up here, within 7 days:\n${link}\n\nAkaun Administrator Pin TAMs telah dibuka untuk anda. Sediakannya di pautan di atas dalam 7 hari.`,
+      }),
+    };
+  };
+
+  app.post('/api/administrator/administrators', administratorOnly, async (request) => {
+    const body = parseBody(
+      z.object({ ...proof, name: z.string().trim().min(1).max(120), email: z.email().max(190) }),
+      request.body,
+    );
+    await confirmAdministrator(sessionOf(request), body);
+    return invite(request, await addAdministrator(body));
+  });
+
+  app.post('/api/administrator/administrators/:id/invitation', administratorOnly, async (request) => {
+    await confirmAdministrator(sessionOf(request), parseBody(z.object(proof), request.body));
+    return invite(request, await inviteAgain(sessionOf(request), idOf(request)));
+  });
+
+  app.post('/api/administrator/administrators/:id/off', administratorOnly, async (request) => {
+    await confirmAdministrator(sessionOf(request), parseBody(z.object(proof), request.body));
+    const person = await deactivateAdministrator(sessionOf(request), idOf(request));
+    await did(request, 'administrator.off', person.email);
+    return { ok: true };
+  });
+
+  // -------------------------------------------------------------------------
+  // The administrator's own account
+  // -------------------------------------------------------------------------
+
+  app.put('/api/administrator/account', administratorOnly, async (request) => {
+    const { name } = parseBody(z.object({ name: z.string().trim().min(1).max(120) }), request.body);
+    await renameAdministrator(sessionOf(request), name);
+    return { ok: true };
+  });
+
+  app.post('/api/administrator/account/password', administratorOnly, async (request) => {
+    const body = parseBody(z.object({ ...proof, newPassword }), request.body);
+    await confirmAdministrator(sessionOf(request), body);
+    await changeOwnPassword(sessionOf(request), body.newPassword);
+    await did(request, 'account.password');
+    return { ok: true };
+  });
+
+  app.post('/api/administrator/account/two-factor', administratorOnly, async (request) => {
+    await confirmAdministrator(sessionOf(request), parseBody(z.object(proof), request.body));
+    return startTwoFactor(sessionOf(request).administrator);
+  });
+
+  app.put('/api/administrator/account/two-factor', administratorOnly, async (request) => {
+    const body = parseBody(z.object({ setup: z.string().max(1000), code }), request.body);
+    await changeOwnTwoFactor(sessionOf(request), body.setup, body.code);
+    await did(request, 'account.twoFactor');
+    return { ok: true };
+  });
+
+  // -------------------------------------------------------------------------
+  // Mail for invitations
+  // -------------------------------------------------------------------------
+
+  app.get('/api/administrator/mail', administratorOnly, () => mailSettings());
+
+  app.put('/api/administrator/mail', administratorOnly, async (request) => {
+    const body = parseBody(mailInput, request.body);
+    await saveMail(body);
+    await did(request, 'mail.change', body.host);
+    return mailSettings();
+  });
+
+  app.delete('/api/administrator/mail', administratorOnly, async (request) => {
+    await removeMail();
+    await did(request, 'mail.change');
+    return mailSettings();
+  });
+
+  app.post('/api/administrator/mail/test', administratorOnly, async (request) => {
+    const { name, email } = sessionOf(request).administrator;
+    const problem = await testMail({
+      to: { name, address: email },
+      subject: 'Pin TAMs',
+      text: 'The mail settings work. / Tetapan emel berfungsi.',
+    });
+    return { to: email, problem };
+  });
+
+  // -------------------------------------------------------------------------
+  // The log
+  // -------------------------------------------------------------------------
+
+  const pageOf = (request: FastifyRequest): { page: number; pageSize: number } =>
+    z
       .object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(30) })
       .parse(request.query);
+
+  app.get('/api/administrator/actions', administratorOnly, async (request) => {
+    const query = pageOf(request);
+    const [count] = await controlRows<{ total: number }>('SELECT COUNT(*) AS total FROM administrator_actions');
+    const rows = await controlRows<{
+      id: number;
+      administrator_name: string;
+      action: AdministratorAction;
+      subject: string | null;
+      at: Date;
+    }>('SELECT * FROM administrator_actions ORDER BY id DESC LIMIT ? OFFSET ?', [
+      query.pageSize,
+      (query.page - 1) * query.pageSize,
+    ]);
+    return {
+      total: count?.total ?? 0,
+      actions: rows.map((row) => ({
+        id: row.id,
+        administrator: row.administrator_name,
+        action: row.action,
+        subject: row.subject,
+        at: row.at,
+      })),
+    };
+  });
+
+  app.get('/api/administrator/visits', administratorOnly, async (request) => {
+    const query = pageOf(request);
     const [count] = await controlRows<{ total: number }>('SELECT COUNT(*) AS total FROM access_visits');
     /*
      * A session that ran out leaves its visit open. It ended when it was last seen, and saying the
@@ -190,6 +409,44 @@ export async function administratorRoutes(app: FastifyInstance): Promise<void> {
     await acceptInvitation(tokenOf(request), body.password);
     return { ok: true };
   });
+
+  app.get('/api/jemputan/pentadbir/:token', fewTries, async (request) => {
+    const person = await findAdministratorInvitation(tokenOf(request));
+    return { name: person.name, email: person.email, passwordMinLength: ADMINISTRATOR_PASSWORD_MIN, ...startTwoFactor(person) };
+  });
+
+  app.post('/api/jemputan/pentadbir/:token', fewTries, async (request) => {
+    const body = parseBody(z.object({ password: newPassword, setup: z.string().max(1000), code }), request.body);
+    await acceptAdministratorInvitation(tokenOf(request), body);
+    return { ok: true };
+  });
+}
+
+/** Apart from the rest because it needs the multipart parser. See `app.ts`. */
+export async function tenantLetterUploadRoutes(app: FastifyInstance): Promise<void> {
+  if (!tenancyEnabled()) return;
+  app.post('/api/administrator/tenants/:id/letters', administratorOnly, async (request) => {
+    const tenant = await tenantOf(request);
+    const part = await request.file({ limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 } });
+    if (part === undefined) throw refusal(400, 'error.letter.kind', 'file_refused');
+    const bytes = await part.toBuffer().catch((error: unknown) => {
+      if ((error as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw refusal(400, 'error.letter.size', 'file_refused');
+      throw error;
+    });
+    // The fields come before the file in the form, so they have been read by now.
+    const field = (name: string): unknown => (part.fields[name] as { value?: unknown } | undefined)?.value ?? '';
+    const about = parseBody(
+      z.object({
+        kind: z.enum(LETTER_KINDS),
+        referenceNo: z.string().trim().max(120).transform((value) => value || null),
+        letterDate: z.union([z.iso.date(), z.literal('')]).transform((value) => value || null),
+      }),
+      { kind: field('kind'), referenceNo: field('referenceNo'), letterDate: field('letterDate') },
+    );
+    await addLetter(tenant, { ...about, bytes, addedBy: sessionOf(request).administrator.name });
+    await did(request, 'letter.add', tenant.name);
+    return { ok: true };
+  });
 }
 
 /**
@@ -225,10 +482,14 @@ function describe(tenant: TenantRecord) {
     type: tenant.type,
     registrationNo: tenant.registrationNo,
     locale: tenant.locale,
-    status: tenant.status,
+    // What its people meet: a tenant outside its period is closed whatever else it is.
+    status: closedBecause(tenant) ?? tenant.status,
     ownerName: tenant.ownerName,
     ownerEmail: tenant.ownerEmail,
     createdAt: tenant.createdAt,
+    startsOn: tenant.startsOn,
+    endsOn: tenant.endsOn,
+    accepted: tenant.status !== 'pending',
   };
 }
 

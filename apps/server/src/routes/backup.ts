@@ -297,7 +297,7 @@ function timestamp(when: Date): string {
 }
 
 /** Resolves true when `mysqldump` can be executed. */
-async function hasMysqldump(): Promise<boolean> {
+export async function hasMysqldump(): Promise<boolean> {
   return new Promise((resolveResult) => {
     const probe = spawn('mysqldump', ['--version'], { shell: false });
     probe.on('error', () => resolveResult(false));
@@ -305,7 +305,7 @@ async function hasMysqldump(): Promise<boolean> {
   });
 }
 
-function runMysqldump(
+export function runMysqldump(
   connection: ReturnType<typeof parseDatabaseUrl>,
   target: string,
 ): Promise<void> {

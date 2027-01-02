@@ -42,7 +42,7 @@ export function englishLabels(): Promise<Record<string, string>> {
 }
 
 /** What somebody with no session is shown: only these pages' words. */
-const SHARED = /^(?:login|invite|offerPublic|error)\.|^(?:app\.|action\.|shell\.user\.signOut$)/;
+const SHARED = /^(?:login|invite|offerPublic|error|admin\.twoFactor)\.|^(?:app\.|action\.|shell\.user\.signOut$)/;
 
 /** The product's own wording, for the pages that belong to no tenant. */
 export async function sharedDictionary(
