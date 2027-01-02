@@ -6,7 +6,7 @@
  * only grows downwards and every name stays at reading size. Each person can be folded to hide the
  * people under them.
  */
-import { ChevronDown, ChevronRight, Network, Pencil, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -15,7 +15,6 @@ import { StaffPicker, type PickedStaff } from '../components/StaffPicker';
 import { Button } from '../components/ui';
 import { staffApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { cn } from '../lib/cn';
 import { orgChartApi, type OrgChartNode } from '../lib/hr3b-api';
 import { lookupsApi } from '../lib/operations-api';
 import { T, useLabels } from '../lib/translation';
@@ -109,7 +108,6 @@ export function OrgChartPage(): ReactNode {
     <PanelCard title={<T k="orgChart.title" />} subtitle={<T k="orgChart.subtitle" />}>
       <PanelSection
         title={<T k="orgChart.title" />}
-        icon={<Network className="size-4" aria-hidden />}
         action={
           mayEdit ? (
             <Button onClick={() => setEditing('new')}>
@@ -120,7 +118,7 @@ export function OrgChartPage(): ReactNode {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-5 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3 md:px-6">
         <FacetSelect
           label={t('orgChart.allDepartments')}
           value={departmentId}
@@ -146,16 +144,15 @@ export function OrgChartPage(): ReactNode {
             </PanelNote>
           )}
           {!loading && forest.length === 0 && (
-            <p className="py-10 text-center text-sm text-slate-500">
+            <p className="py-10 text-sm text-slate-500">
               <T k="orgChart.empty" />
             </p>
           )}
-          <ul className="space-y-1" role="tree" aria-label={t('orgChart.title')}>
+          <ul role="tree" aria-label={t('orgChart.title')}>
             {forest.map((tree) => (
               <Branch
                 key={tree.node.id}
                 tree={tree}
-                depth={0}
                 collapsed={collapsed}
                 onToggle={toggle}
                 onEdit={mayEdit ? setEditing : undefined}
@@ -183,13 +180,11 @@ export function OrgChartPage(): ReactNode {
 
 function Branch({
   tree,
-  depth,
   collapsed,
   onToggle,
   onEdit,
 }: {
   tree: TreeNode;
-  depth: number;
   collapsed: Set<number>;
   onToggle: (id: number) => void;
   onEdit?: (node: OrgChartNode) => void;
@@ -201,17 +196,14 @@ function Branch({
   return (
     <li role="treeitem" aria-expanded={hasChildren ? open : undefined}>
       <div
-        className={cn(
-          'flex items-center gap-2 rounded-lg border bg-white px-2.5 py-2',
-          depth === 0 ? 'border-brand-200 bg-brand-50/40' : 'border-slate-200',
-        )}
+        className="flex items-center gap-2 border-b border-slate-200 py-1.5 pr-1"
       >
         {hasChildren ? (
           <button
             type="button"
             onClick={() => onToggle(tree.node.id)}
             aria-label={open ? t('orgChart.collapseAll') : t('orgChart.expandAll')}
-            className="grid size-6 shrink-0 place-items-center rounded text-slate-500 hover:bg-slate-100"
+            className="grid size-6 shrink-0 place-items-center rounded-[1px] text-slate-500 hover:bg-slate-100"
           >
             {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
           </button>
@@ -219,7 +211,7 @@ function Branch({
           <span className="size-6 shrink-0" aria-hidden />
         )}
         <span
-          className="hidden size-8 shrink-0 place-items-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600 sm:grid"
+          className="hidden size-7 shrink-0 place-items-center bg-slate-100 text-[11px] font-medium text-slate-600 sm:grid"
           aria-hidden
         >
           {initials(tree.node.fullName)}
@@ -239,7 +231,7 @@ function Branch({
             onClick={() => onEdit(tree.node)}
             aria-label={t('orgChart.action.change')}
             title={t('orgChart.action.change')}
-            className="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100"
+            className="grid size-7 shrink-0 place-items-center rounded-[1px] text-slate-500 hover:bg-slate-100"
           >
             <Pencil className="size-3.5" aria-hidden />
           </button>
@@ -248,13 +240,12 @@ function Branch({
       {hasChildren && open && (
         <ul
           role="group"
-          className="mt-1 ml-2 space-y-1 border-l-2 border-slate-200 pl-1.5 sm:ml-5 sm:pl-3"
+          className="ml-3 border-l border-slate-200 pl-1.5 sm:pl-4"
         >
           {tree.children.map((child) => (
             <Branch
               key={child.node.id}
               tree={child}
-              depth={depth + 1}
               collapsed={collapsed}
               onToggle={onToggle}
               onEdit={onEdit}
@@ -317,7 +308,7 @@ function ManagerDialog({
             <T k="orgChart.dialog.staff" />
           </span>
           {target ? (
-            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+            <p className="rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
               <span className="font-medium text-slate-800">{target.fullName}</span>{' '}
               <span className="text-xs text-slate-500">{target.employeeNo}</span>
             </p>

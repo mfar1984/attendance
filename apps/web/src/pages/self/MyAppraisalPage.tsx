@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Lock } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -8,7 +8,7 @@ import { Button } from '../../components/ui';
 import { formatDateOnly, formatDateTime } from '../../lib/operations-api';
 import { selfApi, type OwnAppraisal } from '../../lib/self-api';
 import { T, useLabels } from '../../lib/translation';
-import { ConfirmDialog, EmptyRow, LoadState, SelfCard, SelfPage, messageOf, useLoad } from './shared';
+import { ConfirmDialog, EmptyRow, LoadState, SelfCard, SelfPage, SelfTitle, messageOf, useLoad } from './shared';
 
 /**
  * Penilaian Kendiri: the person scores themselves before the reviewer does.
@@ -27,9 +27,13 @@ function AppraisalList(): ReactNode {
 
   return (
     <SelfPage>
+      <SelfTitle
+        title={<T k="nav.self.appraisal" />}
+        subtitle={<T k="my.appraisal.subtitle" />}
+      />
       <LoadState loading={list.loading && list.data === null} error={list.error} />
       {list.data !== null && (
-        <SelfCard title={<T k="nav.self.appraisal" />} subtitle={<T k="my.appraisal.subtitle" />}>
+        <SelfCard>
           <ul className="divide-y divide-slate-100">
             {list.data.rows.length === 0 && (
               <EmptyRow>
@@ -38,7 +42,7 @@ function AppraisalList(): ReactNode {
             )}
             {list.data.rows.map((row) => (
               <li key={row.id}>
-                <Link to={`/saya/penilaian/${String(row.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-5">
+                <Link to={`/saya/penilaian/${String(row.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-6">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-slate-800">{row.periodName}</p>
                     <p className="text-xs text-slate-500">
@@ -58,7 +62,7 @@ function AppraisalList(): ReactNode {
                       }
                     />
                   </span>
-                  <ChevronRight className="size-4 text-slate-400" aria-hidden />
+                  <ChevronRight className="size-4 text-slate-500" aria-hidden />
                 </Link>
               </li>
             ))}
@@ -143,7 +147,7 @@ function AppraisalForm({ id }: { id: number }): ReactNode {
             </>
           }
         >
-          <div className="space-y-4 px-4 py-4 md:px-5">
+          <div className="space-y-4 px-4 py-4 md:px-6">
             <PanelNote tone="info">
               <p>
                 <T k="my.appraisal.explain" vars={{ max: String(scoreMax) }} />
@@ -151,7 +155,7 @@ function AppraisalForm({ id }: { id: number }): ReactNode {
             </PanelNote>
 
             {!form.editable && (
-              <PanelNote tone={form.selfStatus === 'submitted' ? 'success' : 'warn'} icon={<Lock className="size-4" aria-hidden />}>
+              <PanelNote tone={form.selfStatus === 'submitted' ? 'success' : 'warn'}>
                 <p>
                   {form.selfStatus === 'submitted' && form.selfSubmittedAt !== null
                     ? t('my.appraisal.sentOn', { when: formatDateTime(form.selfSubmittedAt) })
@@ -170,7 +174,7 @@ function AppraisalForm({ id }: { id: number }): ReactNode {
               {form.items.map((item, index) => {
                 const answer = answers[item.scoreId] ?? { score: '', comment: '' };
                 return (
-                  <li key={item.scoreId} className="rounded-lg border border-slate-200 p-3 md:p-4">
+                  <li key={item.scoreId} className="rounded-[1px] border border-slate-200 p-3 md:p-4">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <p className="flex-1 text-sm font-semibold text-slate-800">
                         {String(index + 1)}. {item.competencyName}
@@ -196,7 +200,7 @@ function AppraisalForm({ id }: { id: number }): ReactNode {
                           onChange={(event) =>
                             setAnswers((current) => ({ ...current, [item.scoreId]: { ...answer, score: event.target.value } }))
                           }
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums disabled:bg-slate-50"
+                          className="w-full rounded-[1px] border border-slate-300 px-3 py-2 text-sm tabular-nums disabled:bg-slate-50"
                         />
                       </label>
                       <label className="text-sm">
@@ -211,7 +215,7 @@ function AppraisalForm({ id }: { id: number }): ReactNode {
                           onChange={(event) =>
                             setAnswers((current) => ({ ...current, [item.scoreId]: { ...answer, comment: event.target.value } }))
                           }
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+                          className="w-full rounded-[1px] border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
                         />
                       </label>
                     </div>

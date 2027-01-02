@@ -116,7 +116,7 @@ export function KpiResultsPage(): ReactNode {
       </FilterRow>
 
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
@@ -129,8 +129,8 @@ export function KpiResultsPage(): ReactNode {
         every grade whatever the grade filter, so choosing one does not zero the others.
       */}
       {grades.length > 0 && (
-        <PanelBody className="space-y-2 pb-0">
-          <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+        <PanelBody className="space-y-2">
+          <p className="text-[13px] font-medium text-slate-500">
             <T k="kpi.result.distribution" />
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -141,7 +141,7 @@ export function KpiResultsPage(): ReactNode {
                   <span className="inline-flex items-center gap-1.5">
                     {/* The chip is what makes a distribution scannable rather than countable. */}
                     <span
-                      className="inline-flex min-w-5 justify-center rounded px-1 text-[10px] font-semibold text-white uppercase"
+                      className="inline-flex min-w-5 justify-center rounded-[1px] px-1 text-[13px] font-semibold text-white uppercase"
                       style={{ backgroundColor: grade.color }}
                     >
                       {grade.code}
@@ -174,7 +174,6 @@ export function KpiResultsPage(): ReactNode {
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="kpi.result.empty" />}
@@ -195,7 +194,7 @@ export function KpiResultsPage(): ReactNode {
             </td>
             <td className="px-2 py-2">
               <span className="block text-slate-800">{row.staffName}</span>
-              <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+              <span className="block font-mono text-[13px] text-slate-500">{row.employeeNo}</span>
             </td>
             <td className="px-2 py-2 text-xs text-slate-600">{row.departmentName ?? '—'}</td>
             <td className="px-2 py-2 text-right text-xs font-medium tabular-nums text-slate-700">
@@ -203,7 +202,7 @@ export function KpiResultsPage(): ReactNode {
             </td>
             <td className="px-2 py-2">
               {row.gradeCode === null ? (
-                <span className="text-xs text-slate-400">—</span>
+                <span className="text-xs text-slate-500">—</span>
               ) : (
                 /*
                  * The grade's own colour, not a fixed green.
@@ -213,7 +212,7 @@ export function KpiResultsPage(): ReactNode {
                  * be scanned.
                  */
                 <span
-                  className="inline-flex min-w-8 justify-center rounded px-1.5 py-0.5 text-[11px] font-semibold text-white uppercase"
+                  className="inline-flex min-w-8 justify-center rounded-[1px] px-1.5 py-0.5 text-[13px] font-semibold text-white uppercase"
                   style={{ backgroundColor: colorFor(row.gradeCode) }}
                 >
                   {row.gradeCode}
@@ -227,7 +226,7 @@ export function KpiResultsPage(): ReactNode {
             */}
             <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-600">
               {row.bonusMonths === null ? (
-                <span className="text-slate-400">
+                <span className="text-slate-500">
                   <T k="kpi.result.bonusNone" />
                 </span>
               ) : (

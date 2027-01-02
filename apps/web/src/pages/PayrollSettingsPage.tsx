@@ -1,20 +1,7 @@
 import type { LabelKey } from '@attendance/shared';
-import {
-  Bell,
-  CalendarRange,
-  CircleAlert,
-  CircleCheck,
-  Landmark,
-  Mail,
-  Scale,
-  ShieldCheck,
-  ShieldPlus,
-  TriangleAlert,
-  Umbrella,
-} from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { SettingRow, Switch } from '../components/ChannelForm';
+import { SettingRow, Switch } from '../components/SheetForm';
 import { ContributionBandsTab } from '../components/ContributionBandsTab';
 import { Feedback } from '../components/Dialog';
 import { EmailTemplates } from '../components/EmailTemplates';
@@ -69,31 +56,26 @@ export function PayrollSettingsPage(): ReactNode {
             id: 'rates',
             label: <T k="pay.settings.tab.rates" />,
             labelText: t('pay.settings.tab.rates'),
-            icon: <Landmark className="size-4" aria-hidden />,
           },
           {
             id: 'lindung',
             label: <T k="pay.lindung.tab" />,
             labelText: t('pay.lindung.tab'),
-            icon: <ShieldPlus className="size-4" aria-hidden />,
           },
           {
             id: 'bands',
             label: <T k="pay.bands.tab" />,
             labelText: t('pay.bands.tab'),
-            icon: <Scale className="size-4" aria-hidden />,
           },
           {
             id: 'notify',
             label: <T k="hr.notify.tab" />,
             labelText: t('hr.notify.tab'),
-            icon: <Bell className="size-4" aria-hidden />,
           },
           {
             id: 'templates',
             label: <T k="hr.template.tab" />,
             labelText: t('hr.template.tab'),
-            icon: <Mail className="size-4" aria-hidden />,
           },
         ]}
       />
@@ -183,18 +165,17 @@ function RatesTab(): ReactNode {
     <>
       {/* The tab's opening heading, so it carries the tab's icon — the one place a section does. */}
       <PanelSection
-        icon={<Landmark className="size-4" aria-hidden />}
         title={<T k="pay.settings.tab.rates" />}
         subtitle={<T k="pay.settings.rates.subtitle" />}
       />
 
       {(error !== null || notice !== null || !reviewed) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
 
           {/* The one standing warning, until finance confirms the rates in the last group. */}
           {!reviewed && !loading && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="pay.settings.caveat.unverified" />
             </PanelNote>
           )}
@@ -203,7 +184,7 @@ function RatesTab(): ReactNode {
 
       {loading ? (
         <PanelBody>
-          <p className="py-8 text-center text-sm text-slate-500">
+          <p className="py-8 text-sm text-slate-500">
             <T k="app.loading" />
           </p>
         </PanelBody>
@@ -212,7 +193,6 @@ function RatesTab(): ReactNode {
           <SettingsStack>
             <SettingsGroup
               title={<T k="pay.settings.group.epf" />}
-              icon={<Landmark className="size-3.5" aria-hidden />}
               // What the base excludes, under the heading of the group it describes.
               subtitle={<T k="pay.settings.epf.note" />}
               action={
@@ -238,14 +218,12 @@ function RatesTab(): ReactNode {
                   onChange={(value) => set('epfIncludeBonus', value ? '1' : '0')}
                   disabled={!mayEdit}
                   label={t('pay.settings.epfIncludeBonus')}
-                  showLabel={false}
                 />
               </SettingRow>
             </SettingsGroup>
 
             <SettingsGroup
               title={<T k="pay.settings.group.socso" />}
-              icon={<ShieldCheck className="size-3.5" aria-hidden />}
               action={
                 <span className="text-xs tabular-nums text-slate-500">
                   {`${draft.socsoEmployeeRate ?? '—'}% / ${draft.socsoEmployerRate ?? '—'}%`}
@@ -269,11 +247,10 @@ function RatesTab(): ReactNode {
                   onChange={(value) => set('socsoIncludeOvertime', value ? '1' : '0')}
                   disabled={!mayEdit}
                   label={t('pay.settings.socsoIncludeOvertime')}
-                  showLabel={false}
                 />
               </SettingRow>
               <div className="pt-2">
-                <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                <PanelNote tone="warn">
                   <T k="pay.settings.caveat.socsoBandsOff" />
                 </PanelNote>
               </div>
@@ -281,7 +258,6 @@ function RatesTab(): ReactNode {
 
             <SettingsGroup
               title={<T k="pay.settings.group.eis" />}
-              icon={<Umbrella className="size-3.5" aria-hidden />}
               action={
                 <span className="text-xs tabular-nums text-slate-500">
                   {`${draft.eisEmployeeRate ?? '—'}% / ${draft.eisEmployerRate ?? '—'}%`}
@@ -295,7 +271,6 @@ function RatesTab(): ReactNode {
 
             <SettingsGroup
               title={<T k="pay.settings.group.cycle" />}
-              icon={<CalendarRange className="size-3.5" aria-hidden />}
               action={
                 <span className="text-xs tabular-nums text-slate-500">
                   {draft.payDay ?? '—'}
@@ -304,7 +279,7 @@ function RatesTab(): ReactNode {
             >
               {numberRow('payDay', 'pay.settings.payDay', 'pay.settings.payDay.hint', '1')}
               <div className="pt-2">
-                <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                <PanelNote tone="warn">
                   <T k="pay.settings.caveat.pcb" />
                 </PanelNote>
               </div>
@@ -312,7 +287,6 @@ function RatesTab(): ReactNode {
 
             <SettingsGroup
               title={<T k="pay.settings.group.attendance" />}
-              icon={<CalendarRange className="size-3.5" aria-hidden />}
               subtitle={<T k="pay.settings.attendance.note" />}
             >
               <SettingRow
@@ -324,7 +298,6 @@ function RatesTab(): ReactNode {
                   onChange={(value) => set('deductAbsent', value ? '1' : '0')}
                   disabled={!mayEdit}
                   label={t('pay.settings.deductAbsent')}
-                  showLabel={false}
                 />
               </SettingRow>
               <SettingRow
@@ -336,13 +309,12 @@ function RatesTab(): ReactNode {
                   onChange={(value) => set('deductLate', value ? '1' : '0')}
                   disabled={!mayEdit}
                   label={t('pay.settings.deductLate')}
-                  showLabel={false}
                 />
               </SettingRow>
               {numberRow('dayDivisor', 'pay.settings.dayDivisor', 'pay.settings.dayDivisor.hint', '1')}
               {numberRow('hoursPerDay', 'pay.settings.hoursPerDay', 'pay.settings.hoursPerDay.hint', '0.5')}
               <div className="pt-2">
-                <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                <PanelNote tone="warn">
                   <T k="pay.settings.caveat.attendance" />
                 </PanelNote>
               </div>
@@ -355,19 +327,12 @@ function RatesTab(): ReactNode {
             */}
             <SettingsGroup
               title={<T k="pay.settings.group.review" />}
-              icon={
-                reviewed ? (
-                  <CircleCheck className="size-3.5" aria-hidden />
-                ) : (
-                  <TriangleAlert className="size-3.5" aria-hidden />
-                )
-              }
               action={
                 /*
                   Whether the rates are confirmed, in its own words. It used to borrow "active" and
                   "inactive", which describe a record and not a review.
                 */
-                <Badge tone={reviewed ? 'success' : 'warning'} className="uppercase">
+                <Badge tone={reviewed ? 'success' : 'warning'}>
                   <T k={reviewed ? 'pay.settings.review.done' : 'pay.settings.review.pending'} />
                 </Badge>
               }
@@ -379,7 +344,7 @@ function RatesTab(): ReactNode {
               */}
               {(payload?.caveatKeys ?? []).length > 0 && (
                 <div className="pt-1 pb-3">
-                  <PanelNote icon={<CircleAlert className="size-3.5" aria-hidden />}>
+                  <PanelNote>
                     <span className="block font-medium">
                       <T k="pay.settings.caveat.heading" />
                     </span>
@@ -400,7 +365,7 @@ function RatesTab(): ReactNode {
                   <>
                     <T k="pay.settings.ratesReviewed.hint" />
                     {mayEdit && !mayReview && (
-                      <span className="mt-1 block text-amber-700">
+                      <span className="mt-1 block text-slate-800">
                         <T k="pay.settings.ratesReviewed.adminOnly" />
                       </span>
                     )}
@@ -412,7 +377,6 @@ function RatesTab(): ReactNode {
                   onChange={(value) => set('ratesReviewed', value ? '1' : '0')}
                   disabled={!mayReview}
                   label={t('pay.settings.ratesReviewed')}
-                  showLabel={false}
                 />
               </SettingRow>
             </SettingsGroup>
@@ -420,7 +384,7 @@ function RatesTab(): ReactNode {
 
           {mayEdit && (
             // What the save does and does not touch, read beside the button that does it.
-            <PanelActions hint={<T k="pay.settings.save.hint" />}>
+            <PanelActions about={<T k="pay.settings.save.hint" />}>
               <Button disabled={busy} onClick={() => void save()}>
                 <T k="pay.settings.action.save" />
               </Button>

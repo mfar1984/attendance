@@ -109,7 +109,7 @@ export function TodayBoard({ refreshKey }: { refreshKey: number }): ReactNode {
       />
 
       {view?.holiday != null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <PanelNote tone="info">
             <T k="today.holiday" vars={{ name: view.holiday }} />
           </PanelNote>
@@ -147,13 +147,12 @@ export function TodayBoard({ refreshKey }: { refreshKey: number }): ReactNode {
       />
 
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading && view === null}
         rowCount={view?.rows.length ?? 0}
         empty={<T k={state === 'notArrived' ? 'today.empty.notArrived' : 'today.empty.other'} />}
@@ -171,9 +170,9 @@ export function TodayBoard({ refreshKey }: { refreshKey: number }): ReactNode {
           <tr key={row.staffId} className="border-b border-slate-100 hover:bg-slate-50/70">
             <td className="px-5 py-2.5">
               <span className="block font-medium text-slate-800">{row.name}</span>
-              <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+              <span className="block font-mono text-[13px] text-slate-400">{row.employeeNo}</span>
               {row.leaveHalf !== null && (
-                <span className="block text-[10px] text-amber-700">
+                <span className="block text-[13px] text-slate-800">
                   <T k={row.leaveHalf === 'am' ? 'roster.cell.halfLeave.am' : 'roster.cell.halfLeave.pm'} />
                 </span>
               )}

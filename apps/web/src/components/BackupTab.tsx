@@ -6,7 +6,7 @@ import { formatDateTime } from '../lib/operations-api';
 import { backupApi, type BackupPayload } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
 import { Spinner, formatBytes, useSettings } from '../pages/SettingsPage';
-import { Switch } from './ChannelForm';
+import { Switch } from './SheetForm';
 import { RemoveDialog } from './RemoveDialog';
 import {
   COLUMNS,

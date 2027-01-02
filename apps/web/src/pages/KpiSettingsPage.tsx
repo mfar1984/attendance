@@ -1,4 +1,4 @@
-import { Bell, Layers, Mail, Pencil, Plus, Save, Trash2, TriangleAlert, Trophy } from 'lucide-react';
+import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -45,8 +45,8 @@ const CATEGORY_TONES: Record<CompetencyCategory, 'neutral' | 'info' | 'accent'> 
 
 const CATEGORY_DOTS: Record<CompetencyCategory, string> = {
   core: 'bg-slate-400',
-  functional: 'bg-sky-500',
-  leadership: 'bg-fuchsia-500',
+  functional: 'bg-brand-600',
+  leadership: 'bg-slate-400',
 };
 
 /**
@@ -72,25 +72,21 @@ export function KpiSettingsPage(): ReactNode {
             id: 'competencies',
             label: <T k="kpi.settings.tab.competencies" />,
             labelText: t('kpi.settings.tab.competencies'),
-            icon: <Layers className="size-4" aria-hidden />,
           },
           {
             id: 'grades',
             label: <T k="kpi.settings.tab.grades" />,
             labelText: t('kpi.settings.tab.grades'),
-            icon: <Trophy className="size-4" aria-hidden />,
           },
           {
             id: 'notify',
             label: <T k="hr.notify.tab" />,
             labelText: t('hr.notify.tab'),
-            icon: <Bell className="size-4" aria-hidden />,
           },
           {
             id: 'templates',
             label: <T k="hr.template.tab" />,
             labelText: t('hr.template.tab'),
-            icon: <Mail className="size-4" aria-hidden />,
           },
         ]}
       />
@@ -224,13 +220,12 @@ function CompetenciesTab(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         columns={[
           { header: <T k="kpi.competency.column.name" /> },
           { header: <T k="kpi.competency.column.category" />, width: 'w-36' },
@@ -249,13 +244,11 @@ function CompetenciesTab(): ReactNode {
               key={row.id}
               className={cn(
                 'border-b border-slate-100 hover:bg-slate-50/70',
-                // A retired competency that forms still ask about is something to notice.
-                !row.active && inUse && 'bg-amber-50/40',
               )}
             >
               <td className="px-5 py-2.5">
                 <span
-                  className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}
+                  className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}
                 >
                   {row.name}
                 </span>
@@ -272,7 +265,7 @@ function CompetenciesTab(): ReactNode {
                 {inUse ? (
                   <T k="kpi.competency.used" vars={{ count: row.templateCount }} />
                 ) : (
-                  <span className="text-slate-400">
+                  <span className="text-slate-500">
                     <T k="kpi.competency.used.none" />
                   </span>
                 )}
@@ -653,7 +646,7 @@ function GradesTab(): ReactNode {
   /*
    * One list of faults on the screen, never two. While editing it is the draft's, which is what
    * the save would be refused on; otherwise it is the stored set's, from the server — a gap already
-   * saved is refusing submissions right now, so it is rose rather than amber.
+   * saved is refusing submissions right now, so it is red rather than a plain note.
    */
   const faults = dirty ? localFaults : (payload?.faults ?? []);
 
@@ -706,12 +699,11 @@ function GradesTab(): ReactNode {
       />
 
       {(error !== null || notice !== null || faults.length > 0) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
           {faults.length > 0 && (
             <PanelNote
               tone={dirty ? 'warn' : 'danger'}
-              icon={<TriangleAlert className="size-3.5" aria-hidden />}
             >
               <span className="block font-medium">
                 <T k="kpi.grade.faults" />
@@ -729,7 +721,6 @@ function GradesTab(): ReactNode {
       )}
 
       <RecordTable
-        framed
         columns={[
           { header: <T k="kpi.grade.column.code" />, width: 'w-24' },
           { header: <T k="kpi.grade.column.name" /> },
@@ -745,7 +736,7 @@ function GradesTab(): ReactNode {
           <tr key={index} className="border-b border-slate-100 hover:bg-slate-50/70">
             <td className="px-5 py-2.5">
               <span
-                className="inline-flex min-w-8 justify-center rounded px-1.5 py-0.5 text-[11px] font-semibold text-white uppercase"
+                className="inline-flex min-w-8 justify-center rounded-[1px] px-1.5 py-0.5 text-[13px] font-semibold text-white uppercase"
                 style={{ backgroundColor: grade.color }}
               >
                 {grade.code || '—'}
@@ -757,7 +748,7 @@ function GradesTab(): ReactNode {
             </td>
             <td className="px-2 py-2.5 text-right text-xs tabular-nums text-slate-600">
               {grade.bonusMonths === '' ? (
-                <span className="text-slate-400">
+                <span className="text-slate-500">
                   <T k="kpi.grade.bonusNone" />
                 </span>
               ) : (
@@ -794,7 +785,8 @@ function GradesTab(): ReactNode {
 
       {mayEdit && (
         <PanelActions
-          hint={dirty ? <T k="kpi.grade.unsaved" /> : <T k="kpi.grade.note.set" />}
+          hint={dirty ? <T k="kpi.grade.unsaved" /> : undefined}
+          about={<T k="kpi.grade.note.set" />}
         >
           <Button
             // Refused locally too, so the coverage rule reads as part of the form.
@@ -926,7 +918,7 @@ function GradeDialog({
                 onClick={() => set({ color })}
                 style={{ backgroundColor: color }}
                 className={cn(
-                  'size-7 rounded-md ring-offset-2',
+                  'size-7 rounded-[1px] ring-offset-2',
                   draft.color === color ? 'ring-2 ring-slate-900' : 'ring-0',
                 )}
               />

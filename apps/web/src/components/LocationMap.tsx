@@ -155,14 +155,14 @@ export function LocationMap({
             }}
             placeholder={t('org.loc.map.search.placeholder')}
             aria-label={t('org.loc.map.search.placeholder')}
-            className="focus:border-brand-500 focus:ring-brand-500/20 w-full rounded-lg border border-slate-300 py-2 pr-3 pl-9 text-sm outline-none focus:ring-2"
+            className="focus:border-brand-500 focus:ring-brand-500/20 w-full rounded-[1px] border border-slate-300 py-2 pr-3 pl-9 text-sm outline-none focus:ring-2"
           />
         </div>
         <button
           type="button"
           onClick={() => void search()}
           disabled={busy || query.trim() === ''}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-[1px] border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
           {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
           <T k="org.loc.map.search" />
@@ -180,7 +180,7 @@ export function LocationMap({
         </p>
       )}
       {places !== null && places.length > 0 && (
-        <ul className="max-h-32 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 text-sm">
+        <ul className="max-h-32 divide-y divide-slate-100 overflow-y-auto rounded-[1px] border border-slate-200 text-sm">
           {places.map((place) => (
             <li key={`${String(place.lat)},${String(place.lng)}`}>
               <button
@@ -200,7 +200,7 @@ export function LocationMap({
       )}
 
       {/* `isolate` keeps the map's own stacking (its controls sit at z-index 1000) inside this box. */}
-      <div ref={holder} className="isolate h-64 w-full rounded-lg border border-slate-300" />
+      <div ref={holder} className="isolate h-64 w-full rounded-[1px] border border-slate-300" />
       <p className="text-xs text-slate-500">
         <T k="org.loc.map.hint" />
       </p>

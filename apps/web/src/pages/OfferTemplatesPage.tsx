@@ -66,13 +66,12 @@ export function OfferTemplatesPage(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="offer.templates.empty" />}

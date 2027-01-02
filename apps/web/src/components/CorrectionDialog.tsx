@@ -144,13 +144,13 @@ export function CorrectionDialog({
         <Feedback error={error} />
 
         {locked !== null && (
-          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="rounded-[1px] border border-slate-400 bg-slate-50 px-3 py-2 text-sm text-slate-800">
             <T k="correction.locked" vars={{ period: locked }} />
           </p>
         )}
 
         {view !== null && (
-          <div className="grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
+          <div className="grid grid-cols-3 gap-3 rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm">
             <Summary label={<T k="correction.summary.in" />} value={formatTime(view.record?.checkInAt ?? null)} />
             <Summary label={<T k="correction.summary.out" />} value={formatTime(view.record?.checkOutAt ?? null)} />
             <Summary
@@ -171,11 +171,11 @@ export function CorrectionDialog({
             <T k="correction.scans.title" />
           </h3>
           {view !== null && view.punches.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+            <p className="rounded-[1px] border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500">
               <T k="correction.scans.none" />
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <ul className="divide-y divide-slate-100 rounded-[1px] border border-slate-200">
               {(view?.punches ?? []).map((punch) => (
                 <li key={punch.id} className="flex items-start gap-3 px-3 py-2">
                   <span
@@ -224,7 +224,7 @@ export function CorrectionDialog({
                         setPending(punch);
                         setPendingReason('');
                       }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-[1px] px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
                     >
                       {punch.state === 'excluded' ? (
                         <>
@@ -246,8 +246,8 @@ export function CorrectionDialog({
         </div>
 
         {pending !== null && (
-          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-            <p className="text-sm text-amber-900">
+          <div className="space-y-2 rounded-[1px] border border-slate-400 bg-slate-50 p-3">
+            <p className="text-sm text-slate-800">
               <T
                 k={pending.state === 'excluded' ? 'correction.confirm.restore' : 'correction.confirm.exclude'}
                 vars={{ time: formatTime(pending.punchAt) }}
@@ -271,7 +271,7 @@ export function CorrectionDialog({
         )}
 
         {editable && pending === null && (
-          <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+          <div className="space-y-3 rounded-[1px] border border-slate-200 p-3">
             <h3 className="text-sm font-semibold text-slate-700">
               <T k="correction.add.title" />
             </h3>
@@ -294,7 +294,7 @@ export function CorrectionDialog({
                 type="checkbox"
                 checked={nextDay}
                 onChange={(event) => setNextDay(event.target.checked)}
-                className="size-4 rounded border-slate-300"
+                className="size-4 rounded-[1px] border-slate-300"
               />
               <T k="correction.add.nextDay" />
             </label>
@@ -321,7 +321,7 @@ export function CorrectionDialog({
 function Summary({ label, value }: { label: ReactNode; value: ReactNode }): ReactNode {
   return (
     <div>
-      <span className="block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{label}</span>
+      <span className="block text-[13px] font-semibold text-slate-500">{label}</span>
       <span className="font-mono text-sm tabular-nums text-slate-800">{value}</span>
     </div>
   );

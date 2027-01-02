@@ -3,7 +3,7 @@
  * Syif, the leave calendar and delegate approvers under Kelulusan › Cuti, and bulk updates under
  * Staf › Senarai Staf. Every screen is a tab of an existing sidebar row.
  */
-import { CalendarDays, Clock, Pencil, Plus, Power, Search, Shuffle, Trash2, TriangleAlert, Undo2, Users, X } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, Undo2, Users, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -19,6 +19,7 @@ import {
   SettingsStack,
 } from '../components/RecordPanel';
 import { StaffPicker, type PickedStaff } from '../components/StaffPicker';
+import { InfoTip } from '../components/InfoTip';
 import { Badge, Button, CheckCard, Field, SelectField, TextArea } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { formatDateOnly, formatTime, lookupsApi, type Lookups } from '../lib/operations-api';
@@ -187,7 +188,7 @@ function SwitchesSection({
 
   return (
     <>
-      <PanelSection title={<T k="shiftLeave.switch.title" />} icon={<Power className="size-4" aria-hidden />} />
+      <PanelSection title={<T k="shiftLeave.switch.title" />} />
       <SettingsStack>
         <Feedback error={error} />
         <SettingsGroup title={<T k="shiftLeave.switch.flexi" />} action={state(data.settings.flexiEnabled, data.settings.flexiFrom)}>
@@ -260,17 +261,17 @@ function FlexiSection({
     <>
       <PanelSection
         title={<T k="shiftLeave.flexi.title" />}
-        subtitle={<T k="shiftLeave.flexi.subtitle" />}
-        icon={<Clock className="size-4" aria-hidden />}
+        subtitle={
+          <>
+            <T k="shiftLeave.flexi.subtitle" />{' '}
+            <T k="shiftLeave.flexi.how" />
+          </>
+        }
       />
       <PanelBody className="space-y-2">
         <Feedback error={error} />
-        <PanelNote>
-          <T k="shiftLeave.flexi.how" />
-        </PanelNote>
       </PanelBody>
       <RecordTable
-        framed
         loading={false}
         rowCount={data.patterns.length}
         empty={<T k="shiftLeave.flexi.empty" />}
@@ -300,7 +301,7 @@ function FlexiSection({
             <td className="px-2 py-2.5 text-xs tabular-nums">{pattern.rule ? formatDuration(pattern.rule.requiredMinutes, t, 'zero') : '—'}</td>
             <td className="px-2 py-2.5">
               {!pattern.eligible ? (
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500">
                   <T k="shiftLeave.flexi.notEligible" />
                 </span>
               ) : pattern.rule === null ? (
@@ -435,7 +436,7 @@ function FlexiDialog({
         <PanelNote>
           <T k="shiftLeave.flexi.how" />
         </PanelNote>
-        <div className="rounded-lg border border-slate-200 p-3">
+        <div className="rounded-[1px] border border-slate-200 p-3">
           <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
             <Field label={<T k="shiftLeave.flexi.try.in" />} type="time" value={tryIn} onChange={(event) => setTryIn(event.target.value)} />
             <Field label={<T k="shiftLeave.flexi.try.out" />} type="time" value={tryOut} onChange={(event) => setTryOut(event.target.value)} />
@@ -488,7 +489,6 @@ function GroupsSection({
       <PanelSection
         title={<T k="shiftLeave.group.title" />}
         subtitle={<T k="shiftLeave.group.subtitle" />}
-        icon={<Shuffle className="size-4" aria-hidden />}
         action={
           mayEdit ? (
             <Button onClick={() => setEditing('new')} disabled={data.shifts.length === 0}>
@@ -504,7 +504,6 @@ function GroupsSection({
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={false}
         rowCount={data.groups.length}
         empty={<T k={data.shifts.length === 0 ? 'shiftLeave.group.noShifts' : 'shiftLeave.group.empty'} />}
@@ -714,7 +713,7 @@ function MembersDialog({
             </Button>
           </div>
         )}
-        <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+        <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-[1px] border border-slate-200">
           {(members ?? []).map((member) => (
             <li key={member.id} className="flex items-center gap-2 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1">
@@ -728,7 +727,7 @@ function MembersDialog({
             </li>
           ))}
           {members !== null && members.length === 0 && (
-            <li className="px-3 py-6 text-center text-sm text-slate-500">
+            <li className="px-3 py-6 text-sm text-slate-500">
               <T k="shiftLeave.group.noMembers" />
             </li>
           )}
@@ -767,7 +766,7 @@ function DetectionsSection(): ReactNode {
 
   return (
     <>
-      <PanelSection title={<T k="shiftLeave.detect.title" />} subtitle={<T k="shiftLeave.detect.subtitle" />} icon={<CalendarDays className="size-4" aria-hidden />} />
+      <PanelSection title={<T k="shiftLeave.detect.title" />} subtitle={<T k="shiftLeave.detect.subtitle" />} />
       <PanelBody className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label={<T k="shiftLeave.common.from" />} type="date" value={from || (data?.from ?? '')} onChange={(event) => setFrom(event.target.value)} />
@@ -781,7 +780,6 @@ function DetectionsSection(): ReactNode {
         <Feedback error={error} notice={notice} />
       </PanelBody>
       <RecordTable
-        framed
         loading={data === null}
         rowCount={data?.rows.length ?? 0}
         empty={<T k="shiftLeave.detect.empty" />}
@@ -819,7 +817,7 @@ function DetectionsSection(): ReactNode {
                 </Badge>
               )}
             </td>
-            <td className="px-2 py-2.5 font-mono text-[11px] text-slate-500">{row.candidates}</td>
+            <td className="px-2 py-2.5 font-mono text-[13px] text-slate-500">{row.candidates}</td>
             <td className="px-2 py-2.5">
               {data?.mayCorrect === true && row.overrideShiftId === null && (
                 <RowActions>
@@ -988,12 +986,12 @@ export function LeaveCalendarPage(): ReactNode {
               .filter((type) => data.entries.some((entry) => entry.leaveTypeId === type.id))
               .map((type) => (
                 <span key={type.id} className="inline-flex items-center gap-1">
-                  <span className="size-3 rounded-sm" style={{ background: type.colour ?? '#3b82f6' }} aria-hidden />
+                  <span className="size-3 rounded-[1px]" style={{ background: type.colour ?? '#3b82f6' }} aria-hidden />
                   {type.code} · {type.name}
                 </span>
               ))}
             <span className="inline-flex items-center gap-1">
-              <span className="size-3 rounded-sm border border-dashed border-amber-500 bg-amber-100" aria-hidden />
+              <span className="size-3 rounded-[1px] border border-dashed border-slate-400 bg-slate-50" aria-hidden />
               <T k="shiftLeave.calendar.pending" />
             </span>
           </div>
@@ -1004,7 +1002,7 @@ export function LeaveCalendarPage(): ReactNode {
           <table className="min-w-full border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 text-slate-500">
-                <th scope="col" className="sticky left-0 z-10 min-w-48 bg-slate-50 px-3 py-2 text-left font-medium">
+                <th scope="col" className="sticky left-0 z-10 min-w-48 bg-slate-50 pr-3 pl-4 md:pl-6 py-2 text-left font-medium">
                   <T k="shiftLeave.common.staff" />
                 </th>
                 {data.days.map((day) => (
@@ -1017,9 +1015,9 @@ export function LeaveCalendarPage(): ReactNode {
             <tbody>
               {data.staff.map((person) => (
                 <tr key={person.id} className="border-t border-slate-100">
-                  <th scope="row" className="sticky left-0 z-10 bg-white px-3 py-1.5 text-left font-normal">
+                  <th scope="row" className="sticky left-0 z-10 bg-white pr-3 pl-4 md:pl-6 py-1.5 text-left font-normal">
                     <span className="block truncate font-medium text-slate-800">{person.fullName}</span>
-                    <span className="text-[11px] text-slate-500">{person.department?.name ?? ''}</span>
+                    <span className="text-[13px] text-slate-500">{person.department?.name ?? ''}</span>
                   </th>
                   {data.days.map((day) => {
                     const entry = cell.get(`${String(person.id)}|${day}`);
@@ -1029,7 +1027,7 @@ export function LeaveCalendarPage(): ReactNode {
                       <td key={day} className={`h-8 px-0.5 text-center ${isWeekend(day) ? 'bg-slate-50' : ''}`} title={label}>
                         {entry !== undefined && (
                           <span
-                            className={`mx-auto block h-5 rounded-sm text-[10px] leading-5 font-semibold ${entry.status === 'pending' ? 'border border-dashed border-amber-500 bg-amber-100 text-amber-800' : 'text-white'} ${entry.half !== null ? 'w-2.5' : 'w-5'}`}
+                            className={`mx-auto block h-5 rounded-[1px] text-[13px] leading-5 font-semibold ${entry.status === 'pending' ? 'border border-dashed border-slate-400 bg-slate-50 text-slate-800' : 'text-white'} ${entry.half !== null ? 'w-2.5' : 'w-5'}`}
                             style={entry.status === 'approved' ? { background: type?.colour ?? '#3b82f6' } : undefined}
                             aria-label={label}
                           >
@@ -1043,7 +1041,7 @@ export function LeaveCalendarPage(): ReactNode {
               ))}
               {data.staff.length === 0 && (
                 <tr>
-                  <td colSpan={data.days.length + 1} className="py-12 text-center text-sm text-slate-500">
+                  <td colSpan={data.days.length + 1} className="px-4 py-12 text-sm text-slate-500 md:px-6">
                     <T k="shiftLeave.calendar.empty" />
                   </td>
                 </tr>
@@ -1052,7 +1050,7 @@ export function LeaveCalendarPage(): ReactNode {
             {data.staff.length > 0 && (
               <tfoot>
                 <tr className="border-t border-slate-200 bg-slate-50 font-medium text-slate-600">
-                  <th scope="row" className="sticky left-0 bg-slate-50 px-3 py-1.5 text-left">
+                  <th scope="row" className="sticky left-0 bg-slate-50 pr-3 pl-4 md:pl-6 py-1.5 text-left">
                     <T k="shiftLeave.calendar.perDay" />
                   </th>
                   {data.perDay.map((row) => (
@@ -1101,7 +1099,7 @@ function CalendarSettingsSection({ settings, onSaved }: { settings: CalendarSett
 
   return (
     <>
-      <PanelSection title={<T k="shiftLeave.calendar.settings" />} icon={<Power className="size-4" aria-hidden />} />
+      <PanelSection title={<T k="shiftLeave.calendar.settings" />} />
       <SettingsStack>
         <Feedback error={error} />
         <div className="grid gap-3 sm:grid-cols-3">
@@ -1162,7 +1160,7 @@ export function LeaveColleaguesPanel({ requestId }: { requestId: number }): Reac
     );
   }
   return (
-    <PanelNote tone={data.warn ? 'warn' : 'info'} icon={data.warn ? <TriangleAlert className="size-3.5" aria-hidden /> : <Users className="size-3.5" aria-hidden />}>
+    <PanelNote tone={data.warn ? 'warn' : 'info'}>
       <p className="font-medium">
         <T k={data.warn ? 'shiftLeave.colleagues.warn' : 'shiftLeave.colleagues.title'} vars={{ count: data.colleagues.length, department: data.department, peak: data.peak }} />
       </p>
@@ -1181,7 +1179,7 @@ export function LeaveColleaguesPanel({ requestId }: { requestId: number }): Reac
         ))}
       </ul>
       {data.colleagues.length > 8 && <T k="shiftLeave.colleagues.more" vars={{ count: data.colleagues.length - 8 }} />}
-      <p className="mt-1 text-[11px] opacity-80">
+      <p className="mt-1 text-[13px] opacity-80">
         <T k="shiftLeave.colleagues.info" />
       </p>
     </PanelNote>
@@ -1211,25 +1209,29 @@ export function MyLeaveCalendarPanel(): ReactNode {
   const marked = new Set(data.entries.map((entry) => `${String(entry.staffId)}|${entry.day}`));
   const halfOf = new Map(data.entries.map((entry) => [`${String(entry.staffId)}|${entry.day}`, entry.half]));
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-end gap-3 px-4 pt-4 md:px-5">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-slate-800">
+    <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:px-6">
+        <h2 className="flex items-center gap-0.5 text-sm font-semibold text-slate-800">
             <T k="my.shiftLeave.calendar.title" />
-          </h2>
-          <p className="text-xs text-slate-500">
-            <T k="my.shiftLeave.calendar.subtitle" vars={{ department: data.department ?? '—' }} />
-          </p>
-        </div>
-        <Field label={<T k="shiftLeave.calendar.month" />} type="month" value={month} onChange={(event) => setMonth(event.target.value || thisMonth())} />
+          <InfoTip
+            label={<T k="my.shiftLeave.calendar.title" />}
+            text={<T k="my.shiftLeave.calendar.subtitle" vars={{ department: data.department ?? '—' }} />}
+          />
+        </h2>
+        <input
+          type="month"
+          aria-label={t('shiftLeave.calendar.month')}
+          className="h-9 border border-slate-300 bg-white px-3 text-sm"
+          value={month} onChange={(event) => setMonth(event.target.value || thisMonth())}
+        />
       </div>
-      <div className="mt-3 overflow-x-auto border-t border-slate-200">
+      <div className="overflow-x-auto border-t border-slate-200">
         <table className="min-w-full text-xs">
           <thead>
             <tr className="bg-slate-50 text-slate-500">
-              <th scope="col" className="sticky left-0 min-w-40 bg-slate-50 px-3 py-2 text-left font-medium" />
+              <th scope="col" className="sticky left-0 min-w-40 bg-slate-50 pr-3 pl-4 md:pl-6 py-2 text-left font-medium" />
               {data.days.map((day) => (
-                <th key={day} scope="col" className={`w-6 py-2 text-center font-medium tabular-nums ${isWeekend(day) ? 'bg-slate-100' : ''}`}>
+                <th key={day} scope="col" className={`w-6 min-w-6 py-2 text-center font-medium tabular-nums ${isWeekend(day) ? 'bg-slate-100' : ''}`}>
                   {Number(day.slice(8))}
                 </th>
               ))}
@@ -1238,7 +1240,7 @@ export function MyLeaveCalendarPanel(): ReactNode {
           <tbody>
             {data.staff.map((person) => (
               <tr key={person.id} className="border-t border-slate-100">
-                <th scope="row" className="sticky left-0 truncate bg-white px-3 py-1.5 text-left font-medium text-slate-700">
+                <th scope="row" className="sticky left-0 truncate bg-white py-1.5 pr-3 pl-4 md:pl-6 text-left font-medium text-slate-700">
                   {person.fullName}
                 </th>
                 {data.days.map((day) => {
@@ -1246,7 +1248,7 @@ export function MyLeaveCalendarPanel(): ReactNode {
                   return (
                     <td key={day} className={`h-7 text-center ${isWeekend(day) ? 'bg-slate-50' : ''}`}>
                       {marked.has(key) && (
-                        <span className="bg-brand-600 mx-auto block h-4 w-4 rounded-sm text-[9px] leading-4 font-semibold text-white" title={t('shiftLeave.calendar.leave')}>
+                        <span className="bg-brand-600 mx-auto block h-4 w-4 rounded-[1px] text-[9px] leading-4 font-semibold text-white" title={t('shiftLeave.calendar.leave')}>
                           {halfOf.get(key) !== null ? '½' : 'C'}
                         </span>
                       )}
@@ -1257,7 +1259,7 @@ export function MyLeaveCalendarPanel(): ReactNode {
             ))}
             {data.staff.length === 0 && (
               <tr>
-                <td colSpan={data.days.length + 1} className="py-8 text-center text-sm text-slate-500">
+                <td colSpan={data.days.length + 1} className="px-4 py-8 text-sm text-slate-500 md:px-6">
                   <T k="my.shiftLeave.calendar.empty" />
                 </td>
               </tr>
@@ -1303,7 +1305,7 @@ export function LeaveDelegationPage(): ReactNode {
     <PanelCard title={<T k="shiftLeave.delegation.title" />} subtitle={<T k="shiftLeave.delegation.subtitle" />}>
       <PanelSection
         title={<T k="shiftLeave.delegation.list" />}
-        icon={<Users className="size-4" aria-hidden />}
+        subtitle={<T k="shiftLeave.delegation.how" />}
         action={
           data?.mayCreate === true ? (
             <Button onClick={() => setCreating(true)}>
@@ -1315,12 +1317,8 @@ export function LeaveDelegationPage(): ReactNode {
       />
       <PanelBody className="space-y-2">
         <Feedback error={error} notice={notice} />
-        <PanelNote>
-          <T k="shiftLeave.delegation.how" />
-        </PanelNote>
       </PanelBody>
       <RecordTable
-        framed
         loading={data === null}
         rowCount={data?.rows.length ?? 0}
         empty={<T k="shiftLeave.delegation.empty" />}
@@ -1336,7 +1334,7 @@ export function LeaveDelegationPage(): ReactNode {
           <tr key={row.id} className="border-b border-slate-100 align-top">
             <td className="px-5 py-2.5">
               <span className="font-medium text-slate-800">{row.delegator.label}</span>
-              <span className="mx-1.5 text-slate-400">→</span>
+              <span className="mx-1.5 text-slate-500">→</span>
               <span className="font-medium text-slate-800">{row.delegate.label}</span>
               {row.createdByLabel !== null && (
                 <span className="block text-xs text-slate-500">
@@ -1563,7 +1561,7 @@ export function StaffBulkPage(): ReactNode {
 
   return (
     <PanelCard title={<T k="shiftLeave.bulk.title" />} subtitle={<T k="shiftLeave.bulk.subtitle" />}>
-      <PanelSection title={<T k="shiftLeave.bulk.step.select" />} icon={<Search className="size-4" aria-hidden />} />
+      <PanelSection title={<T k="shiftLeave.bulk.step.select" />} />
       <PanelBody className="space-y-3">
         <Feedback error={error} notice={notice} />
         <div className="grid items-end gap-3 sm:grid-cols-5">
@@ -1612,7 +1610,7 @@ export function StaffBulkPage(): ReactNode {
       {list !== null && (
         <div className="max-h-80 overflow-y-auto border-t border-slate-200">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-slate-50 text-left text-[11px] tracking-wide text-slate-500 uppercase">
+            <thead className="sticky top-0 bg-slate-50 text-left text-[13px] text-slate-500">
               <tr>
                 <th scope="col" className="w-10 px-5 py-2">
                   <input
@@ -1676,11 +1674,11 @@ export function StaffBulkPage(): ReactNode {
 
       {options?.mayEdit === true && (
         <>
-          <PanelSection title={<T k="shiftLeave.bulk.step.change" />} icon={<Pencil className="size-4" aria-hidden />} />
+          <PanelSection title={<T k="shiftLeave.bulk.step.change" />} />
           <SettingsStack>
             <div className="grid gap-3 sm:grid-cols-2">
               {(['departmentId', 'locationId', 'workPatternId', 'reportsToId'] as const).map((field) => (
-                <div key={field} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                <div key={field} className="space-y-2 rounded-[1px] border border-slate-200 bg-white p-3">
                   <CheckCard
                     checked={use[field]}
                     disabled={field === 'workPatternId' && !options.mayChangePattern}
@@ -1708,9 +1706,11 @@ export function StaffBulkPage(): ReactNode {
                 </div>
               ))}
             </div>
-            <PanelNote tone="warn">
-              <T k="shiftLeave.bulk.warning" />
-            </PanelNote>
+            <div>
+              <PanelNote tone="warn">
+                <T k="shiftLeave.bulk.warning" />
+              </PanelNote>
+            </div>
             <div className="flex justify-end">
               <Button
                 variant="ghost"
@@ -1747,7 +1747,6 @@ export function StaffBulkPage(): ReactNode {
             </PanelBody>
           )}
           <RecordTable
-            framed
             loading={false}
             rowCount={preview.rows.length}
             empty={<T k="shiftLeave.bulk.preview.nothing" />}

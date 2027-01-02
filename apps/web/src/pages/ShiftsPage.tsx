@@ -1,15 +1,5 @@
 ﻿import type { LabelKey } from '@attendance/shared';
-import {
-  CircleCheck,
-  Clock,
-  Layers,
-  Moon,
-  Pencil,
-  Plus,
-  Tag,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
+import { Layers, Moon, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -186,7 +176,6 @@ export function ShiftsPage(): ReactNode {
             id: 'patterns',
             label: <T k="shifts.tab.patterns" />,
             labelText: t('shifts.tab.patterns'),
-            icon: <Clock className="size-4" aria-hidden />,
             count: patterns.rows.length,
           },
         ]
@@ -197,7 +186,6 @@ export function ShiftsPage(): ReactNode {
             id: 'shifts',
             label: <T k="shifts.tab.shifts" />,
             labelText: t('shifts.tab.shifts'),
-            icon: <Tag className="size-4" aria-hidden />,
             count: shifts.rows.length,
           },
         ]
@@ -298,13 +286,12 @@ function PatternsPanel({
       />
 
       {(list.error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={list.error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="shifts.pattern.empty" />}
@@ -335,13 +322,13 @@ function PatternsPanel({
                 <td className="px-5 py-2.5">
                   <span className="block font-medium text-slate-800">{row.name}</span>
                   {row.description !== null && row.description.length > 0 && (
-                    <span className="block truncate text-[11px] text-slate-400">
+                    <span className="block truncate text-[13px] text-slate-500">
                       {row.description}
                     </span>
                   )}
                 </td>
                 <td className="px-2 py-2.5">
-                  <Badge tone={KIND_TONES[row.kind] ?? 'neutral'} className="uppercase">
+                  <Badge tone={KIND_TONES[row.kind] ?? 'neutral'}>
                     <TEnum k={KIND_LABELS[row.kind]} fallback={row.kind} />
                   </Badge>
                 </td>
@@ -351,7 +338,7 @@ function PatternsPanel({
                       {blocksLabel(row.timeBlocks)}
                     </span>
                     {crossesMidnight && (
-                      <Badge tone="warning" className="uppercase">
+                      <Badge tone="warning">
                         <Moon className="size-3" aria-hidden />
                         <T k="shifts.pattern.overnight" />
                       </Badge>
@@ -368,7 +355,7 @@ function PatternsPanel({
                   {row.shiftCount}
                 </td>
                 <td className="px-2 py-2.5">
-                  <Badge tone={row.active ? 'success' : 'neutral'} className="uppercase">
+                  <Badge tone={row.active ? 'success' : 'neutral'}>
                     <T k={row.active ? 'app.status.active' : 'app.status.inactive'} />
                   </Badge>
                 </td>
@@ -412,10 +399,10 @@ function PatternsPanel({
                   <td colSpan={8} className="px-5 py-3">
                     {/* Each block's own windows: the row above can only show the first and last
                         times, and the grace windows are what decide which scans count. */}
-                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    <div className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
                       <table className="w-full text-xs">
                         <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50 text-left tracking-wide text-slate-500 uppercase">
+                          <tr className="border-b border-slate-200 bg-slate-50 text-left text-slate-500">
                             <th scope="col" className="px-3 py-1.5 font-medium">
                               <T k="shifts.block.column.block" />
                             </th>
@@ -454,7 +441,7 @@ function PatternsPanel({
                               <td className="px-3 py-1.5 font-mono text-slate-700 tabular-nums">
                                 {block.endTime}
                                 {block.endsNextDay && (
-                                  <span className="ml-1 text-amber-700">
+                                  <span className="ml-1 text-slate-800">
                                     <T k="shifts.block.nextDay" />
                                   </span>
                                 )}
@@ -674,7 +661,7 @@ function PatternDialog({
 
         <fieldset className="space-y-3">
           <legend className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
-            <Layers className="size-4 text-slate-400" aria-hidden />
+            <Layers className="size-4 text-slate-500" aria-hidden />
             <T k="shifts.pattern.dialog.blocks" />
           </legend>
           {/* The rule that holds across blocks, so it sits with the blocks rather than under one. */}
@@ -683,7 +670,7 @@ function PatternDialog({
           </p>
 
           {blocks.map((block, index) => (
-            <div key={index} className="rounded-lg border border-slate-200 p-3">
+            <div key={index} className="rounded-[1px] border border-slate-200 p-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-600">
                   <T k="shifts.pattern.dialog.blockLabel" vars={{ order: block.blockOrder }} />
@@ -739,7 +726,6 @@ function PatternDialog({
                 <CheckCard
                   checked={block.endsNextDay}
                   onChange={(checked) => update(index, { endsNextDay: checked })}
-                  icon={<Moon className="size-4" aria-hidden />}
                   title={<T k="shifts.pattern.dialog.endsNextDay" />}
                   hint={<T k="shifts.pattern.dialog.endsNextDay.hint" />}
                 />
@@ -760,7 +746,6 @@ function PatternDialog({
           <CheckCard
             checked={active}
             onChange={setActive}
-            icon={<CircleCheck className="size-4" aria-hidden />}
             title={<T k="shifts.dialog.active" />}
             hint={<T k="shifts.pattern.dialog.active.hint" />}
           />
@@ -846,10 +831,10 @@ function ShiftsPanel({
       />
 
       {(list.error !== null || notice !== null || noPattern) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={list.error} notice={notice} />
           {noPattern && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="shifts.shift.needPattern" />
             </PanelNote>
           )}
@@ -857,7 +842,6 @@ function ShiftsPanel({
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="shifts.shift.empty" />}
@@ -889,7 +873,7 @@ function ShiftsPanel({
                 {row.rosterCount}
               </td>
               <td className="px-2 py-2.5">
-                <Badge tone={row.active ? 'success' : 'neutral'} className="uppercase">
+                <Badge tone={row.active ? 'success' : 'neutral'}>
                   <T k={row.active ? 'app.status.active' : 'app.status.inactive'} />
                 </Badge>
               </td>
@@ -1062,7 +1046,7 @@ function ShiftDialog({
                 type="color"
                 value={colour}
                 onChange={(event) => setColour(event.target.value)}
-                className="h-9 w-14 rounded-lg border border-slate-300"
+                className="h-9 w-14 rounded-[1px] border border-slate-300"
               />
               <span className="font-mono text-xs text-slate-600">{colour}</span>
             </div>
@@ -1075,7 +1059,6 @@ function ShiftDialog({
           <CheckCard
             checked={active}
             onChange={setActive}
-            icon={<CircleCheck className="size-4" aria-hidden />}
             title={<T k="shifts.dialog.active" />}
             hint={<T k="shifts.shift.dialog.active.hint" />}
           />

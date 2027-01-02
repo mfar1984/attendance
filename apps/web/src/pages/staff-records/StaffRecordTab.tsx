@@ -15,7 +15,7 @@ import { InsurancePanel } from './insurance';
 function Block({ title, children }: { title: ReactNode; children: ReactNode }): ReactNode {
   return (
     <section className="border-t border-slate-200 first:border-t-0">
-      <h3 className="bg-slate-50/80 px-5 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</h3>
+      <h3 className="bg-slate-50 px-4 py-2 text-[13px] font-medium text-slate-500 md:px-6">{title}</h3>
       {children}
     </section>
   );
@@ -55,7 +55,7 @@ export function StaffRecordTab({ staffId }: { staffId: number }): ReactNode {
   }
   if (sections.length === 0) {
     return (
-      <p className="px-5 py-8 text-center text-sm text-slate-500">
+      <p className="px-5 py-8 text-sm text-slate-500">
         <T k="staffRec.tab.none" />
       </p>
     );

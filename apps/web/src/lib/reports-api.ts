@@ -229,17 +229,17 @@ export const LEAVE_STATUS_LABELS: Record<LeaveStatus, LabelKey> = {
 };
 
 export const LEAVE_STATUS_DOT: Record<LeaveStatus, string> = {
-  pending: 'bg-amber-500',
+  pending: 'border-2 border-slate-500',
   approved: 'bg-emerald-500',
   rejected: 'bg-rose-500',
   cancelled: 'bg-slate-400',
 };
 
-export const LEAVE_STATUS_BADGE: Record<LeaveStatus, string> = {
-  pending: 'bg-amber-50 text-amber-800',
-  approved: 'bg-emerald-50 text-emerald-700',
-  rejected: 'bg-rose-50 text-rose-700',
-  cancelled: 'bg-slate-100 text-slate-600',
+export const LEAVE_TONES: Record<LeaveStatus, 'success' | 'warning' | 'danger' | 'neutral'> = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  cancelled: 'neutral',
 };
 
 export const leaveApi = {

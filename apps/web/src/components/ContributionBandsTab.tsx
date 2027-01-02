@@ -1,11 +1,11 @@
 import type { LabelKey } from '@attendance/shared';
-import { ChevronDown, ChevronRight, CircleCheck, ExternalLink, Info, Scale, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, ExternalLink, TriangleAlert } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 import { payrollApi, type BandFigures, type ContributionBandsPayload } from '../lib/payroll-api';
 import { T, useLabels } from '../lib/translation';
-import { SettingRow, Switch } from './ChannelForm';
+import { SettingRow, Switch } from './SheetForm';
 import { Feedback } from './Dialog';
 import { PanelBody, PanelNote, PanelSection, RecordTable, SettingsGroup, SettingsStack } from './RecordPanel';
 import { Badge, Field } from './ui';
@@ -97,18 +97,19 @@ export function ContributionBandsTab(): ReactNode {
   return (
     <>
       <PanelSection
-        icon={<Scale className="size-4" aria-hidden />}
         title={<T k="pay.bands.title" />}
-        subtitle={<T k="pay.bands.subtitle" />}
+        subtitle={
+          <>
+            <T k="pay.bands.subtitle" />{' '}
+            <T k="pay.bands.intro" />
+          </>
+        }
       />
       <PanelBody className="space-y-2">
         <Feedback error={error} notice={notice} />
-        <PanelNote icon={<Info className="size-3.5" aria-hidden />}>
-          <T k="pay.bands.intro" />
-        </PanelNote>
         {payload !== null && (
           // KWSP: said plainly, with the file that is needed.
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="pay.bands.kwspMissing" />{' '}
             <a className="font-medium underline" href={payload.kwspNeeded.url} target="_blank" rel="noreferrer">
               {payload.kwspNeeded.title}
@@ -121,15 +122,8 @@ export function ContributionBandsTab(): ReactNode {
         <SettingsStack>
           <SettingsGroup
             title={<T k="pay.bands.group.state" />}
-            icon={
-              payload?.enabled ? (
-                <CircleCheck className="size-3.5" aria-hidden />
-              ) : (
-                <TriangleAlert className="size-3.5" aria-hidden />
-              )
-            }
             action={
-              <Badge tone={payload?.enabled ? 'success' : 'neutral'} className="uppercase">
+              <Badge tone={payload?.enabled ? 'success' : 'neutral'}>
                 <T k={payload?.enabled ? 'pay.bands.state.on' : 'pay.bands.state.off'} />
               </Badge>
             }
@@ -140,7 +134,6 @@ export function ContributionBandsTab(): ReactNode {
                 onChange={(value) => void change({ reviewed: value })}
                 disabled={!isAdmin || busy || loading}
                 label={t('pay.bands.reviewed')}
-                showLabel={false}
               />
             </SettingRow>
             <SettingRow label={<T k="pay.bands.enabled" />} hint={<T k="pay.bands.enabled.hint" />}>
@@ -149,12 +142,11 @@ export function ContributionBandsTab(): ReactNode {
                 onChange={(value) => void change({ enabled: value })}
                 disabled={!isAdmin || busy || loading || !(payload?.reviewed ?? false)}
                 label={t('pay.bands.enabled')}
-                showLabel={false}
               />
             </SettingRow>
             {!isAdmin && !loading && (
               <div className="pt-2">
-                <PanelNote icon={<Info className="size-3.5" aria-hidden />}>
+                <PanelNote>
                   <T k="pay.bands.adminOnly" />
                 </PanelNote>
               </div>
@@ -166,7 +158,6 @@ export function ContributionBandsTab(): ReactNode {
       {/* The three worked examples, both ways, with every changed figure marked. */}
       <PanelSection title={<T k="pay.bands.examples.title" />} subtitle={<T k="pay.bands.examples.subtitle" />} />
       <RecordTable
-        framed
         loading={loading}
         rowCount={payload === null ? 0 : EXAMPLE_LINES.length}
         empty={<T k="pay.bands.empty" />}
@@ -194,7 +185,7 @@ export function ContributionBandsTab(): ReactNode {
                     <td
                       className={cn(
                         'px-2 py-2 text-right tabular-nums',
-                        changed ? 'font-semibold text-amber-700' : 'text-slate-800',
+                        changed ? 'font-semibold text-slate-800' : 'text-slate-800',
                         line.strong && 'font-semibold',
                       )}
                     >
@@ -226,10 +217,9 @@ export function ContributionBandsTab(): ReactNode {
         }
       />
       {payload !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <PanelNote
             tone={payload.totals.withNotes > 0 ? 'warn' : 'info'}
-            icon={<Info className="size-3.5" aria-hidden />}
           >
             <T
               k="pay.bands.staff.totals"
@@ -243,7 +233,6 @@ export function ContributionBandsTab(): ReactNode {
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={payload?.staff.length ?? 0}
         empty={<T k="pay.bands.staff.empty" />}
@@ -276,7 +265,7 @@ export function ContributionBandsTab(): ReactNode {
             <td
               className={cn(
                 'px-2 py-2 text-right tabular-nums',
-                row.diffEmployee === 0 ? 'text-slate-400' : 'font-medium text-amber-700',
+                row.diffEmployee === 0 ? 'text-slate-400' : 'font-medium text-slate-800',
               )}
             >
               {signed(row.diffEmployee)}
@@ -296,7 +285,7 @@ export function ContributionBandsTab(): ReactNode {
               <td colSpan={7} className="px-5 pb-2">
                 <ul className="space-y-0.5">
                   {row.notes.map((code) => (
-                    <li key={code} className="flex items-start gap-1 text-xs text-amber-700">
+                    <li key={code} className="flex items-start gap-1 text-xs text-slate-800">
                       <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
                       <T k={STATUTORY_NOTE_LABELS[code] ?? 'pay.bands.note.unknown'} />
                     </li>
@@ -323,7 +312,7 @@ export function ContributionBandsTab(): ReactNode {
           ))}
         </ul>
         {(payload?.missing ?? []).filter((scheme) => scheme !== 'epf').length > 0 && (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T
               k="pay.bands.missingMonth"
               vars={{ schemes: (payload?.missing ?? []).filter((scheme) => scheme !== 'epf').join(', ') }}
@@ -336,7 +325,7 @@ export function ContributionBandsTab(): ReactNode {
         const open = openTables.has(key);
         return (
           <Fragment key={key}>
-            <PanelBody className="pb-1">
+            <PanelBody>
               <button
                 type="button"
                 className="inline-flex items-center gap-1 text-left text-sm"
@@ -372,7 +361,6 @@ export function ContributionBandsTab(): ReactNode {
             </PanelBody>
             {open && (
               <RecordTable
-                framed
                 loading={false}
                 rowCount={table.rows.length}
                 empty={<T k="pay.bands.empty" />}

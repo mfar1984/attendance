@@ -1,4 +1,4 @@
-import { Archive, CircleAlert, Megaphone, Pencil, Plus, Send, Trash2, UserPlus } from 'lucide-react';
+import { Archive, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -88,7 +88,6 @@ export function RecruitmentArchivePage(): ReactNode {
             id: 'postings',
             label: <T k="recruit.archive.tab.postings" />,
             labelText: t('recruit.archive.tab.postings'),
-            icon: <Megaphone className="size-4" aria-hidden />,
           },
         ]
       : []),
@@ -98,7 +97,6 @@ export function RecruitmentArchivePage(): ReactNode {
             id: 'applicants',
             label: <T k="recruit.archive.tab.applicants" />,
             labelText: t('recruit.archive.tab.applicants'),
-            icon: <UserPlus className="size-4" aria-hidden />,
           },
         ]
       : []),
@@ -118,7 +116,7 @@ export function RecruitmentArchivePage(): ReactNode {
       */}
       {tabs.length === 0 ? (
         <PanelBody>
-          <PanelNote tone="warn" icon={<CircleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="recruit.archive.noAccess" />
           </PanelNote>
         </PanelBody>
@@ -214,6 +212,7 @@ function PostingsPanel({ archived }: { archived: boolean }): ReactNode {
         title={
           <T k={archived ? 'recruit.archive.count' : 'recruit.posting.count'} vars={{ count }} />
         }
+        subtitle={archived ? undefined : <T k="recruit.posting.note.forward" />}
         action={
           !archived && can(SCREEN, 'create') ? (
             <Button onClick={() => setEditing('new')}>
@@ -253,19 +252,13 @@ function PostingsPanel({ archived }: { archived: boolean }): ReactNode {
         }}
       />
 
-      {(error !== null || notice !== null || !archived) && (
-        <PanelBody className="space-y-2 pb-0">
+      {(error !== null || notice !== null) && (
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
-          {!archived && (
-            <PanelNote icon={<CircleAlert className="size-3.5" aria-hidden />}>
-              <T k="recruit.posting.note.forward" />
-            </PanelNote>
-          )}
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="recruit.posting.empty" />}
@@ -354,14 +347,14 @@ function PostingRowView({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          closed && 'text-slate-400',
+          closed && 'text-slate-500',
         )}
       >
         <td className="px-5 py-2">
           <CodePill code={row.code} />
         </td>
         <td className="px-2 py-2">
-          <span className={cn('block font-medium', closed ? 'text-slate-400' : 'text-slate-800')}>
+          <span className={cn('block font-medium', closed ? 'text-slate-500' : 'text-slate-800')}>
             {row.title}
           </span>
           <span className="mt-0.5 block text-xs text-slate-500">
@@ -371,7 +364,7 @@ function PostingRowView({
         </td>
         <td className="px-2 py-2 text-xs text-slate-600">{row.departmentName ?? '—'}</td>
         <td className="px-2 py-2 text-right text-xs tabular-nums">
-          <span className={cn(full ? 'font-medium text-amber-700' : 'text-slate-700')}>
+          <span className={cn(full ? 'font-medium text-slate-800' : 'text-slate-700')}>
             <T k="recruit.posting.filled" vars={{ hired: row.hired, positions: row.positions }} />
           </span>
         </td>
@@ -390,7 +383,6 @@ function PostingRowView({
             tone={
               row.status === 'published' ? 'success' : row.status === 'draft' ? 'warning' : 'neutral'
             }
-            className="uppercase"
           >
             <T k={POSTING_STATUS_LABELS[row.status]} />
           </Badge>

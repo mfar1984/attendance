@@ -1,16 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  FileText,
-  Paperclip,
-  Pencil,
-  Plus,
-  Trash2,
-  TriangleAlert,
-  Upload,
-  X,
-} from 'lucide-react';
+import { CircleCheck, CircleX, FileText, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -50,7 +38,7 @@ import { daysAgoIso, formatDateOnly, formatDateTime, todayIso } from '../lib/ope
 import { T, useLabels } from '../lib/translation';
 
 const STATUS_DOT: Record<ClaimStatus, string> = {
-  pending: 'bg-amber-500',
+  pending: 'border-2 border-slate-500',
   approved: 'bg-emerald-600',
   rejected: 'bg-rose-500',
   cancelled: 'bg-slate-400',
@@ -136,6 +124,12 @@ function RequestsTab(): ReactNode {
             <T k="hr.queue.pending" vars={{ count: pending }} />
           )
         }
+        subtitle={
+          <>
+            <T k="expense.note.receipt" />{' '}
+            <T k="claim.note.paidByPayroll" />
+          </>
+        }
         action={
           can(SCREEN, 'create') ? (
             <Button onClick={() => setCreating(true)}>
@@ -187,18 +181,11 @@ function RequestsTab(): ReactNode {
         />
       </FilterRow>
 
-      <PanelBody className="space-y-2 pb-0">
+      <PanelBody className="space-y-2">
         <Feedback error={error} notice={notice} />
-        <PanelNote icon={<CircleAlert className="size-3.5" aria-hidden />}>
-          <T k="expense.note.receipt" />
-        </PanelNote>
-        <PanelNote>
-          <T k="claim.note.paidByPayroll" />
-        </PanelNote>
       </PanelBody>
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="expense.empty" />}
@@ -328,14 +315,12 @@ function ExpenseRowView({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          !expanded && blocked && 'bg-rose-50/40',
-          !expanded && waiting && !blocked && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2 font-mono text-xs text-slate-700">{row.requestNo}</td>
         <td className="px-2 py-2">
           <span className="block text-slate-800">{row.staffName}</span>
-          <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+          <span className="block font-mono text-[13px] text-slate-500">{row.employeeNo}</span>
         </td>
         <td className="px-2 py-2 text-xs text-slate-600">{row.categoryName}</td>
         <td className="px-2 py-2 text-xs text-slate-600">
@@ -350,7 +335,7 @@ function ExpenseRowView({
         <td
           className={cn(
             'px-2 py-2 text-right text-xs tabular-nums',
-            trimmed ? 'font-medium text-amber-700' : 'text-slate-700',
+            trimmed ? 'font-medium text-slate-800' : 'text-slate-700',
           )}
         >
           {row.status === 'approved' ? formatRinggit(row.payableAmount) : '—'}
@@ -369,7 +354,7 @@ function ExpenseRowView({
             </a>
           ) : (
             <span
-              className={cn('text-[11px]', blocked ? 'font-medium text-rose-600' : 'text-slate-400')}
+              className={cn('text-[13px]', blocked ? 'font-medium text-rose-600' : 'text-slate-500')}
             >
               <T k="claim.receipt.missing" />
             </span>
@@ -387,13 +372,12 @@ function ExpenseRowView({
                     ? 'danger'
                     : 'neutral'
             }
-            className="uppercase"
           >
             <T k={CLAIM_STATUS_LABELS[row.status]} />
           </Badge>
           <ReimbursementState status={row.status} payroll={row.payroll} compact />
           {chainLength > 1 && waiting && row.currentLevel > 0 && (
-            <span className="mt-0.5 block text-[10px] text-slate-500">
+            <span className="mt-0.5 block text-[13px] text-slate-500">
               <T k="hr.approval.progress" vars={{ level: row.currentLevel, total: chainLength }} />
             </span>
           )}
@@ -516,15 +500,15 @@ function ExpenseRowView({
             )}
 
             <div className="mt-3 border-t border-slate-200 pt-3">
-              <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <p className="text-[13px] font-medium text-slate-500">
                 <T k="hr.approval.trail.title" />
               </p>
               {trail === null ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="app.loading" />
                 </p>
               ) : trail.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="hr.approval.trail.empty" />
                 </p>
               ) : (
@@ -537,7 +521,7 @@ function ExpenseRowView({
                       <span
                         className={cn(
                           'font-medium',
-                          entry.action === 'approved' ? 'text-emerald-700' : 'text-rose-700',
+                          entry.action === 'approved' ? 'text-slate-800' : 'text-rose-700',
                         )}
                       >
                         <T
@@ -549,7 +533,7 @@ function ExpenseRowView({
                         />
                       </span>
                       <span className="text-slate-600">{entry.actorLabel}</span>
-                      <span className="text-slate-400">{formatDateTime(entry.createdAt)}</span>
+                      <span className="text-slate-500">{formatDateTime(entry.createdAt)}</span>
                       {entry.remarks !== null && (
                         <span className="text-slate-500 italic">{entry.remarks}</span>
                       )}
@@ -758,7 +742,7 @@ function NewExpenseDialog({
                 onError={setError}
               />
               {file === null && (
-                <PanelNote tone="warn" icon={<Paperclip className="size-3.5" aria-hidden />}>
+                <PanelNote tone="warn">
                   <T k="expense.new.noReceipt" />
                 </PanelNote>
               )}
@@ -848,7 +832,7 @@ function DecideDialog({
         </DetailGrid>
 
         {approve && !target.hasReceipt && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="expense.decide.noReceipt" />
           </PanelNote>
         )}
@@ -977,13 +961,12 @@ export function ExpenseCategoriesPanel(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="expense.categories.empty" />}
@@ -1009,7 +992,7 @@ export function ExpenseCategoriesPanel(): ReactNode {
             </td>
             <td className="px-2 py-2.5">
               <span
-                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}
+                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}
               >
                 {row.name}
               </span>

@@ -1,4 +1,4 @@
-import { Eye, Mail, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Eye, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from './Dialog';
@@ -87,7 +87,6 @@ export function EmailTemplates({
   return (
     <>
       <PanelSection
-        icon={<Mail className="size-4" aria-hidden />}
         title={<T k="hr.template.title" />}
         subtitle={<T k="hr.template.subtitle" />}
       />
@@ -97,13 +96,12 @@ export function EmailTemplates({
         above the table put a formatting note on a screen somebody opens to scan six rows.
       */}
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={data?.templates.length ?? 0}
         empty={<T k="hr.template.empty" />}
@@ -126,7 +124,7 @@ export function EmailTemplates({
               <span className={cn('block', row.enabled ? 'text-slate-800' : 'text-slate-400')}>
                 <T k={EVENT_LABELS[row.event]} />
               </span>
-              <span className="block text-[11px] text-slate-400">
+              <span className="block text-[13px] text-slate-400">
                 <T
                   k={
                     row.audience === 'approver'
@@ -147,7 +145,6 @@ export function EmailTemplates({
             <td className="px-2 py-2.5">
               <Badge
                 tone={!row.enabled ? 'neutral' : row.customised ? 'success' : 'info'}
-                className="uppercase"
               >
                 <T
                   k={
@@ -340,7 +337,7 @@ function TemplateDialog({
                 type="button"
                 disabled={readOnly}
                 onClick={() => insert(name)}
-                className="rounded border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-[1px] border border-slate-300 bg-white px-2 py-1 font-mono text-[13px] text-slate-600 hover:bg-slate-50 disabled:opacity-50"
               >
                 {`{{${name}}}`}
               </button>
@@ -352,14 +349,13 @@ function TemplateDialog({
           <CheckCard
             checked={enabled}
             onChange={setEnabled}
-            icon={<Mail className="size-4" aria-hidden />}
             title={<T k="hr.template.form.enabled" />}
             hint={<T k="hr.template.form.enabled.hint" />}
           />
         )}
 
         {unknown.length > 0 && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="hr.template.form.unknown" vars={{ names: unknown.join(', ') }} />
           </PanelNote>
         )}
@@ -377,14 +373,14 @@ function TemplateDialog({
           </Button>
 
           {preview !== null && (
-            <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-              <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+            <div className="mt-3 space-y-2 rounded-[1px] border border-slate-200 bg-slate-50/70 p-3">
+              <p className="text-[13px] font-medium text-slate-500">
                 <T k="hr.template.preview.title" />
               </p>
               <p className="text-sm font-medium text-slate-800">{preview.subject}</p>
               {/* Rendered as pre-wrapped text, never as HTML: the body is operator input. */}
               <p className="text-xs whitespace-pre-wrap text-slate-600">{preview.body}</p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[13px] text-slate-400">
                 <T k="hr.template.preview.hint" />
               </p>
             </div>

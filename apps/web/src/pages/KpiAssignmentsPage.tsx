@@ -1,4 +1,4 @@
-import { FileCheck, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { FileCheck, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -38,8 +38,8 @@ import { T, useLabels } from '../lib/translation';
 
 const STATUS_DOT: Record<AssignmentStatus, string> = {
   pending: 'bg-slate-400',
-  inProgress: 'bg-sky-500',
-  submitted: 'bg-amber-500',
+  inProgress: 'bg-brand-600',
+  submitted: 'border-2 border-slate-500',
   finalised: 'bg-emerald-600',
 };
 
@@ -205,13 +205,12 @@ export function KpiAssignmentsPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="kpi.assignment.empty" />}
@@ -236,8 +235,6 @@ export function KpiAssignmentsPage(): ReactNode {
               key={row.id}
               className={cn(
                 'border-b border-slate-100 hover:bg-slate-50/70',
-                // Submitted and waiting for the reviewer's sign-off is the thing to act on.
-                row.status === 'submitted' && 'bg-amber-50/40',
               )}
             >
               <td className="px-5 py-2">
@@ -245,20 +242,20 @@ export function KpiAssignmentsPage(): ReactNode {
               </td>
               <td className="px-2 py-2">
                 <span className="block text-slate-800">{row.staffName}</span>
-                <span className="block font-mono text-[11px] text-slate-400">
+                <span className="block font-mono text-[13px] text-slate-500">
                   {row.employeeNo}
                   {row.departmentName !== null && ` · ${row.departmentName}`}
                 </span>
               </td>
               <td className="px-2 py-2 text-xs text-slate-600">
                 <span className="block">{row.templateName}</span>
-                <span className="block font-mono text-[11px] text-slate-400">
+                <span className="block font-mono text-[13px] text-slate-500">
                   {row.templateCode}
                 </span>
               </td>
               <td className="px-2 py-2 text-xs text-slate-600">{row.reviewerName ?? '—'}</td>
               <td className="px-2 py-2 text-right text-xs tabular-nums">
-                <span className={complete ? 'text-slate-700' : 'text-amber-700'}>
+                <span className={complete ? 'text-slate-700' : 'text-slate-800'}>
                   <T
                     k="kpi.assignment.progress"
                     vars={{ scored: row.scoredCount, total: row.itemCount }}
@@ -276,7 +273,7 @@ export function KpiAssignmentsPage(): ReactNode {
               </td>
               <td className="px-2 py-2">
                 {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-                <Badge tone={STATUS_TONE[row.status]} className="uppercase">
+                <Badge tone={STATUS_TONE[row.status]}>
                   <T k={ASSIGNMENT_STATUS_LABELS[row.status]} />
                 </Badge>
               </td>
@@ -430,7 +427,7 @@ function AssignmentDialog({
         <Feedback error={error} />
 
         {nothingToAssign && (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="kpi.assignment.form.nothingToAssign" />
           </PanelNote>
         )}
@@ -497,7 +494,7 @@ function AssignmentDialog({
               </SelectField>
 
               {selfReview && (
-                <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                <PanelNote tone="warn">
                   <T k="kpi.assignment.form.selfReview" />
                 </PanelNote>
               )}
@@ -561,7 +558,7 @@ function RemoveDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="kpi.assignment.remove.body" vars={{ count: target.scoredCount }} />
           </PanelNote>
         </div>

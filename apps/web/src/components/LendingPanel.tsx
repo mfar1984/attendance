@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { CircleCheck, CircleX, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleCheck, CircleX, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from '../lib/auth';
@@ -140,8 +140,8 @@ type LendingState = Extract<RecordState, 'pending' | 'active' | 'completed' | 'c
 const STATES: LendingState[] = ['pending', 'active', 'completed', 'cancelled'];
 
 const STATE_DOT: Record<LendingState, string> = {
-  pending: 'bg-amber-500',
-  active: 'bg-sky-500',
+  pending: 'border-2 border-slate-500',
+  active: 'bg-brand-600',
   completed: 'bg-emerald-600',
   cancelled: 'bg-slate-400',
 };
@@ -276,13 +276,12 @@ export function LendingPanel({ copy }: { copy: LendingCopy }): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k={copy.empty} />}
@@ -309,16 +308,15 @@ export function LendingPanel({ copy }: { copy: LendingCopy }): ReactNode {
               key={row.id}
               className={cn(
                 'border-b border-slate-100 hover:bg-slate-50/70',
-                (row.status === 'cancelled' || row.status === 'completed') && 'text-slate-400',
-                pending && 'bg-amber-50/40',
+                (row.status === 'cancelled' || row.status === 'completed') && 'text-slate-500',
               )}
             >
               <td className="px-5 py-2 font-mono text-xs text-slate-700">{row.reference}</td>
               <td className="px-2 py-2">
                 <span className="block text-slate-800">{row.fullName}</span>
-                <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+                <span className="block font-mono text-[13px] text-slate-500">{row.employeeNo}</span>
                 {row.reason !== null && (
-                  <span className="block text-[11px] text-slate-500">{row.reason}</span>
+                  <span className="block text-[13px] text-slate-500">{row.reason}</span>
                 )}
               </td>
               <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
@@ -336,7 +334,7 @@ export function LendingPanel({ copy }: { copy: LendingCopy }): ReactNode {
               <td className="px-2 py-2 text-right text-xs font-medium tabular-nums">
                 <span
                   className={
-                    row.remainingBalance > 0 && active ? 'text-rose-700' : 'text-slate-500'
+                    row.remainingBalance > 0 && active ? 'text-slate-800' : 'text-slate-500'
                   }
                 >
                   {row.remainingBalance.toFixed(2)}
@@ -347,7 +345,7 @@ export function LendingPanel({ copy }: { copy: LendingCopy }): ReactNode {
               </td>
               <td className="px-2 py-2">
                 {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-                <Badge tone={STATE_TONE[row.status] ?? 'neutral'} className="uppercase">
+                <Badge tone={STATE_TONE[row.status] ?? 'neutral'}>
                   <TEnum k={RECORD_STATE_LABELS[row.status]} fallback={row.status} />
                 </Badge>
               </td>
@@ -621,7 +619,7 @@ function LendingDialog({
             <div className="pb-2">
               <div
                 className={cn(
-                  'flex flex-wrap items-baseline justify-between gap-2 rounded-lg border px-3 py-2.5',
+                  'flex flex-wrap items-baseline justify-between gap-2 rounded-[1px] border px-3 py-2.5',
                   monthly === null
                     ? 'border-slate-200 bg-slate-50 text-slate-600'
                     : shortfall
@@ -746,7 +744,6 @@ function DecisionDialog({
         {/* The consequence, said at the moment of deciding. */}
         <PanelNote
           tone={approve ? 'warn' : 'danger'}
-          icon={<TriangleAlert className="size-3.5" aria-hidden />}
         >
           <T k={approve ? 'pay.lending.approve.body' : 'pay.lending.cancel.body'} />
         </PanelNote>
@@ -824,7 +821,7 @@ function RemoveDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="pay.lending.remove.confirm" vars={{ reference: row.reference }} />
           </PanelNote>
         </div>

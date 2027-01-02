@@ -1,21 +1,4 @@
-import {
-  ArrowRight,
-  Banknote,
-  CalendarClock,
-  CircleCheck,
-  CircleX,
-  Clock3,
-  FileText,
-  Loader2,
-  Pencil,
-  Percent,
-  Plus,
-  Trash2,
-  TrendingUp,
-  TriangleAlert,
-  Undo2,
-  UserRound,
-} from 'lucide-react';
+import { CircleCheck, CircleX, Loader2, Pencil, Plus, Trash2, Undo2, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -44,7 +27,7 @@ import { cn } from '../lib/cn';
 import { signedNotice } from '../lib/hr-api';
 import { formatDate, formatDateOnly, formatDateTime, todayIso } from '../lib/operations-api';
 import {
-  LEAVE_STATUS_BADGE,
+  LEAVE_TONES,
   LEAVE_STATUS_DOT,
   LEAVE_STATUS_LABELS,
   leaveApi,
@@ -251,13 +234,12 @@ function RequestsPanel({ onChanged }: { onChanged?: () => void }): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="leave.request.empty" />}
@@ -374,13 +356,13 @@ function LeaveDocument({
           <T k="leave.document.view" />
         </a>
       ) : (
-        <span className={required ? 'font-medium text-amber-700' : 'text-slate-500'}>
+        <span className={required ? 'font-medium text-slate-800' : 'text-slate-500'}>
           <T k={required ? 'leave.document.missing.required' : 'leave.document.missing'} />
         </span>
       )}
       {/* Only while it is undecided: the server refuses a change after the decision. */}
       {row.status === 'pending' && (
-        <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+        <label className="cursor-pointer rounded-[1px] border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
           <input
             type="file"
             accept="application/pdf,image/png,image/jpeg,image/webp"
@@ -438,12 +420,11 @@ function RequestRow({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          pending && !expanded && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2.5">
           <span className="block font-medium text-slate-800">{row.staff.fullName}</span>
-          <span className="block font-mono text-[11px] text-slate-400">
+          <span className="block font-mono text-[13px] text-slate-500">
             {row.staff.employeeNo}
             {row.staff.department !== null && ` · ${row.staff.department.name}`}
           </span>
@@ -460,7 +441,7 @@ function RequestRow({
             <span className="text-xs text-slate-700">
               {row.leaveType.code}
               {!row.leaveType.paid && (
-                <span className="ml-1 text-[10px] text-slate-400">
+                <span className="ml-1 text-[13px] text-slate-500">
                   <T k="leave.row.unpaid" />
                 </span>
               )}
@@ -473,24 +454,13 @@ function RequestRow({
         <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
           {row.days}
           {row.halfDay !== null && (
-            <span className="block text-[10px] text-slate-400">
+            <span className="block text-[13px] text-slate-500">
               <T k={row.halfDay === 'am' ? 'leave.halfDay.am' : 'leave.halfDay.pm'} />
             </span>
           )}
         </td>
         <td className="px-2 py-2.5">
-          <span
-            className={cn(
-              'inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide',
-              LEAVE_STATUS_BADGE[row.status],
-            )}
-          >
-            {/* Uppercased in CSS: a translated word cannot be upper-cased safely in every
-                language. */}
-            <span className="uppercase">
-              <T k={LEAVE_STATUS_LABELS[row.status]} />
-            </span>
-          </span>
+          <Badge tone={LEAVE_TONES[row.status]}><T k={LEAVE_STATUS_LABELS[row.status]} /></Badge>
           <SelfOnlyWarning levels={row.selfOnlyLevels} />
         </td>
         <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-500">
@@ -587,14 +557,14 @@ function RequestRow({
                   )
                 }
               />
-              <Detail label={<T k="leave.detail.requestId" />} value={String(row.id)} mono />
+              <Detail label={<T k="leave.detail.requestId" />} value={String(row.id)} />
             </DetailGrid>
 
             <LeaveDocument row={row} onChanged={onChanged} />
 
             {row.remarks !== null && (
               <div className="mt-3 border-t border-slate-200 pt-2">
-                <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+                <p className="text-[13px] font-medium text-slate-500">
                   <T k="leave.new.remarks" />
                 </p>
                 <p className="mt-1 text-sm break-words text-slate-700">{row.remarks}</p>
@@ -603,7 +573,7 @@ function RequestRow({
 
             {row.reason !== null && (
               <div className="mt-3 border-t border-slate-200 pt-2">
-                <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+                <p className="text-[13px] font-medium text-slate-500">
                   <T k="leave.detail.reasonHeading" />
                 </p>
                 <p className="mt-1 text-sm break-words text-slate-700">{row.reason}</p>
@@ -623,7 +593,6 @@ function RequestRow({
               <PanelNote
                 tone="warn"
                 className="mt-3"
-                icon={<TriangleAlert className="size-3.5" aria-hidden />}
               >
                 <T
                   k="leave.detail.replacedRoster"
@@ -800,16 +769,16 @@ function RequestDialog({
               autoFocus
             />
 
-            <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+            <div className="mt-3 max-h-64 overflow-y-auto rounded-[1px] border border-slate-200">
               {searching && candidates.length === 0 ? (
                 <div className="flex min-h-24 items-center justify-center">
                   <Loader2
-                    className="size-4 animate-spin text-slate-400"
+                    className="size-4 animate-spin text-slate-500"
                     aria-label={t('leave.new.searching')}
                   />
                 </div>
               ) : candidates.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-slate-500">
+                <p className="px-3 py-6 text-sm text-slate-500">
                   <T k="leave.new.noMatch" />
                 </p>
               ) : (
@@ -821,7 +790,7 @@ function RequestDialog({
                         onClick={() => setStaff(candidate)}
                         className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-50"
                       >
-                        <UserRound className="size-4 shrink-0 text-slate-400" aria-hidden />
+                        <UserRound className="size-4 shrink-0 text-slate-500" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium text-slate-800">
                             {candidate.fullName}
@@ -840,8 +809,8 @@ function RequestDialog({
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-              <UserRound className="size-4 text-slate-400" aria-hidden />
+            <div className="flex items-center gap-3 rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <UserRound className="size-4 text-slate-500" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-800">{staff.fullName}</p>
                 <p className="font-mono text-xs text-slate-500">{staff.employeeNo}</p>
@@ -894,7 +863,7 @@ function RequestDialog({
               picking dates. Until both are chosen it says so, instead of showing a zero that reads
               as "none left".
             */}
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-[1px] border border-slate-200 bg-slate-50/70 px-3 py-2.5">
               <span className="text-sm font-medium text-slate-700">
                 <T k="leave.new.balance" />
               </span>
@@ -930,7 +899,7 @@ function RequestDialog({
               )}
             </div>
             {selectedBalance?.prorataNoStartDate && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="warn">
                 <T k="leave.new.prorata.noStartDate" />
               </PanelNote>
             )}
@@ -1025,7 +994,7 @@ function QuoteSummary({ quote }: { quote: LeaveQuote }): ReactNode {
   const { t } = useLabels();
 
   return (
-    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className="space-y-2 rounded-[1px] border border-slate-200 bg-slate-50 p-3">
       <DetailGrid>
         <Detail label={<T k="leave.quote.workingDays" />} value={String(quote.days)} />
         <Detail label={<T k="leave.quote.restDays" />} value={String(quote.restDays)} />
@@ -1202,7 +1171,7 @@ function DecisionDialog({
           just that it changes a status.
         */}
         {approve ? (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="leave.decision.approveWarning" vars={{ days: target.days }} />
           </PanelNote>
         ) : (
@@ -1223,7 +1192,7 @@ function DecisionDialog({
             autoFocus
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1.5 w-full rounded-[1px] border border-slate-300 px-3 py-2 text-sm"
             placeholder={t(
               approve
                 ? 'leave.decision.note.approve.placeholder'
@@ -1302,7 +1271,7 @@ function CancelDialog({
         <Feedback error={error} />
 
         {wasApproved ? (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T
               k="leave.cancel.approvedWarning"
               vars={{
@@ -1329,7 +1298,7 @@ function CancelDialog({
             rows={2}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1.5 w-full rounded-[1px] border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
 
@@ -1447,7 +1416,7 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
@@ -1458,7 +1427,6 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
         them — the reason the frame exists is documented on `RecordTable`.
       */}
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="leave.type.empty" />}
@@ -1497,7 +1465,7 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
             */}
             <td className="px-2 py-2.5">
               <span
-                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}
+                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}
               >
                 {row.name}
               </span>
@@ -1508,7 +1476,7 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
             {/*
               Tone carries register here, not severity — see `TONES` in `ui.tsx`. A restricted
               category is not a problem to fix, it is a different category, so neither of these
-              may use amber or rose.
+              may use red.
             */}
             <td className="px-2 py-2.5">
               <Badge tone={ELIGIBILITY_TONES[row.eligibility]}>
@@ -1522,7 +1490,7 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
             */}
             <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
               {row.annualDays === 0 ? (
-                <span className="text-slate-400">
+                <span className="text-slate-500">
                   <T k="leave.type.unlimited" />
                 </span>
               ) : row.serviceTiers ? (
@@ -1537,28 +1505,28 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
                 <T k="leave.type.days" vars={{ days: row.annualDays }} />
               )}
               {row.carryForward && (
-                <span className="mt-0.5 block text-[10px] text-slate-400">
+                <span className="mt-0.5 block text-[13px] text-slate-500">
                   <T k="leave.type.carry.badge" />
                 </span>
               )}
               {row.allowHalfDay && (
-                <span className="mt-0.5 block text-[10px] text-slate-400">
+                <span className="mt-0.5 block text-[13px] text-slate-500">
                   <T k="leave.type.halfDay.badge" />
                 </span>
               )}
               {row.prorata && (
-                <span className="mt-0.5 block text-[10px] text-slate-400">
+                <span className="mt-0.5 block text-[13px] text-slate-500">
                   <T k="leave.type.prorata.badge" />
                 </span>
               )}
               {row.deductPay && !row.paid && (
-                <span className="mt-0.5 block text-[10px] font-medium text-amber-700">
+                <span className="mt-0.5 block text-[13px] font-medium text-slate-800">
                   <T k="leave.type.deductPay.badge" />
                 </span>
               )}
             </td>
             {/*
-              Amber for calendar, and that is a verdict rather than a register: a calendar-counted
+              A warning for calendar, and that is a verdict rather than a register: a calendar-counted
               type charges rest days and public holidays, so it is the mode somebody should notice
               they are looking at. Working days is the unremarkable one.
             */}
@@ -1573,7 +1541,7 @@ export function LeaveTypesPanel({ onChanged }: { onChanged?: () => void }): Reac
             {/*
               `requiresApproval` false is not a lesser state of true — it means the application is
               granted the moment it is filed. So the mark carries a label that says which of the
-              two it is rather than "no", and the amber wording that used to sit here moved into
+              two it is rather than "no", and the warning wording that used to sit here moved into
               that label.
             */}
             <td className="px-2 py-2.5">
@@ -1901,7 +1869,7 @@ function TypeDialog({
                 type="color"
                 value={colour}
                 onChange={(event) => setColour(event.target.value)}
-                className="h-[2.375rem] w-16 rounded-lg border border-slate-300"
+                className="h-[2.375rem] w-16 rounded-[1px] border border-slate-300"
               />
               <span className="font-mono text-xs text-slate-600">{colour}</span>
             </div>
@@ -1923,7 +1891,6 @@ function TypeDialog({
           <CheckCard
             checked={serviceTiers}
             onChange={setServiceTiers}
-            icon={<TrendingUp className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.serviceTiers" />}
             hint={<T k="leave.type.dialog.serviceTiers.hint" />}
           />
@@ -1955,7 +1922,6 @@ function TypeDialog({
           <CheckCard
             checked={carryForward}
             onChange={setCarryForward}
-            icon={<ArrowRight className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.carryForward" />}
             hint={<T k="leave.type.dialog.carryForward.hint" />}
           />
@@ -1975,7 +1941,6 @@ function TypeDialog({
           <CheckCard
             checked={paid}
             onChange={setPaid}
-            icon={<Banknote className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.paid" />}
             hint={<T k="leave.type.dialog.paid.hint" />}
           />
@@ -1989,7 +1954,6 @@ function TypeDialog({
                 checked={deductPay}
                 onChange={setDeductPay}
                 disabled={payRule === null || !payRule.canChange}
-                icon={<Banknote className="size-4" aria-hidden />}
                 title={<T k="leave.type.dialog.deductPay" />}
                 hint={<T k="leave.type.dialog.deductPay.hint" />}
               />
@@ -2016,40 +1980,35 @@ function TypeDialog({
           <CheckCard
             checked={requiresApproval}
             onChange={setRequiresApproval}
-            icon={<CircleCheck className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.approval" />}
             hint={<T k="leave.type.dialog.approval.hint" />}
           />
           <CheckCard
             checked={allowBackdated}
             onChange={setAllowBackdated}
-            icon={<CalendarClock className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.backdated" />}
             hint={<T k="leave.type.dialog.backdated.hint" />}
           />
           <CheckCard
             checked={requiresDocument}
             onChange={setRequiresDocument}
-            icon={<FileText className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.document" />}
             hint={<T k="leave.type.dialog.document.hint" />}
           />
           <CheckCard
             checked={allowHalfDay}
             onChange={setAllowHalfDay}
-            icon={<Clock3 className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.halfDay" />}
             hint={<T k="leave.type.dialog.halfDay.hint" />}
           />
           <CheckCard
             checked={prorata}
             onChange={setProrata}
-            icon={<Percent className="size-4" aria-hidden />}
             title={<T k="leave.type.dialog.prorata" />}
             hint={<T k="leave.type.dialog.prorata.hint" />}
           />
           {prorata && gaps !== null && gaps.count > 0 && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="ml-9">
+            <PanelNote tone="warn" className="ml-9">
               <T
                 k="leave.type.dialog.prorata.gaps"
                 vars={{

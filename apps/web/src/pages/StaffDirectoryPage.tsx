@@ -177,7 +177,7 @@ export function StaffDirectoryPage(): ReactNode {
                 id: 'noGender',
                 label: <T k="staff.chip.noGender" />,
                 count: counts?.missingGender ?? 0,
-                dot: 'bg-amber-500',
+                dot: 'border-2 border-slate-500',
               },
             ]}
           />
@@ -230,24 +230,23 @@ export function StaffDirectoryPage(): ReactNode {
           </FilterRow>
 
           {(error !== null || notice !== null) && (
-            <PanelBody className="pb-0">
+            <PanelBody>
               <Feedback error={error} notice={notice} />
             </PanelBody>
           )}
 
           <RecordTable
-            framed
             loading={loading}
             rowCount={rows.length}
             empty={<T k="staff.empty" />}
             columns={[
               { header: <T k="staff.column.employeeNo" />, width: 'w-28' },
               { header: <T k="staff.column.name" /> },
-              { header: <T k="staff.column.department" />, width: 'w-40' },
-              { header: <T k="staff.column.location" />, width: 'w-32' },
+              { header: <T k="staff.column.department" />, width: 'w-32' },
+              { header: <T k="staff.column.location" />, width: 'w-28' },
               { header: <T k="staff.column.biometrics" />, width: 'w-28' },
-              { header: <T k="staff.column.account" />, width: 'w-44' },
-              { header: <T k="panel.column.status" />, width: 'w-36' },
+              { header: <T k="staff.column.account" />, width: 'w-36' },
+              { header: <T k="panel.column.status" />, width: 'w-24' },
               { header: <T k="panel.column.actions" />, width: 'w-28', align: 'right' },
             ]}
           >
@@ -336,13 +335,12 @@ function StaffRowView({
     <tr
       className={cn(
         'border-b border-slate-100 hover:bg-slate-50/70',
-        blocked && 'bg-rose-50/40',
         !row.active && 'bg-slate-50/60',
       )}
     >
       <td className="px-5 py-2.5 font-mono text-xs text-slate-600">{row.employeeNo}</td>
       <td className="px-2 py-2.5">
-        <span className={cn('font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}>
+        <span className={cn('font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}>
           {row.fullName}
         </span>
       </td>
@@ -351,13 +349,13 @@ function StaffRowView({
       <td className="px-2 py-2.5">
         <span className="inline-flex items-center gap-1.5">
           <ScanFace
-            className={cn('size-3.5', row.numOfFace > 0 ? 'text-emerald-600' : 'text-slate-300')}
+            className={cn('size-3.5', row.numOfFace > 0 ? 'text-slate-700' : 'text-slate-300')}
             aria-label={t(
               row.numOfFace > 0 ? 'staff.biometric.face.present' : 'staff.biometric.face.absent',
             )}
           />
           <Fingerprint
-            className={cn('size-3.5', row.numOfFp > 0 ? 'text-emerald-600' : 'text-slate-300')}
+            className={cn('size-3.5', row.numOfFp > 0 ? 'text-slate-700' : 'text-slate-300')}
             aria-label={t(
               row.numOfFp > 0
                 ? 'staff.biometric.fingerprint.present'
@@ -365,7 +363,7 @@ function StaffRowView({
             )}
           />
           <IdCard
-            className={cn('size-3.5', row.numOfCard > 0 ? 'text-emerald-600' : 'text-slate-300')}
+            className={cn('size-3.5', row.numOfCard > 0 ? 'text-slate-700' : 'text-slate-300')}
             aria-label={t(
               row.numOfCard > 0 ? 'staff.biometric.card.present' : 'staff.biometric.card.absent',
             )}
@@ -376,7 +374,7 @@ function StaffRowView({
             disagree with the terminal's own screen.
           */}
           <KeyRound
-            className={cn('size-3.5', row.hasDoorPin ? 'text-emerald-600' : 'text-slate-300')}
+            className={cn('size-3.5', row.hasDoorPin ? 'text-slate-700' : 'text-slate-300')}
             aria-label={t(
               row.hasDoorPin ? 'staff.biometric.pin.present' : 'staff.biometric.pin.absent',
             )}
@@ -385,7 +383,7 @@ function StaffRowView({
       </td>
       <td className="px-2 py-2.5 text-xs">
         {row.account === null ? (
-          <span className="text-slate-400">
+          <span className="text-slate-500">
             <T k="staff.row.noAccount" />
           </span>
         ) : row.account.status === 'active' ? (
@@ -394,7 +392,7 @@ function StaffRowView({
           </span>
         ) : (
           // The account's state as words. The stored value (`suspended`) used to print here.
-          <span className="text-amber-700" title={row.account.email}>
+          <span className="text-slate-800" title={row.account.email}>
             <TEnum k={USER_STATUS_LABELS[row.account.status]} fallback={row.account.status} />
           </span>
         )}
@@ -402,16 +400,16 @@ function StaffRowView({
       <td className="px-2 py-2.5">
         {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
         {!row.active ? (
-          <Badge tone="neutral" className="uppercase">
+          <Badge tone="neutral">
             <T k="app.status.inactive" />
           </Badge>
         ) : blocked ? (
-          <Badge tone="danger" className="uppercase">
+          <Badge tone="danger">
             <TriangleAlert className="size-3" aria-hidden />
             <T k="staff.status.cannotScan" />
           </Badge>
         ) : (
-          <Badge tone="success" className="uppercase">
+          <Badge tone="success">
             <T k="app.status.active" />
           </Badge>
         )}

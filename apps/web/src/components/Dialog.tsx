@@ -1,8 +1,9 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { isValidElement, useEffect, useRef, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 import { T, useLabels } from '../lib/translation';
+import { InfoTip } from './InfoTip';
 import { Button } from './ui';
 
 /**
@@ -48,6 +49,12 @@ export function Dialog({
 }): ReactNode {
   const { t } = useLabels();
   const panel = useRef<HTMLDivElement>(null);
+  // A fixed sentence explains the form, so it waits behind the "i". One with values filled in says
+  // whose record this is, and stays in view.
+  const explains =
+    isValidElement<{ vars?: unknown }>(description) &&
+    description.type === T &&
+    description.props.vars === undefined;
 
   useEffect(() => {
     panel.current?.focus();
@@ -73,7 +80,7 @@ export function Dialog({
         aria-label={titleText ?? (typeof title === 'string' ? title : undefined)}
         tabIndex={-1}
         className={cn(
-          'flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-xl',
+          'flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-[1px]',
           'border border-slate-200 bg-white shadow-xl focus:outline-none',
           width === 'md' && 'max-w-md',
           width === 'lg' && 'max-w-2xl',
@@ -86,8 +93,11 @@ export function Dialog({
             rather than as the first row of the form. */}
         <header className="flex shrink-0 items-start gap-3 border-b border-slate-200 px-4 py-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
-            {description !== undefined && (
+            <h2 className="flex items-center gap-0.5 text-sm font-semibold text-slate-800">
+              <span>{title}</span>
+              {explains && <InfoTip label={title} text={description} />}
+            </h2>
+            {description !== undefined && !explains && (
               <p className="mt-0.5 text-xs text-slate-500">{description}</p>
             )}
           </div>
@@ -95,7 +105,7 @@ export function Dialog({
             type="button"
             onClick={onClose}
             aria-label={t('dialog.close')}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100"
+            className="rounded-[1px] p-1 text-slate-400 hover:bg-slate-100"
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -154,7 +164,7 @@ export function DialogFooter({
     */
     <div
       className={cn(
-        'sticky bottom-0 -mx-4 -mb-4 mt-4 flex justify-end gap-2 rounded-b-xl',
+        'sticky -bottom-4 -mx-4 -mb-4 mt-4 flex justify-end gap-2',
         'border-t border-slate-200 bg-slate-50 px-4 py-3',
       )}
     >
@@ -188,7 +198,7 @@ export function Feedback({
       {error !== null && error !== undefined && (
         <p
           role="alert"
-          className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          className="rounded-[1px] border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800"
         >
           {error}
         </p>
@@ -196,7 +206,7 @@ export function Feedback({
       {notice !== null && notice !== undefined && (
         <p
           role="status"
-          className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+          className="rounded-[1px] border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
         >
           {notice}
         </p>

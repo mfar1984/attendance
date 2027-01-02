@@ -1,5 +1,5 @@
 import { LABELS, type LabelKey } from '@attendance/shared';
-import { ArrowDown, ArrowUp, Calculator, Check, Download, FileText, Pencil, Plus, Save, Trash2, TriangleAlert, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Calculator, Check, Download, FileText, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -230,12 +230,14 @@ function TaxDeclarationsTab(): ReactNode {
   return (
     <>
       <PanelBody className="space-y-4">
-        <PanelNote>
-          <T k="statutory.tax.note" />
-        </PanelNote>
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-72 flex-1">
-            <StaffPicker value={staff} onChange={setStaff} search={statutoryApi.searchStaff} hint={<T k="statutory.tax.pickHint" />} />
+            <StaffPicker value={staff} onChange={setStaff} search={statutoryApi.searchStaff} hint={
+                <>
+                  <T k="statutory.tax.note" />{' '}
+                  <T k="statutory.tax.pickHint" />
+                </>
+              } />
           </div>
           <YearSelect value={year} onChange={setYear} label={<T k="statutory.field.year" />} />
         </div>
@@ -326,7 +328,6 @@ function TaxDeclarationsTab(): ReactNode {
             }
           />
           <RecordTable
-            framed
             loading={false}
             rowCount={view.reliefs.length}
             empty={<T k="statutory.relief.empty" />}
@@ -493,7 +494,7 @@ function PcbTab(): ReactNode {
   return (
     <>
       <PanelBody className="space-y-3">
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-4" aria-hidden />}>
+        <PanelNote tone="warn">
           <T k="statutory.pcb.disclaimer" />
         </PanelNote>
         {view !== null && !view.enabled && (
@@ -540,7 +541,6 @@ function PcbTab(): ReactNode {
         <Feedback error={error} notice={notice} />
       </PanelBody>
       <RecordTable
-        framed
         loading={periodId !== null && view === null && error === null}
         rowCount={view?.rows.length ?? 0}
         empty={<T k="statutory.pcb.empty" />}
@@ -579,7 +579,7 @@ function PcbTab(): ReactNode {
                       <T k={`statutory.pcb.status.${suggestion.status}`} />
                     </Badge>
                     {suggestion.stale && (
-                      <span className="text-[11px] text-amber-700">
+                      <span className="text-[13px] text-slate-800">
                         <T k="statutory.pcb.stale" />
                       </span>
                     )}
@@ -680,7 +680,7 @@ function YearlyTab(): ReactNode {
   return (
     <>
       <PanelBody className="space-y-3">
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-4" aria-hidden />}>
+        <PanelNote tone="warn">
           <T k="statutory.yearly.notEa" />
         </PanelNote>
         <YearSelect value={year} onChange={setYear} label={<T k="statutory.field.year" />} />
@@ -692,7 +692,6 @@ function YearlyTab(): ReactNode {
         <Feedback error={error} />
       </PanelBody>
       <RecordTable
-        framed
         loading={view === null && error === null}
         rowCount={view?.rows.length ?? 0}
         empty={<T k="statutory.yearly.empty" />}
@@ -724,7 +723,7 @@ function YearlyTab(): ReactNode {
               {can('hr.statutory', 'export') && (
                 <a
                   href={statutoryApi.yearlyPdfUrl(row.id, year)}
-                  className="inline-flex items-center gap-1 rounded-md p-1.5 text-sky-600 hover:bg-sky-50"
+                  className="inline-flex items-center gap-1 rounded-[1px] p-1.5 text-brand-700 hover:bg-slate-100"
                   aria-label="PDF"
                 >
                   <Download className="size-3.5" aria-hidden />
@@ -745,7 +744,7 @@ function SourcesList({ view }: { view: StatutorySettingsView }): ReactNode {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div>
-        <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+        <h3 className="mb-1 text-xs font-semibold text-slate-500">
           <T k="statutory.sources.obtained" />
         </h3>
         <ul className="space-y-1.5 text-sm">
@@ -760,7 +759,7 @@ function SourcesList({ view }: { view: StatutorySettingsView }): ReactNode {
         </ul>
       </div>
       <div>
-        <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+        <h3 className="mb-1 text-xs font-semibold text-slate-500">
           <T k="statutory.sources.needed" />
         </h3>
         <ul className="space-y-1.5 text-sm">
@@ -933,7 +932,9 @@ function GenerateTab(): ReactNode {
   };
 
   return (
-    <PanelBody className="space-y-5">
+    <>
+    <PanelBody className="space-y-4">
+      <Feedback error={error} notice={notice} />
       {!mayGenerate && (
         <PanelNote>
           <T k="statutory.files.noGenerate" />
@@ -954,13 +955,10 @@ function GenerateTab(): ReactNode {
         ))}
       </SelectField>
 
-      <section className="space-y-3 rounded-lg border border-slate-200 p-4">
-        <h3 className="text-sm font-semibold text-slate-800">
-          <T k="statutory.files.bankTitle" />
-        </h3>
-        <p className="text-xs text-slate-500">
-          <T k="statutory.files.bankHint" />
-        </p>
+      </PanelBody>
+
+      <PanelSection title={<T k="statutory.files.bankTitle" />} subtitle={<T k="statutory.files.bankHint" />} />
+      <PanelBody className="space-y-3">
         {templates.length === 0 ? (
           <PanelNote>
             <T k="statutory.files.noTemplates" />
@@ -987,26 +985,22 @@ function GenerateTab(): ReactNode {
           <Download className="size-4" aria-hidden />
           <T k="statutory.files.bankGenerate" />
         </Button>
-      </section>
+      </PanelBody>
 
-      <section className="space-y-3 rounded-lg border border-slate-200 p-4">
-        <h3 className="text-sm font-semibold text-slate-800">
-          <T k="statutory.files.perkesoTitle" />
-        </h3>
-        <p className="text-xs text-slate-500">
-          <T k="statutory.files.perkesoHint" />
-        </p>
+      <PanelSection title={<T k="statutory.files.perkesoTitle" />} subtitle={<T k="statutory.files.perkesoHint" />} />
+      <PanelBody className="space-y-3">
         <Button disabled={!mayGenerate || busy || periodId === null} onClick={() => void run(() => statutoryApi.perkesoFile(periodId!))}>
           <Download className="size-4" aria-hidden />
           <T k="statutory.files.perkesoGenerate" />
         </Button>
-      </section>
+      </PanelBody>
 
-      <PanelNote>
-        <T k="statutory.files.pending" />
-      </PanelNote>
-      <Feedback error={error} notice={notice} />
-    </PanelBody>
+      <PanelBody>
+        <PanelNote>
+          <T k="statutory.files.pending" />
+        </PanelNote>
+      </PanelBody>
+    </>
   );
 }
 
@@ -1061,12 +1055,11 @@ function TemplatesTab(): ReactNode {
         }
       />
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="statutory.template.empty" />}
@@ -1167,7 +1160,7 @@ function TemplateDialog({ template, onClose, onSaved }: { template: FileTemplate
   return (
     <Dialog title={<T k={template === null ? 'statutory.template.add' : 'statutory.template.edit'} />} onClose={onClose} width="3xl">
       <div className="space-y-4">
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-4" aria-hidden />}>
+        <PanelNote tone="warn">
           <T k="statutory.template.warning" />
         </PanelNote>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -1221,7 +1214,7 @@ function TemplateDialog({ template, onClose, onSaved }: { template: FileTemplate
             <h4 className="mb-1 text-sm font-semibold text-slate-800">
               <T k="statutory.template.preview" />
             </h4>
-            <pre className="max-h-48 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs whitespace-pre text-slate-800">
+            <pre className="max-h-48 overflow-auto rounded-[1px] border border-slate-200 bg-slate-50 p-3 font-mono text-xs whitespace-pre text-slate-800">
               {preview.replace(/\r\n/g, '\n').replace(/\t/g, '→')}
             </pre>
           </div>
@@ -1285,7 +1278,7 @@ function LinesEditor({
         )}
       </div>
       {lines.map((columns, index) => (
-        <div key={index} className="rounded-lg border border-slate-200 p-2">
+        <div key={index} className="rounded-[1px] border border-slate-200 p-2">
           <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
             <T k="statutory.template.line" vars={{ number: String(index + 1) }} />
             <button type="button" className="text-rose-600 hover:underline" onClick={() => onChange(lines.filter((_, at) => at !== index))}>
@@ -1318,13 +1311,13 @@ function ColumnsEditor({
     next.splice(index + by, 0, item!);
     onChange(next);
   };
-  const input = 'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs';
+  const input = 'w-full rounded-[1px] border border-slate-300 bg-white px-2 py-1 text-xs';
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
-          <tr className="text-left text-[11px] text-slate-500">
+          <tr className="text-left text-[13px] text-slate-500">
             <th className="py-1 pr-1">#</th>
             <th className="py-1 pr-1"><T k="statutory.template.col.source" /></th>
             <th className="py-1 pr-1"><T k="statutory.template.col.value" /></th>
@@ -1341,7 +1334,7 @@ function ColumnsEditor({
             const formats = formatsFor(column.source);
             return (
               <tr key={index} className="align-top">
-                <td className="py-1 pr-1 text-slate-400 tabular-nums">{index + 1}</td>
+                <td className="py-1 pr-1 text-slate-500 tabular-nums">{index + 1}</td>
                 <td className="py-1 pr-1">
                   <select className={input} value={column.source} onChange={(event) => update(index, { source: event.target.value, format: undefined, value: event.target.value === 'literal' ? '' : undefined })}>
                     {sources.map((source) => (
@@ -1358,7 +1351,7 @@ function ColumnsEditor({
                   {column.source === 'literal' ? (
                     <input className={input} maxLength={200} value={column.value ?? ''} onChange={(event) => update(index, { value: event.target.value })} />
                   ) : (
-                    <span className="text-slate-400">{sourceLabel(column.source)}</span>
+                    <span className="text-slate-500">{sourceLabel(column.source)}</span>
                   )}
                 </td>
                 <td className="py-1 pr-1">
@@ -1371,7 +1364,7 @@ function ColumnsEditor({
                       ))}
                     </select>
                   ) : (
-                    <span className="text-slate-400">—</span>
+                    <span className="text-slate-500">—</span>
                   )}
                 </td>
                 <td className="py-1 pr-1">
@@ -1403,10 +1396,10 @@ function ColumnsEditor({
                   <input type="checkbox" checked={column.truncate === true} onChange={(event) => update(index, { truncate: event.target.checked || undefined })} />
                 </td>
                 <td className="py-1 whitespace-nowrap">
-                  <button type="button" aria-label={t('statutory.template.moveUp')} disabled={index === 0} className="p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30" onClick={() => move(index, -1)}>
+                  <button type="button" aria-label={t('statutory.template.moveUp')} disabled={index === 0} className="p-0.5 text-slate-500 hover:text-slate-700 disabled:opacity-30" onClick={() => move(index, -1)}>
                     <ArrowUp className="size-3.5" aria-hidden />
                   </button>
-                  <button type="button" aria-label={t('statutory.template.moveDown')} disabled={index === columns.length - 1} className="p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30" onClick={() => move(index, 1)}>
+                  <button type="button" aria-label={t('statutory.template.moveDown')} disabled={index === columns.length - 1} className="p-0.5 text-slate-500 hover:text-slate-700 disabled:opacity-30" onClick={() => move(index, 1)}>
                     <ArrowDown className="size-3.5" aria-hidden />
                   </button>
                   <button type="button" aria-label={t('statutory.action.remove')} className="p-0.5 text-rose-500 hover:text-rose-700" onClick={() => onChange(columns.filter((_, at) => at !== index))}>
@@ -1448,12 +1441,11 @@ function LogsTab(): ReactNode {
   return (
     <>
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="statutory.log.empty" />}
@@ -1476,12 +1468,12 @@ function LogsTab(): ReactNode {
             </td>
             <td className="px-2 py-2.5">
               <span className="block text-slate-800">{row.fileName}</span>
-              <span className="font-mono text-[11px] text-slate-400">sha256 {row.sha256.slice(0, 16)}…</span>
-              {row.note && <span className="block text-xs text-amber-700">{row.note}</span>}
+              <span className="font-mono text-[13px] text-slate-500">sha256 {row.sha256.slice(0, 16)}…</span>
+              {row.note && <span className="block text-xs text-slate-800">{row.note}</span>}
             </td>
             <td className="px-2 py-2.5 text-right text-xs tabular-nums">
               {row.rowCount}
-              {row.skipped > 0 && <span className="block text-amber-700">−{row.skipped}</span>}
+              {row.skipped > 0 && <span className="block text-slate-800">−{row.skipped}</span>}
             </td>
             <td className="px-2 py-2.5 text-right tabular-nums">{ringgit(row.totalAmount)}</td>
             <td className="px-2 py-2.5 text-xs text-slate-600">{row.generatedBy ?? '—'}</td>

@@ -1,4 +1,4 @@
-﻿import { Building2, MapPin, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
+﻿import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -118,7 +118,6 @@ export function OrgPage(): ReactNode {
             id: 'departments',
             label: <T k="org.tab.departments" />,
             labelText: t('org.tab.departments'),
-            icon: <Building2 className="size-4" aria-hidden />,
             count: departments.rows.length,
           },
         ]
@@ -129,7 +128,6 @@ export function OrgPage(): ReactNode {
             id: 'locations',
             label: <T k="org.tab.locations" />,
             labelText: t('org.tab.locations'),
-            icon: <MapPin className="size-4" aria-hidden />,
             count: locations.rows.length,
           },
         ]
@@ -222,13 +220,12 @@ function DepartmentsPanel({
       />
 
       {(shownError !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={shownError} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="org.dept.empty" />}
@@ -305,7 +302,6 @@ function DepartmentsPanel({
                       <Detail
                         label={<T k="org.dept.column.code" />}
                         value={row.code ?? '—'}
-                        mono
                       />
                       <Detail
                         label={<T k="org.dept.detail.parent" />}
@@ -319,7 +315,7 @@ function DepartmentsPanel({
                         label={<T k="org.dept.detail.staff" />}
                         value={String(row.staffCount)}
                       />
-                      <Detail label={<T k="org.dept.detail.id" />} value={String(row.id)} mono />
+                      <Detail label={<T k="org.dept.detail.id" />} value={String(row.id)} />
                     </DetailGrid>
 
                     {locked && (
@@ -540,10 +536,10 @@ function LocationsPanel({
       />
 
       {(shownError !== null || notice !== null || missingCoords > 0) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={shownError} notice={notice} />
           {missingCoords > 0 && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="org.loc.missingCoords" vars={{ count: missingCoords }} />
             </PanelNote>
           )}
@@ -551,7 +547,6 @@ function LocationsPanel({
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="org.loc.empty" />}
@@ -575,18 +570,17 @@ function LocationsPanel({
                 className={cn(
                   'border-b border-slate-100',
                   expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-                  noCoords && !expanded && 'bg-amber-50/40',
                 )}
               >
                 <td className="px-5 py-2.5">
                   <span className="block font-medium text-slate-800">{row.name}</span>
                   {row.address !== null && row.address.length > 0 && (
-                    <span className="block truncate text-[11px] text-slate-400">{row.address}</span>
+                    <span className="block truncate text-[13px] text-slate-500">{row.address}</span>
                   )}
                 </td>
                 <td className="px-2 py-2.5 font-mono text-xs">
                   {noCoords ? (
-                    <span className="text-amber-700">
+                    <span className="text-slate-800">
                       <T k="org.loc.coords.unset" />
                     </span>
                   ) : (
@@ -648,12 +642,10 @@ function LocationsPanel({
                       <Detail
                         label={<T k="org.loc.detail.latitude" />}
                         value={row.latitude === null ? '—' : String(row.latitude)}
-                        mono
                       />
                       <Detail
                         label={<T k="org.loc.detail.longitude" />}
                         value={row.longitude === null ? '—' : String(row.longitude)}
-                        mono
                       />
                       <Detail
                         label={<T k="org.loc.detail.radius" />}
@@ -667,7 +659,7 @@ function LocationsPanel({
                         label={<T k="org.loc.detail.devices" />}
                         value={String(row.deviceCount)}
                       />
-                      <Detail label={<T k="org.loc.detail.id" />} value={String(row.id)} mono />
+                      <Detail label={<T k="org.loc.detail.id" />} value={String(row.id)} />
                     </DetailGrid>
                   </td>
                 </tr>

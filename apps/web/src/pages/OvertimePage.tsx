@@ -1,14 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  Pencil,
-  Plus,
-  Star,
-  Trash2,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
+import { CircleCheck, CircleX, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -51,7 +41,7 @@ import { T, TEnum, useLabels } from '../lib/translation';
 import { useDuration } from '../lib/duration';
 
 const STATUS_DOT: Record<OvertimeStatus, string> = {
-  pending: 'bg-amber-500',
+  pending: 'border-2 border-slate-500',
   approved: 'bg-emerald-600',
   rejected: 'bg-rose-500',
   cancelled: 'bg-slate-400',
@@ -166,6 +156,12 @@ function RequestsTab(): ReactNode {
             <T k="hr.queue.pending" vars={{ count: pendingTotal }} />
           )
         }
+        subtitle={
+          <>
+            <T k="overtime.note.paidByPayroll" />{' '}
+            <T k="overtime.note.cap" />
+          </>
+        }
         action={
           can(SCREEN, 'create') ? (
             <Button onClick={() => setCreating(true)}>
@@ -219,18 +215,11 @@ function RequestsTab(): ReactNode {
         />
       </FilterRow>
 
-      <PanelBody className="space-y-2 pb-0">
+      <PanelBody className="space-y-2">
         <Feedback error={error} notice={notice} />
-        <PanelNote icon={<CircleAlert className="size-3.5" aria-hidden />}>
-          <T k="overtime.note.paidByPayroll" />
-        </PanelNote>
-        <PanelNote>
-          <T k="overtime.note.cap" />
-        </PanelNote>
       </PanelBody>
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="overtime.empty" />}
@@ -361,13 +350,12 @@ function RequestRowView({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          waiting && !expanded && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2 font-mono text-xs text-slate-700">{row.requestNo}</td>
         <td className="px-2 py-2">
           <span className="block text-slate-800">{row.staffName ?? '—'}</span>
-          <span className="block font-mono text-[11px] text-slate-400">
+          <span className="block font-mono text-[13px] text-slate-500">
             {row.employeeNo ?? '—'}
           </span>
         </td>
@@ -405,7 +393,6 @@ function RequestRowView({
                     ? 'danger'
                     : 'neutral'
             }
-            className="uppercase"
           >
             <T k={OVERTIME_STATUS_LABELS[row.status]} />
           </Badge>
@@ -415,7 +402,7 @@ function RequestRowView({
             tell whether it is waiting for them.
           */}
           {chainLength > 1 && waiting && row.currentLevel > 0 && (
-            <span className="mt-0.5 block text-[10px] text-slate-500">
+            <span className="mt-0.5 block text-[13px] text-slate-500">
               <T
                 k="hr.approval.progress"
                 vars={{ level: row.currentLevel, total: chainLength }}
@@ -443,7 +430,7 @@ function RequestRowView({
               </>
             )}
             {/*
-              Amber, not rose. Withdrawing changes the request's state — it is still there,
+              A warning, not danger. Withdrawing changes the request's state — it is still there,
               marked withdrawn — and rose is for the action that makes something go away.
             */}
             {waiting && can(SCREEN, 'edit') && (
@@ -500,15 +487,15 @@ function RequestRowView({
             </DetailGrid>
 
             <div className="mt-3 border-t border-slate-200 pt-3">
-              <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <p className="text-[13px] font-medium text-slate-500">
                 <T k="hr.approval.trail.title" />
               </p>
               {trail === null ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="app.loading" />
                 </p>
               ) : trail.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="hr.approval.trail.empty" />
                 </p>
               ) : (
@@ -521,7 +508,7 @@ function RequestRowView({
                       <span
                         className={cn(
                           'font-medium',
-                          entry.action === 'approved' ? 'text-emerald-700' : 'text-rose-700',
+                          entry.action === 'approved' ? 'text-slate-800' : 'text-rose-700',
                         )}
                       >
                         <T
@@ -533,7 +520,7 @@ function RequestRowView({
                         />
                       </span>
                       <span className="text-slate-600">{entry.actorLabel}</span>
-                      <span className="text-slate-400">{formatDateTime(entry.createdAt)}</span>
+                      <span className="text-slate-500">{formatDateTime(entry.createdAt)}</span>
                       {entry.remarks !== null && (
                         <span className="text-slate-500 italic">{entry.remarks}</span>
                       )}
@@ -698,7 +685,7 @@ function NewRequestDialog({
             </div>
 
             {quote !== null && (
-              <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="space-y-2 rounded-[1px] border border-slate-200 bg-slate-50 p-3">
                 <p className="text-xs font-medium text-slate-600">
                   <T k="overtime.quote.heading" />
                   {quote.holidayName !== null && (
@@ -752,13 +739,12 @@ function NewRequestDialog({
                 {!quote.hasSalary && (
                   <PanelNote
                     tone="danger"
-                    icon={<TriangleAlert className="size-3.5" aria-hidden />}
                   >
                     <T k="overtime.quote.noSalary" />
                   </PanelNote>
                 )}
                 {quote.hasSalary && quote.measuredMinutes <= 0 && (
-                  <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                  <PanelNote tone="warn">
                     <T k="overtime.quote.noneMeasured" />
                   </PanelNote>
                 )}
@@ -951,13 +937,13 @@ function DecideDialog({
         )}
 
         {approve && mismatch && (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="overtime.decide.mismatch" />
           </PanelNote>
         )}
 
         {approve && chosen?.shortfall != null && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T
               k="overtime.rates.shortfall"
               vars={{ actual: chosen.shortfall.actual, floor: chosen.shortfall.floor }}
@@ -1076,10 +1062,10 @@ export function OvertimeRatesPanel(): ReactNode {
         above eight rows somebody opened to scan.
       */}
       {(error !== null || notice !== null || shortfalls) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
           {shortfalls && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="overtime.rates.shortfallNote" />
             </PanelNote>
           )}
@@ -1087,7 +1073,6 @@ export function OvertimeRatesPanel(): ReactNode {
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="overtime.rates.empty" />}
@@ -1114,7 +1099,7 @@ export function OvertimeRatesPanel(): ReactNode {
             </td>
             <td className="px-2 py-2.5">
               <span
-                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}
+                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}
               >
                 {row.name}
               </span>
@@ -1122,7 +1107,7 @@ export function OvertimeRatesPanel(): ReactNode {
                 <span className="mt-0.5 block text-xs text-slate-500">{row.description}</span>
               )}
               {row.shortfall !== null && (
-                <span className="mt-0.5 block text-[11px] text-rose-600">
+                <span className="mt-0.5 block text-[13px] text-rose-600">
                   <T
                     k="overtime.rates.shortfall"
                     vars={{ actual: row.shortfall.actual, floor: row.shortfall.floor }}
@@ -1334,7 +1319,6 @@ function RateDialog({
           <CheckCard
             checked={isDefault}
             onChange={setIsDefault}
-            icon={<Star className="size-4" aria-hidden />}
             title={<T k="overtime.rates.form.isDefault" />}
             hint={<T k="overtime.rates.form.isDefault.hint" />}
           />

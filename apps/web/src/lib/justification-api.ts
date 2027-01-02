@@ -47,7 +47,7 @@ export const JUSTIFICATION_STATUS_ORDER: JustificationStatus[] = [
 /**
  * `Badge` tones.
  *
- * Pending is amber because it is the work this screen exists for. `reverted` is `info` — a register,
+ * Pending is a warning because it is the work this screen exists for. `reverted` is `info` — a register,
  * not a verdict — so a day sent back for a better reason never reads as a rejection, and does not
  * share pending's colour either: it is waiting on the employee, not on the person reading the list.
  */

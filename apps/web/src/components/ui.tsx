@@ -8,48 +8,48 @@ import type {
 import { useId } from 'react';
 
 import { cn } from '../lib/cn';
+import { InfoTip } from './InfoTip';
+import { FIELD } from './SettingsSheet';
 
-const TONES = {
-  neutral: 'bg-slate-100 text-slate-600',
-  warning: 'bg-amber-100 text-amber-800',
-  danger: 'bg-rose-100 text-rose-800',
-  success: 'bg-emerald-100 text-emerald-800',
-  live: 'bg-emerald-500/15 text-emerald-700',
-  /*
-    Register, not severity.
-    The four above carry a verdict — amber wants attention, rose is broken, emerald is fine. These
-    two say nothing about whether the value is good; they exist so a column of two or three
-    categories can be told apart by looking. Do not reach for `danger` to colour a category.
-  */
-  info: 'bg-sky-100 text-sky-800',
-  accent: 'bg-fuchsia-100 text-fuchsia-800',
+/** What each tone says. The last three name a kind of thing and carry no verdict, so no dot. */
+const DOTS = {
+  success: 'bg-emerald-600',
+  live: 'bg-emerald-600',
+  danger: 'bg-rose-600',
+  // Hollow: it is there to be looked at, not broken.
+  attention: 'border-2 border-rose-600',
+  // Somebody's turn, and nothing is wrong yet.
+  warning: 'border-2 border-slate-500',
+  neutral: null,
+  info: null,
+  accent: null,
 } as const;
 
+/** A state or a kind, in words. Red only where something is wrong. */
 export function Badge({
   tone = 'neutral',
   className,
   children,
 }: {
-  tone?: keyof typeof TONES;
-  /**
-   * For `uppercase` and the like.
-   *
-   * Case is presentation, so it belongs here rather than inside the badge as a wrapper `<span>` —
-   * and `.toUpperCase()` on a translated string is not safe in every language. Three call sites had
-   * grown their own inner span to do this.
-   */
+  tone?: keyof typeof DOTS;
   className?: string;
   children: ReactNode;
 }): ReactNode {
+  const dot = DOTS[tone];
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-        TONES[tone],
-        className,
+        'inline-flex items-center gap-2 text-[13px] whitespace-nowrap',
+        tone === 'danger' && 'font-medium text-rose-700',
+        tone === 'neutral' && 'text-slate-500',
+        // The caller's capitals were for the pill this was.
+        className?.replace(/\buppercase\b/, ''),
       )}
     >
-      {children}
+      {dot !== null && (
+        <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
+      )}
+      <span className="inline-flex items-center gap-1">{children}</span>
     </span>
   );
 }
@@ -70,23 +70,20 @@ export function StatTile({
   label: ReactNode;
   value: string;
   hint?: ReactNode;
-  tone?: keyof typeof TONES;
+  tone?: keyof typeof DOTS;
 }): ReactNode {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
+    <div className="min-w-0 border border-slate-200 bg-white px-4 py-3">
+      <p className="text-[13px] text-slate-500">{label}</p>
       <p
         className={cn(
-          'mt-2 text-2xl font-semibold tabular-nums',
-          tone === 'warning' && 'text-amber-700',
-          tone === 'danger' && 'text-rose-700',
-          tone === 'success' && 'text-emerald-700',
-          tone === 'neutral' && 'text-slate-800',
+          'mt-1 text-xl font-semibold tabular-nums',
+          tone === 'danger' ? 'text-rose-700' : 'text-slate-800',
         )}
       >
         {value}
       </p>
-      {hint !== undefined && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint !== undefined && <p className="text-[13px] text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -105,14 +102,32 @@ export function Button({ variant = 'primary', className, ...rest }: ButtonProps)
           control ends up taller than everything beside it — which reads as broken rather than as
           narrow. If the label is too long for the space, the label is too long.
         */
-        'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium',
-        'whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-        variant === 'primary' && 'bg-brand-600 hover:bg-brand-500 text-white',
-        variant === 'ghost' && 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+        'inline-flex h-9 items-center justify-center gap-2 rounded-[1px] px-3.5 text-sm font-medium',
+        'whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        variant === 'primary' && 'bg-brand-700 text-white enabled:hover:opacity-90',
+        variant === 'ghost' && 'border border-slate-300 bg-white text-slate-700 enabled:hover:bg-slate-50',
         className,
       )}
       {...rest}
     />
+  );
+}
+
+/** A field's name, with what used to be printed under the field behind the "i" beside it. */
+function Caption({
+  id,
+  label,
+  hint,
+}: {
+  id: string;
+  label: ReactNode;
+  hint: ReactNode | undefined;
+}): ReactNode {
+  return (
+    <div className="mb-1 flex min-h-6 items-center gap-0.5 text-[13px] font-medium text-slate-700 has-[label>.sr-only]:sr-only">
+      <label htmlFor={id}>{label}</label>
+      {hint !== undefined && <InfoTip label={label} text={hint} />}
+    </div>
   );
 }
 
@@ -145,34 +160,23 @@ export function Field({
 }): ReactNode {
   const id = useId();
   const errorId = `${id}-error`;
-  const hintId = `${id}-hint`;
-  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ');
 
   return (
-    <div className={cn('space-y-1.5', wrapperClassName)}>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
+    <div className={cn('min-w-0', wrapperClassName)}>
+      <Caption id={id} label={label} hint={hint} />
       <input
         id={id}
         className={cn(
-          'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800',
-          'placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500',
-          error ? 'border-rose-400' : 'border-slate-300',
+          FIELD,
           // Added to the base rather than replacing it, which is what spreading it would do.
           className,
         )}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy.length > 0 ? describedBy : undefined}
+        aria-describedby={error ? errorId : undefined}
         {...rest}
       />
-      {hint !== undefined && (
-        <p id={hintId} className="text-xs text-slate-500">
-          {hint}
-        </p>
-      )}
       {error !== undefined && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-rose-600">
+        <p id={errorId} role="alert" className="mt-1 text-[13px] text-rose-700">
           {error}
         </p>
       )}
@@ -203,34 +207,24 @@ export function TextArea({
 }): ReactNode {
   const id = useId();
   const errorId = `${id}-error`;
-  const hintId = `${id}-hint`;
-  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ');
 
   return (
-    <div className={cn('space-y-1.5', wrapperClassName)}>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
+    <div className={cn('min-w-0', wrapperClassName)}>
+      <Caption id={id} label={label} hint={hint} />
       <textarea
         id={id}
         rows={rows}
         className={cn(
-          'w-full resize-y rounded-lg border bg-white px-3 py-2 text-sm text-slate-800',
-          'placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500',
-          error ? 'border-rose-400' : 'border-slate-300',
+          FIELD,
+          'h-auto resize-y py-2',
           className,
         )}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy.length > 0 ? describedBy : undefined}
+        aria-describedby={error ? errorId : undefined}
         {...rest}
       />
-      {hint !== undefined && (
-        <p id={hintId} className="text-xs text-slate-500">
-          {hint}
-        </p>
-      )}
       {error !== undefined && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-rose-600">
+        <p id={errorId} role="alert" className="mt-1 text-[13px] text-rose-700">
           {error}
         </p>
       )}
@@ -260,50 +254,27 @@ export function SelectField({
   wrapperClassName?: string;
 }): ReactNode {
   const id = useId();
-  const hintId = `${id}-hint`;
 
   return (
-    <div className={cn('space-y-1.5', wrapperClassName)}>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
+    <div className={cn('min-w-0', wrapperClassName)}>
+      <Caption id={id} label={label} hint={hint} />
       <select
         id={id}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500"
-        aria-describedby={hint !== undefined ? hintId : undefined}
+        className={FIELD}
         {...rest}
       >
         {children}
       </select>
-      {hint !== undefined && (
-        <p id={hintId} className="text-xs text-slate-500">
-          {hint}
-        </p>
-      )}
     </div>
   );
 }
 
-/**
- * A boolean choice drawn as a box rather than as a line of text.
- *
- * A run of bare checkboxes reads as one paragraph with ticks down the left, and the hint under
- * each one runs into the next label. Boxing them makes each option a target with an edge, and
- * tinting the checked ones means the current state of the whole group is read by looking rather
- * than by checking six small squares in turn.
- *
- * The whole box is the `<label>`, so the hint text is part of the click target. A hint that sits
- * outside it is a line of text that looks clickable beside a control and is not.
- *
- * `icon` is optional and sits with the title. These are scanned in a group, the same reason
- * sidebar entries and `SettingsGroup` headers carry one.
- */
+/** One choice to tick. What it does is behind the "i". */
 export function CheckCard({
   checked,
   onChange,
   title,
   hint,
-  icon,
   disabled,
 }: {
   checked: boolean;
@@ -311,42 +282,26 @@ export function CheckCard({
   /** Nodes rather than strings, so both can carry their label stamps. */
   title: ReactNode;
   hint?: ReactNode;
-  icon?: ReactNode;
   disabled?: boolean;
 }): ReactNode {
   return (
-    <label
-      className={cn(
-        'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors',
-        disabled && 'cursor-not-allowed opacity-60',
-        /*
-          `brand-500` and `brand-100`, because those are the steps that exist.
-          An earlier version reached for `brand-300` and `brand-50`, which are not in the palette
-          in `index.css` — Tailwind emits nothing for a missing step, so `border` fell back to
-          `currentColor` and every checked card drew a black outline on white instead of a blue one
-          on blue. Check the palette before using a step.
-        */
-        checked
-          ? 'border-brand-500 bg-brand-100/60'
-          : 'border-slate-200 bg-white hover:border-slate-300',
-      )}
-    >
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 shrink-0"
-      />
-      <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
-          {icon !== undefined && <span className="text-slate-400">{icon}</span>}
-          {title}
-        </span>
-        {hint !== undefined && (
-          <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>
+    <div className="flex min-h-9 items-center gap-0.5 text-sm text-slate-800">
+      <label
+        className={cn(
+          'flex items-center gap-2',
+          disabled === true ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
         )}
-      </span>
-    </label>
+      >
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          className="shrink-0"
+        />
+        {title}
+      </label>
+      {hint !== undefined && <InfoTip label={title} text={hint} />}
+    </div>
   );
 }

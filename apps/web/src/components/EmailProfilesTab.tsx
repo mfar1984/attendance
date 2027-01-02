@@ -311,7 +311,7 @@ export function EmailProfilesTab({ actions }: SheetProps): ReactNode {
       )}
 
       {selected === null ? (
-        <p className="px-4 py-12 text-center text-sm text-slate-500 md:px-6">
+        <p className="px-4 py-12 text-sm text-slate-500 md:px-6">
           <T k="emailProfile.none" vars={{ newButton: <T k="emailProfile.action.add.aria" /> }} />
         </p>
       ) : (

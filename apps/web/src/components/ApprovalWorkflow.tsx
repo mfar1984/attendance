@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pause, Play, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pause, Play, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from './Dialog';
@@ -127,10 +127,10 @@ export function ApprovalWorkflow({
         mark itself.
       */}
       {(error !== null || notice !== null || blocked) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
           {blocked && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="hr.approval.blocked" vars={{ count: data?.partway ?? 0 }} />{' '}
               <T k="hr.approval.blocked.note" />
             </PanelNote>
@@ -139,7 +139,6 @@ export function ApprovalWorkflow({
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={data?.levels.length ?? 0}
         empty={
@@ -356,7 +355,7 @@ function LevelDialog({
         <Feedback error={error} />
 
         {noCandidates ? (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="hr.approval.form.candidates.empty" />
           </PanelNote>
         ) : (

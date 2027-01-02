@@ -1,4 +1,3 @@
-import { Bell, Calculator, GitBranch, Mail, Percent } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { ApprovalWorkflow } from '../components/ApprovalWorkflow';
@@ -38,31 +37,26 @@ export function OvertimeSettingsPage(): ReactNode {
             id: 'rates',
             label: <T k="overtime.tab.rates" />,
             labelText: t('overtime.tab.rates'),
-            icon: <Percent className="size-4" aria-hidden />,
           },
           {
             id: 'rules',
             label: <T k="otAllow.tab.rules" />,
             labelText: t('otAllow.tab.rules'),
-            icon: <Calculator className="size-4" aria-hidden />,
           },
           {
             id: 'approval',
             label: <T k="hr.approval.tab" />,
             labelText: t('hr.approval.tab'),
-            icon: <GitBranch className="size-4" aria-hidden />,
           },
           {
             id: 'notify',
             label: <T k="hr.notify.tab" />,
             labelText: t('hr.notify.tab'),
-            icon: <Bell className="size-4" aria-hidden />,
           },
           {
             id: 'templates',
             label: <T k="hr.template.tab" />,
             labelText: t('hr.template.tab'),
-            icon: <Mail className="size-4" aria-hidden />,
           },
         ]}
       />

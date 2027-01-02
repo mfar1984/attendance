@@ -1,12 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  CircleCheck,
-  Download,
-  TriangleAlert,
-} from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -238,12 +231,12 @@ export function PayrollExportPage(): ReactNode {
           onClick={() => shiftMonth(-1)}
           aria-label={t('payroll.filter.previousMonth')}
           title={t('payroll.filter.previousMonth')}
-          className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+          className="rounded-[1px] border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
         >
           <ChevronLeft className="size-3.5" aria-hidden />
         </button>
         <DateBox label={t('payroll.filter.fromDate')} value={from} onChange={setFrom} />
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-slate-500">
           <T k="payroll.filter.between" />
         </span>
         <DateBox label={t('payroll.filter.toDate')} value={to} onChange={setTo} />
@@ -252,7 +245,7 @@ export function PayrollExportPage(): ReactNode {
           onClick={() => shiftMonth(1)}
           aria-label={t('payroll.filter.nextMonth')}
           title={t('payroll.filter.nextMonth')}
-          className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
+          className="rounded-[1px] border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-50"
         >
           <ChevronRight className="size-3.5" aria-hidden />
         </button>
@@ -276,10 +269,10 @@ export function PayrollExportPage(): ReactNode {
         />
       </FilterRow>
 
-      <PanelBody className="space-y-4 pb-0">
+      <PanelBody className="space-y-4">
         <Feedback error={error} />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
           <StatTile
             label={<T k="payroll.stat.scheduledDays" />}
             value={number.format(org?.scheduledDays ?? 0)}
@@ -333,11 +326,11 @@ export function PayrollExportPage(): ReactNode {
         {/* The one note: whether the file about to be produced can be trusted. */}
         {data !== null &&
           (data.safeToExport ? (
-            <PanelNote tone="success" icon={<CircleCheck className="size-3.5" aria-hidden />}>
+            <PanelNote tone="success">
               <T k="payroll.safe" />
             </PanelNote>
           ) : (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T
                 k="payroll.unsafe.note"
                 vars={{
@@ -357,7 +350,6 @@ export function PayrollExportPage(): ReactNode {
         period from a check that never ran.
       */}
       <RecordTable
-        framed
         loading={loading}
         rowCount={checks.length}
         empty={<T k="payroll.check.empty" />}
@@ -380,20 +372,19 @@ export function PayrollExportPage(): ReactNode {
                 className={cn(
                   'border-b border-slate-100',
                   expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-                  failed && !expanded && 'bg-amber-50/40',
                 )}
               >
                 <td className="px-5 py-2.5 font-medium text-slate-800">{check.label}</td>
                 <td className="px-2 py-2.5 text-xs text-slate-600">{check.detail}</td>
                 <td className="px-2 py-2.5 text-right text-xs tabular-nums">
                   {failed ? (
-                    <span className="font-medium text-amber-700">{number.format(check.count)}</span>
+                    <span className="font-medium text-slate-800">{number.format(check.count)}</span>
                   ) : (
                     <span className="text-slate-300">—</span>
                   )}
                 </td>
                 <td className="px-2 py-2.5">
-                  <Badge tone={failed ? 'warning' : 'success'} className="uppercase">
+                  <Badge tone={failed ? 'warning' : 'success'}>
                     <T k={failed ? 'payroll.check.status.failing' : 'payroll.check.status.clear'} />
                   </Badge>
                 </td>
@@ -460,10 +451,11 @@ export function PayrollExportPage(): ReactNode {
         broken, not that they lack the permission. The hint says which grant it is.
       */}
       <PanelActions
-        hint={
-          mayExport ? (
+        {...(mayExport
+          ? {
+              about: (
             <>
-              <T k="payroll.export.hint" vars={{ hash: <code className="font-mono text-[11px]">#</code> }} />
+              <T k="payroll.export.hint" vars={{ hash: <code className="font-mono text-[13px]">#</code> }} />
               {data !== null && (
                 <>
                   {' '}
@@ -471,7 +463,10 @@ export function PayrollExportPage(): ReactNode {
                 </>
               )}
             </>
-          ) : (
+              ),
+            }
+          : {
+              hint: (
             <T
               k="payroll.export.denied"
               vars={{
@@ -482,24 +477,15 @@ export function PayrollExportPage(): ReactNode {
                 ),
               }}
             />
-          )
-        }
+              ),
+            })}
       >
         {mayExport && (
           <a
             href={reportsApi.payrollExportUrl(filters)}
-            className={cn(
-              'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium whitespace-nowrap text-white',
-              data?.safeToExport === false
-                ? 'bg-amber-600 hover:bg-amber-500'
-                : 'bg-brand-600 hover:bg-brand-500',
-            )}
+            className="bg-brand-700 hover:bg-brand-600 inline-flex h-9 items-center gap-2 rounded-[1px] px-3.5 text-sm font-medium whitespace-nowrap text-white"
           >
-            {data?.safeToExport === false ? (
-              <TriangleAlert className="size-4" aria-hidden />
-            ) : (
-              <Download className="size-4" aria-hidden />
-            )}
+            <Download className="size-4" aria-hidden />
             <T k="payroll.export.submit" />
           </a>
         )}

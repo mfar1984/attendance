@@ -5,7 +5,7 @@ import { trainingApi } from '../../lib/hr4a-api';
 import { formatDateOnly } from '../../lib/operations-api';
 import { T } from '../../lib/translation';
 import { CertificateStateBadge } from '../TrainingPages';
-import { EmptyRow, ListRow, LoadState, SelfCard, SelfPage, useLoad } from './shared';
+import { EmptyRow, ListRow, LoadState, SelfCard, SelfPage, SelfTitle, useLoad } from './shared';
 
 /** Latihan Saya: the person's own certificates, soonest to lapse first, and their sessions. */
 export function MyTrainingPage(): ReactNode {
@@ -14,6 +14,7 @@ export function MyTrainingPage(): ReactNode {
 
   return (
     <SelfPage>
+      <SelfTitle title={<T k="nav.self.training" />} />
       <LoadState loading={view.loading && data === null} error={view.error} />
       <SelfCard title={<T k="my.training.certificates" />} subtitle={data ? <T k="my.training.expiringNote" vars={{ count: data.warnDays }} /> : undefined}>
         <ul className="divide-y divide-slate-100">

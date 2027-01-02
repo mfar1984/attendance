@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { CircleCheck, Eye, Pencil, TriangleAlert, Undo2 } from 'lucide-react';
+import { CircleCheck, Eye, Pencil, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -38,8 +38,8 @@ import { T, useLabels } from '../lib/translation';
 
 const STATUS_DOT: Record<AssignmentStatus, string> = {
   pending: 'bg-slate-400',
-  inProgress: 'bg-sky-500',
-  submitted: 'bg-amber-500',
+  inProgress: 'bg-brand-600',
+  submitted: 'border-2 border-slate-500',
   finalised: 'bg-emerald-600',
 };
 
@@ -185,13 +185,12 @@ export function KpiReviewsPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="kpi.assignment.empty" />}
@@ -218,8 +217,6 @@ export function KpiReviewsPage(): ReactNode {
               key={row.id}
               className={cn(
                 'border-b border-slate-100 hover:bg-slate-50/70',
-                // Submitted and waiting for sign-off is the thing to act on.
-                row.status === 'submitted' && 'bg-amber-50/40',
               )}
             >
               <td className="px-5 py-2">
@@ -227,14 +224,14 @@ export function KpiReviewsPage(): ReactNode {
               </td>
               <td className="px-2 py-2">
                 <span className="block text-slate-800">{row.staffName}</span>
-                <span className="block font-mono text-[11px] text-slate-400">
+                <span className="block font-mono text-[13px] text-slate-500">
                   {row.employeeNo}
                   {row.departmentName !== null && ` · ${row.departmentName}`}
                 </span>
               </td>
               <td className="px-2 py-2 text-xs text-slate-600">
                 <span className="block">{row.templateName}</span>
-                <span className="block font-mono text-[11px] text-slate-400">
+                <span className="block font-mono text-[13px] text-slate-500">
                   {row.templateCode}
                 </span>
               </td>
@@ -243,7 +240,7 @@ export function KpiReviewsPage(): ReactNode {
               )}
               <td className="px-2 py-2 text-right text-xs tabular-nums">
                 <span
-                  className={row.scoredCount >= row.itemCount ? 'text-slate-700' : 'text-amber-700'}
+                  className={row.scoredCount >= row.itemCount ? 'text-slate-700' : 'text-slate-800'}
                 >
                   <T
                     k="kpi.assignment.progress"
@@ -262,14 +259,14 @@ export function KpiReviewsPage(): ReactNode {
               </td>
               <td className="px-2 py-2">
                 {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-                <Badge tone={STATUS_TONE[row.status]} className="uppercase">
+                <Badge tone={STATUS_TONE[row.status]}>
                   <T k={ASSIGNMENT_STATUS_LABELS[row.status]} />
                 </Badge>
               </td>
               <td className="px-2 py-2 pr-4">
                 <RowActions>
                   {/*
-                    One control, two readings: amber to fill in when this account can write to it,
+                    One control, two readings: open to fill in when this account can write to it,
                     blue to read when it cannot. The dialog states which reason applies.
                   */}
                   <RowAction
@@ -399,7 +396,7 @@ function scoreFault(raw: string): boolean {
  */
 function SelfAnswer({ score, comment }: { score: number | null; comment: string | null }): ReactNode {
   return (
-    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[1px] border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs text-slate-800">
       <span className="font-semibold">
         <T k="kpi.review.self.label" />
       </span>
@@ -583,7 +580,7 @@ function ReviewDialog({
 
             {/* At most one reason, and only when this account cannot write. */}
             {lock !== null && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="warn">
                 <T k={lock} vars={{ code: form.periodCode }} />
               </PanelNote>
             )}
@@ -639,7 +636,7 @@ function ReviewDialog({
               <span
                 className={cn(
                   'shrink-0 text-xs tabular-nums',
-                  complete ? 'text-slate-600' : 'text-amber-700',
+                  complete ? 'text-slate-600' : 'text-slate-800',
                 )}
               >
                 <T k="kpi.assignment.progress" vars={{ scored, total: items.length }} />
@@ -652,7 +649,7 @@ function ReviewDialog({
                 return (
                   <div
                     key={item.scoreId}
-                    className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-3"
+                    className="rounded-[1px] border border-slate-200 bg-slate-50/60 px-3 py-3"
                   >
                     <div className="mb-2 flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -734,7 +731,7 @@ function ReviewDialog({
             <div className="pb-2">
               <div
                 className={cn(
-                  'flex flex-wrap items-baseline justify-between gap-2 rounded-lg border px-3 py-2.5',
+                  'flex flex-wrap items-baseline justify-between gap-2 rounded-[1px] border px-3 py-2.5',
                   complete
                     ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
                     : 'border-slate-200 bg-slate-50 text-slate-700',
@@ -857,7 +854,7 @@ function FinaliseDialog({
           <Detail label={<T k="kpi.assignment.column.grade" />} value={target.gradeCode ?? '—'} />
         </DetailGrid>
 
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+        <PanelNote tone="warn">
           <T k="kpi.review.finalise.warning" />
         </PanelNote>
 
@@ -935,7 +932,7 @@ function ReopenDialog({
           <Detail label={<T k="kpi.assignment.column.grade" />} value={target.gradeCode ?? '—'} />
         </DetailGrid>
 
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+        <PanelNote tone="warn">
           <T k="kpi.review.reopen.hint" />
         </PanelNote>
 

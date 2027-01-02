@@ -1,20 +1,13 @@
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Loader2,
-  Minus,
-  RotateCcw,
-  Search,
-} from 'lucide-react';
-import { CardSectionTabs } from './layout/SectionTabs';
-import type { ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, RefreshCw } from 'lucide-react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cn } from '../lib/cn';
-import { formatterLocale } from '../lib/operations-api';
-import { T, useLabels } from '../lib/translation';
+import { formatTime } from '../lib/operations-api';
+import { intlLocale, T, useLabels } from '../lib/translation';
+import { InfoTip } from './InfoTip';
+import { SectionTabs, useClaimedTabs } from './layout/SectionTabs';
+import { FIELD } from './SettingsSheet';
 
 /**
  * The record-panel pattern.
@@ -30,6 +23,15 @@ import { T, useLabels } from '../lib/translation';
  * of a table floating inside a box.
  */
 
+/** Where the page's own tabs go: under its title, when the entry has no tabs of its own there. */
+const TabSlotContext = createContext<HTMLElement | null>(null);
+
+/**
+ * A sheet and its name.
+ *
+ * The first one on a page is the page: its name stands above the sheet with the tabs under it, the
+ * way the settings pages have it. Any further one is a part of the page and is named as such.
+ */
 export function PanelCard({
   title,
   subtitle,
@@ -37,19 +39,34 @@ export function PanelCard({
 }: {
   /** Nodes rather than strings, so a call site can pass `<T>` and carry the label stamp. */
   title: ReactNode;
+  /** What the page is for. Behind the "i". */
   subtitle?: ReactNode;
   children: ReactNode;
 }): ReactNode {
+  const first = useClaimedTabs();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const tip = subtitle !== undefined && <InfoTip label={title} text={subtitle} />;
+
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <header className="px-5 pt-5 pb-4">
-        <h1 className="text-lg font-semibold text-slate-800">{title}</h1>
-        {subtitle !== undefined && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
-      </header>
-      {/* The entry's sibling screens, on the first card of a page only. */}
-      <CardSectionTabs />
-      {children}
-    </section>
+    <div className={cn(!first && 'mt-6 first:mt-0')}>
+      {first ? (
+        <>
+          <h1 className="flex min-h-10 items-center gap-1 text-xl font-semibold text-slate-800">
+            {title}
+            {tip}
+          </h1>
+          <SectionTabs fallback={<div ref={setSlot} className="empty:h-3" />} />
+        </>
+      ) : (
+        <h2 className="mb-1 flex min-h-8 items-center gap-0.5 text-base font-semibold text-slate-800">
+          {title}
+          {tip}
+        </h2>
+      )}
+      <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
+        <TabSlotContext.Provider value={slot}>{children}</TabSlotContext.Provider>
+      </section>
+    </div>
   );
 }
 
@@ -63,16 +80,15 @@ export interface PanelTab {
   label: ReactNode;
   /** Plain text for the accessible name, where `label` is not a bare string. */
   labelText?: string;
-  icon?: ReactNode;
-  /** Shown as a count pill beside the label. */
+  /** Shown beside the label. */
   count?: number;
 }
 
 /**
- * Tabs flush with the card edge.
+ * Switches what the sheet shows.
  *
- * Inside the card rather than above it, so the panel below reads as belonging to the
- * selected tab rather than floating under all of them.
+ * Under the page title where that place is free, and along the top of the sheet where the menu
+ * entry's own tabs already stand there.
  */
 export function PanelTabs({
   tabs,
@@ -85,8 +101,16 @@ export function PanelTabs({
   onChange: (id: string) => void;
   label: string;
 }): ReactNode {
-  return (
-    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-slate-200 px-5 max-sm:overflow-x-auto">
+  const slot = useContext(TabSlotContext);
+  const strip = (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={cn(
+        'flex gap-6 overflow-x-auto overflow-y-hidden',
+        slot === null && 'border-b border-slate-200 px-4 md:px-6 [&+*]:border-t-0',
+      )}
+    >
       {tabs.map((tab) => {
         const selected = tab.id === active;
         return (
@@ -98,30 +122,22 @@ export function PanelTabs({
             aria-label={tab.labelText}
             onClick={() => onChange(tab.id)}
             className={cn(
-              // On a phone the row scrolls sideways instead of cutting off the last tab.
-              '-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium max-sm:mb-0 max-sm:shrink-0 max-sm:whitespace-nowrap',
+              'shrink-0 border-b-2 py-2.5 text-sm whitespace-nowrap',
               selected
-                ? 'border-brand-600 text-brand-600'
-                : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
+                ? 'border-brand-700 font-semibold text-slate-800'
+                : 'border-transparent text-slate-500 hover:text-slate-800',
             )}
           >
-            {tab.icon}
             {tab.label}
             {tab.count !== undefined && (
-              <span
-                className={cn(
-                  'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
-                  selected ? 'bg-brand-100 text-brand-600' : 'bg-slate-100 text-slate-500',
-                )}
-              >
-                {tab.count}
-              </span>
+              <span className="ml-1.5 font-normal text-slate-500 tabular-nums">{tab.count}</span>
             )}
           </button>
         );
       })}
     </div>
   );
+  return slot === null ? strip : createPortal(strip, slot);
 }
 
 /**
@@ -134,34 +150,20 @@ export function PanelTabs({
 export function PanelSection({
   title,
   subtitle,
-  icon,
   action,
 }: {
   /** A node rather than a string, so a heading can carry its translation stamp. */
   title: ReactNode;
+  /** Behind the "i". */
   subtitle?: ReactNode;
-  /**
-   * Optional, and only for the heading that opens a tab.
-   *
-   * Repeating it on every sub-header would make the column of icons the thing being read
-   * instead of the titles.
-   */
-  icon?: ReactNode;
   action?: ReactNode;
 }): ReactNode {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-3">
-      <div className="flex min-w-0 items-start gap-2.5">
-        {icon !== undefined && (
-          <span className="bg-brand-100 text-brand-700 mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg">
-            {icon}
-          </span>
-        )}
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
-          {subtitle !== undefined && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
-        </div>
-      </div>
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-2.5 first:border-t-0 md:px-6">
+      <h2 className="flex min-w-0 items-center gap-0.5 text-sm font-semibold text-slate-800">
+        <span>{title}</span>
+        {subtitle !== undefined && <InfoTip label={title} text={subtitle} />}
+      </h2>
       {action}
     </div>
   );
@@ -193,7 +195,7 @@ export function ChipBar({
   onChange: (id: string | undefined) => void;
 }): ReactNode {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50/60 px-5 py-2.5">
+    <div className="flex flex-wrap items-center gap-1 px-1.5 pt-1 md:px-3.5">
       {chips.map((chip) => {
         const selected = chip.id === active;
         return (
@@ -204,33 +206,21 @@ export function ChipBar({
             disabled={chip.count === 0 && !selected}
             onClick={() => onChange(selected ? undefined : chip.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium',
+              'inline-flex h-8 items-center gap-2 rounded-[1px] px-2.5 text-[13px] whitespace-nowrap disabled:cursor-default',
               selected
-                ? 'border-slate-400 bg-white text-slate-900 shadow-sm'
-                : 'border-transparent text-slate-600 hover:border-slate-300 hover:bg-white',
-              chip.count === 0 &&
-                !selected &&
-                'cursor-default opacity-50 hover:border-transparent hover:bg-transparent',
+                ? 'bg-slate-200/70 font-medium text-slate-900'
+                : 'text-slate-600 enabled:hover:bg-slate-100',
             )}
           >
-            <span className={cn('size-1.5 rounded-full', chip.dot)} aria-hidden />
-            {/*
-              Uppercased here rather than at each call site. Every screen was calling
-              `.toUpperCase()` on the wording itself, which bakes a presentation choice into
-              the string — and a translated string cannot be uppercased safely in every
-              language. CSS is where this belongs.
-            */}
-            <span className="uppercase">{chip.label}</span>
-            <span className="tabular-nums text-slate-500">{chip.count}</span>
+            <span className={cn('size-2 shrink-0 rounded-full', chip.dot)} aria-hidden />
+            <span>{chip.label}</span>
+            <span className="text-slate-500 tabular-nums">{chip.count}</span>
           </button>
         );
       })}
     </div>
   );
 }
-
-const CONTROL =
-  'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700';
 
 export function FilterRow({
   search,
@@ -260,24 +250,17 @@ export function FilterRow({
   const searchable = search !== undefined && onSearch !== undefined;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-5 py-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-6 sm:[&>select]:w-auto!">
       {searchable ? (
-        <div className="relative min-w-56 flex-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400"
-            aria-hidden
-          />
-          <input
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder={placeholder}
-            aria-label={placeholder ?? t('panel.search')}
-            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-3 pl-8 text-xs text-slate-700"
-          />
-        </div>
-      ) : (
-        <span className="flex-1" />
-      )}
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+          placeholder={placeholder}
+          aria-label={placeholder ?? t('panel.search')}
+          className={cn(FIELD, 'min-w-56 flex-1')}
+        />
+      ) : null}
 
       {children}
 
@@ -287,18 +270,16 @@ export function FilterRow({
         type="button"
         onClick={onReset}
         disabled={!dirty}
-        className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 disabled:cursor-default disabled:text-slate-300"
+        className="h-9 px-1 text-sm font-medium text-slate-600 enabled:hover:text-slate-900 disabled:opacity-40"
       >
-        <RotateCcw className="size-3.5" aria-hidden />
         <T k="panel.reset" />
       </button>
 
       {exportUrl !== undefined && (
         <a
           href={exportUrl}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          className="inline-flex h-9 items-center rounded-[1px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
-          <Download className="size-3.5" aria-hidden />
           <T k="panel.export" />
         </a>
       )}
@@ -325,7 +306,7 @@ export function FacetSelect({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       aria-label={label}
-      className={cn(CONTROL, 'min-w-36', className)}
+      className={cn(FIELD, 'w-auto! min-w-36 max-w-64 max-sm:w-full! max-sm:max-w-none', className)}
     >
       <option value="">{label}</option>
       {options.map((option) => (
@@ -350,14 +331,15 @@ export function DateBox({
   type?: 'date' | 'month';
 }): ReactNode {
   return (
-    <input
-      type={type}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      aria-label={label}
-      title={label}
-      className={cn(CONTROL, 'w-36')}
-    />
+    <label className="flex items-center gap-2 text-[13px] whitespace-nowrap text-slate-500 max-sm:w-full">
+      {label}
+      <input
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={cn(FIELD, 'w-40! max-sm:flex-1')}
+      />
+    </label>
   );
 }
 
@@ -380,74 +362,43 @@ export interface PanelColumn {
  * Renders a real `<table>` with scoped headers so the relationship between a cell
  * and its column survives a screen reader, which a grid of divs does not. The trailing
  * column is reserved for the row expander.
- *
- * ## `framed`
- *
- * Full-bleed by default: the cells carry the padding, so the header rule and the footer rule
- * run the full width of the card and the whole panel reads as one object.
- *
- * `framed` sits the table on a tinted field inside its own bordered card instead. It is the
- * same device `SettingsStack` uses, for the same reason — a change of surface is what makes
- * something read as its own object — applied to a table rather than to a run of groups.
- *
- * It exists because full-bleed stops working once a row is mostly whitespace. A table with one
- * flexing column and seven narrow ones puts a cluster of values hard against each edge with a
- * void between them, and with no boundary to measure those positions against the row reads as
- * loose data rather than as a record. The frame is what the eye measures against.
- *
- * Opt-in rather than the default because it is being rolled out one screen at a time, and a
- * half-converted application is worse than either state on its own. Leave types is the
- * reference; every other table is still full-bleed until it is converted deliberately.
  */
 export function RecordTable({
   columns,
   loading,
   empty,
   rowCount,
-  framed = false,
   children,
 }: {
   columns: PanelColumn[];
   loading: boolean;
   empty: ReactNode;
   rowCount: number;
-  /** Sit the table in its own bordered card on a tinted field. See the note above. */
-  framed?: boolean;
   children: ReactNode;
 }): ReactNode {
   const { t } = useLabels();
 
-  /**
-   * Wraps whichever state the table is in, rather than only the populated one.
-   *
-   * A frame that disappears under its own loading spinner or empty message reads as the panel
-   * having failed to render, not as a table with nothing in it — and the empty state is exactly
-   * when somebody is least sure whether the screen is working.
-   */
-  const frame = (content: ReactNode): ReactNode =>
-    framed ? <TableFrame>{content}</TableFrame> : content;
-
   if (loading && rowCount === 0) {
-    return frame(
-      <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-      </div>,
+    return (
+      <div className="flex min-h-48 items-center justify-center border-t border-slate-200">
+        <Loader2 className="size-5 animate-spin text-slate-500" aria-label={t('app.loading')} />
+      </div>
     );
   }
 
   if (rowCount === 0) {
-    return frame(<p className="py-16 text-center text-sm text-slate-500">{empty}</p>);
+    return (
+      <div className="border-t border-slate-200 px-4 py-10 text-sm text-slate-500 md:px-6">
+        {empty}
+      </div>
+    );
   }
 
-  return frame(
+  return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        {/*
-          Tinted only when framed. Full-bleed, the rule under the headings is enough, and a band
-          would read as a second card edge inside a card that has none.
-        */}
-        <thead className={cn(framed && 'bg-slate-50/70')}>
-          <tr className="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
+      <table className="record-table w-full text-[13px] text-slate-800">
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-slate-500">
             {columns.map((column, index) => (
               <th
                 /*
@@ -457,8 +408,7 @@ export function RecordTable({
                 key={index}
                 scope="col"
                 className={cn(
-                  'py-2 font-medium',
-                  index === 0 ? 'px-5' : 'px-2',
+                  'px-2 py-2 font-medium whitespace-nowrap',
                   column.align === 'right' && 'text-right',
                   column.width,
                 )}
@@ -468,31 +418,15 @@ export function RecordTable({
             ))}
           </tr>
         </thead>
-        {/*
-          Framed, the last row's own `border-b` would land directly on the card's bottom edge and
-          read as a doubled rule. Dropped here rather than at every call site, because the rows
-          are written per screen and this has to hold on all of them.
-        */}
-        <tbody className={cn(framed && '[&>tr:last-child]:border-0')}>{children}</tbody>
+        <tbody>{children}</tbody>
       </table>
-    </div>,
+    </div>
   );
 }
 
-/**
- * The bordered card on a tinted field that `RecordTable framed` sits in.
- *
- * Exported for the one table that cannot be a `RecordTable`: the work calendar's grid, which is a
- * day per column rather than a record per row. It sat full-bleed with its own padding beside framed
- * tables everywhere else, so it was the one surface on the schedule screens that did not read as an
- * object of its own.
- */
+/** For the one table that cannot be a `RecordTable`: the work calendar, a day per column. */
 export function TableFrame({ children }: { children: ReactNode }): ReactNode {
-  return (
-    <div className="bg-slate-50/60 px-4 py-4">
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">{children}</div>
-    </div>
-  );
+  return <div className="border-t border-slate-200">{children}</div>;
 }
 
 export function ExpandButton({
@@ -512,10 +446,10 @@ export function ExpandButton({
       onClick={onClick}
       aria-expanded={expanded}
       aria-label={t(expanded ? 'panel.expand.close' : 'panel.expand.open', { label })}
-      className="rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+      className="grid size-7 place-items-center rounded-[1px] text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
     >
       <ChevronDown
-        className={cn('size-4 transition-transform', expanded && 'rotate-180')}
+        className={cn('size-4', expanded && 'rotate-180')}
         aria-hidden
       />
     </button>
@@ -525,8 +459,8 @@ export function ExpandButton({
 /**
  * A row action rendered as an icon.
  *
- * Tone carries the consequence: blue reads, amber changes, rose removes. The label is
- * both the tooltip and the accessible name, so an icon-only control is never nameless.
+ * One colour for all of them, and red under the pointer for one that removes. The label is both
+ * the tooltip and the accessible name, so an icon-only control is never nameless.
  */
 export function RowAction({
   icon,
@@ -548,13 +482,10 @@ export function RowAction({
       disabled={disabled}
       aria-label={label}
       className={cn(
-        'group/action relative rounded-md border border-transparent p-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-        tone === 'neutral' && 'text-slate-400 hover:bg-slate-100 hover:text-slate-700',
-        tone === 'view' && 'text-sky-500 hover:bg-sky-50 hover:text-sky-700',
-        tone === 'edit' && 'text-amber-500 hover:bg-amber-50 hover:text-amber-700',
-        tone === 'success' && 'text-emerald-500 hover:bg-emerald-50 hover:text-emerald-700',
-        tone === 'warn' && 'text-orange-500 hover:bg-orange-50 hover:text-orange-700',
-        tone === 'danger' && 'text-rose-500 hover:bg-rose-50 hover:text-rose-700',
+        'group/action relative grid size-7 shrink-0 place-items-center rounded-[1px] text-slate-500 disabled:cursor-not-allowed disabled:opacity-35',
+        tone === 'danger'
+          ? 'enabled:hover:bg-rose-50 enabled:hover:text-rose-700'
+          : 'enabled:hover:bg-slate-100 enabled:hover:text-slate-900',
       )}
     >
       {icon}
@@ -566,7 +497,7 @@ export function RowAction({
       */}
       <span
         aria-hidden
-        className="pointer-events-none absolute right-0 bottom-full z-20 mb-1 hidden rounded-md bg-slate-800 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/action:block group-focus-visible/action:block"
+        className="pointer-events-none absolute right-0 bottom-full z-20 mb-1 hidden rounded-[1px] bg-rail px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/action:block group-focus-visible/action:block"
       >
         {label}
       </span>
@@ -576,24 +507,22 @@ export function RowAction({
 
 /** Groups row actions so the column keeps a stable width as rows differ. */
 export function RowActions({ children }: { children: ReactNode }): ReactNode {
-  return <div className="flex items-center justify-end gap-0.5">{children}</div>;
+  return <div className="flex items-center justify-end">{children}</div>;
 }
 
 /**
  * A yes/no cell, as a mark rather than a word.
  *
  * Columns of `ya` / `tidak` / `dibenarkan` read as a dump of field values: every cell is the
- * same weight, so finding the one row that differs means reading all of them. A filled green
- * mark against a hollow grey one is found by looking, which is what a column of eight
- * booleans is actually for.
+ * same weight, so finding the one row that differs means reading all of them. A tick against a
+ * dash is found by looking, which is what a column of eight booleans is actually for.
  *
  * `label` is required and carries the column's meaning for this row — the mark is an image, so
  * without it a screen reader reaches a cell that announces nothing. Same rule as `RowAction`:
  * nothing icon-only is nameless.
  *
- * Deliberately not tone-configurable. True is emerald and false is slate everywhere, because a
- * column where false is sometimes red and sometimes grey invites the reader to work out which
- * kind of false this one is.
+ * Deliberately not tone-configurable: a column where false is sometimes red and sometimes grey
+ * invites the reader to work out which kind of false this one is.
  */
 export function BoolMark({ value, label }: { value: boolean; label: string }): ReactNode {
   return (
@@ -601,49 +530,30 @@ export function BoolMark({ value, label }: { value: boolean; label: string }): R
       role="img"
       aria-label={label}
       title={label}
-      className={cn(
-        'inline-flex size-5 items-center justify-center rounded-full',
-        value ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-400',
-      )}
+      className={value ? 'text-slate-800' : 'text-slate-500'}
     >
-      {value ? (
-        <Check className="size-3.5" strokeWidth={3} aria-hidden />
-      ) : (
-        <Minus className="size-3.5" strokeWidth={3} aria-hidden />
-      )}
+      {value ? <Check className="inline size-4" aria-hidden /> : '—'}
     </span>
   );
 }
 
 /**
- * The identifying code at the head of a row, tinted with the record's own colour.
+ * The identifying code at the head of a row, with the record's own colour beside it.
  *
- * The colour already exists on these records and was previously spent on a 10px dot beside the
- * code. Carrying it on the code itself is the same information given enough area to be found
- * peripherally, which is how somebody picks one row out of thirty without reading codes.
- *
- * `colour` is validated as a hex literal before it reaches the style attribute. It is stored as
- * free text up to sixteen characters, so anything could be in there; an unparseable value falls
- * back to slate rather than emitting a broken `color-mix` and rendering an untinted pill that
- * looks like a bug in the row.
+ * `colour` is validated as a hex literal before it reaches the style attribute: it is stored as
+ * free text up to sixteen characters, so anything could be in there.
  */
 export function CodePill({ code, colour }: { code: string; colour?: string | null }): ReactNode {
-  const hex = colour !== null && colour !== undefined && /^#[0-9a-f]{3,8}$/i.test(colour.trim())
-    ? colour.trim()
-    : null;
+  const hex =
+    colour !== null && colour !== undefined && /^#[0-9a-f]{3,8}$/i.test(colour.trim())
+      ? colour.trim()
+      : null;
 
   return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-md px-2 py-1 font-mono text-[11px] font-semibold',
-        hex === null && 'bg-slate-100 text-slate-600',
+    <span className="inline-flex items-center gap-2 font-medium whitespace-nowrap text-slate-800">
+      {hex !== null && (
+        <span aria-hidden className="size-2.5 shrink-0" style={{ backgroundColor: hex }} />
       )}
-      style={
-        hex === null
-          ? undefined
-          : { backgroundColor: `color-mix(in srgb, ${hex} 16%, white)`, color: hex }
-      }
-    >
       {code}
     </span>
   );
@@ -678,13 +588,13 @@ export function PanelFooter({
   onPageSize: (pageSize: number) => void;
   onRefresh: () => void;
 }): ReactNode {
-  const { t } = useLabels();
+  const { t, locale } = useLabels();
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
-  const number = new Intl.NumberFormat('ms-MY');
+  const number = new Intl.NumberFormat(intlLocale(locale));
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3">
-      <p className="text-xs text-slate-500">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-slate-200 px-4 py-2.5 text-[13px] text-slate-500 md:px-6">
+      <p>
         {t('panel.footer.showing', {
           shown: number.format(shown),
           total: number.format(total),
@@ -692,31 +602,18 @@ export function PanelFooter({
         {generatedAt !== null && generatedAt !== undefined && (
           <>
             {' · '}
-            <T k="panel.footer.readAt" />{' '}
-            <time dateTime={generatedAt}>
-              {new Date(generatedAt).toLocaleTimeString(formatterLocale(), { hour12: false })}
-            </time>
+            <T k="panel.footer.readAt" /> <time dateTime={generatedAt}>{formatTime(generatedAt)}</time>
           </>
         )}
       </p>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={loading}
-          aria-label={t('app.refresh')}
-          className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
-        >
-          <RotateCcw className={cn('size-3.5', loading && 'animate-spin')} aria-hidden />
-        </button>
-
-        <label className="flex items-center gap-1.5 text-xs text-slate-500">
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 whitespace-nowrap">
           <T k="panel.footer.perPage" />
           <select
             value={String(pageSize)}
             onChange={(event) => onPageSize(Number(event.target.value))}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+            className={cn(FIELD, 'w-auto!')}
           >
             {pageSizes.map((size) => (
               <option key={size} value={String(size)}>
@@ -727,30 +624,55 @@ export function PanelFooter({
         </label>
 
         <nav aria-label={t('panel.footer.pages')} className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => onPage(Math.max(1, page - 1))}
+          <FooterIcon
+            label={t('panel.footer.previous')}
             disabled={page <= 1}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            onClick={() => onPage(Math.max(1, page - 1))}
           >
-            <ChevronLeft className="size-3.5" aria-hidden />
-            <T k="panel.footer.previous" />
-          </button>
-          <span className="px-1.5 text-xs tabular-nums text-slate-600">
+            <ChevronLeft className="size-4" aria-hidden />
+          </FooterIcon>
+          <span className="tabular-nums">
             {page} / {lastPage}
           </span>
-          <button
-            type="button"
-            onClick={() => onPage(Math.min(lastPage, page + 1))}
+          <FooterIcon
+            label={t('panel.footer.next')}
             disabled={page >= lastPage}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            onClick={() => onPage(Math.min(lastPage, page + 1))}
           >
-            <T k="panel.footer.next" />
-            <ChevronRight className="size-3.5" aria-hidden />
-          </button>
+            <ChevronRight className="size-4" aria-hidden />
+          </FooterIcon>
         </nav>
+
+        <FooterIcon label={t('app.refresh')} disabled={loading} onClick={onRefresh}>
+          <RefreshCw className={cn('size-4', loading && 'animate-spin')} aria-hidden />
+        </FooterIcon>
       </div>
     </div>
+  );
+}
+
+function FooterIcon({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-7 place-items-center rounded-[1px] text-slate-500 enabled:hover:bg-slate-100 enabled:hover:text-slate-900 disabled:opacity-35"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -767,25 +689,15 @@ export function PanelBody({
   children: ReactNode;
   className?: string;
 }): ReactNode {
-  return <div className={cn('px-5 py-4', className)}>{children}</div>;
+  return <div className={cn('panel-body border-t border-slate-200 px-4 py-4 first:border-t-0 empty:hidden md:px-6', className)}>{children}</div>;
 }
 
 /** Two-column field grid, collapsing to one on narrow viewports. */
 export function FormGrid({ children }: { children: ReactNode }): ReactNode {
-  return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
+  return <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{children}</div>;
 }
 
-/**
- * The tinted field a run of `SettingsGroup` cards sits on.
- *
- * A configuration tab is a list of separate decisions, not one form. Run flat, the rows
- * blur into a single column of controls and the operator has to read every label to find
- * the one group they came for. Changing the surface under the cards is what makes each of
- * them read as its own object, the same way the app body reads against the sidebar.
- *
- * No border of its own: the change in surface is the boundary, and adding one would double
- * up against the `border-t` of whatever action strip follows.
- */
+/** A run of `SettingsGroup`, each its own row of the sheet. */
 export function SettingsStack({
   children,
   className,
@@ -793,19 +705,12 @@ export function SettingsStack({
   children: ReactNode;
   className?: string;
 }): ReactNode {
-  return <div className={cn('space-y-3 bg-slate-50/60 px-5 py-4', className)}>{children}</div>;
+  return <div className={cn('settings-stack border-t border-slate-200 first:border-t-0', className)}>{children}</div>;
 }
 
-/**
- * One group of settings, boxed.
- *
- * The header carries an icon because these are scanned rather than read — the same reason
- * every sidebar entry has one. `action` holds the group's current state as a summary, so a
- * collapsed glance still says "120/min" or "3 disenaraikan" without opening anything.
- */
+/** One group of settings: its name on the left, what it holds on the right. */
 export function SettingsGroup({
   title,
-  icon,
   subtitle,
   action,
   children,
@@ -813,7 +718,7 @@ export function SettingsGroup({
 }: {
   /** Nodes rather than strings, so these can carry their label stamps. */
   title: ReactNode;
-  icon?: ReactNode;
+  /** Behind the "i". */
   subtitle?: ReactNode;
   /** A short live summary of what the group is currently set to. */
   action?: ReactNode;
@@ -822,64 +727,55 @@ export function SettingsGroup({
 }): ReactNode {
   return (
     <section
-      className={cn('overflow-hidden rounded-lg border border-slate-200 bg-white', className)}
+      className={cn(
+        'grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 first:border-t-0 md:px-6 xl:grid-cols-[216px_minmax(0,1fr)]',
+        className,
+      )}
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-2">
-        <div className="min-w-0">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-600 uppercase">
-            {icon !== undefined && <span className="text-brand-600">{icon}</span>}
-            {title}
-          </h3>
+      <div>
+        <h3 className="text-sm leading-6 font-semibold text-slate-800">
+          {title}
           {subtitle !== undefined && (
-            <p className="mt-0.5 text-[11px] text-slate-500">{subtitle}</p>
+            <span className="ml-0.5 inline-flex h-6 items-center align-top">
+              <InfoTip label={title} text={subtitle} />
+            </span>
           )}
-        </div>
-        {action}
-      </header>
-      {/* The rows carry their own vertical rhythm, so this only keeps them off the edges. */}
-      <div className="px-4 py-2">{children}</div>
+        </h3>
+        {action !== undefined && <div className="text-[13px] text-slate-500">{action}</div>}
+      </div>
+      {/* Settings take the sheet's three columns; anything else takes the whole width. */}
+      <div className="group/rows min-w-0 grid-cols-1 gap-x-6 gap-y-4 has-[>[data-cell]]:grid lg:grid-cols-3 [&>:not([data-cell])]:col-span-full">
+        {children}
+      </div>
     </section>
   );
 }
 
 const NOTE_TONES = {
-  info: 'border-slate-200 bg-slate-50 text-slate-600',
-  warn: 'border-amber-300 bg-amber-50 text-amber-900',
-  danger: 'border-rose-300 bg-rose-50 text-rose-800',
-  success: 'border-emerald-300 bg-emerald-50 text-emerald-800',
+  info: 'border-slate-300 text-slate-600',
+  warn: 'border-slate-500 text-slate-800',
+  danger: 'border-rose-600 text-rose-700',
+  success: 'border-emerald-600 text-slate-800',
 } as const;
 
 /**
- * The explanatory strip.
+ * Something the page has to say: a fault, a result, a consequence.
  *
- * Used wherever a control needs a caveat that must not be hidden behind a tooltip. A
- * setting whose consequence only appears on hover is a setting that gets changed
- * without the consequence being read.
- *
- * A `div`, not a `p`: a note may hold a list (the payroll caveats do), and a list inside a
- * paragraph is invalid HTML that React reports on every render of the page.
+ * Not for explaining what a control does; that goes behind an "i". A `div`, not a `p`: a note may
+ * hold a list, and a list inside a paragraph is invalid HTML that React reports on every render.
  */
 export function PanelNote({
   tone = 'info',
-  icon,
   children,
   className,
 }: {
   tone?: keyof typeof NOTE_TONES;
-  icon?: ReactNode;
   children: ReactNode;
   className?: string;
 }): ReactNode {
   return (
-    <div
-      className={cn(
-        'flex items-start gap-2 rounded-lg border px-3 py-2 text-xs',
-        NOTE_TONES[tone],
-        className,
-      )}
-    >
-      {icon !== undefined && <span className="mt-0.5 shrink-0">{icon}</span>}
-      <div className="min-w-0">{children}</div>
+    <div className={cn('border-l-2 pl-2.5 text-[13px]', NOTE_TONES[tone], className)}>
+      {children}
     </div>
   );
 }
@@ -904,13 +800,18 @@ export function PanelNote({
 export function PanelActions({
   children,
   hint,
+  about,
 }: {
   children: ReactNode;
+  /** Where things stand: unsaved changes, or why the button is off. Always in view. */
   hint?: ReactNode;
+  /** What pressing it does. Behind the "i". */
+  about?: ReactNode;
 }): ReactNode {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-3">
-      {hint !== undefined && <p className="min-w-0 flex-1 text-xs text-slate-500">{hint}</p>}
+    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-4 py-3 md:px-6">
+      {hint !== undefined && <p className="min-w-0 flex-1 text-[13px] text-slate-500">{hint}</p>}
+      {about !== undefined && <InfoTip label="" text={about} />}
       {children}
     </div>
   );
@@ -918,66 +819,25 @@ export function PanelActions({
 
 /** Read-only key and value rows, for values fixed outside the application. */
 export function KeyValueList({ children }: { children: ReactNode }): ReactNode {
-  return <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">{children}</dl>;
+  return <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">{children}</dl>;
 }
 
-/**
- * One read-only value and its label.
- *
- * **The value is never cut.** It used to be `truncate` with the label held at full width, so a long
- * label pushed the value out of its own row: a connector's LAN address read `192.168.1…` in the one
- * place an operator looks it up to point a terminal at it, with no tooltip and no way to read the
- * rest. The value is the reason the row exists, so the label gives way instead — it wraps, and the
- * value keeps its width up to two thirds of the row, past which it wraps too rather than vanishing.
- */
-export function KeyValue({
-  label,
-  value,
-  mono = true,
-}: {
-  label: ReactNode;
-  value: ReactNode;
-  mono?: boolean;
-}): ReactNode {
-  return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-1.5">
-      <dt className="min-w-0 text-slate-500">{label}</dt>
-      <dd
-        className={cn(
-          'max-w-[66%] shrink-0 text-right break-words text-slate-700',
-          // Addresses, paths and hashes have no spaces to wrap at.
-          mono ? 'font-mono text-xs break-all' : '',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  );
+/** One read-only value under its label. The value is never cut: it is the reason the row exists. */
+export function KeyValue({ label, value }: { label: ReactNode; value: ReactNode }): ReactNode {
+  return <Detail label={label} value={value} />;
 }
 
 /** Label and value pair for the detail shown when a row is expanded. */
-export function Detail({
-  label,
-  value,
-  mono,
-}: {
-  label: ReactNode;
-  value: ReactNode;
-  mono?: boolean;
-}): ReactNode {
+export function Detail({ label, value }: { label: ReactNode; value: ReactNode }): ReactNode {
   return (
-    <div>
-      <dt className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">{label}</dt>
-      <dd className={cn('mt-0.5 break-all text-slate-700', mono === true && 'font-mono')}>
-        {value}
-      </dd>
+    <div className="min-w-0">
+      <dt className="text-[13px] leading-6 text-slate-500">{label}</dt>
+      <dd className="text-sm [overflow-wrap:anywhere] text-slate-800">{value}</dd>
     </div>
   );
 }
 
 /** Grid the expanded row places its details in. */
 export function DetailGrid({ children }: { children: ReactNode }): ReactNode {
-  return (
-    <dl className="grid gap-x-8 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-3">{children}</dl>
-  );
+  return <dl className="grid gap-x-6 gap-y-3 py-2 sm:grid-cols-2 lg:grid-cols-3">{children}</dl>;
 }

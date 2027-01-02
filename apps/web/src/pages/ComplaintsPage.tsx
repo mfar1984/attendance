@@ -1,4 +1,4 @@
-import { Eye, Paperclip, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { Eye, Paperclip } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, Feedback } from '../components/Dialog';
@@ -34,8 +34,8 @@ export const COMPLAINT_TONE: Record<ComplaintStatus, 'warning' | 'info' | 'succe
 };
 
 const STATUS_DOT: Record<ComplaintStatus, string> = {
-  new: 'bg-amber-500',
-  in_review: 'bg-sky-500',
+  new: 'border-2 border-slate-500',
+  in_review: 'bg-brand-600',
   resolved: 'bg-emerald-500',
   dismissed: 'bg-slate-300',
 };
@@ -92,7 +92,7 @@ export function ComplaintsPage(): ReactNode {
     <PanelCard title={<T k="complaint.title" />} subtitle={<T k="complaint.subtitle" />}>
       {!isHandler ? (
         <PanelBody>
-          <PanelNote tone="warn" icon={<ShieldAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="complaint.notHandler" />
           </PanelNote>
         </PanelBody>
@@ -117,12 +117,11 @@ export function ComplaintsPage(): ReactNode {
             onReset={() => setSearch('')}
           />
           {error !== null && (
-            <PanelBody className="pb-0">
+            <PanelBody>
               <Feedback error={error} />
             </PanelBody>
           )}
           <RecordTable
-            framed
             loading={loading}
             rowCount={rows.length}
             empty={<T k="complaint.empty" />}
@@ -160,7 +159,7 @@ export function ComplaintsPage(): ReactNode {
                   {formatDateOnly(row.submittedOn)}
                 </td>
                 <td className="px-2 py-2.5 text-slate-700">
-                  {row.handler?.staff.fullName ?? <span className="text-slate-400"><T k="complaint.unassigned" /></span>}
+                  {row.handler?.staff.fullName ?? <span className="text-slate-500"><T k="complaint.unassigned" /></span>}
                 </td>
                 <td className="px-2 py-2.5">
                   <ComplaintStatusBadge status={row.status} />
@@ -286,7 +285,7 @@ function ComplaintDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                 <dd className="text-slate-800">
                   {complaint.accused ? personLine(complaint.accused) : <T k="complaint.detail.none" />}
                   {complaint.mayEdit && !editAccused && (
-                    <button type="button" className="ml-2 text-xs text-sky-700 underline" onClick={() => setEditAccused(true)}>
+                    <button type="button" className="ml-2 text-xs text-brand-700 underline" onClick={() => setEditAccused(true)}>
                       <T k="complaint.detail.change" />
                     </button>
                   )}
@@ -295,7 +294,7 @@ function ComplaintDialog({ id, onClose, onChanged }: { id: number; onClose: () =
             </dl>
 
             {editAccused && (
-              <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <div className="space-y-2 rounded-[1px] border border-slate-200 p-3">
                 <StaffPicker<StaffRef>
                   value={accused}
                   onChange={setAccused}
@@ -336,7 +335,7 @@ function ComplaintDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                         href={complaintApi.fileUrl(id, file.id)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-[1px] border border-slate-300 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
                       >
                         <Paperclip className="size-3.5" aria-hidden />
                         {file.displayName} · {Math.max(1, Math.round(file.sizeBytes / 1024))} KB
@@ -369,8 +368,8 @@ function ComplaintDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                       key={action.id}
                       className={
                         action.kind === 'note'
-                          ? 'rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2'
-                          : 'rounded-lg border border-slate-200 px-3 py-2'
+                          ? 'rounded-[1px] border border-slate-400 px-3 py-2'
+                          : 'rounded-[1px] border border-slate-200 px-3 py-2'
                       }
                     >
                       <p className="text-xs text-slate-500">
@@ -394,7 +393,7 @@ function ComplaintDialog({ id, onClose, onChanged }: { id: number; onClose: () =
             </section>
 
             {complaint.mayEdit ? (
-              <section className="space-y-3 rounded-lg border border-slate-200 p-3">
+              <section className="space-y-3 rounded-[1px] border border-slate-200 p-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <SelectField label={<T k="complaint.assign" />} value={handlerId} onChange={(event) => setHandlerId(event.target.value)}>
                     <option value="">{t('complaint.unassigned')}</option>
@@ -459,8 +458,8 @@ function ComplaintDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                     {(['note', 'reply'] as const).map((option) => (
                       <label
                         key={option}
-                        className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-                          kind === option ? 'border-sky-400 bg-sky-50 text-sky-800' : 'border-slate-300 text-slate-700'
+                        className={`cursor-pointer rounded-[1px] border px-2.5 py-1.5 text-xs font-medium ${
+                          kind === option ? 'border-slate-300 bg-slate-100 text-slate-800' : 'border-slate-300 text-slate-700'
                         }`}
                       >
                         <input type="radio" className="sr-only" checked={kind === option} onChange={() => setKind(option)} />
@@ -486,7 +485,7 @@ function ComplaintDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                 </div>
               </section>
             ) : (
-              <PanelNote tone="info" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="info">
                 <T k="complaint.readOnly" />
               </PanelNote>
             )}

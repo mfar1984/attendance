@@ -5,7 +5,7 @@
  * Certificates are listed only for a role that may see them on the training screen; the server
  * decides that, not this page.
  */
-import { Eye, KeyRound, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Settings, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 
@@ -129,7 +129,7 @@ export function StaffExpiryPage(): ReactNode {
       <ChipBar
         chips={[
           { id: 'expired', label: <T k="training.state.expired" />, count: counts.expired, dot: 'bg-rose-500' },
-          { id: 'expiring', label: <T k="training.state.expiring" />, count: counts.expiring, dot: 'bg-amber-500' },
+          { id: 'expiring', label: <T k="training.state.expiring" />, count: counts.expiring, dot: 'border-2 border-slate-500' },
           { id: 'valid', label: <T k="training.state.valid" />, count: counts.valid, dot: 'bg-emerald-500' },
         ]}
         active={state}
@@ -157,12 +157,11 @@ export function StaffExpiryPage(): ReactNode {
         />
       </FilterRow>
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={shown.length}
         empty={<T k="staffRec.expiry.empty" />}
@@ -336,12 +335,11 @@ export function PermitsPanel({ staffId }: { staffId: number }): ReactNode {
         }
       />
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={rows === null && error === null}
         rowCount={rows?.length ?? 0}
         empty={<T k="staffRec.permits.empty" />}
@@ -739,8 +737,8 @@ export function PersonExpiryList({ staffId }: { staffId: number }): ReactNode {
   if (error !== null) return <Feedback error={error} />;
   if (rows === null || rows.length === 0) return null;
   return (
-    <PanelBody className="pb-0">
-      <PanelNote tone="warn" icon={<Eye className="size-3.5" aria-hidden />}>
+    <PanelBody>
+      <PanelNote tone="warn">
         <span className="flex flex-wrap gap-x-4 gap-y-1">
           {rows.map((row) => (
             <span key={`${row.kind}-${String(row.sourceId)}`} className="inline-flex items-center gap-1.5">

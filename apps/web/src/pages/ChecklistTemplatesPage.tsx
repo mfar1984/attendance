@@ -65,13 +65,12 @@ export function ChecklistTemplatesPage(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="checklist.templates.empty" />}
@@ -263,7 +262,7 @@ function TemplateDialog({
           <p className="text-sm font-medium text-slate-700">
             <T k="checklist.templates.form.items" />
           </p>
-          <div className="hidden gap-2 px-1 text-[11px] font-medium tracking-wide text-slate-500 uppercase sm:grid sm:grid-cols-[1fr_13rem_8rem_4.5rem]">
+          <div className="hidden gap-2 px-1 text-[13px] font-medium text-slate-500 sm:grid sm:grid-cols-[1fr_13rem_8rem_4.5rem]">
             <span>
               <T k="checklist.task.title" />
             </span>
@@ -278,7 +277,7 @@ function TemplateDialog({
           {items.map((item, index) => (
             <div
               key={item.key}
-              className="grid gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[1fr_13rem_8rem_4.5rem] sm:items-center sm:border-0 sm:p-0"
+              className="grid gap-2 rounded-[1px] border border-slate-200 p-2 sm:grid-cols-[1fr_13rem_8rem_4.5rem] sm:items-center sm:border-0 sm:p-0"
             >
               <input
                 value={item.title}
@@ -286,13 +285,13 @@ function TemplateDialog({
                 aria-label={t('checklist.task.title')}
                 placeholder={t('checklist.task.title')}
                 onChange={(event) => change(item.key, { title: event.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                className="rounded-[1px] border border-slate-300 px-2.5 py-1.5 text-sm"
               />
               <select
                 value={item.assigneeAccountId}
                 aria-label={t('checklist.task.assignee')}
                 onChange={(event) => change(item.key, { assigneeAccountId: event.target.value })}
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                className="rounded-[1px] border border-slate-300 bg-white px-2 py-1.5 text-sm"
               >
                 <option value="">{t('checklist.task.assignee.none')}</option>
                 {assignees.map((account) => (
@@ -309,7 +308,7 @@ function TemplateDialog({
                 aria-label={t('checklist.templates.form.offset')}
                 title={t('checklist.templates.form.offset.hint')}
                 onChange={(event) => change(item.key, { dueOffsetDays: event.target.value })}
-                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm tabular-nums"
+                className="rounded-[1px] border border-slate-300 px-2.5 py-1.5 text-sm tabular-nums"
               />
               <div className="flex items-center gap-0.5">
                 <IconButton label="↑" onClick={() => move(index, -1)} disabled={index === 0}>
@@ -375,7 +374,7 @@ function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="grid size-7 place-items-center rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+      className="grid size-7 place-items-center rounded-[1px] text-slate-500 hover:bg-slate-100 disabled:opacity-30"
     >
       {children}
     </button>

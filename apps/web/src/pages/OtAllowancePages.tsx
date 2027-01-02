@@ -1,19 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import {
-  Calculator,
-  CalendarClock,
-  Info,
-  Lock,
-  Moon,
-  Pencil,
-  Plus,
-  Power,
-  Soup,
-  Sunrise,
-  Timer,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -30,6 +16,7 @@ import {
   SettingsStack,
 } from '../components/RecordPanel';
 import { RemoveDialog } from '../components/RemoveDialog';
+import { InfoTip } from '../components/InfoTip';
 import { Badge, Button, CheckCard, Field, SelectField, StatTile, TextArea } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { formatRinggit } from '../lib/claims-api';
@@ -150,18 +137,10 @@ export function OtRulesPanel(): ReactNode {
 
   return (
     <>
-      <PanelBody className="space-y-3 pb-0">
+      <PanelBody className="space-y-3">
         <Feedback error={error} notice={notice} />
-        <PanelNote tone="info" icon={<Info className="size-3.5" aria-hidden />}>
-          <p>
-            <T k="otAllow.rules.intro" />
-          </p>
-          <p className="mt-1">
-            <T k="otAllow.rules.order" />
-          </p>
-        </PanelNote>
         {!canEdit && (
-          <PanelNote tone="warn" icon={<Lock className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="otAllow.readOnly" />
           </PanelNote>
         )}
@@ -172,12 +151,16 @@ export function OtRulesPanel(): ReactNode {
             checked={form.enabled}
             disabled={!canEdit || busy}
             onChange={(value) => set('enabled', value)}
-            icon={<Power className="size-4" aria-hidden />}
             title={<T k="otAllow.master.title" />}
-            hint={<T k="otAllow.master.hint" />}
+            hint={
+              <>
+                <T k="otAllow.master.hint" /> <T k="otAllow.rules.intro" />{' '}
+                <T k="otAllow.rules.order" />
+              </>
+            }
           />
 
-          <SettingsGroup title={<T k="otAllow.section.dinner" />} icon={<Soup className="size-3.5" aria-hidden />}>
+          <SettingsGroup title={<T k="otAllow.section.dinner" />}>
             <div className="space-y-3 py-1">
               <CheckCard
                 checked={form.dinnerEnabled}
@@ -206,7 +189,7 @@ export function OtRulesPanel(): ReactNode {
             </div>
           </SettingsGroup>
 
-          <SettingsGroup title={<T k="otAllow.section.late" />} icon={<Timer className="size-3.5" aria-hidden />}>
+          <SettingsGroup title={<T k="otAllow.section.late" />}>
             <div className="py-1">
               <CheckCard
                 checked={form.lateOffsetEnabled}
@@ -218,7 +201,7 @@ export function OtRulesPanel(): ReactNode {
             </div>
           </SettingsGroup>
 
-          <SettingsGroup title={<T k="otAllow.section.limits" />} icon={<CalendarClock className="size-3.5" aria-hidden />}>
+          <SettingsGroup title={<T k="otAllow.section.limits" />}>
             <div className="space-y-2 py-1">
               <div className="grid gap-3 sm:grid-cols-3">
                 {minuteField('minDailyMinutes', 'otAllow.limit.minDaily', 'otAllow.limit.minDaily.hint')}
@@ -231,7 +214,7 @@ export function OtRulesPanel(): ReactNode {
             </div>
           </SettingsGroup>
 
-          <SettingsGroup title={<T k="otAllow.section.round" />} icon={<Calculator className="size-3.5" aria-hidden />}>
+          <SettingsGroup title={<T k="otAllow.section.round" />}>
             <div className="grid gap-3 py-1 sm:grid-cols-2">
               {minuteField('roundBlock', 'otAllow.round.block', 'otAllow.round.block.hint')}
               <SelectField
@@ -249,7 +232,7 @@ export function OtRulesPanel(): ReactNode {
             </div>
           </SettingsGroup>
 
-          <SettingsGroup title={<T k="otAllow.section.midnight" />} icon={<Moon className="size-3.5" aria-hidden />}>
+          <SettingsGroup title={<T k="otAllow.section.midnight" />}>
             <div className="space-y-3 py-1">
               <CheckCard
                 checked={form.midnightEnabled}
@@ -272,7 +255,7 @@ export function OtRulesPanel(): ReactNode {
             </div>
           </SettingsGroup>
 
-          <SettingsGroup title={<T k="otAllow.section.early" />} icon={<Sunrise className="size-3.5" aria-hidden />}>
+          <SettingsGroup title={<T k="otAllow.section.early" />}>
             <div className="space-y-3 py-1">
               <CheckCard
                 checked={form.earlyEnabled}
@@ -393,20 +376,20 @@ export function AutoAllowancePanel(): ReactNode {
 
   return (
     <>
-      <PanelBody className="space-y-3 pb-0">
+      <PanelBody className="space-y-3">
         <Feedback error={error} notice={notice} />
         {data !== null && (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-            <Power className={data.enabled ? 'size-4 text-emerald-600' : 'size-4 text-slate-400'} aria-hidden />
+          <div className="flex flex-wrap items-center gap-3 ">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium text-slate-800">
                 <T k="otAllow.auto.master.title" />
+                <InfoTip
+                  label={<T k="otAllow.auto.master.title" />}
+                  text={<T k="otAllow.auto.master.hint" />}
+                />
                 <Badge tone={data.enabled ? 'success' : 'neutral'}>
                   <T k={data.enabled ? 'otAllow.auto.on' : 'otAllow.auto.off'} />
                 </Badge>
-              </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                <T k="otAllow.auto.master.hint" />
               </p>
             </div>
             {can('hr.allowances', 'edit') && (
@@ -416,13 +399,11 @@ export function AutoAllowancePanel(): ReactNode {
             )}
           </div>
         )}
-        <PanelNote tone="info" icon={<Info className="size-3.5" aria-hidden />}>
-          <T k="otAllow.auto.note" />
-        </PanelNote>
       </PanelBody>
 
       <PanelSection
         title={<T k="otAllow.auto.rules" />}
+        subtitle={<T k="otAllow.auto.note" />}
         action={
           can('hr.allowances', 'create') ? (
             <Button onClick={() => setEditing('new')}>
@@ -763,12 +744,13 @@ export function OtAllowancePreviewPanel(): ReactNode {
       <PanelBody className="space-y-3">
         <Feedback error={error} />
         {periods !== null && periods.length === 0 ? (
-          <PanelNote tone="info" icon={<Info className="size-3.5" aria-hidden />}>
+          <PanelNote tone="info">
             <T k="otAllow.preview.noPeriods" />
           </PanelNote>
         ) : (
           <SelectField
             label={<T k="otAllow.preview.period" />}
+            hint={<T k="otAllow.preview.intro" />}
             wrapperClassName="sm:max-w-md"
             value={periodId === null ? '' : String(periodId)}
             onChange={(event) => {
@@ -783,9 +765,6 @@ export function OtAllowancePreviewPanel(): ReactNode {
             ))}
           </SelectField>
         )}
-        <PanelNote tone="info" icon={<Info className="size-3.5" aria-hidden />}>
-          <T k="otAllow.preview.intro" />
-        </PanelNote>
         {data !== null && (
           <>
             <PanelNote tone={data.applied.overtime ? 'success' : 'info'}>
@@ -795,7 +774,7 @@ export function OtAllowancePreviewPanel(): ReactNode {
               <T k={data.applied.allowances ? 'otAllow.preview.allow.on' : 'otAllow.preview.allow.off'} />
             </PanelNote>
             {!data.period.rebuildable && (
-              <PanelNote tone="warn" icon={<Lock className="size-3.5" aria-hidden />}>
+              <PanelNote tone="warn">
                 <T
                   k="otAllow.preview.locked"
                   vars={{
@@ -805,11 +784,11 @@ export function OtAllowancePreviewPanel(): ReactNode {
               </PanelNote>
             )}
             {data.notFinished && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="warn">
                 <T k="otAllow.preview.notFinished" />
               </PanelNote>
             )}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <StatTile label={<T k="otAllow.preview.stat.staff" />} value={String(data.totals.staffCount)} />
               <StatTile label={<T k="otAllow.preview.stat.approved" />} value={formatRinggit(data.totals.approvedAmount)} />
               <StatTile label={<T k="otAllow.preview.stat.counted" />} value={formatRinggit(data.totals.overtimeAmount)} />
@@ -825,7 +804,6 @@ export function OtAllowancePreviewPanel(): ReactNode {
       </PanelBody>
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="otAllow.preview.empty" />}
@@ -860,7 +838,7 @@ export function OtAllowancePreviewPanel(): ReactNode {
               <td
                 className={
                   row.difference < 0
-                    ? 'px-2 py-2.5 text-right text-amber-700 tabular-nums'
+                    ? 'px-2 py-2.5 text-right text-slate-800 tabular-nums'
                     : 'px-2 py-2.5 text-right tabular-nums'
                 }
               >
@@ -895,13 +873,13 @@ function PreviewDetail({ row, stepText }: { row: PreviewRow; stepText: (step: Ot
     <div className="space-y-3 text-sm">
       {row.overtime.days.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-semibold tracking-wide text-slate-600 uppercase">
+          <p className="mb-1 text-xs font-semibold text-slate-600">
             <T k="otAllow.preview.days" />
           </p>
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-[1px] border border-slate-200 bg-white">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
+                <tr className="border-b border-slate-200 text-left text-[13px] text-slate-500">
                   <th className="px-3 py-1.5 font-medium">
                     <T k="otAllow.column.date" />
                   </th>
@@ -928,7 +906,7 @@ function PreviewDetail({ row, stepText }: { row: PreviewRow; stepText: (step: Ot
                     </td>
                     <td className="px-2 py-1.5 text-slate-600">
                       {day.steps.length === 0 ? (
-                        <span className="text-slate-400">
+                        <span className="text-slate-500">
                           <T k="otAllow.preview.noChange" />
                         </span>
                       ) : (
@@ -967,7 +945,7 @@ function PreviewDetail({ row, stepText }: { row: PreviewRow; stepText: (step: Ot
       )}
       {row.misses.length > 0 && (
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
+          <p className="text-xs font-semibold text-slate-600">
             <T k="otAllow.preview.misses" />
           </p>
           <ul className="space-y-0.5 text-xs text-slate-600">

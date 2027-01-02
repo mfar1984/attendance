@@ -253,7 +253,7 @@ export async function generate(w: Writer, ctx: Context): Promise<{ logins: DemoL
     return candidate;
   };
   const shiftId: Record<Shift, number> = {
-    P: await w.one('shifts', 'shift', { code: shiftCode('PAGI'), name: 'Pagi', colour: '#f59e0b', workPatternId: shiftPatterns.P }),
+    P: await w.one('shifts', 'shift', { code: shiftCode('PAGI'), name: 'Pagi', colour: '#14b8a6', workPatternId: shiftPatterns.P }),
     S: await w.one('shifts', 'shift', { code: shiftCode('PETANG'), name: 'Petang', colour: '#3b82f6', workPatternId: shiftPatterns.S }),
     M: await w.one('shifts', 'shift', { code: shiftCode('MALAM'), name: 'Malam', colour: '#6366f1', workPatternId: shiftPatterns.M }),
   };

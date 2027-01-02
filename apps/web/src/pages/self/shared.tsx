@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useOutletContext } from 'react-router';
 
 import { Dialog, DialogFooter, Feedback } from '../../components/Dialog';
+import { InfoTip } from '../../components/InfoTip';
 import { Badge, Button } from '../../components/ui';
 import type { ShellContext } from '../../components/layout/AppShell';
 import { ApiError } from '../../lib/api';
@@ -56,7 +57,7 @@ export function useRefreshTick(): number {
 
 /** The page column: one card wide on a phone, a comfortable reading width on a laptop. */
 export function SelfPage({ children }: { children: ReactNode }): ReactNode {
-  return <div className="mx-auto w-full max-w-5xl space-y-4">{children}</div>;
+  return <div className="w-full space-y-4">{children}</div>;
 }
 
 /**
@@ -77,7 +78,7 @@ export function ListRow({
   note?: ReactNode;
 }): ReactNode {
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 md:px-5">
+    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 md:px-6">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-slate-800">{title}</p>
@@ -92,7 +93,7 @@ export function ListRow({
 }
 
 export function EmptyRow({ children }: { children: ReactNode }): ReactNode {
-  return <li className="px-4 py-8 text-center text-sm text-slate-500 md:px-5">{children}</li>;
+  return <li className="px-4 py-6 text-sm text-slate-500 md:px-6">{children}</li>;
 }
 
 /** A small action in a row. Ghost, so a column of them does not shout. */
@@ -113,7 +114,7 @@ export function RowButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap disabled:opacity-60',
+        'inline-flex items-center gap-1.5 rounded-[1px] border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap disabled:opacity-60',
         tone === 'danger'
           ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
           : 'border-slate-300 text-slate-700 hover:bg-slate-50',
@@ -131,7 +132,7 @@ export function FileLink({ href, children }: { href: string; children: ReactNode
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50"
+      className="inline-flex items-center gap-1.5 rounded-[1px] border border-slate-300 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50"
     >
       <Paperclip className="size-3.5" aria-hidden />
       {children}
@@ -281,26 +282,50 @@ export function useLoad<T>(
 }
 
 /** A card: header with an optional action, then a body that is usually a list. */
+/** The page's own heading, with what the page does on the right of it. */
+export function SelfTitle({
+  title,
+  subtitle,
+  action,
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  action?: ReactNode;
+}): ReactNode {
+  return (
+    <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+      <h1 className="flex min-w-0 items-center gap-1 text-xl font-semibold text-slate-800">
+        <span>{title}</span>
+        {subtitle !== undefined && <InfoTip label={title} text={subtitle} />}
+      </h1>
+      {action}
+    </div>
+  );
+}
+
 export function SelfCard({
   title,
   subtitle,
   action,
   children,
 }: {
-  title: ReactNode;
+  /** Left out where the page's own heading already names it. */
+  title?: ReactNode;
   subtitle?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
 }): ReactNode {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <header className="flex flex-wrap items-start gap-3 border-b border-slate-100 px-4 py-3 md:px-5">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold text-slate-800">{title}</h2>
-          {subtitle !== undefined && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
-        </div>
-        {action}
-      </header>
+    <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
+      {title !== undefined && (
+        <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5 md:px-6">
+          <h2 className="flex min-w-0 items-center gap-0.5 text-sm font-semibold text-slate-800">
+            <span>{title}</span>
+            {subtitle !== undefined && <InfoTip label={title} text={subtitle} />}
+          </h2>
+          {action}
+        </header>
+      )}
       {children}
     </section>
   );
@@ -310,7 +335,7 @@ export function SelfCard({
 export function LoadState({ loading, error }: { loading: boolean; error: string | null }): ReactNode {
   if (error !== null) {
     return (
-      <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+      <p role="alert" className="rounded-[1px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
         {error}
       </p>
     );

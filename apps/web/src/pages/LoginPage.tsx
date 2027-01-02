@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 
-import { Button, Field } from '../components/ui';
+import { Button, Field } from './login-controls';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { T, useLabels } from '../lib/translation';

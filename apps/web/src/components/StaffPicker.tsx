@@ -96,7 +96,7 @@ export function StaffPicker<S extends PickedStaff = PickedStaff>({
 
   if (value !== null) {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+      <div className="flex items-center gap-3 rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2.5">
         <UserRound className="size-4 text-slate-400" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-slate-800">{value.fullName}</p>
@@ -123,13 +123,13 @@ export function StaffPicker<S extends PickedStaff = PickedStaff>({
         autoFocus
       />
 
-      <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+      <div className="mt-3 max-h-64 overflow-y-auto rounded-[1px] border border-slate-200">
         {searching && candidates.length === 0 ? (
           <div className="flex min-h-24 items-center justify-center">
             <Loader2 className="size-4 animate-spin text-slate-400" aria-label={t('app.loading')} />
           </div>
         ) : candidates.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-slate-500">
+          <p className="px-3 py-6 text-sm text-slate-500">
             <T k="leave.new.noMatch" />
           </p>
         ) : (

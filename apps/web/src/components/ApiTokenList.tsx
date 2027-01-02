@@ -186,7 +186,7 @@ export function ApiTokenList({ actions }: SheetProps): ReactNode {
           loading ? (
             <Spinner />
           ) : (
-            <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">
+            <p className="border-t border-slate-200 py-10 text-sm text-slate-500">
               <T k="token.empty" />
             </p>
           )
@@ -529,7 +529,7 @@ function CreateTokenDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4 [&>.sticky]:-bottom-4">
+      <div className="space-y-4">
         <Feedback error={error} />
 
         {/* Identity first: what the token is for, then how long it lives. */}

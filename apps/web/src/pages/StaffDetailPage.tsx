@@ -1,29 +1,8 @@
-import {
-  ArrowLeft,
-  CalendarClock,
-  CalendarDays,
-  ClipboardList,
-  Eye,
-  EyeOff,
-  Fingerprint,
-  FolderOpen,
-  History,
-  IdCard,
-  Landmark,
-  Loader2,
-  Pencil,
-  RefreshCw,
-  ScanFace,
-  ScrollText,
-  TriangleAlert,
-  User,
-  UserCheck,
-  UserX,
-} from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2, Pencil, RefreshCw, ScanFace, TriangleAlert, User, UserCheck, UserX } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
-import { ControlCell, ControlGrid, SelectControl, SettingRow } from '../components/ChannelForm';
+import { ControlCell, ControlGrid, SelectControl, SettingRow } from '../components/SheetForm';
 import { Feedback } from '../components/Dialog';
 import { ExceptionDetail } from '../components/ExceptionDetail';
 import {
@@ -51,6 +30,7 @@ import {
   type StaffScanPage,
 } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { StateWord } from '../components/SettingsSheet';
 import { cn } from '../lib/cn';
 import {
   attendanceApi,
@@ -81,6 +61,7 @@ import {
   type LeaveBalance,
   type LeaveRequestPage,
   type RosterPage,
+  LEAVE_TONES,
 } from '../lib/reports-api';
 import { formatRinggit } from '../lib/overtime-api';
 import {
@@ -136,7 +117,7 @@ export function StaffDetailPage(): ReactNode {
 
   if (loadError !== null && staff === null) {
     return (
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
         <PanelBody>
           <Feedback error={loadError} />
         </PanelBody>
@@ -146,9 +127,9 @@ export function StaffDetailPage(): ReactNode {
 
   if (staff === null) {
     return (
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
         <div className="flex min-h-64 items-center justify-center">
-          <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
+          <Loader2 className="size-5 animate-spin text-slate-500" aria-label={t('app.loading')} />
         </div>
       </section>
     );
@@ -158,14 +139,14 @@ export function StaffDetailPage(): ReactNode {
   const blocked = staff.active && !canScan;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4">
         <div className="flex min-w-0 items-start gap-3">
           <button
             type="button"
             onClick={() => void navigate('/staf')}
             aria-label={t('staff.view.back.aria')}
-            className="mt-0.5 rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
+            className="mt-0.5 rounded-[1px] border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
           >
             <ArrowLeft className="size-4" aria-hidden />
           </button>
@@ -180,7 +161,7 @@ export function StaffDetailPage(): ReactNode {
           <div className="min-w-0">
             <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-800">
               {staff.fullName}
-              <Badge tone={staff.active ? 'success' : 'neutral'} className="uppercase">
+              <Badge tone={staff.active ? 'success' : 'neutral'}>
                 <T k={staff.active ? 'app.status.active' : 'app.status.inactive'} />
               </Badge>
               {/*
@@ -189,7 +170,7 @@ export function StaffDetailPage(): ReactNode {
                 and nothing errors when they try — so it stays visible whichever tab is open.
               */}
               {blocked && (
-                <Badge tone="danger" className="uppercase">
+                <Badge tone="danger">
                   <TriangleAlert className="size-3" aria-hidden />
                   <T k="staff.status.cannotScan" />
                 </Badge>
@@ -241,37 +222,31 @@ export function StaffDetailPage(): ReactNode {
             id: 'details',
             label: <T k="staff.view.tab.details" />,
             labelText: t('staff.view.tab.details'),
-            icon: <User className="size-4" aria-hidden />,
           },
           {
             id: 'terminal',
             label: <T k="staff.view.tab.terminal" />,
             labelText: t('staff.view.tab.terminal'),
-            icon: <ScanFace className="size-4" aria-hidden />,
           },
           {
             id: 'attendance',
             label: <T k="staff.view.tab.attendance" />,
             labelText: t('staff.view.tab.attendance'),
-            icon: <CalendarDays className="size-4" aria-hidden />,
           },
           {
             id: 'exceptions',
             label: <T k="staff.view.tab.exceptions" />,
             labelText: t('staff.view.tab.exceptions'),
-            icon: <TriangleAlert className="size-4" aria-hidden />,
           },
           {
             id: 'roster',
             label: <T k="staff.view.tab.roster" />,
             labelText: t('staff.view.tab.roster'),
-            icon: <CalendarClock className="size-4" aria-hidden />,
           },
           {
             id: 'leave',
             label: <T k="staff.view.tab.leave" />,
             labelText: t('staff.view.tab.leave'),
-            icon: <ClipboardList className="size-4" aria-hidden />,
           },
           /*
             Hidden without the raw log grant rather than shown and refused. A tab that leads
@@ -285,7 +260,6 @@ export function StaffDetailPage(): ReactNode {
                   id: 'scans',
                   label: <T k="staff.view.tab.scans" />,
                   labelText: t('staff.view.tab.scans'),
-                  icon: <ScrollText className="size-4" aria-hidden />,
                 },
               ]
             : []),
@@ -296,7 +270,6 @@ export function StaffDetailPage(): ReactNode {
                   id: 'records',
                   label: <T k="staffRec.tab" />,
                   labelText: t('staffRec.tab'),
-                  icon: <FolderOpen className="size-4" aria-hidden />,
                 },
               ]
             : []),
@@ -304,13 +277,12 @@ export function StaffDetailPage(): ReactNode {
             id: 'audit',
             label: <T k="staff.view.tab.audit" />,
             labelText: t('staff.view.tab.audit'),
-            icon: <History className="size-4" aria-hidden />,
           },
         ]}
       />
 
       {notice !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback notice={notice} />
         </PanelBody>
       )}
@@ -373,23 +345,21 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
   return (
     <>
       <PanelSection
-        icon={<User className="size-4" aria-hidden />}
         title={<T k="staff.view.details.title" />}
         subtitle={<T k="staff.view.details.subtitle" />}
       />
 
       <SettingsStack>
         {blocked && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="staff.detail.blockedWarning" />
           </PanelNote>
         )}
 
         <SettingsGroup
           title={<T k="staff.view.group.identity" />}
-          icon={<IdCard className="size-3.5" aria-hidden />}
           action={
-            <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+            <span className="text-[13px] text-slate-500">
               <T k="staff.view.managedByHr" />
             </span>
           }
@@ -402,7 +372,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
           </SettingRow>
 
           <SettingRow label={<T k="staff.view.field.icNo" />}>
-            <ControlGrid columns={2}>
+            <ControlGrid>
               <ControlCell caption={<T k="staff.view.field.icNo" />}>
                 <ReadOnly value={staff.icNo} mono />
               </ControlCell>
@@ -416,7 +386,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
             label={<T k="staff.view.field.personal" />}
             hint={<T k="staff.view.field.personal.hint" />}
           >
-            <ControlGrid columns={2}>
+            <ControlGrid>
               <ControlCell caption={<T k="staffForm.dateOfBirth" />}>
                 <ReadOnly value={staff.dateOfBirth ? formatDateOnly(staff.dateOfBirth) : null} />
               </ControlCell>
@@ -429,7 +399,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
           </SettingRow>
 
           <SettingRow label={<T k="staff.view.field.posting" />}>
-            <ControlGrid columns={2}>
+            <ControlGrid>
               <ControlCell caption={<T k="staff.detail.department" />}>
                 <ReadOnly value={staff.department?.name ?? null} />
               </ControlCell>
@@ -443,7 +413,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
             label={<T k="staff.view.field.dates" />}
             hint={<T k="staff.view.field.dates.hint" />}
           >
-            <ControlGrid columns={3}>
+            <ControlGrid>
               <ControlCell caption={<T k="staff.view.field.hireDate" />}>
                 {/* A calendar column, so `formatDateOnly` — no time zone involved. */}
                 <ReadOnly value={formatDateOnly(staff.hireDate)} />
@@ -474,7 +444,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
               label={<T k="staff.view.field.basicSalary" />}
               hint={<T k="staff.view.field.basicSalary.hint" />}
             >
-              <ControlGrid columns={2}>
+              <ControlGrid>
                 <ControlCell caption={<T k="staff.view.field.basicSalary.monthly" />}>
                   <ReadOnly
                     value={
@@ -508,7 +478,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
               label={<T k="staffForm.lindungStatus" />}
               hint={<T k={`staffForm.lindungStatus.hint.${staff.lindungStatus ?? 'participating'}`} />}
             >
-              <ControlGrid columns={2}>
+              <ControlGrid>
                 <ControlCell caption={<T k="staff.view.field.lindungStatus" />}>
                   <ReadOnly value={t(`staff.lindung.${staff.lindungStatus ?? 'participating'}`)} />
                 </ControlCell>
@@ -527,10 +497,9 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
         {staff.canReadSalary && (
           <SettingsGroup
             title={<T k="staff.view.group.payroll" />}
-            icon={<Landmark className="size-3.5" aria-hidden />}
           >
             <SettingRow label={<T k="staff.view.field.household" />} hint={<T k="staff.view.field.household.hint" />}>
-              <ControlGrid columns={3}>
+              <ControlGrid>
                 <ControlCell caption={<T k="staffForm.maritalStatus" />}>
                   <ReadOnly
                     value={staff.maritalStatus ? t(`staff.marital.${staff.maritalStatus}`) : null}
@@ -559,7 +528,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
               </ControlGrid>
             </SettingRow>
             <SettingRow label={<T k="staff.view.field.statutory" />}>
-              <ControlGrid columns={3}>
+              <ControlGrid>
                 <ControlCell caption={<T k="staffForm.epfNo" />}>
                   <ReadOnly value={staff.epfNo ?? null} mono />
                 </ControlCell>
@@ -575,7 +544,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
               label={<T k="staff.view.field.bank" />}
               hint={<T k="staff.view.field.bank.hint" />}
             >
-              <ControlGrid columns={2}>
+              <ControlGrid>
                 <ControlCell caption={<T k="staffForm.bankName" />}>
                   <ReadOnly value={staff.bankName ?? null} />
                 </ControlCell>
@@ -589,10 +558,9 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
 
         <SettingsGroup
           title={<T k="staff.view.group.contact" />}
-          icon={<User className="size-3.5" aria-hidden />}
         >
           <SettingRow label={<T k="staff.view.field.contact" />}>
-            <ControlGrid columns={2}>
+            <ControlGrid>
               <ControlCell caption={<T k="staff.view.field.phone" />}>
                 <ReadOnly value={staff.phone} mono />
               </ControlCell>
@@ -612,12 +580,11 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
 
         <SettingsGroup
           title={<T k="staff.view.group.access" />}
-          icon={<Fingerprint className="size-3.5" aria-hidden />}
           action={
             <span
               className={cn(
-                'text-[11px] font-semibold tracking-wide uppercase',
-                staff.hasDoorPin ? 'text-emerald-700' : 'text-slate-400',
+                'text-[13px] font-semibold',
+                staff.hasDoorPin ? 'text-slate-800' : 'text-slate-500',
               )}
             >
               <T k={staff.hasDoorPin ? 'staff.view.pin.set' : 'staff.view.pin.unset'} />
@@ -631,7 +598,7 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
             {staff.account === null ? (
               <ReadOnly value={null} />
             ) : (
-              <ControlGrid columns={2}>
+              <ControlGrid>
                 <ControlCell caption={<T k="staff.view.field.loginEmail" />}>
                   <ReadOnly value={staff.account.email} />
                 </ControlCell>
@@ -671,7 +638,6 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
         {staff.notes !== null && staff.notes.trim() !== '' && (
           <SettingsGroup
             title={<T k="staff.view.group.notes" />}
-            icon={<ClipboardList className="size-3.5" aria-hidden />}
           >
             <p className="py-2 text-sm whitespace-pre-wrap text-slate-700">{staff.notes}</p>
           </SettingsGroup>
@@ -679,10 +645,9 @@ function DetailsTab({ staff, blocked }: { staff: StaffDetail; blocked: boolean }
 
         <SettingsGroup
           title={<T k="staff.view.group.record" />}
-          icon={<History className="size-3.5" aria-hidden />}
         >
           <SettingRow label={<T k="staff.view.field.recordDates" />}>
-            <ControlGrid columns={3}>
+            <ControlGrid>
               <ControlCell caption={<T k="staff.detail.staffId" />}>
                 <ReadOnly value={String(staff.id)} mono />
               </ControlCell>
@@ -798,7 +763,6 @@ function TerminalTab({
   return (
     <>
       <PanelSection
-        icon={<ScanFace className="size-4" aria-hidden />}
         title={<T k="staff.view.terminal.title" />}
         subtitle={<T k="staff.view.terminal.subtitle" />}
         action={
@@ -814,9 +778,8 @@ function TerminalTab({
 
         <SettingsGroup
           title={<T k="staff.view.terminal.group.credentials" />}
-          icon={<Fingerprint className="size-3.5" aria-hidden />}
           action={
-            <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+            <span className="text-[13px] text-slate-500">
               <T
                 k="staff.view.terminal.counts"
                 vars={{
@@ -830,21 +793,9 @@ function TerminalTab({
         >
           <SettingRow
             label={<T k="staff.view.terminal.face" />}
-            hint={<T k="staff.view.terminal.face.hint" />}
-          >
-            <div className="flex items-start gap-3">
-              {staff.numOfFace > 0 ? (
-                <img
-                  src={`/api/staff/${String(staff.id)}/face`}
-                  alt={t('biometrics.row.faceAlt', { name: staff.fullName })}
-                  className="size-20 rounded-lg border border-slate-200 object-cover"
-                />
-              ) : (
-                <div className="grid size-20 place-items-center rounded-lg border border-dashed border-slate-300 bg-slate-50">
-                  <ScanFace className="size-6 text-slate-300" aria-hidden />
-                </div>
-              )}
-              <p className="min-w-0 flex-1 text-xs text-slate-600">
+            hint={
+              <>
+                <T k="staff.view.terminal.face.hint" />{' '}
                 <T
                   k={
                     staff.numOfFace > 0
@@ -852,12 +803,26 @@ function TerminalTab({
                       : 'staff.view.terminal.face.absent'
                   }
                 />
-              </p>
+              </>
+            }
+          >
+            <div className="flex items-start gap-3">
+              {staff.numOfFace > 0 ? (
+                <img
+                  src={`/api/staff/${String(staff.id)}/face`}
+                  alt={t('biometrics.row.faceAlt', { name: staff.fullName })}
+                  className="size-20 rounded-[1px] border border-slate-200 object-cover"
+                />
+              ) : (
+                <div className="grid size-20 place-items-center rounded-[1px] border border-dashed border-slate-300 bg-slate-50">
+                  <ScanFace className="size-6 text-slate-300" aria-hidden />
+                </div>
+              )}
             </div>
           </SettingRow>
 
           <SettingRow label={<T k="staff.view.terminal.credentialCounts" />}>
-            <ControlGrid columns={3}>
+            <ControlGrid>
               <ControlCell caption={<T k="staff.detail.faces" />}>
                 <ReadOnly value={String(staff.numOfFace)} mono />
               </ControlCell>
@@ -878,16 +843,15 @@ function TerminalTab({
         */}
         <SettingsGroup
           title={<T k="staff.view.terminal.group.identities" />}
-          icon={<IdCard className="size-3.5" aria-hidden />}
           subtitle={<T k="staff.view.terminal.group.identities.subtitle" />}
           action={
-            <span className="font-mono text-[11px] text-slate-500">
+            <span className="font-mono text-[13px] text-slate-500">
               #{data?.canonicalEmployeeNo ?? staff.employeeNo}
             </span>
           }
         >
           {data !== null && data.identities.length === 0 ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="staff.view.terminal.noTerminals" />
             </PanelNote>
           ) : (
@@ -910,13 +874,12 @@ function TerminalTab({
                     </p>
                   </div>
                   {!row.confirmed && (
-                    <Badge tone="warning" className="uppercase">
+                    <Badge tone="warning">
                       <T k="staff.view.terminal.unconfirmed" />
                     </Badge>
                   )}
                   <Badge
                     tone={DEVICE_STATUS_TONES[row.deviceStatus] ?? 'neutral'}
-                    className="uppercase"
                   >
                     <TEnum k={DEVICE_STATUS_LABELS[row.deviceStatus]} fallback={row.deviceStatus} />
                   </Badge>
@@ -937,7 +900,7 @@ function TerminalTab({
       </SettingsStack>
 
       {can('staff.directory', 'resync') && (
-        <PanelActions hint={<T k="staff.view.terminal.resync.hint" />}>
+        <PanelActions about={<T k="staff.view.terminal.resync.hint" />}>
           <Button onClick={() => void resync()} disabled={busy}>
             <RefreshCw className="size-4" aria-hidden />
             <T k="staff.view.terminal.resync" />
@@ -966,13 +929,13 @@ const ATTENDANCE_STATUS_ORDER = [
 
 const ATTENDANCE_STATUS_DOT: Record<string, string> = {
   on_time: 'bg-emerald-500',
-  late: 'bg-amber-500',
-  early_leave: 'bg-amber-500',
-  incomplete: 'bg-orange-500',
+  late: 'border-2 border-slate-500',
+  early_leave: 'border-2 border-slate-500',
+  incomplete: 'border-2 border-rose-600',
   absent: 'bg-rose-500',
-  on_leave: 'bg-sky-500',
+  on_leave: 'bg-brand-600',
   rest_day: 'bg-slate-400',
-  holiday: 'bg-fuchsia-500',
+  holiday: 'bg-slate-400',
 };
 
 /**
@@ -1067,13 +1030,12 @@ function AttendanceTab({ staffId }: { staffId: number }): ReactNode {
       </FilterRow>
 
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="staff.view.attendance.empty" />}
@@ -1093,7 +1055,6 @@ function AttendanceTab({ staffId }: { staffId: number }): ReactNode {
             key={row.id}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              (row.status === 'absent' || row.status === 'incomplete') && 'bg-rose-50/40',
             )}
           >
             <td className="px-5 py-2.5 text-xs whitespace-nowrap tabular-nums text-slate-700">
@@ -1113,7 +1074,7 @@ function AttendanceTab({ staffId }: { staffId: number }): ReactNode {
             <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-700">
               {formatTime(row.checkOutAt)}
             </td>
-            <td className="px-2 py-2.5 text-xs tabular-nums text-amber-700">
+            <td className="px-2 py-2.5 text-xs tabular-nums text-slate-800">
               {formatMinutes(row.lateMinutes)}
             </td>
             <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
@@ -1121,7 +1082,7 @@ function AttendanceTab({ staffId }: { staffId: number }): ReactNode {
             </td>
             <td className="px-2 py-2.5">
               {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-              <Badge tone={STATUS_TONES[row.status] ?? 'neutral'} className="uppercase">
+              <Badge tone={STATUS_TONES[row.status] ?? 'neutral'}>
                 <TEnum k={STATUS_LABELS[row.status]} fallback={row.status} />
               </Badge>
             </td>
@@ -1214,13 +1175,12 @@ function ExceptionsTab({ staffId }: { staffId: number }): ReactNode {
       </FilterRow>
 
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="staff.view.exceptions.empty" />}
@@ -1237,7 +1197,6 @@ function ExceptionsTab({ staffId }: { staffId: number }): ReactNode {
             key={row.id}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              row.resolvedAt === null && 'bg-amber-50/40',
             )}
           >
             <td className="px-5 py-2.5 text-xs font-medium text-slate-700">
@@ -1252,8 +1211,8 @@ function ExceptionsTab({ staffId }: { staffId: number }): ReactNode {
             </td>
             <td className="px-2 py-2.5">
               {/* Uppercased by the badge's class, and the same two words the exceptions screen uses. */}
-              <Badge tone={row.resolvedAt === null ? 'warning' : 'success'} className="uppercase">
-                <T k={row.resolvedAt === null ? 'exceptions.status.open' : 'exceptions.row.done'} />
+              <Badge tone={row.resolvedAt === null ? 'warning' : 'success'}>
+                <StateWord><T k={row.resolvedAt === null ? 'exceptions.status.open' : 'exceptions.row.done'} /></StateWord>
               </Badge>
             </td>
           </tr>
@@ -1284,7 +1243,7 @@ function ExceptionsTab({ staffId }: { staffId: number }): ReactNode {
 
 const ROSTER_DOT: Record<string, string> = {
   work: 'bg-emerald-500',
-  leave: 'bg-amber-500',
+  leave: 'border-2 border-slate-500',
   rest: 'bg-slate-400',
 };
 
@@ -1371,14 +1330,14 @@ function RosterTab({
         />
       </FilterRow>
 
-      <PanelBody className="space-y-3 pb-0">
+      <PanelBody className="space-y-3">
         <Feedback error={error} />
         {/*
           Days with no row are not rostered at all, which is a different state from a rest
           day. The engine falls back to the work pattern for those, so saying so here — with the
           pattern named — stops an empty month reading as "nothing scheduled".
         */}
-        <PanelNote icon={<CalendarClock className="size-3.5" aria-hidden />}>
+        <PanelNote>
           {row?.workPattern?.name === undefined ? (
             <T k="staff.view.roster.note" />
           ) : (
@@ -1388,7 +1347,6 @@ function RosterTab({
       </PanelBody>
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={shown.length}
         empty={<T k="staff.view.roster.empty" />}
@@ -1406,7 +1364,6 @@ function RosterTab({
               key={entry.workDate}
               className={cn(
                 'border-b border-slate-100 hover:bg-slate-50/70',
-                entry.entryType === 'leave' && 'bg-amber-50/40',
                 entry.entryType === 'rest' && 'bg-slate-50/60',
               )}
             >
@@ -1415,11 +1372,11 @@ function RosterTab({
                 {formatDateOnly(entry.workDate)}
               </td>
               <td className="px-2 py-2.5">
-                <Badge tone={ROSTER_TONES[entry.entryType] ?? 'neutral'} className="uppercase">
+                <Badge tone={ROSTER_TONES[entry.entryType] ?? 'neutral'}>
                   <TEnum k={ROSTER_ENTRY_LABELS[entry.entryType]} fallback={entry.entryType} />
                 </Badge>
                 {entry.entryType === 'work' && entry.leaveHalf != null && (
-                  <span className="mt-0.5 block text-[10px] text-amber-700">
+                  <span className="mt-0.5 block text-[13px] text-slate-800">
                     <T
                       k={entry.leaveHalf === 'am' ? 'roster.cell.halfLeave.am' : 'roster.cell.halfLeave.pm'}
                     />
@@ -1524,9 +1481,9 @@ function ScansTab({ staffId }: { staffId: number }): ReactNode {
         active={outcome}
         onChange={setOutcome}
         chips={[
-          { id: 'noPunch', label: <T k="staff.view.scans.noPunch" />, count: count('noPunch'), dot: 'bg-amber-500' },
-          { id: 'recorded', label: <T k="rawlog.row.recorded" />, count: count('recorded'), dot: 'bg-emerald-500' },
-          { id: 'suppressed', label: <T k="scan.suppressed" />, count: count('suppressed'), dot: 'bg-slate-400' },
+          { id: 'noPunch', label: <StateWord><T k="staff.view.scans.noPunch" /></StateWord>, count: count('noPunch'), dot: 'border-2 border-slate-500' },
+          { id: 'recorded', label: <StateWord><T k="rawlog.row.recorded" /></StateWord>, count: count('recorded'), dot: 'bg-emerald-500' },
+          { id: 'suppressed', label: <StateWord><T k="scan.suppressed" /></StateWord>, count: count('suppressed'), dot: 'bg-slate-400' },
         ]}
       />
 
@@ -1546,10 +1503,10 @@ function ScansTab({ staffId }: { staffId: number }): ReactNode {
       </FilterRow>
 
       {(error !== null || data?.truncated === true) && (
-        <PanelBody className="space-y-3 pb-0">
+        <PanelBody className="space-y-3">
           <Feedback error={error} />
           {data?.truncated === true && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="staff.view.scans.truncated" vars={{ limit: data.limit }} />
             </PanelNote>
           )}
@@ -1557,7 +1514,6 @@ function ScansTab({ staffId }: { staffId: number }): ReactNode {
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={shown.length}
         empty={<T k="staff.view.scans.empty" />}
@@ -1575,7 +1531,6 @@ function ScansTab({ staffId }: { staffId: number }): ReactNode {
             key={`${row.punchId ?? 'raw'}-${row.rawEventId ?? String(row.at)}`}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              row.punchId === null && 'bg-amber-50/40',
               row.suppressed && 'bg-slate-50/60',
             )}
           >
@@ -1602,17 +1557,17 @@ function ScansTab({ staffId }: { staffId: number }): ReactNode {
             <td className="px-2 py-2.5 text-xs">
               {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
               {row.punchId === null ? (
-                <Badge tone="warning" className="uppercase">
-                  <T k="staff.view.scans.noPunch" />
+                <Badge tone="warning">
+                  <StateWord><T k="staff.view.scans.noPunch" /></StateWord>
                 </Badge>
               ) : row.suppressed ? (
-                <Badge tone="neutral" className="uppercase">
-                  <T k="scan.suppressed" />
+                <Badge tone="neutral">
+                  <StateWord><T k="scan.suppressed" /></StateWord>
                 </Badge>
               ) : (
                 <span className="inline-flex items-center gap-2">
-                  <Badge tone="success" className="uppercase">
-                    <T k="rawlog.row.recorded" />
+                  <Badge tone="success">
+                    <StateWord><T k="rawlog.row.recorded" /></StateWord>
                   </Badge>
                   <span className="text-slate-500">
                     <TEnum k={DIRECTION_LABELS[row.direction ?? '']} fallback={row.direction ?? ''} />
@@ -1679,7 +1634,6 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
   return (
     <>
       <PanelSection
-        icon={<ClipboardList className="size-4" aria-hidden />}
         title={<T k="staff.view.leave.title" />}
         subtitle={<T k="staff.view.leave.subtitle" />}
       />
@@ -1689,7 +1643,6 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
 
         <SettingsGroup
           title={<T k="staff.view.leave.group.balance" vars={{ year }} />}
-          icon={<CalendarDays className="size-3.5" aria-hidden />}
           subtitle={<T k="staff.view.leave.group.balance.subtitle" />}
           action={
             <SelectControl
@@ -1722,7 +1675,7 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
                       </p>
                     )}
                     {row.prorataNoStartDate && (
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-amber-700">
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-800">
                         <TriangleAlert className="size-3" aria-hidden />
                         <T k="staff.view.leave.noStartDate" />
                       </p>
@@ -1747,7 +1700,7 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
                     className={cn(
                       'w-16 text-right text-sm font-semibold tabular-nums',
                       row.remaining === null
-                        ? 'text-slate-400'
+                        ? 'text-slate-500'
                         : row.remaining <= 0
                           ? 'text-rose-700'
                           : 'text-slate-800',
@@ -1768,7 +1721,6 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
       />
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="staff.view.leave.empty" />}
@@ -1786,7 +1738,6 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
             key={row.id}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              row.status === 'pending' && 'bg-amber-50/40',
             )}
           >
             <td className="px-5 py-2.5 text-xs whitespace-nowrap tabular-nums text-slate-700">
@@ -1798,7 +1749,7 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
             <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
               {row.days}
               {row.halfDay !== null && (
-                <span className="block text-[10px] text-slate-400">
+                <span className="block text-[13px] text-slate-500">
                   <T k={row.halfDay === 'am' ? 'leave.halfDay.am' : 'leave.halfDay.pm'} />
                 </span>
               )}
@@ -1807,7 +1758,7 @@ function LeaveTab({ staffId }: { staffId: number }): ReactNode {
             <td className="px-2 py-2.5 text-xs text-slate-600">{row.reason ?? '—'}</td>
             <td className="px-2 py-2.5">
               {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-              <Badge tone={LEAVE_TONES[row.status] ?? 'neutral'} className="uppercase">
+              <Badge tone={LEAVE_TONES[row.status] ?? 'neutral'}>
                 <T k={LEAVE_STATUS_LABELS[row.status]} />
               </Badge>
             </td>
@@ -1878,13 +1829,12 @@ function AuditTab({ staffId }: { staffId: number }): ReactNode {
       />
 
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="staff.view.audit.empty" />}
@@ -1903,7 +1853,7 @@ function AuditTab({ staffId }: { staffId: number }): ReactNode {
             <td className="px-2 py-2.5 text-xs text-slate-700">{row.actorLabel}</td>
             <td className="px-2 py-2.5">
               {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-              <Badge tone={ACTION_TONES[row.action] ?? 'neutral'} className="uppercase">
+              <Badge tone={ACTION_TONES[row.action] ?? 'neutral'}>
                 <TEnum k={AUDIT_ACTION_LABELS[row.action]} fallback={row.action} />
               </Badge>
             </td>
@@ -1915,7 +1865,7 @@ function AuditTab({ staffId }: { staffId: number }): ReactNode {
               {row.changes === null ? (
                 '—'
               ) : (
-                <span className="font-mono text-[11px]">
+                <span className="font-mono text-[13px]">
                   {Object.entries(row.changes)
                     .map(
                       ([field, change]) =>
@@ -2018,9 +1968,9 @@ function ReadOnly({ value, mono = false }: { value: ReactNode; mono?: boolean })
   return (
     <p
       className={cn(
-        'min-h-[2.375rem] rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-sm break-words',
+        'min-h-[2.375rem] rounded-[1px] border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-sm break-words',
         mono && 'font-mono text-xs',
-        empty ? 'text-slate-400' : 'text-slate-700',
+        empty ? 'text-slate-500' : 'text-slate-700',
       )}
     >
       {empty ? '—' : value}
@@ -2043,8 +1993,8 @@ function Avatar({
 
   if (!hasPhoto || failed) {
     return (
-      <div className="grid size-11 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-100">
-        <User className="size-5 text-slate-400" aria-hidden />
+      <div className="grid size-11 shrink-0 place-items-center rounded-[1px] border border-slate-200 bg-slate-100">
+        <User className="size-5 text-slate-500" aria-hidden />
       </div>
     );
   }
@@ -2054,7 +2004,7 @@ function Avatar({
       src={`/api/profile/photo/${String(staffId)}`}
       alt={t('staff.view.avatarAlt', { name })}
       onError={() => setFailed(true)}
-      className="size-11 shrink-0 rounded-lg border border-slate-200 object-cover"
+      className="size-11 shrink-0 rounded-[1px] border border-slate-200 object-cover"
     />
   );
 }
@@ -2063,13 +2013,6 @@ const ROSTER_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'>
   work: 'success',
   leave: 'warning',
   rest: 'neutral',
-};
-
-const LEAVE_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
-  approved: 'success',
-  pending: 'warning',
-  rejected: 'danger',
-  cancelled: 'neutral',
 };
 
 /**

@@ -1,16 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  FileText,
-  Paperclip,
-  Plus,
-  Tags,
-  Trash2,
-  TriangleAlert,
-  Upload,
-  X,
-} from 'lucide-react';
+import { CircleCheck, CircleX, FileText, Plus, Tags, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -54,7 +42,7 @@ import { daysAgoIso, formatDateOnly, formatDateTime, todayIso } from '../lib/ope
 import { T, useLabels } from '../lib/translation';
 
 const STATUS_DOT: Record<ClaimStatus, string> = {
-  pending: 'bg-amber-500',
+  pending: 'border-2 border-slate-500',
   approved: 'bg-emerald-600',
   rejected: 'bg-rose-500',
   cancelled: 'bg-slate-400',
@@ -144,6 +132,12 @@ function RequestsTab(): ReactNode {
             <T k="hr.queue.pending" vars={{ count: data?.pendingTotal ?? 0 }} />
           )
         }
+        subtitle={
+          <>
+            <T k="claim.note.receipt" />{' '}
+            <T k="claim.note.paidByPayroll" />
+          </>
+        }
         action={
           can(SCREEN, 'create') ? (
             <Button onClick={() => setCreating(true)}>
@@ -195,27 +189,20 @@ function RequestsTab(): ReactNode {
         />
       </FilterRow>
 
-      <PanelBody className="space-y-2 pb-0">
+      <PanelBody className="space-y-2">
         <Feedback error={error} notice={notice} />
-        <PanelNote icon={<CircleAlert className="size-3.5" aria-hidden />}>
-          <T k="claim.note.receipt" />
-        </PanelNote>
-        <PanelNote>
-          <T k="claim.note.paidByPayroll" />
-        </PanelNote>
       </PanelBody>
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="claim.empty" />}
         columns={[
           { header: <T k="claim.column.requestNo" />, width: 'w-36' },
           { header: <T k="claim.column.staff" /> },
-          { header: <T k="claim.column.type" />, width: 'w-40' },
-          { header: <T k="claim.column.incurredOn" />, width: 'w-28' },
+          { header: <T k="claim.column.type" />, width: 'w-32' },
           { header: <T k="claim.column.items" />, width: 'w-20', align: 'right' },
+          { header: <T k="claim.column.incurredOn" />, width: 'w-28' },
           { header: <T k="claim.column.amount" />, width: 'w-28', align: 'right' },
           { header: <T k="claim.column.approved" />, width: 'w-28', align: 'right' },
           { header: <T k="claim.column.receipt" />, width: 'w-32' },
@@ -333,18 +320,17 @@ function ClaimRowView({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          waiting && !expanded && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2 font-mono text-xs text-slate-700">{row.requestNo}</td>
         <td className="px-2 py-2">
           <span className="block text-slate-800">{row.staffName}</span>
-          <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+          <span className="block font-mono text-[13px] text-slate-500">{row.employeeNo}</span>
         </td>
         <td className="px-2 py-2 text-xs text-slate-600">
           <span className="block">{row.claimTypeName}</span>
           {row.quantity !== null && (
-            <span className="block text-[11px] text-slate-400">
+            <span className="block text-[13px] text-slate-500">
               {row.quantity} {row.unitLabel ?? ''} × {formatRinggit(row.ratePerUnit)}
             </span>
           )}
@@ -361,7 +347,7 @@ function ClaimRowView({
         <td
           className={cn(
             'px-2 py-2 text-right text-xs tabular-nums',
-            trimmed ? 'font-medium text-amber-700' : 'text-slate-700',
+            trimmed ? 'font-medium text-slate-800' : 'text-slate-700',
           )}
         >
           {row.status === 'approved' ? formatRinggit(row.payableAmount) : '—'}
@@ -369,16 +355,15 @@ function ClaimRowView({
         {/*
           A count, not a link. Receipts hang off lines now, so one cell cannot open "the" receipt —
           and what an approver needs from this column is whether anything is still outstanding.
-          Amber when something is, because that is what blocks approval.
         */}
         <td className="px-2 py-2">
           {row.receiptsMissing === 0 ? (
-            <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
+            <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-slate-800">
               <FileText className="size-3.5" aria-hidden />
               <T k="claim.receipt.allPresent" vars={{ count: row.itemCount }} />
             </span>
           ) : (
-            <span className="text-xs font-medium text-amber-700">
+            <span className="text-xs font-medium text-slate-800">
               <T
                 k="claim.receipt.someMissing"
                 vars={{ missing: row.receiptsMissing, count: row.itemCount }}
@@ -398,13 +383,11 @@ function ClaimRowView({
                     : 'neutral'
             }
           >
-            <span className="uppercase">
-              <T k={CLAIM_STATUS_LABELS[row.status]} />
-            </span>
+            <T k={CLAIM_STATUS_LABELS[row.status]} />
           </Badge>
           <ReimbursementState status={row.status} payroll={row.payroll} compact />
           {chainLength > 1 && waiting && row.currentLevel > 0 && (
-            <span className="mt-0.5 block text-[10px] text-slate-500">
+            <span className="mt-0.5 block text-[13px] text-slate-500">
               <T
                 k="hr.approval.progress"
                 vars={{ level: row.currentLevel, total: chainLength }}
@@ -458,7 +441,7 @@ function ClaimRowView({
 
       {expanded && (
         <tr className="border-b border-slate-200 bg-slate-50">
-          <td colSpan={9} className="px-5 py-3">
+          <td colSpan={10} className="px-5 py-3">
             <DetailGrid>
               <Detail label={<T k="claim.column.type" />} value={row.claimTypeName} />
               <Detail label={<T k="claim.new.detail" />} value={row.description} />
@@ -482,10 +465,10 @@ function ClaimRowView({
               This is where the upload lives, because here it is unambiguous which cost the file is
               evidence for — on the collapsed row it would have been a guess.
             */}
-            <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="mt-3 overflow-hidden rounded-[1px] border border-slate-200 bg-white">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50/70">
-                  <tr className="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
+                  <tr className="border-b border-slate-200 text-left text-[13px] text-slate-500">
                     <th scope="col" className="px-3 py-2 font-medium">
                       <T k="claim.new.items.date" />
                     </th>
@@ -543,15 +526,15 @@ function ClaimRowView({
             )}
 
             <div className="mt-3 border-t border-slate-200 pt-3">
-              <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <p className="text-[13px] font-medium text-slate-500">
                 <T k="hr.approval.trail.title" />
               </p>
               {trail === null ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="app.loading" />
                 </p>
               ) : trail.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="hr.approval.trail.empty" />
                 </p>
               ) : (
@@ -564,7 +547,7 @@ function ClaimRowView({
                       <span
                         className={cn(
                           'font-medium',
-                          entry.action === 'approved' ? 'text-emerald-700' : 'text-rose-700',
+                          entry.action === 'approved' ? 'text-slate-800' : 'text-rose-700',
                         )}
                       >
                         <T
@@ -576,7 +559,7 @@ function ClaimRowView({
                         />
                       </span>
                       <span className="text-slate-600">{entry.actorLabel}</span>
-                      <span className="text-slate-400">{formatDateTime(entry.createdAt)}</span>
+                      <span className="text-slate-500">{formatDateTime(entry.createdAt)}</span>
                       {entry.remarks !== null && (
                         <span className="text-slate-500 italic">{entry.remarks}</span>
                       )}
@@ -629,7 +612,7 @@ function ItemReceipt({
           <T k="claim.receipt.present" />
         </a>
       ) : (
-        <span className="text-[11px] text-amber-700">
+        <span className="text-[13px] text-slate-800">
           <T k="claim.receipt.missing" />
         </span>
       )}
@@ -991,10 +974,10 @@ function NewClaimDialog({
               {items.map((item, index) => (
                 <div
                   key={item.key}
-                  className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-3"
+                  className="rounded-[1px] border border-slate-200 bg-slate-50/60 px-3 py-3"
                 >
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    <span className="text-xs font-semibold text-slate-500">
                       <T k="claim.new.items.row" vars={{ index: index + 1 }} />
                     </span>
                     <span className="flex items-center gap-2">
@@ -1104,14 +1087,14 @@ function NewClaimDialog({
             <div className="space-y-4 pb-2">
               {/*
                 Total on a tinted strip, because it is the figure that becomes money and it should be
-                the last thing read before the submit. Amber when it breaks the category's ceiling —
+                the last thing read before the submit. A warning when it breaks the category's ceiling —
                 the server refuses that, so saying it here saves a round trip.
               */}
               <div
                 className={cn(
-                  'flex flex-wrap items-baseline justify-between gap-2 rounded-lg border px-3 py-2.5',
+                  'flex flex-wrap items-baseline justify-between gap-2 rounded-[1px] border px-3 py-2.5',
                   overCap
-                    ? 'border-amber-300 bg-amber-50 text-amber-900'
+                    ? 'border-slate-400 bg-slate-50 text-slate-800'
                     : 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
                 )}
               >
@@ -1127,7 +1110,7 @@ function NewClaimDialog({
               </div>
 
               {chosen?.requiresReceipt === true && (
-                <PanelNote tone="warn" icon={<Paperclip className="size-3.5" aria-hidden />}>
+                <PanelNote tone="warn">
                   <T k="claim.new.receiptNext" /> <T k="claim.receipt.hint" />
                 </PanelNote>
               )}
@@ -1220,7 +1203,7 @@ function DecideDialog({
           cannot fix it from here — somebody has to attach the file first.
         */}
         {approve && target.requiresReceipt && target.receiptsMissing > 0 && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="claim.decide.noReceipt" />
           </PanelNote>
         )}
@@ -1314,7 +1297,7 @@ export function ClaimTypesPanel(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
@@ -1327,7 +1310,6 @@ export function ClaimTypesPanel(): ReactNode {
         that does nothing, which is worse than no control.
       */}
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="claim.types.empty" />}
@@ -1348,7 +1330,7 @@ export function ClaimTypesPanel(): ReactNode {
             key={row.id}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              !row.active && 'bg-slate-50/60 text-slate-400',
+              !row.active && 'bg-slate-50/60 text-slate-500',
             )}
           >
             <td className="px-5 py-2.5">
@@ -1356,7 +1338,7 @@ export function ClaimTypesPanel(): ReactNode {
             </td>
             <td className="px-2 py-2.5">
               <span
-                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}
+                className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}
               >
                 {row.name}
               </span>
@@ -1366,7 +1348,7 @@ export function ClaimTypesPanel(): ReactNode {
             </td>
             <td className="px-2 py-2.5 text-right text-xs tabular-nums text-slate-700">
               {row.ratePerUnit == null ? (
-                <span className="text-slate-400">
+                <span className="text-slate-500">
                   <T k="claim.types.flat" />
                 </span>
               ) : (
@@ -1377,7 +1359,7 @@ export function ClaimTypesPanel(): ReactNode {
               {row.maxAmount == null ? '—' : formatRinggit(row.maxAmount)}
             </td>
             {/*
-              Marks, not an amber badge against a dash. The old shape made "receipt required" shout
+              Marks, not a warning badge against a dash. The old shape made "receipt required" shout
               and "not required" vanish, so a column of nine rows read as one value and eight blanks.
             */}
             <td className="px-2 py-2.5">
@@ -1561,14 +1543,12 @@ function TypeDialog({
           <CheckCard
             checked={requiresReceipt}
             onChange={setRequiresReceipt}
-            icon={<Paperclip className="size-4" aria-hidden />}
             title={<T k="claim.types.form.requiresReceipt" />}
             hint={<T k="claim.types.form.requiresReceipt.hint" />}
           />
           <CheckCard
             checked={requiresApproval}
             onChange={setRequiresApproval}
-            icon={<CircleCheck className="size-4" aria-hidden />}
             title={<T k="claim.types.form.requiresApproval" />}
             hint={<T k="claim.types.form.requiresApproval.hint" />}
           />

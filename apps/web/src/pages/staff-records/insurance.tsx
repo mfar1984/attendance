@@ -83,12 +83,11 @@ export function InsurancePanel({ staffId }: { staffId?: number }): ReactNode {
         <FilterRow search={search} onSearch={setSearch} placeholder={t('staffRec.insurance.search')} dirty={search.length > 0} onReset={() => setSearch('')} />
       )}
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="staffRec.insurance.empty" />}
@@ -246,7 +245,7 @@ function InsuranceDialog({
                   aria-label={t('staffRec.insurance.person.name')}
                   placeholder={t('staffRec.insurance.person.name')}
                   onChange={(event) => setPerson(index, { name: event.target.value })}
-                  className="min-w-44 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                  className="min-w-44 flex-1 rounded-[1px] border border-slate-300 px-2.5 py-1.5 text-sm"
                 />
                 <input
                   value={row.relationship ?? ''}
@@ -254,13 +253,13 @@ function InsuranceDialog({
                   aria-label={t('staffRec.insurance.person.relationship')}
                   placeholder={t('staffRec.insurance.person.relationship')}
                   onChange={(event) => setPerson(index, { relationship: event.target.value || null })}
-                  className="w-36 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                  className="w-36 rounded-[1px] border border-slate-300 px-2.5 py-1.5 text-sm"
                 />
                 <select
                   value={row.role}
                   aria-label={t('staffRec.insurance.person.role')}
                   onChange={(event) => setPerson(index, { role: event.target.value as Beneficiary['role'] })}
-                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                  className="rounded-[1px] border border-slate-300 px-2 py-1.5 text-sm"
                 >
                   <option value="beneficiary">{t('staffRec.insurance.person.beneficiary')}</option>
                   <option value="dependant">{t('staffRec.insurance.person.dependant')}</option>
@@ -269,7 +268,7 @@ function InsuranceDialog({
                   type="button"
                   aria-label={t('action.delete')}
                   onClick={() => setPeople((current) => current.filter((_, i) => i !== index))}
-                  className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                  className="rounded-[1px] p-1.5 text-slate-500 hover:bg-slate-100 hover:text-rose-600"
                 >
                   <X className="size-4" aria-hidden />
                 </button>

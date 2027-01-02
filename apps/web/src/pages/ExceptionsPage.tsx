@@ -26,6 +26,7 @@ import {
 } from '../components/RecordPanel';
 import { Badge, TextArea } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import { StateWord } from '../components/SettingsSheet';
 import { cn } from '../lib/cn';
 import {
   EXCEPTION_LABELS,
@@ -57,17 +58,17 @@ const KIND_ORDER = [
 ];
 
 const KIND_DOT: Record<string, string> = {
-  missing_check_out: 'bg-amber-500',
-  missing_check_in: 'bg-amber-500',
+  missing_check_out: 'border-2 border-slate-500',
+  missing_check_in: 'border-2 border-slate-500',
   duplicate_scan: 'bg-slate-400',
-  unrecognised_face: 'bg-orange-500',
+  unrecognised_face: 'border-2 border-rose-600',
   unknown_employee: 'bg-rose-500',
-  outside_roster: 'bg-fuchsia-500',
+  outside_roster: 'bg-slate-400',
   clock_drift: 'bg-rose-500',
-  outside_geofence: 'bg-orange-500',
+  outside_geofence: 'border-2 border-rose-600',
   fake_gps: 'bg-rose-500',
-  gps_low_accuracy: 'bg-amber-500',
-  app_time_suspect: 'bg-fuchsia-500',
+  gps_low_accuracy: 'border-2 border-slate-500',
+  app_time_suspect: 'bg-slate-400',
   geofence_unset: 'bg-slate-400',
 };
 
@@ -250,13 +251,12 @@ export function ExceptionsPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="exceptions.empty" />}
@@ -386,7 +386,6 @@ function ExceptionRowView({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          outstanding && !expanded && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2.5">
@@ -402,13 +401,13 @@ function ExceptionRowView({
         </td>
         <td className="px-2 py-2.5">
           {row.staff === null ? (
-            <span className="text-xs text-slate-400 italic">
+            <span className="text-xs text-slate-500 italic">
               <T k="exceptions.row.unmapped" />
             </span>
           ) : (
             <>
               <span className="block font-medium text-slate-800">{row.staff.fullName}</span>
-              <span className="block font-mono text-[11px] text-slate-400">
+              <span className="block font-mono text-[13px] text-slate-500">
                 {row.staff.employeeNo}
               </span>
             </>
@@ -425,8 +424,8 @@ function ExceptionRowView({
         </td>
         <td className="px-2 py-2.5">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-          <Badge tone={outstanding ? 'warning' : 'success'} className="uppercase">
-            <T k={outstanding ? 'exceptions.status.open' : 'exceptions.row.done'} />
+          <Badge tone={outstanding ? 'warning' : 'success'}>
+            <StateWord><T k={outstanding ? 'exceptions.status.open' : 'exceptions.row.done'} /></StateWord>
           </Badge>
         </td>
         <td className="px-2 py-2.5 pr-4">
@@ -464,7 +463,7 @@ function ExceptionRowView({
                 label={<T k="exceptions.detail.kind" />}
                 value={<TEnum k={EXCEPTION_LABELS[row.kind]} fallback={row.kind} />}
               />
-              <Detail label={<T k="exceptions.detail.internalCode" />} value={row.kind} mono />
+              <Detail label={<T k="exceptions.detail.internalCode" />} value={row.kind} />
               <Detail
                 label={<T k="exceptions.detail.workDate" />}
                 value={formatDateOnly(row.workDate)}
@@ -486,13 +485,12 @@ function ExceptionRowView({
                     `#${row.rawEventId}`
                   )
                 }
-                mono
               />
             </DetailGrid>
 
             {row.detail !== null && (
               <div className="mt-3 border-t border-slate-200 pt-2">
-                <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+                <p className="text-[13px] font-medium text-slate-500">
                   <T k="exceptions.detail.heading" />
                 </p>
                 <p className="mt-1 text-sm break-words text-slate-700">
@@ -608,7 +606,7 @@ function ResolveDialog({
               key={preset}
               type="button"
               onClick={() => setNote(preset)}
-              className="rounded-full border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50"
+              className="h-8 border border-slate-300 px-2.5 text-[13px] text-slate-700 hover:bg-slate-50"
             >
               {preset}
             </button>

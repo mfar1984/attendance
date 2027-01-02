@@ -27,8 +27,8 @@ export function ReimbursementState({
   if (status !== 'approved') return compact ? null : '—';
 
   const className = cn(
-    compact ? 'mt-0.5 block text-[10px]' : 'text-sm',
-    payroll === null ? 'text-slate-500' : payroll.paid ? 'text-emerald-700' : 'text-sky-700',
+    compact ? 'mt-0.5 block min-w-28 text-[13px]' : 'text-sm',
+    'text-slate-500',
   );
 
   if (payroll === null) {

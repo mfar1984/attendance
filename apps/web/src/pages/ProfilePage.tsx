@@ -1,22 +1,8 @@
-import {
-  BadgeCheck,
-  Building2,
-  Camera,
-  Fingerprint,
-  KeyRound,
-  Languages,
-  Loader2,
-  Lock,
-  MapPin,
-  Save,
-  ShieldCheck,
-  ShieldOff,
-  TriangleAlert,
-  User,
-} from 'lucide-react';
+import { Camera, KeyRound, Loader2, Save, ShieldOff, User } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { CONTROL, ChannelHint, SettingRow } from '../components/ChannelForm';
+import { SettingRow } from '../components/SheetForm';
+import { FIELD } from '../components/SettingsSheet';
 import { Feedback } from '../components/Dialog';
 import {
   KeyValue,
@@ -29,7 +15,7 @@ import {
   SettingsGroup,
   SettingsStack,
 } from '../components/RecordPanel';
-import { Button } from '../components/ui';
+import { Badge, Button } from '../components/ui';
 import { cn } from '../lib/cn';
 import { formatDateOnly, formatDateTime } from '../lib/operations-api';
 import { formatRinggit } from '../lib/overtime-api';
@@ -115,7 +101,7 @@ export function ProfilePage(): ReactNode {
           </PanelBody>
         ) : (
           <div className="flex min-h-48 items-center justify-center">
-            <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
+            <Loader2 className="size-5 animate-spin text-slate-500" aria-label={t('app.loading')} />
           </div>
         )}
       </PanelCard>
@@ -144,7 +130,6 @@ export function ProfilePage(): ReactNode {
       subtitle={<T k="profile.subtitle" />}
     >
       <PanelSection
-        icon={<User className="size-4" aria-hidden />}
         title={data.managed.fullName}
         subtitle={
           <T
@@ -153,21 +138,14 @@ export function ProfilePage(): ReactNode {
           />
         }
         action={
-          data.managed.twoFactorEnabled ? (
-            <span className="inline-flex items-center gap-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-700">
-              <ShieldCheck className="size-3" aria-hidden />
-              <T k="profile.twoFactor.on" />
-            </span>
-          ) : (
-            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-700">
-              <T k="profile.twoFactor.off" />
-            </span>
-          )
+          <Badge tone={data.managed.twoFactorEnabled ? 'success' : 'neutral'}>
+            <T k={data.managed.twoFactorEnabled ? 'profile.twoFactor.on' : 'profile.twoFactor.off'} />
+          </Badge>
         }
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
@@ -175,7 +153,6 @@ export function ProfilePage(): ReactNode {
       <SettingsStack>
         <SettingsGroup
           title={<T k="profile.group.photo" />}
-          icon={<Camera className="size-3.5" aria-hidden />}
         >
           <PhotoRow
             photo={data.photo}
@@ -189,7 +166,6 @@ export function ProfilePage(): ReactNode {
 
         <SettingsGroup
           title={<T k="profile.group.basic" />}
-          icon={<BadgeCheck className="size-3.5" aria-hidden />}
           subtitle={<T k="profile.group.basic.subtitle" />}
         >
           <SettingRow
@@ -201,7 +177,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('position', event.target.value)}
               placeholder={t('profile.position.placeholder')}
               aria-label={t('profile.position')}
-              className={CONTROL}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -211,7 +187,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('phone', event.target.value)}
               placeholder="+60123456789"
               aria-label={t('profile.phone')}
-              className={cn(CONTROL, 'max-w-64 font-mono')}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -225,14 +201,13 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('contactEmail', event.target.value)}
               placeholder="nama@contoh.com"
               aria-label={t('profile.contactEmail')}
-              className={CONTROL}
+              className={FIELD}
             />
           </SettingRow>
         </SettingsGroup>
 
         <SettingsGroup
           title={<T k="profile.group.address" />}
-          icon={<MapPin className="size-3.5" aria-hidden />}
           subtitle={<T k="profile.group.address.subtitle" />}
         >
           {/*
@@ -246,7 +221,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('addressLine1', event.target.value)}
               placeholder="No. 12, Jalan Tunku Abdul Rahman"
               aria-label={t('profile.address1')}
-              className={CONTROL}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -256,7 +231,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('addressLine2', event.target.value)}
               placeholder="Taman Sibu Jaya"
               aria-label={t('profile.address2')}
-              className={CONTROL}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -266,7 +241,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('city', event.target.value)}
               placeholder="Sibu"
               aria-label={t('profile.city')}
-              className={cn(CONTROL, 'max-w-72')}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -276,7 +251,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('state', event.target.value)}
               placeholder="Sarawak"
               aria-label={t('profile.state')}
-              className={cn(CONTROL, 'max-w-72')}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -286,7 +261,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('postcode', event.target.value.replace(/\D/g, ''))}
               placeholder="96000"
               aria-label={t('profile.postcode')}
-              className={cn(CONTROL, 'max-w-32 font-mono')}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -296,7 +271,7 @@ export function ProfilePage(): ReactNode {
               onChange={(event) => set('country', event.target.value)}
               placeholder="Malaysia"
               aria-label={t('profile.country')}
-              className={cn(CONTROL, 'max-w-72')}
+              className={FIELD}
             />
           </SettingRow>
         </SettingsGroup>
@@ -310,20 +285,33 @@ export function ProfilePage(): ReactNode {
         */}
         <SettingsGroup
           title={<T k="profile.group.language" />}
-          icon={<Languages className="size-3.5" aria-hidden />}
-          subtitle={<T k="profile.group.language.subtitle" />}
+          subtitle={<><T k="profile.group.language.subtitle" />{" "}<T
+                  k="profile.language.note"
+                  vars={{
+                    emphasis: (
+                      <strong className="font-medium">
+                        <T k="profile.language.note.emphasis" />
+                      </strong>
+                    ),
+                  }}
+                /></>}
         >
           {canChooseLanguage ? (
             <>
               <SettingRow
                 label={<T k="profile.language" />}
-                hint={<T k="profile.language.hint" />}
+                hint={
+                  <>
+                    <T k="profile.language.hint" />{' '}
+                    <T k="profile.language.appliesOnSave" />
+                  </>
+                }
               >
                 <select
                   value={locale}
                   onChange={(event) => setLocale(event.target.value)}
                   aria-label={t('profile.language')}
-                  className={cn(CONTROL, 'max-w-72')}
+                  className={FIELD}
                 >
                   {/*
                     Following the default is a real choice, not the absence of one — it means
@@ -347,22 +335,6 @@ export function ProfilePage(): ReactNode {
                 </select>
               </SettingRow>
 
-              <ChannelHint>
-                <T k="profile.language.appliesOnSave" />
-              </ChannelHint>
-
-              <PanelNote>
-                <T
-                  k="profile.language.note"
-                  vars={{
-                    emphasis: (
-                      <strong className="font-medium">
-                        <T k="profile.language.note.emphasis" />
-                      </strong>
-                    ),
-                  }}
-                />
-              </PanelNote>
             </>
           ) : (
             <PanelNote>
@@ -377,10 +349,32 @@ export function ProfilePage(): ReactNode {
         */}
         <SettingsGroup
           title={<T k="profile.group.managed" />}
-          icon={<Building2 className="size-3.5" aria-hidden />}
-          subtitle={<T k="profile.group.managed.subtitle" />}
+          subtitle={<><T k="profile.group.managed.subtitle" />{" "}<T
+                k="profile.managed.note"
+                vars={{
+                  employeeNo: (
+                    <strong className="font-medium">
+                      <T k="profile.managed.note.employeeNo" />
+                    </strong>
+                  ),
+                  department: (
+                    <strong className="font-medium">
+                      <T k="profile.managed.note.department" />
+                    </strong>
+                  ),
+                }}
+              />{" "}<T
+                k="profile.managed.salaryNote"
+                vars={{
+                  salary: (
+                    <strong className="font-medium">
+                      <T k="profile.managed.salaryNote.emphasis" />
+                    </strong>
+                  ),
+                }}
+              /></>}
           action={
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[13px] text-slate-500">
               <T k="profile.group.managed.readOnly" />
             </span>
           }
@@ -391,18 +385,15 @@ export function ProfilePage(): ReactNode {
               <KeyValue
                 label={<T k="profile.managed.fullName" />}
                 value={data.managed.fullName}
-                mono={false}
               />
               <KeyValue label={<T k="profile.managed.icNo" />} value={data.managed.icNo ?? '—'} />
               <KeyValue
                 label={<T k="profile.managed.department" />}
                 value={data.managed.department ?? '—'}
-                mono={false}
               />
               <KeyValue
                 label={<T k="profile.managed.location" />}
                 value={data.managed.location ?? '—'}
-                mono={false}
               />
               <KeyValue
                 label={<T k="profile.managed.hireDate" />}
@@ -423,7 +414,6 @@ export function ProfilePage(): ReactNode {
               <KeyValue
                 label={<T k="profile.managed.roleName" />}
                 value={data.managed.roleName}
-                mono={false}
               />
               <KeyValue
                 label={<T k="profile.managed.lastLogin" />}
@@ -431,45 +421,15 @@ export function ProfilePage(): ReactNode {
               />
             </KeyValueList>
 
-            <PanelNote>
-              <T
-                k="profile.managed.note"
-                vars={{
-                  employeeNo: (
-                    <strong className="font-medium">
-                      <T k="profile.managed.note.employeeNo" />
-                    </strong>
-                  ),
-                  department: (
-                    <strong className="font-medium">
-                      <T k="profile.managed.note.department" />
-                    </strong>
-                  ),
-                }}
-              />
-            </PanelNote>
 
-            <PanelNote>
-              <T
-                k="profile.managed.salaryNote"
-                vars={{
-                  salary: (
-                    <strong className="font-medium">
-                      <T k="profile.managed.salaryNote.emphasis" />
-                    </strong>
-                  ),
-                }}
-              />
-            </PanelNote>
           </div>
         </SettingsGroup>
 
         <SettingsGroup
           title={<T k="profile.group.credentials" />}
-          icon={<Fingerprint className="size-3.5" aria-hidden />}
           subtitle={<T k="profile.group.credentials.subtitle" />}
           action={
-            <span className="text-[11px] text-slate-400 tabular-nums">
+            <span className="text-[13px] text-slate-500 tabular-nums">
               <T
                 k="profile.credentials.count"
                 vars={{
@@ -503,7 +463,7 @@ export function ProfilePage(): ReactNode {
               re-enrolled their face — or an operator deleting a photo and removing a person's
               ability to clock in.
             */}
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T
                 k="profile.credentials.note"
                 vars={{
@@ -520,7 +480,7 @@ export function ProfilePage(): ReactNode {
               data.managed.biometrics.fingerprint +
               data.managed.biometrics.card ===
               0 && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="warn">
                 <T k="profile.credentials.none" />
               </PanelNote>
             )}
@@ -614,7 +574,10 @@ function PhotoRow({
     <SettingRow
       label={<T k="profile.photo.label" />}
       hint={
-        <T k="profile.photo.hint" vars={{ kilobytes: Math.round(maxBytes / 1024) }} />
+        <>
+          <T k="profile.photo.hint" vars={{ kilobytes: Math.round(maxBytes / 1024) }} />{' '}
+          <T k="profile.photo.savedImmediately" />
+        </>
       }
     >
       <div className="space-y-2">
@@ -622,7 +585,7 @@ function PhotoRow({
           <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full border border-slate-200 bg-slate-50">
             {busy ? (
               <Loader2
-                className="size-5 animate-spin text-slate-400"
+                className="size-5 animate-spin text-slate-500"
                 aria-label={t('profile.photo.uploading')}
               />
             ) : photo.set && photo.url !== null ? (
@@ -639,7 +602,7 @@ function PhotoRow({
           <div className="flex flex-wrap items-center gap-3">
             <label
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700',
+                'inline-flex items-center gap-1.5 rounded-[1px] border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700',
                 busy ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-slate-50',
               )}
             >
@@ -684,9 +647,6 @@ function PhotoRow({
 
         {error !== null && <p className="text-xs text-rose-700">{error}</p>}
 
-        <p className="text-xs text-slate-500">
-          <T k="profile.photo.savedImmediately" />
-        </p>
       </div>
     </SettingRow>
   );
@@ -736,13 +696,12 @@ function TwoFactorSection({
   return (
     <>
       <PanelSection
-        icon={<ShieldCheck className="size-4" aria-hidden />}
         title={<T k="profile.group.twoFactor" />}
         subtitle={<T k={status.enrolled ? 'profile.twoFactor.status.on' : 'profile.twoFactor.status.off'} />}
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
@@ -758,10 +717,10 @@ function TwoFactorSection({
       {status.mayDisable && (
         <>
           <SettingsStack>
-            <SettingsGroup title={<T k="profile.twoFactor.disable" />} icon={<ShieldOff className="size-3.5" aria-hidden />}>
-              <ChannelHint>
+            <SettingsGroup title={<T k="profile.twoFactor.disable" />}>
+              <PanelNote>
                 <T k="profile.twoFactor.disable.hint" />
-              </ChannelHint>
+              </PanelNote>
               <SettingRow label={<T k="profile.twoFactor.password" />} required>
                 <input
                   type="password"
@@ -769,7 +728,7 @@ function TwoFactorSection({
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="current-password"
                   aria-label={t('profile.twoFactor.password')}
-                  className={cn(CONTROL, 'max-w-80')}
+                  className={FIELD}
                 />
               </SettingRow>
             </SettingsGroup>
@@ -822,7 +781,6 @@ function PasswordSection({ minLength }: { minLength: number }): ReactNode {
   return (
     <>
       <PanelSection
-        icon={<Lock className="size-4" aria-hidden />}
         title={<T k="profile.password.title" />}
         // "Biarkan kosong untuk mengekalkan" belongs on a form where the password sits
         // beside other fields. Here it is a section of its own with three required boxes,
@@ -831,7 +789,7 @@ function PasswordSection({ minLength }: { minLength: number }): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
@@ -839,11 +797,10 @@ function PasswordSection({ minLength }: { minLength: number }): ReactNode {
       <SettingsStack>
         <SettingsGroup
           title={<T k="profile.password.group" />}
-          icon={<KeyRound className="size-3.5" aria-hidden />}
         >
-          <ChannelHint>
+          <PanelNote>
             <T k="profile.password.hint" vars={{ count: minLength }} />
-          </ChannelHint>
+          </PanelNote>
 
           <SettingRow
             label={<T k="profile.password.current" />}
@@ -856,7 +813,7 @@ function PasswordSection({ minLength }: { minLength: number }): ReactNode {
               onChange={(event) => setCurrent(event.target.value)}
               autoComplete="current-password"
               aria-label={t('profile.password.current')}
-              className={cn(CONTROL, 'max-w-80')}
+              className={FIELD}
             />
           </SettingRow>
 
@@ -868,7 +825,7 @@ function PasswordSection({ minLength }: { minLength: number }): ReactNode {
                 onChange={(event) => setNext(event.target.value)}
                 autoComplete="new-password"
                 aria-label={t('profile.password.new')}
-                className={cn(CONTROL, 'max-w-80')}
+                className={FIELD}
               />
               {tooShort && (
                 <p className="text-xs text-rose-700">
@@ -889,7 +846,7 @@ function PasswordSection({ minLength }: { minLength: number }): ReactNode {
                 onChange={(event) => setConfirm(event.target.value)}
                 autoComplete="new-password"
                 aria-label={t('profile.password.confirm')}
-                className={cn(CONTROL, 'max-w-80')}
+                className={FIELD}
               />
               {mismatch && (
                 <p className="text-xs text-rose-700">
@@ -903,7 +860,7 @@ function PasswordSection({ minLength }: { minLength: number }): ReactNode {
             Stated before the button, not after the fact. Somebody changing their password on
             a shared workstation should know their phone is about to be signed out.
           */}
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="my-2">
+          <PanelNote tone="warn" className="my-2">
             <T
               k="profile.password.otherSessions"
               vars={{

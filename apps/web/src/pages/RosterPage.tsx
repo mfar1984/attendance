@@ -315,7 +315,7 @@ export function RosterPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
@@ -338,7 +338,7 @@ export function RosterPage(): ReactNode {
                 onClick={() => void apply(shift.id, 'work')}
                 title={shift.name}
                 aria-label={t('roster.apply.shift', { code: shift.code, name: shift.name })}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-[1px] border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
               >
                 {shift.colour !== null && (
                   <span
@@ -355,7 +355,7 @@ export function RosterPage(): ReactNode {
               type="button"
               disabled={busy}
               onClick={() => void apply(null, 'rest')}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="rounded-[1px] border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
             >
               <T k="roster.apply.rest" />
             </button>
@@ -365,7 +365,7 @@ export function RosterPage(): ReactNode {
               type="button"
               disabled={busy}
               onClick={() => void clearSelection()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+              className="inline-flex items-center gap-1 rounded-[1px] border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"
             >
               <Eraser className="size-3.5" aria-hidden />
               <T k="roster.apply.clear" />
@@ -387,21 +387,21 @@ export function RosterPage(): ReactNode {
       <TableFrame>
         {loading && rows.length === 0 ? (
           <div className="flex min-h-64 items-center justify-center">
-            <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
+            <Loader2 className="size-5 animate-spin text-slate-500" aria-label={t('app.loading')} />
           </div>
         ) : rows.length === 0 ? (
-          <p className="py-16 text-center text-sm text-slate-500">
+          <p className="py-16 text-sm text-slate-500">
             <T k="roster.empty" />
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="text-xs">
+          <div className="relative overflow-x-auto">
+            <table className="w-full text-xs">
               <caption className="sr-only">{t('roster.caption')}</caption>
               <thead className="bg-slate-50/70">
                 <tr className="border-b border-slate-200">
                   <th
                     scope="col"
-                    className="sticky left-0 bg-slate-50 px-5 py-2 text-left text-[11px] font-medium tracking-wide text-slate-500 uppercase"
+                    className="sticky left-0 bg-slate-50 py-2 pr-3 pl-4 md:pl-6 text-left text-[13px] font-medium text-slate-500"
                   >
                     <T k="roster.column.staff" />
                   </th>
@@ -413,7 +413,7 @@ export function RosterPage(): ReactNode {
                         key={day}
                         scope="col"
                         className={cn(
-                          'w-8 py-2 text-center font-medium',
+                          'w-7 py-2 text-center font-medium',
                           weekend ? 'text-rose-500' : 'text-slate-500',
                         )}
                       >
@@ -432,24 +432,24 @@ export function RosterPage(): ReactNode {
                   <tr key={row.id} className="border-b border-slate-100">
                     <th
                       scope="row"
-                      className="sticky left-0 bg-white py-1.5 pr-3 pl-5 text-left font-normal"
+                      className="sticky left-0 bg-white py-1.5 pr-3 pl-4 md:pl-6 text-left font-normal"
                     >
                       {maySelect ? (
                         <button
                           type="button"
                           onClick={() => selectRow(row)}
-                          className="max-w-48 truncate text-left hover:underline"
+                          className="max-w-44 truncate text-left hover:underline"
                           title={t('roster.selectMonth', { name: row.fullName })}
                         >
                           <span className="font-medium text-slate-700">{row.fullName}</span>
-                          <span className="ml-1.5 font-mono text-[10px] text-slate-500">
+                          <span className="ml-1.5 font-mono text-[13px] text-slate-500">
                             {row.employeeNo}
                           </span>
                         </button>
                       ) : (
-                        <span className="block max-w-48 truncate">
+                        <span className="block max-w-44 truncate">
                           <span className="font-medium text-slate-700">{row.fullName}</span>
-                          <span className="ml-1.5 font-mono text-[10px] text-slate-500">
+                          <span className="ml-1.5 font-mono text-[13px] text-slate-500">
                             {row.employeeNo}
                           </span>
                         </span>
@@ -485,7 +485,7 @@ export function RosterPage(): ReactNode {
                           : `${baseState} · ${t(half === 'am' ? 'roster.cell.halfLeave.am' : 'roster.cell.halfLeave.pm')}`;
 
                       return (
-                        <td key={day} className="p-0.5">
+                        <td key={day} className="p-px">
                           <button
                             type="button"
                             onClick={() => toggle(row.id, day)}
@@ -507,18 +507,19 @@ export function RosterPage(): ReactNode {
                               state,
                             })}
                             className={cn(
-                              'relative flex size-7 items-center justify-center overflow-hidden rounded text-[10px] font-semibold disabled:cursor-default',
+                              'relative mx-auto flex size-6.5 items-center justify-center overflow-hidden rounded-[1px] text-[13px] font-semibold disabled:cursor-default',
+                              entry?.entryType === 'work' && 'text-slate-800',
                               isSelected && 'ring-brand-600 ring-2 ring-offset-1',
-                              entry === undefined && 'bg-slate-100 text-slate-400',
+                              entry === undefined && 'bg-slate-100 text-slate-500',
                               entry?.entryType === 'rest' && 'bg-slate-200 text-slate-600',
-                              entry?.entryType === 'leave' && 'bg-amber-100 text-amber-800',
+                              entry?.entryType === 'leave' && 'bg-slate-50 text-slate-800',
                               entry?.entryType === 'work' &&
                                 !shift?.colour &&
                                 'bg-slate-300 text-slate-700',
                             )}
                             style={
                               entry?.entryType === 'work' && shift?.colour
-                                ? { backgroundColor: shift.colour, color: '#fff' }
+                                ? { backgroundColor: `color-mix(in srgb, ${shift.colour} 22%, white)` }
                                 : undefined
                             }
                           >
@@ -533,7 +534,7 @@ export function RosterPage(): ReactNode {
                               <span
                                 aria-hidden
                                 className={cn(
-                                  'absolute inset-x-0 h-1.5 bg-amber-400',
+                                  'absolute inset-x-0 h-1.5 bg-slate-400',
                                   half === 'am' ? 'top-0' : 'bottom-0',
                                 )}
                               />
@@ -552,28 +553,28 @@ export function RosterPage(): ReactNode {
       </TableFrame>
 
       {/* The key to the letters in the cells. The shift codes are their own key. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pb-3 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 px-4 py-3 md:px-6 text-[13px] text-slate-500">
         <span className="inline-flex items-center gap-1.5">
-          <span className="grid size-5 place-items-center rounded bg-slate-200 text-[10px] font-semibold text-slate-600">
+          <span className="grid size-5 place-items-center rounded-[1px] bg-slate-200 text-[13px] font-semibold text-slate-600">
             {restLetter}
           </span>
           <T k="roster.entry.rest" />
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="grid size-5 place-items-center rounded bg-amber-100 text-[10px] font-semibold text-amber-800">
+          <span className="grid size-5 place-items-center rounded-[1px] bg-slate-50 text-[13px] font-semibold text-slate-800">
             {leaveLetter}
           </span>
           <T k="roster.entry.leave" />
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="relative grid size-5 place-items-center overflow-hidden rounded bg-slate-300 text-[10px] font-semibold text-slate-700">
+          <span className="relative grid size-5 place-items-center overflow-hidden rounded-[1px] bg-slate-300 text-[13px] font-semibold text-slate-700">
             {workLetter}
-            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-amber-400" />
+            <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-slate-400" />
           </span>
           <T k="roster.legend.halfLeave" />
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="grid size-5 place-items-center rounded bg-slate-100 text-[10px] font-semibold text-slate-400">
+          <span className="grid size-5 place-items-center rounded-[1px] bg-slate-100 text-[13px] font-semibold text-slate-500">
             ·
           </span>
           <T k="roster.legend.unscheduled" />

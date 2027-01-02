@@ -239,6 +239,43 @@
   }
 }
 
+/*
+ * Lists. The cells are written page by page, so what every list agrees on is said once here: the
+ * outer cells stand level with the sheet's other contents, and one rule between rows.
+ */
+.record-table :is(th, td):first-child { padding-left: 1rem; }
+.record-table :is(th, td):last-child { padding-right: 1rem; }
+@media (width >= 48rem) {
+  .record-table :is(th, td):first-child { padding-left: 1.5rem; }
+  .record-table :is(th, td):last-child { padding-right: 1.5rem; }
+}
+/* A name is what a row is found by, so it is the last thing to be squeezed. */
+.record-table > tbody > tr > td > span.block:first-child:not(.text-slate-500) { min-width: 8.5rem; }
+.record-table td:is(:first-child, :nth-child(2)) > :is(.font-mono, code) { white-space: nowrap; }
+.record-table > tbody > tr > :is(td.font-mono, td.tabular-nums.text-right) { white-space: nowrap; }
+
+/* What is not a group of its own stands level with the groups. */
+.settings-stack > :not(section, .panel-body) { padding: 1rem; }
+.settings-stack > :not(section, .panel-body):empty { display: none; }
+.panel-body .settings-stack { margin-inline: -1rem; }
+@media (width >= 48rem) {
+  .settings-stack > :not(section, .panel-body) { padding-inline: 1.5rem; }
+  .panel-body .settings-stack { margin-inline: -1.5rem; }
+}
+
+.record-table > tbody > tr { border-color: var(--color-slate-200); }
+.record-table > tbody > tr:last-child { border-bottom: 0; }
+
+/* One size for small print, and plain figures: codes and times were set in a typewriter face. */
+#kandungan,
+[role='dialog'] {
+  --text-xs: 0.8125rem;
+  --font-mono: var(--font-sans);
+}
+:is(#kandungan, [role='dialog']) :is(textarea, pre, code) {
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, monospace;
+}
+
 /* Dialogs opened from a settings sheet take its corners. They are shared, so it is asked for here. */
 .sheet-page [role='dialog'],
 .sheet-page [role='dialog'] :is(input, select, textarea, button, div, p, span, code, pre, label):not([role='switch'], [role='switch'] *) {

@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { Columns3, Download, Loader2, Play, Table2, TriangleAlert } from 'lucide-react';
+import { Download, Loader2, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Feedback } from '../components/Dialog';
@@ -33,7 +33,7 @@ import { intlLocale, T, useLabels } from '../lib/translation';
 const SCREEN = 'reports.builder';
 
 /** The controls in the picker strip, matching the filter row beneath it. */
-const CONTROL = 'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700';
+const CONTROL = 'rounded-[1px] border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700';
 
 /**
  * Report builder.
@@ -183,7 +183,6 @@ export function ReportBuilderPage(): ReactNode {
                 id: entry.key,
                 label: <T k={entry.labelKey} />,
                 labelText: t(entry.labelKey),
-                icon: <Table2 className="size-4" aria-hidden />,
               }))
             : /* Before the catalogue arrives, one placeholder tab so the strip is not empty. */
               [
@@ -191,7 +190,6 @@ export function ReportBuilderPage(): ReactNode {
                   id: 'attendance',
                   label: <T k="records.title" />,
                   labelText: t('records.title'),
-                  icon: <Table2 className="size-4" aria-hidden />,
                 },
               ]
         }
@@ -230,14 +228,13 @@ export function ReportBuilderPage(): ReactNode {
       {/* What the report is made of: its columns, and how the rows are folded. */}
       <PanelBody className="space-y-3 border-b border-slate-200">
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-slate-500 uppercase">
-            <Columns3 className="size-3.5" aria-hidden />
+          <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
             <T k="builder.columns" />
-            <span className="text-slate-400 tabular-nums">
+            <span className="text-slate-500 tabular-nums">
               {selection.columns.length}/{MAX_COLUMNS}
             </span>
           </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-1 grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-5">
             {(active?.fields ?? []).map((field) => {
               const held = selection.columns.includes(field.key);
               const full = !held && selection.columns.length >= MAX_COLUMNS;
@@ -246,21 +243,14 @@ export function ReportBuilderPage(): ReactNode {
                   key={field.key}
                   title={full ? t('builder.columns.full', { max: MAX_COLUMNS }) : undefined}
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
-                    /*
-                      `brand-500` and `brand-100`, the steps that exist. This used `brand-300` and
-                      `brand-50`, which the palette does not have — Tailwind emitted nothing, so every
-                      ticked column drew a black outline.
-                    */
-                    held
-                      ? 'border-brand-500 bg-brand-100/60 text-brand-700 font-medium'
-                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
+                    'inline-flex cursor-pointer items-center gap-2 h-8 text-[13px]',
+                    held ? 'text-slate-900' : 'text-slate-600',
                     full && 'cursor-not-allowed opacity-50',
                   )}
                 >
                   <input
                     type="checkbox"
-                    className="size-3.5"
+                    className="shrink-0"
                     checked={held}
                     disabled={full}
                     onChange={() => toggleColumn(field.key)}
@@ -355,7 +345,7 @@ export function ReportBuilderPage(): ReactNode {
         }}
       >
         <DateBox label={t('payroll.filter.fromDate')} value={from} onChange={setFrom} />
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-slate-500">
           <T k="payroll.filter.between" />
         </span>
         <DateBox label={t('payroll.filter.toDate')} value={to} onChange={setTo} />
@@ -383,18 +373,18 @@ export function ReportBuilderPage(): ReactNode {
         that no longer matches the picker, or a table that is only part of the answer.
       */}
       {(error !== null || noColumns || stale || result?.truncated === true) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} />
           {noColumns ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="builder.needColumn" />
             </PanelNote>
           ) : stale ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="builder.stale" />
             </PanelNote>
           ) : result?.truncated === true ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T
                 k="builder.truncated"
                 vars={{
@@ -408,7 +398,6 @@ export function ReportBuilderPage(): ReactNode {
       )}
 
       <RecordTable
-        framed
         loading={running}
         rowCount={rowCount}
         empty={<T k={result === null ? 'builder.empty.notRun' : 'builder.empty.noMatch'} />}
@@ -461,7 +450,7 @@ export function ReportBuilderPage(): ReactNode {
 
       {/* Running a preview and producing a file are separate grants. */}
       {can(SCREEN, 'export') && (
-        <PanelActions hint={<T k="builder.export.hint" />}>
+        <PanelActions about={<T k="builder.export.hint" />}>
           <Button
             variant="ghost"
             onClick={() => void exportCsv()}

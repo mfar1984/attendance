@@ -1,4 +1,4 @@
-import { Award, Check, Eye, Pencil, Plus, Trash2, TriangleAlert, UserMinus } from 'lucide-react';
+import { Award, Check, Eye, Pencil, Plus, Trash2, UserMinus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -16,6 +16,7 @@ import {
 } from '../components/RecordPanel';
 import { RemoveDialog } from '../components/RemoveDialog';
 import { StaffPicker } from '../components/StaffPicker';
+import { InfoTip } from '../components/InfoTip';
 import { Badge, Button, Field, SelectField, StatTile, TextArea } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import {
@@ -49,7 +50,7 @@ export const STATE_TONE: Record<CertificateState, 'success' | 'warning' | 'dange
 
 const STATE_DOT: Record<CertificateState, string> = {
   valid: 'bg-emerald-500',
-  expiring: 'bg-amber-500',
+  expiring: 'border-2 border-slate-500',
   expired: 'bg-rose-500',
   noExpiry: 'bg-slate-300',
 };
@@ -67,7 +68,7 @@ export function CertificateStateBadge({ state, daysLeft }: { state: CertificateS
         <T k={`training.state.${state}`} />
       </Badge>
       {daysLeft !== null && (state === 'expiring' || state === 'expired') && (
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[13px] text-slate-500">
           <T k={daysLeft >= 0 ? 'training.daysLeft' : 'training.daysAgo'} vars={{ count: Math.abs(daysLeft) }} />
         </span>
       )}
@@ -144,18 +145,17 @@ export function TrainingSessionsPage(): ReactNode {
           id: status,
           label: <T k={`training.session.status.${status}`} />,
           count: counts[status],
-          dot: status === 'scheduled' ? 'bg-sky-500' : status === 'completed' ? 'bg-emerald-500' : 'bg-slate-300',
+          dot: status === 'scheduled' ? 'bg-brand-600' : status === 'completed' ? 'bg-emerald-500' : 'bg-slate-300',
         }))}
         active={chip}
         onChange={(id) => setChip(id as SessionStatus | undefined)}
       />
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="training.session.empty" />}
@@ -181,9 +181,9 @@ export function TrainingSessionsPage(): ReactNode {
             </td>
             <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
               {row.status === 'completed' ? `${String(row.attended)}/${String(row.registered)}` : String(row.registered)}
-              {row.capacity !== null && <span className="text-slate-400"> / {row.capacity}</span>}
+              {row.capacity !== null && <span className="text-slate-500"> / {row.capacity}</span>}
               {row.certificates > 0 && (
-                <span className="ml-1 inline-flex items-center gap-0.5 text-emerald-700">
+                <span className="ml-1 inline-flex items-center gap-0.5 text-slate-800">
                   <Award className="size-3" aria-hidden />
                   {row.certificates}
                 </span>
@@ -287,7 +287,7 @@ function SessionDialog({
       <div className="space-y-4">
         <Feedback error={error} />
         {courses.length === 0 && session === null ? (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="training.session.noCourses" />
           </PanelNote>
         ) : (
@@ -421,7 +421,7 @@ function AttendeesDialog({ id, onClose, onChanged }: { id: number; onClose: () =
             </div>
 
             {mayEdit && session.status !== 'cancelled' && (
-              <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+              <div className="space-y-2 rounded-[1px] border border-slate-200 p-3">
                 <StaffPicker<StaffRef>
                   value={picked}
                   onChange={setPicked}
@@ -444,7 +444,7 @@ function AttendeesDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                 <T k="training.attendee.none" />
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <ul className="divide-y divide-slate-100 rounded-[1px] border border-slate-200">
                 {session.attendees.map((row) => (
                   <li key={row.id} className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center">
                     <span className="min-w-0 flex-1 text-sm text-slate-800">
@@ -465,7 +465,7 @@ function AttendeesDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                       <div className="flex items-center gap-2">
                         <select
                           aria-label={t('training.column.attendance')}
-                          className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          className="rounded-[1px] border border-slate-300 px-2 py-1 text-xs"
                           value={row.status}
                           disabled={busy}
                           onChange={(event) =>
@@ -483,7 +483,7 @@ function AttendeesDialog({ id, onClose, onChanged }: { id: number; onClose: () =
                             type="button"
                             title={t('training.attendee.remove')}
                             aria-label={t('training.attendee.remove')}
-                            className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                            className="rounded-[1px] p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                             onClick={() => void run(() => trainingApi.unregister(id, row.staffId), t('complaint.notice.saved'))}
                           >
                             <UserMinus className="size-4" aria-hidden />
@@ -521,7 +521,7 @@ function AttendeesDialog({ id, onClose, onChanged }: { id: number; onClose: () =
             )}
 
             {can('hr.certificates', 'create') && (
-              <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+              <div className="space-y-2 rounded-[1px] border border-emerald-200 bg-emerald-50/50 p-3">
                 {session.status !== 'completed' ? (
                   <p className="text-xs text-slate-600">
                     <T k="training.issue.needsComplete" />
@@ -591,12 +591,11 @@ export function TrainingCoursesPage(): ReactNode {
         }
       />
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={rows === null}
         rowCount={rows?.length ?? 0}
         empty={<T k="training.course.empty" />}
@@ -805,7 +804,7 @@ export function CertificatesPage(): ReactNode {
       >
         {can('hr.certificates', 'edit') && (
           <form
-            className="flex items-end gap-2"
+            className="flex items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               void trainingApi
@@ -817,14 +816,21 @@ export function CertificatesPage(): ReactNode {
                 .catch((cause: unknown) => setError(message(cause)));
             }}
           >
-            <Field
-              wrapperClassName="w-44"
+            <label htmlFor="warn-days" className="text-[13px] text-slate-500">
+              <T k="training.warnDays" />
+            </label>
+            <InfoTip
               label={<T k="training.warnDays" />}
+              text={<T k="training.warnDays.note" vars={{ count: warnDays }} />}
+            />
+            <input
+              id="warn-days"
               type="number"
               min={1}
               max={365}
               value={warnInput}
               onChange={(event) => setWarnInput(event.target.value)}
+              className="h-9 w-20 border border-slate-300 bg-white px-3 text-sm"
             />
             <Button type="submit" variant="ghost" disabled={warnInput === String(warnDays) || warnInput === ''}>
               <T k="dialog.save" />
@@ -832,18 +838,12 @@ export function CertificatesPage(): ReactNode {
           </form>
         )}
       </FilterRow>
-      <PanelBody className="pb-0">
-        <PanelNote tone="info">
-          <T k="training.warnDays.note" vars={{ count: warnDays }} />
-        </PanelNote>
-      </PanelBody>
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="training.certificate.empty" />}
@@ -1035,7 +1035,7 @@ export function TrainingReportPage(): ReactNode {
         <Feedback error={error} />
         {report !== null && (
           <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatTile label={<T k="training.report.sessions" />} value={String(report.totals.sessions)} />
               <StatTile label={<T k="training.report.attended" />} value={`${String(report.totals.attended)} / ${String(report.totals.registered)}`} />
               <StatTile label={<T k="training.report.rate" />} value={rate(report.totals.rate)} hint={<T k="training.report.rateNote" />} />
@@ -1059,7 +1059,6 @@ export function TrainingReportPage(): ReactNode {
         )}
       </PanelBody>
       <RecordTable
-        framed
         loading={report === null && error === null}
         rowCount={report?.courses.length ?? 0}
         empty={<T k="training.report.empty" />}

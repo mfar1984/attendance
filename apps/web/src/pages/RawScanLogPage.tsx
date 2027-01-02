@@ -21,6 +21,7 @@ import {
   RowActions,
 } from '../components/RecordPanel';
 import { Badge } from '../components/ui';
+import { StateWord } from '../components/SettingsSheet';
 import { cn } from '../lib/cn';
 import {
   EVENT_KIND_LABELS,
@@ -147,7 +148,7 @@ export function RawScanLogPage(): ReactNode {
             id: 'pull',
             label: <T k="rawlog.chip.pull" />,
             count: byArrival.pull ?? 0,
-            dot: 'bg-sky-500',
+            dot: 'bg-brand-600',
           },
         ]}
       />
@@ -221,13 +222,12 @@ export function RawScanLogPage(): ReactNode {
       </FilterRow>
 
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="rawlog.empty" />}
@@ -304,7 +304,6 @@ function RawRow({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          drifting && !expanded && 'bg-amber-50/40',
         )}
       >
         {/*
@@ -313,7 +312,7 @@ function RawRow({
           word "null" or inventing a number this row does not have.
         */}
         <td className="px-5 py-2.5 font-mono text-xs tabular-nums text-slate-500">
-          {row.serialNo === null ? <span className="text-slate-400">—</span> : `#${row.serialNo}`}
+          {row.serialNo === null ? <span className="text-slate-500">—</span> : `#${row.serialNo}`}
         </td>
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-600">
           {formatDateTime(row.eventTime)}
@@ -349,29 +348,29 @@ function RawRow({
             <TEnum k={EVENT_KIND_LABELS[row.eventKind]} fallback={row.eventKind} />
           )}
           {row.major !== null && row.minor !== null && (
-            <span className="ml-1.5 font-mono text-[10px] text-slate-400">
+            <span className="ml-1.5 font-mono text-[13px] text-slate-500">
               {row.major}:{row.minor}
             </span>
           )}
         </td>
         <td className="px-2 py-2.5 font-mono text-xs text-slate-600">{row.employeeNo ?? '—'}</td>
         <td className="px-2 py-2.5 text-slate-600">
-          {row.personName ?? <span className="text-slate-400">—</span>}
+          {row.personName ?? <span className="text-slate-500">—</span>}
         </td>
         <td className="px-2 py-2.5 text-xs text-slate-600">{row.device.name}</td>
         <td className="px-2 py-2.5">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
           {row.punch === null ? (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-500">
               <T k="rawlog.row.noPunch" />
             </span>
           ) : row.punch.suppressed ? (
-            <Badge tone="neutral" className="uppercase">
-              <T k="scan.suppressed" />
+            <Badge tone="neutral">
+              <StateWord><T k="scan.suppressed" /></StateWord>
             </Badge>
           ) : (
-            <Badge tone="success" className="uppercase">
-              <T k="rawlog.row.recorded" />
+            <Badge tone="success">
+              <StateWord><T k="rawlog.row.recorded" /></StateWord>
             </Badge>
           )}
         </td>
@@ -394,14 +393,14 @@ function RawRow({
         <tr className="border-b border-slate-200 bg-slate-50">
           <td colSpan={8} className="px-5 py-3">
             <DetailGrid>
-              <Detail label={<T k="rawlog.detail.serial" />} value={row.serialNo ?? '—'} mono />
+              <Detail label={<T k="rawlog.detail.serial" />} value={row.serialNo ?? '—'} />
               {/*
                 The dedup key, which every row has. Shown beside the sequence number rather
                 than instead of it: on a protocol with no sequence this is the only stable
                 identity the row has, and it is what the ingest log references when a push is
                 rejected as a repeat.
               */}
-              <Detail label={<T k="rawlog.detail.eventKey" />} value={row.eventKey} mono />
+              <Detail label={<T k="rawlog.detail.eventKey" />} value={row.eventKey} />
               <Detail
                 label={<T k="rawlog.detail.eventCode" />}
                 value={
@@ -409,10 +408,9 @@ function RawRow({
                     ? '—'
                     : `${String(row.major)}:${String(row.minor)}`
                 }
-                mono
               />
               <Detail label={<T k="rawlog.detail.verifyMode" />} value={row.verifyMode ?? '—'} />
-              <Detail label={<T k="rawlog.detail.cardNo" />} value={row.cardNo ?? '—'} mono />
+              <Detail label={<T k="rawlog.detail.cardNo" />} value={row.cardNo ?? '—'} />
               <Detail
                 label={<T k="rawlog.detail.door" />}
                 value={row.doorNo === null ? '—' : String(row.doorNo)}
@@ -441,7 +439,7 @@ function RawRow({
                   )
                 }
               />
-              <Detail label={<T k="rawlog.detail.eventId" />} value={row.id} mono />
+              <Detail label={<T k="rawlog.detail.eventId" />} value={row.id} />
             </DetailGrid>
 
             {row.punch !== null && (
@@ -509,7 +507,7 @@ function PictureDialog({
         <img
           src={rawEventsApi.pictureUrl(event.id)}
           alt={t('rawlog.picture.alt', { serial })}
-          className="w-full rounded-lg border border-slate-200 bg-slate-100"
+          className="w-full rounded-[1px] border border-slate-200 bg-slate-100"
         />
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">

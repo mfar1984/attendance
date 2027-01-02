@@ -1,14 +1,13 @@
-import { ChevronLeft, ChevronRight, Lock, Plus, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Feedback } from '../../components/Dialog';
-import { PanelNote } from '../../components/RecordPanel';
 import { Button, Field } from '../../components/ui';
 import { roomApi, type OwnBooking } from '../../lib/hr4a-api';
 import { formatDateOnly, todayIso } from '../../lib/operations-api';
 import { T } from '../../lib/translation';
 import { BookingDialog, CancelBookingDialog, addDays, localDay, timeRange, useLabelsWithLocale, weekdayName } from '../RoomPages';
-import { EmptyRow, ListRow, LoadState, RowButton, SelfCard, SelfPage, useLoad } from './shared';
+import { EmptyRow, ListRow, LoadState, RowButton, SelfCard, SelfPage, SelfTitle, useLoad } from './shared';
 
 /**
  * Tempah Bilik: one day at a time, every room with the time already taken, and the person's own
@@ -25,9 +24,14 @@ export function MyRoomsPage(): ReactNode {
 
   return (
     <SelfPage>
-      <SelfCard
+      <SelfTitle
         title={<T k="nav.self.rooms" />}
-        subtitle={<T k="my.rooms.subtitle" />}
+        subtitle={
+          <>
+            <T k="my.rooms.subtitle" />{' '}
+            <T k="my.rooms.privacy" />
+          </>
+        }
         action={
           data !== null && data.rooms.length > 0 ? (
             <Button onClick={() => setBooking({})}>
@@ -36,8 +40,9 @@ export function MyRoomsPage(): ReactNode {
             </Button>
           ) : undefined
         }
-      >
-        <div className="space-y-3 px-4 py-3 md:px-5">
+      />
+      <SelfCard>
+        <div className="space-y-3 px-4 py-3 md:px-6">
           <div className="flex flex-wrap items-end gap-2">
             <Button variant="ghost" aria-label={t('room.day.prev')} disabled={day <= todayIso()} onClick={() => setDay(addDays(day, -1))}>
               <ChevronLeft className="size-4" aria-hidden />
@@ -48,9 +53,6 @@ export function MyRoomsPage(): ReactNode {
             </Button>
             <span className="pb-2 text-sm text-slate-600">{weekdayName(day, locale)}</span>
           </div>
-          <PanelNote tone="info" icon={<Lock className="size-3.5" aria-hidden />}>
-            <T k="my.rooms.privacy" />
-          </PanelNote>
           <Feedback notice={notice} />
           <LoadState loading={view.loading && data === null} error={view.error} />
           {data !== null && data.rooms.length === 0 && (
@@ -80,7 +82,7 @@ export function MyRoomsPage(): ReactNode {
                 }
                 note={
                   taken.length === 0 ? (
-                    <span className="text-emerald-700">
+                    <span className="text-slate-800">
                       <T k="room.free" />
                     </span>
                   ) : (
@@ -88,7 +90,7 @@ export function MyRoomsPage(): ReactNode {
                       {taken.map((slot, index) => (
                         <span
                           key={index}
-                          className={`rounded px-1.5 py-0.5 tabular-nums ${slot.mine ? 'bg-sky-100 text-sky-900' : 'bg-slate-100 text-slate-600'}`}
+                          className={`rounded-[1px] px-1.5 py-0.5 tabular-nums ${slot.mine ? 'bg-slate-100 text-slate-800' : 'bg-slate-100 text-slate-600'}`}
                         >
                           {timeRange(slot.startsAt, slot.endsAt)} · {slot.mine ? slot.title : t('room.busy')}
                         </span>

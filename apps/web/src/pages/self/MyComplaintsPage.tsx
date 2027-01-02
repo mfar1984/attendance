@@ -1,4 +1,4 @@
-import { Copy, EyeOff, FileUp, KeyRound, MessageSquareWarning, Paperclip, Send, ShieldAlert } from 'lucide-react';
+import { Copy, EyeOff, FileUp, KeyRound, Plus, Paperclip, Send, ShieldAlert } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, Feedback } from '../../components/Dialog';
@@ -9,7 +9,7 @@ import { complaintApi, type ComplainantView, type StaffRef } from '../../lib/hr4
 import { formatDateOnly } from '../../lib/operations-api';
 import { T, useLabels } from '../../lib/translation';
 import { ComplaintStatusBadge } from '../ComplaintsPage';
-import { EmptyRow, ListRow, LoadState, RowButton, SelfCard, SelfPage, messageOf, useLoad } from './shared';
+import { EmptyRow, ListRow, LoadState, RowButton, SelfCard, SelfPage, SelfTitle, messageOf, useLoad } from './shared';
 
 /**
  * Aduan Saya: file a complaint, follow a named one, or open an anonymous one with its code.
@@ -27,25 +27,22 @@ export function MyComplaintsPage(): ReactNode {
 
   return (
     <SelfPage>
-      <SelfCard
+      <SelfTitle
         title={<T k="nav.self.complaints" />}
         subtitle={<T k="my.complaint.subtitle" />}
         action={
           <Button onClick={() => setFiling(true)}>
-            <MessageSquareWarning className="size-4" aria-hidden />
+            <Plus className="size-4" aria-hidden />
             <T k="my.complaint.new" />
           </Button>
         }
-      >
-        <div className="px-4 py-3 md:px-5">
-          <LoadState loading={view.loading && view.data === null} error={view.error} />
-          {view.data !== null && !view.data.handlersAppointed && (
-            <PanelNote tone="warn">
-              <T k="my.complaint.noHandlers" />
-            </PanelNote>
-          )}
-        </div>
-      </SelfCard>
+      />
+      <LoadState loading={view.loading && view.data === null} error={view.error} />
+      {view.data !== null && !view.data.handlersAppointed && (
+        <PanelNote tone="warn">
+          <T k="my.complaint.noHandlers" />
+        </PanelNote>
+      )}
 
       <SelfCard title={<T k="my.complaint.list" />}>
         <ul className="divide-y divide-slate-100">
@@ -72,7 +69,7 @@ export function MyComplaintsPage(): ReactNode {
 
       <SelfCard title={<T k="my.complaint.followUp" />} subtitle={<T k="my.complaint.followUp.hint" />}>
         <form
-          className="flex flex-wrap items-end gap-2 px-4 py-3 md:px-5"
+          className="flex flex-wrap items-end gap-2 px-4 py-3 md:px-6"
           onSubmit={(event) => {
             event.preventDefault();
             if (code.trim() !== '') setOpened({ code: code.trim() });
@@ -225,7 +222,7 @@ function FileDialog({
               <T k="my.file.choose" />
             </Button>
             {files.map((file, index) => (
-              <span key={`${file.name}-${String(index)}`} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700">
+              <span key={`${file.name}-${String(index)}`} className="inline-flex items-center gap-1 rounded-[1px] bg-slate-100 px-2 py-1 text-xs text-slate-700">
                 <Paperclip className="size-3" aria-hidden />
                 <span className="max-w-40 truncate">{file.name}</span>
                 <button
@@ -251,7 +248,7 @@ function FileDialog({
           />
         </div>
 
-        <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-800">
+        <label className="flex items-start gap-2 rounded-[1px] border border-slate-200 p-3 text-sm text-slate-800">
           <input type="checkbox" className="mt-0.5" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)} />
           <span>
             <span className="flex items-center gap-1 font-medium">
@@ -265,7 +262,7 @@ function FileDialog({
         </label>
 
         {anonymous && (
-          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+          <div className="space-y-2 rounded-[1px] border border-slate-400 bg-slate-50 p-3 text-xs text-slate-800">
             <p className="flex items-center gap-1 text-sm font-semibold">
               <ShieldAlert className="size-4" aria-hidden />
               <T k="my.complaint.anon.title" />
@@ -309,12 +306,12 @@ function SentDialog({ result, onClose }: { result: { refNo: string; followUpCode
           <T k="my.complaint.sent.ref" vars={{ ref: result.refNo }} />
         </p>
         {result.followUpCode !== undefined && (
-          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-            <p className="text-sm font-medium text-amber-950">
+          <div className="space-y-2 rounded-[1px] border border-slate-400 bg-slate-50 p-3">
+            <p className="text-sm font-medium text-slate-800">
               <T k="my.complaint.sent.code" />
             </p>
             <p className="font-mono text-lg tracking-wider break-all text-slate-900 select-all">{result.followUpCode}</p>
-            <p className="text-xs text-amber-950">
+            <p className="text-xs text-slate-800">
               <T k="my.complaint.sent.codeNote" />
             </p>
             <Button
@@ -403,14 +400,14 @@ function ComplaintView({
                         href={complaintApi.ownFileUrl(id, file.id)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-[1px] border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-50"
                       >
                         <Paperclip className="size-3" aria-hidden />
                         {file.displayName}
                       </a>
                     </li>
                   ) : (
-                    <li key={file.id} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-slate-600">
+                    <li key={file.id} className="inline-flex items-center gap-1 rounded-[1px] bg-slate-100 px-2 py-1 text-slate-600">
                       <Paperclip className="size-3" aria-hidden />
                       {file.displayName}
                     </li>
@@ -441,8 +438,8 @@ function ComplaintView({
                       key={index}
                       className={
                         entry.fromComplainant
-                          ? 'ml-6 rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2'
-                          : 'mr-6 rounded-lg border border-slate-200 px-3 py-2'
+                          ? 'ml-6 rounded-[1px] border border-slate-300 bg-slate-100 px-3 py-2'
+                          : 'mr-6 rounded-[1px] border border-slate-200 px-3 py-2'
                       }
                     >
                       <p className="text-xs text-slate-500">

@@ -49,7 +49,7 @@ export function AnnouncementKindBadge({ kind }: { kind: AnnouncementKind }): Rea
 }
 
 function AckSummary({ acks }: { acks: AckCounts | null }): ReactNode {
-  if (acks === null) return <span className="text-xs text-slate-400">—</span>;
+  if (acks === null) return <span className="text-xs text-slate-500">—</span>;
   return (
     <span className="text-xs tabular-nums text-slate-700">
       {acks.acknowledged}/{acks.audience}
@@ -127,19 +127,18 @@ export function StaffAnnouncementsPage(): ReactNode {
         chips={[
           { id: 'draft', label: <T k="staffRec.ann.status.draft" />, count: counts.draft ?? 0, dot: 'bg-slate-400' },
           { id: 'published', label: <T k="staffRec.ann.status.published" />, count: counts.published ?? 0, dot: 'bg-emerald-500' },
-          { id: 'archived', label: <T k="staffRec.ann.status.archived" />, count: counts.archived ?? 0, dot: 'bg-amber-500' },
+          { id: 'archived', label: <T k="staffRec.ann.status.archived" />, count: counts.archived ?? 0, dot: 'border-2 border-slate-500' },
         ]}
         active={status}
         onChange={(id) => setStatus(id as AnnouncementStatus | undefined)}
       />
       <FilterRow search={search} onSearch={setSearch} placeholder={t('staffRec.ann.search')} dirty={search.length > 0} onReset={() => setSearch('')} />
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={shown.length}
         empty={<T k="staffRec.ann.empty" />}
@@ -176,7 +175,7 @@ export function StaffAnnouncementsPage(): ReactNode {
                 )}
               </span>
             </td>
-            <td className="px-2 py-2.5">{row.requiresAck ? <AckSummary acks={row.acks} /> : <span className="text-xs text-slate-400">—</span>}</td>
+            <td className="px-2 py-2.5">{row.requiresAck ? <AckSummary acks={row.acks} /> : <span className="text-xs text-slate-500">—</span>}</td>
             <td className="px-2 py-2.5">
               <RowActions>
                 <RowAction icon={<Eye className="size-3.5" aria-hidden />} label={t('staffRec.ann.open')} tone="view" onClick={() => setOpened(row.id)} />
@@ -219,7 +218,7 @@ export function StaffAnnouncementsPage(): ReactNode {
 
 function TargetList({ items, selected, onChange, disabled }: { items: Named; selected: number[]; onChange: (ids: number[]) => void; disabled: boolean }): ReactNode {
   return (
-    <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
+    <div className="max-h-40 space-y-1 overflow-y-auto rounded-[1px] border border-slate-200 p-2">
       {items.map((item) => (
         <label key={item.id} className="flex items-center gap-2 text-sm text-slate-700">
           <input
@@ -506,13 +505,13 @@ function AnnouncementDetail({
                 </span>
               )}
             </div>
-            <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-sm whitespace-pre-wrap text-slate-800">{row.body}</div>
+            <div className="max-h-72 overflow-y-auto rounded-[1px] border border-slate-200 bg-slate-50/60 p-3 text-sm whitespace-pre-wrap text-slate-800">{row.body}</div>
             {row.attachmentName !== null && (
               <a
                 href={announcementApi.fileUrl(row.id)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-[1px] border border-slate-300 h-9 px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 <Paperclip className="size-3.5" aria-hidden />
                 {row.attachmentName} · {fileSize(row.attachmentBytes ?? 0)}
@@ -533,8 +532,8 @@ function AnnouncementDetail({
                         onClick={() => setView(value)}
                         className={
                           view === value
-                            ? 'rounded-full border border-slate-400 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 shadow-sm'
-                            : 'rounded-full border border-transparent px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-slate-300'
+                            ? 'h-8 bg-slate-200/70 px-2.5 text-[13px] font-medium text-slate-900'
+                            : 'h-8 px-2.5 text-[13px] text-slate-600 hover:bg-slate-100'
                         }
                       >
                         <T k={value === 'belum' ? 'staffRec.ann.notYet' : 'staffRec.ann.done'} />
@@ -543,7 +542,7 @@ function AnnouncementDetail({
                   </div>
                 </div>
                 <Field label={<T k="staffRec.ann.searchPeople" />} value={search} onChange={(event) => setSearch(event.target.value)} />
-                <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+                <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-[1px] border border-slate-200">
                   {people !== null && people.length === 0 && (
                     <li className="px-3 py-2 text-sm text-slate-500">
                       <T k="staffRec.ann.nobody" />

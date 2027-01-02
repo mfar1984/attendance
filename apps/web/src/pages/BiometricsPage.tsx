@@ -1,13 +1,4 @@
-﻿import {
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  Loader2,
-  ScanFace,
-  Trash2,
-  TriangleAlert,
-  Upload,
-} from 'lucide-react';
+﻿import { CircleAlert, CircleCheck, Clock, Loader2, ScanFace, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -220,13 +211,12 @@ export function BiometricsPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={
@@ -307,7 +297,6 @@ function BiometricRow({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          !canScan && !expanded && 'bg-rose-50/40',
         )}
       >
         <td className="px-5 py-2.5 font-mono text-xs text-slate-600">{row.employeeNo}</td>
@@ -322,7 +311,7 @@ function BiometricRow({
         </td>
         <td className="px-2 py-2.5">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-          <Badge tone={row.numOfFace > 0 ? 'success' : 'warning'} className="uppercase">
+          <Badge tone={row.numOfFace > 0 ? 'success' : 'warning'}>
             <T k={row.numOfFace > 0 ? 'biometrics.face.enrolled' : 'biometrics.face.none'} />
           </Badge>
         </td>
@@ -362,7 +351,7 @@ function BiometricRow({
                 <img
                   src={`/api/staff/${String(row.id)}/face`}
                   alt={t('biometrics.row.faceAlt', { name: row.fullName })}
-                  className="size-24 rounded-lg border border-slate-200 bg-slate-100 object-cover"
+                  className="size-24 rounded-[1px] border border-slate-200 bg-slate-100 object-cover"
                 />
               )}
               <div className="min-w-64 flex-1">
@@ -406,7 +395,7 @@ function BiometricRow({
                       />
                     }
                   />
-                  <Detail label={<T k="staff.detail.staffId" />} value={String(row.id)} mono />
+                  <Detail label={<T k="staff.detail.staffId" />} value={String(row.id)} />
                 </DetailGrid>
               </div>
             </div>
@@ -556,11 +545,11 @@ function FaceDialog({
         <Feedback error={error} />
 
         {staff.numOfFace > 0 && prepared === null && (
-          <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div className="flex items-center gap-3 rounded-[1px] border border-slate-200 bg-slate-50 p-3">
             <img
               src={`/api/staff/${String(staff.id)}/face`}
               alt={t('biometrics.row.faceAlt', { name: staff.fullName })}
-              className="size-20 rounded-lg border border-slate-200 object-cover"
+              className="size-20 rounded-[1px] border border-slate-200 object-cover"
             />
             <p className="min-w-0 flex-1 text-xs text-slate-600">
               <T k="biometrics.dialog.current" />
@@ -594,24 +583,21 @@ function FaceDialog({
               <img
                 src={prepared.previewUrl}
                 alt={t('biometrics.dialog.previewAlt')}
-                className="size-32 rounded-lg border border-slate-200 object-cover"
+                className="size-32 rounded-[1px] border border-slate-200 object-cover"
               />
               <div className="min-w-0 flex-1">
                 <DetailGrid>
                   <Detail
                     label={<T k="biometrics.dialog.size" />}
                     value={`${String(Math.round(prepared.bytes / 1024))} / ${String(FACE_LIMITS.maxKb)} KB`}
-                    mono
                   />
                   <Detail
                     label={<T k="biometrics.dialog.dimensions" />}
                     value={`${String(prepared.width)}×${String(prepared.height)}`}
-                    mono
                   />
                   <Detail
                     label={<T k="biometrics.dialog.quality" />}
                     value={`${String(Math.round(prepared.quality * 100))}%`}
-                    mono
                   />
                 </DetailGrid>
               </div>
@@ -641,7 +627,7 @@ function FaceDialog({
         {(results !== null || busy) && (
           <div className="space-y-3 pb-2">
             {results !== null && (
-              <ul className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <ul className="space-y-1.5 rounded-[1px] border border-slate-200 bg-slate-50 p-3">
                 {/*
                   Three states. A green tick on a queued enrolment says the terminal holds the
                   face; it holds a command to fetch it, and only after its next poll does the
@@ -652,9 +638,9 @@ function FaceDialog({
                     {!row.ok ? (
                       <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-rose-500" aria-hidden />
                     ) : row.pending === true ? (
-                      <Clock className="mt-0.5 size-3.5 shrink-0 text-amber-600" aria-hidden />
+                      <Clock className="mt-0.5 size-3.5 shrink-0 text-slate-800" aria-hidden />
                     ) : (
-                      <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-600" aria-hidden />
+                      <CircleCheck className="mt-0.5 size-3.5 shrink-0 text-slate-700" aria-hidden />
                     )}
                     <span className="min-w-0">
                       <span className="font-medium text-slate-700">{row.deviceName}</span>
@@ -769,7 +755,6 @@ function RemoveFaceDialog({
         <div className="pb-2">
           <PanelNote
             tone={otherCredentials ? 'warn' : 'danger'}
-            icon={<TriangleAlert className="size-3.5" aria-hidden />}
           >
             <T
               k={

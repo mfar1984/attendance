@@ -1,14 +1,4 @@
-import {
-  ChevronDown,
-  Download,
-  Eye,
-  KeyRound,
-  Pencil,
-  RefreshCw,
-  ShieldOff,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
+import { ChevronDown, Download, Eye, KeyRound, Pencil, RefreshCw, ShieldOff, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useOutletContext } from 'react-router';
 
@@ -318,7 +308,7 @@ const STATUS_STATES: Record<string, SheetState> = {
  *
  * Found on a live installation. A duplicate ZKTeco row was switched off, and the list went on
  * badging it `DEGRADED` with its old "no serial number" warning, counting it in the chip totals,
- * and tinting its row amber. One of two terminals needing attention was a terminal somebody had
+ * and marking its row. One of two terminals needing attention was a terminal somebody had
  * already dealt with.
  *
  * Derived here rather than written to the database, because the stored value is still the right
@@ -453,7 +443,7 @@ function ProblemText({ message }: { message: string }): ReactNode {
       <span className="block font-medium">
         <T k="device.error.unreachable" />
       </span>
-      <span className="mt-1 block font-mono text-[11px] break-all opacity-70">{message}</span>
+      <span className="mt-1 block font-mono text-[13px] break-all opacity-70">{message}</span>
     </>
   );
 }
@@ -694,7 +684,7 @@ function ListPanel({ actions, onChanged }: SheetProps & { onChanged: () => void 
           loading ? (
             <Spinner />
           ) : (
-            <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">
+            <p className="border-t border-slate-200 py-10 text-sm text-slate-500">
               <T k="device.list.empty" />
             </p>
           )
@@ -1510,7 +1500,7 @@ function DeviceDialog({
         */}
         {!needsCredentials && serialNumber.trim() === '' && (
           <div className="pb-2">
-            <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="danger">
               <T k="device.editor.field.serialIdentity.missing" />
             </PanelNote>
           </div>
@@ -2064,7 +2054,7 @@ function ConnectorPanel({ actions }: SheetProps): ReactNode {
           loading ? (
             <Spinner />
           ) : (
-            <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">
+            <p className="border-t border-slate-200 py-10 text-sm text-slate-500">
               <T k="agent.empty" />
             </p>
           )
@@ -2330,9 +2320,8 @@ function AgentDetailDialog({
           <KeyValue
             label={<T k="agent.detail.reported" />}
             value={row.version ?? <T k="agent.detail.never" />}
-            mono
           />
-          <KeyValue label={<T k="agent.detail.target" />} value={row.targetVersion} mono />
+          <KeyValue label={<T k="agent.detail.target" />} value={row.targetVersion} />
           <KeyValue
             label={<T k="panel.column.status" />}
             value={
@@ -2344,7 +2333,6 @@ function AgentDetailDialog({
                       ? 'danger'
                       : 'neutral'
                 }
-                className="uppercase"
               >
                 <TEnum k={AGENT_BUILD_LABELS[row.buildStatus]} fallback={row.buildStatus} />
               </Badge>
@@ -2359,7 +2347,6 @@ function AgentDetailDialog({
                 `${row.lanHost}${row.lanPort === null ? '' : `:${String(row.lanPort)}`}`
               )
             }
-            mono
           />
           {/*
             What the running build says it can drive.
@@ -2383,7 +2370,6 @@ function AgentDetailDialog({
                   .join(' · ')
               )
             }
-            mono={false}
           />
           <KeyValue label={<T k="agent.detail.devices" />} value={row.devices} />
           <KeyValue label={<T k="agent.detail.queued" />} value={row.queued} />
@@ -2408,7 +2394,6 @@ function AgentDetailDialog({
                 />
               )
             }
-            mono={false}
           />
           {/* When the installer actually ran, which is not the same as when the row was created. */}
           <KeyValue
@@ -2426,7 +2411,6 @@ function AgentDetailDialog({
           <KeyValue
             label={<T k="agent.detail.publicAddress" />}
             value={row.lastAddress ?? <T k="agent.detail.never" />}
-            mono
           />
         </KeyValueList>
 
@@ -2442,7 +2426,7 @@ function AgentDetailDialog({
           connector leaves such a terminal off its roster, so it delivers nothing and shows offline.
         */}
         {row.protocolMismatch.length > 0 && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T
               k="agent.mismatch.note"
               vars={{
@@ -2467,7 +2451,7 @@ function AgentDetailDialog({
           and "go and look at the machine".
         */}
         {row.updateError !== null && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T
               k="agent.update.failed"
               vars={{
@@ -2482,7 +2466,7 @@ function AgentDetailDialog({
               back before it could be looked up.
             */}
             {row.updateErrorKey !== null && row.updateError !== '' && (
-              <code className="mt-1.5 block font-mono text-[11px] break-all whitespace-pre-wrap">
+              <code className="mt-1.5 block font-mono text-[13px] break-all whitespace-pre-wrap">
                 {row.updateError}
               </code>
             )}
@@ -2571,7 +2555,7 @@ function CreateAgentDialog({
           What a connector is, read at the moment one is being created.
 
           Informational rather than a warning now. It used to say a connector drives ISAPI only and
-          carried an amber strip, because assigning anything else produced a site that looked
+          carried a warning strip, because assigning anything else produced a site that looked
           configured and recorded nothing. One build serves both protocols from 0.3.0, and the case
           that is still wrong — a terminal on a build too old to drive it — is named against the
           connector itself, where the update button is.

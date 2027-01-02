@@ -26,8 +26,8 @@ export function PlaceholderPage({
   noteKey?: LabelKey;
 }): ReactNode {
   return (
-    <div className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/60 px-6 py-12 text-center">
-      <Construction className="size-8 text-slate-400" aria-hidden />
+    <div className="flex min-h-72 flex-col items-center justify-center rounded-[1px] border border-dashed border-slate-300 bg-white/60 px-6 py-12 text-center">
+      <Construction className="size-8 text-slate-500" aria-hidden />
       <h2 className="mt-3 text-base font-semibold text-slate-700">
         <T k={titleKey} />
       </h2>

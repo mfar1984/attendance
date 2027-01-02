@@ -71,8 +71,8 @@ function useDismiss(open: boolean, onClose: () => void): React.RefObject<HTMLDiv
 
 const TONE_DOTS: Record<string, string> = {
   danger: 'bg-rose-500',
-  warn: 'bg-amber-500',
-  info: 'bg-sky-500',
+  warn: 'border-2 border-rose-600',
+  info: 'bg-slate-400',
 };
 
 function AlertBell(): ReactNode {
@@ -131,7 +131,7 @@ function AlertBell(): ReactNode {
             aria-hidden
             className={cn(
               'absolute top-1 right-1 grid size-4 place-items-center rounded-full text-[10px] font-semibold text-white',
-              worst === 'danger' ? 'bg-rose-600' : worst === 'warn' ? 'bg-amber-600' : 'bg-sky-600',
+              worst === 'danger' ? 'bg-rose-600' : worst === 'warn' ? 'bg-rose-600' : 'bg-slate-600',
             )}
           >
             {total}

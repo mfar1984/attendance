@@ -9,7 +9,7 @@ import { useDuration } from '../../lib/duration';
 import { formatDateOnly } from '../../lib/operations-api';
 import { selfApi, type OwnPayslip } from '../../lib/self-api';
 import { T, useLabels } from '../../lib/translation';
-import { EmptyRow, LoadState, SelfCard, SelfPage, ringgit, useLoad } from './shared';
+import { EmptyRow, LoadState, SelfCard, SelfPage, SelfTitle, ringgit, useLoad } from './shared';
 
 /**
  * Slip Gaji Saya: the person's own payslips, once the period is paid or closed.
@@ -27,17 +27,18 @@ function PayslipList(): ReactNode {
 
   return (
     <SelfPage>
+      <SelfTitle
+        title={<T k="nav.self.payslips" />}
+        subtitle={<T k="my.payslip.subtitle" />}
+        action={
+          <Link to="/saya/slip-gaji/cukai" className="text-sm font-medium text-brand-700 hover:underline">
+            <T k="my.statutory.link" />
+          </Link>
+        }
+      />
       <LoadState loading={list.loading && list.data === null} error={list.error} />
       {list.data !== null && (
-        <SelfCard
-          title={<T k="nav.self.payslips" />}
-          subtitle={<T k="my.payslip.subtitle" />}
-          action={
-            <Link to="/saya/slip-gaji/cukai" className="text-sm font-medium text-brand-600 hover:underline">
-              <T k="my.statutory.link" />
-            </Link>
-          }
-        >
+        <SelfCard>
           <ul className="divide-y divide-slate-100">
             {list.data.rows.length === 0 && (
               <EmptyRow>
@@ -46,7 +47,7 @@ function PayslipList(): ReactNode {
             )}
             {list.data.rows.map((row) => (
               <li key={row.id}>
-                <Link to={`/saya/slip-gaji/${String(row.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-5">
+                <Link to={`/saya/slip-gaji/${String(row.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-6">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-slate-800">{row.periodName}</p>
                     <p className="text-xs text-slate-500">
@@ -67,7 +68,7 @@ function PayslipList(): ReactNode {
                     </p>
                     <p className="font-semibold text-slate-800 tabular-nums">{ringgit(row.netPay)}</p>
                   </div>
-                  <ChevronRight className="size-4 text-slate-400" aria-hidden />
+                  <ChevronRight className="size-4 text-slate-500" aria-hidden />
                 </Link>
               </li>
             ))}
@@ -121,9 +122,9 @@ function PayslipDetail({ id }: { id: number }): ReactNode {
       <LoadState loading={view.loading && slip === null} error={view.error} />
 
       {slip !== null && (
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
           <header className="border-b border-slate-100 px-4 py-4 md:px-6">
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <p className="text-xs font-semibold text-slate-500">
               <T k="my.payslip.title" />
             </p>
             <h2 className="mt-1 text-lg font-semibold text-slate-800">{slip.period.name}</h2>
@@ -202,7 +203,7 @@ function PayslipDetail({ id }: { id: number }): ReactNode {
             </div>
           )}
 
-          <div className="bg-brand-100 mx-4 my-4 flex items-center justify-between rounded-lg px-4 py-3 md:mx-6">
+          <div className="bg-brand-100 mx-4 my-4 flex items-center justify-between rounded-[1px] px-4 py-3 md:mx-6">
             <p className="text-brand-700 text-sm font-semibold">
               <T k="my.payslip.net" />
             </p>

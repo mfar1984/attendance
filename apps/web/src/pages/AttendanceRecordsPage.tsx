@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { Pencil, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Pencil, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { CorrectionDialog } from '../components/CorrectionDialog';
@@ -193,13 +193,12 @@ export function AttendanceRecordsPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="records.empty" />}
@@ -270,13 +269,13 @@ const STATUS_ORDER = [
 
 const STATUS_DOT: Record<string, string> = {
   on_time: 'bg-emerald-500',
-  late: 'bg-amber-500',
-  early_leave: 'bg-amber-500',
-  incomplete: 'bg-orange-500',
+  late: 'border-2 border-slate-500',
+  early_leave: 'border-2 border-slate-500',
+  incomplete: 'border-2 border-rose-600',
   absent: 'bg-rose-500',
-  on_leave: 'bg-sky-500',
+  on_leave: 'bg-brand-600',
   rest_day: 'bg-slate-400',
-  holiday: 'bg-fuchsia-500',
+  holiday: 'bg-slate-400',
 };
 
 /**
@@ -316,7 +315,6 @@ function RecordRow({
 }): ReactNode {
   const { formatMinutes } = useDuration();
   const { t } = useLabels();
-  const problem = row.status === 'absent' || row.status === 'incomplete';
 
   return (
     <>
@@ -324,7 +322,6 @@ function RecordRow({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          problem && !expanded && 'bg-rose-50/40',
         )}
       >
         <td className="px-5 py-2.5 text-xs whitespace-nowrap tabular-nums text-slate-600">
@@ -332,7 +329,7 @@ function RecordRow({
         </td>
         <td className="px-2 py-2.5">
           <span className="block font-medium text-slate-800">{row.staff.fullName}</span>
-          <span className="block font-mono text-[11px] text-slate-400">{row.staff.employeeNo}</span>
+          <span className="block font-mono text-[13px] text-slate-500">{row.staff.employeeNo}</span>
         </td>
         <td className="px-2 py-2.5 text-xs text-slate-600">
           {row.shift?.code ??
@@ -341,7 +338,7 @@ function RecordRow({
                 {row.staff.workPattern.name}
               </span>
             ) : (
-              <span className="text-slate-400">
+              <span className="text-slate-500">
                 <T k="records.row.defaultShift" />
               </span>
             ))}
@@ -360,7 +357,7 @@ function RecordRow({
           row.checkInAt !== null &&
           row.scheduledEnd !== null &&
           Date.now() < Date.parse(row.scheduledEnd) ? (
-            <span className="font-sans text-sky-700">
+            <span className="font-sans text-brand-700">
               <T k="records.row.working" />
             </span>
           ) : (
@@ -369,7 +366,7 @@ function RecordRow({
         </td>
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums">
           {row.lateMinutes > 0 ? (
-            <span className="text-amber-700">{formatMinutes(row.lateMinutes)}</span>
+            <span className="text-slate-800">{formatMinutes(row.lateMinutes)}</span>
           ) : (
             <span className="text-slate-300">—</span>
           )}
@@ -377,24 +374,24 @@ function RecordRow({
         <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-700">
           {formatMinutes(row.workedMinutes)}
           {row.overtimeMinutes > 0 && (
-            <span className="ml-1 text-emerald-700">+{formatMinutes(row.overtimeMinutes)}</span>
+            <span className="ml-1 text-slate-800">+{formatMinutes(row.overtimeMinutes)}</span>
           )}
         </td>
         <td className="px-2 py-2.5">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-          <Badge tone={STATUS_TONES[row.status] ?? 'neutral'} className="uppercase">
+          <Badge tone={STATUS_TONES[row.status] ?? 'neutral'}>
             <TEnum k={STATUS_LABELS[row.status]} fallback={row.status} />
           </Badge>
           {/* A day with more than one worked interval cannot be read from the single
               in/out pair, so it is flagged in the row and detailed in the expansion. */}
           {/* A person changed what this day is computed from; said here so it is not a surprise later. */}
           {row.origin === 'adjusted' && (
-            <span className="mt-0.5 block text-[10px] font-medium text-sky-700">
+            <span className="mt-0.5 block text-[13px] font-medium text-brand-700">
               <T k="records.row.adjusted" />
             </span>
           )}
           {row.blocks.length > 1 && (
-            <span className="mt-0.5 block text-[10px] text-slate-500">
+            <span className="mt-0.5 block text-[13px] text-slate-500">
               <T k="records.row.blocks" vars={{ count: row.blocks.length }} />
             </span>
           )}
@@ -436,7 +433,7 @@ function RecordRow({
                 label={<T k="records.detail.calculatedAt" />}
                 value={formatDateTime(row.calculatedAt)}
               />
-              <Detail label={<T k="records.detail.recordId" />} value={String(row.id)} mono />
+              <Detail label={<T k="records.detail.recordId" />} value={String(row.id)} />
             </DetailGrid>
 
             {/*
@@ -445,10 +442,10 @@ function RecordRow({
               would understate hours worked.
             */}
             {row.blocks.length > 0 && (
-              <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <div className="mt-3 overflow-hidden rounded-[1px] border border-slate-200 bg-white">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-left tracking-wide text-slate-500 uppercase">
+                    <tr className="border-b border-slate-200 bg-slate-50 text-left text-slate-500">
                       <th scope="col" className="px-3 py-1.5 font-medium">
                         <T k="records.block.column.block" />
                       </th>
@@ -486,7 +483,7 @@ function RecordRow({
                         <td className="px-3 py-1.5 font-mono tabular-nums text-slate-700">
                           {formatTime(block.checkOutAt)}
                         </td>
-                        <td className="px-3 py-1.5 font-mono tabular-nums text-amber-700">
+                        <td className="px-3 py-1.5 font-mono tabular-nums text-slate-800">
                           {formatMinutes(block.lateMinutes)}
                         </td>
                         <td className="px-3 py-1.5 font-mono tabular-nums text-slate-700">
@@ -510,7 +507,6 @@ function RecordRow({
               <PanelNote
                 tone="warn"
                 className="mt-3"
-                icon={<TriangleAlert className="size-3.5" aria-hidden />}
               >
                 <T k="records.incomplete.note" />
               </PanelNote>

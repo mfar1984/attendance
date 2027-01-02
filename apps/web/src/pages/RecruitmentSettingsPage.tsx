@@ -1,4 +1,3 @@
-import { Bell, GitBranch, Mail } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { ApprovalWorkflow } from '../components/ApprovalWorkflow';
@@ -38,19 +37,16 @@ export function RecruitmentSettingsPage(): ReactNode {
             id: 'approval',
             label: <T k="hr.approval.tab" />,
             labelText: t('hr.approval.tab'),
-            icon: <GitBranch className="size-4" aria-hidden />,
           },
           {
             id: 'notify',
             label: <T k="hr.notify.tab" />,
             labelText: t('hr.notify.tab'),
-            icon: <Bell className="size-4" aria-hidden />,
           },
           {
             id: 'templates',
             label: <T k="hr.template.tab" />,
             labelText: t('hr.template.tab'),
-            icon: <Mail className="size-4" aria-hidden />,
           },
         ]}
       />

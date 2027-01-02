@@ -154,7 +154,7 @@ export function AppShell(): ReactNode {
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label={t('shell.menu.open')}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+            className="rounded-[1px] p-2 text-slate-600 hover:bg-slate-100 md:hidden"
           >
             <Menu className="size-5" aria-hidden />
           </button>
@@ -205,7 +205,7 @@ export function AppShell(): ReactNode {
             disabled={loading}
             aria-label={t('app.refresh')}
             title={t('app.refresh')}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-60"
+            className="rounded-[1px] p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-60"
           >
             <RefreshCw className={loading ? 'size-5 animate-spin' : 'size-5'} aria-hidden />
           </button>

@@ -32,7 +32,7 @@ export function DraftReceipt({
   framed = false,
 }: {
   file: File | null;
-  /** Amber when empty only if it is required. An optional empty slot is a detail, not a gap. */
+  /** A warning when empty only if it is required. An optional empty slot is a detail, not a gap. */
   required: boolean;
   onPick: (file: File | null) => void;
   onError: (message: string) => void;
@@ -46,7 +46,7 @@ export function DraftReceipt({
       className={cn(
         'flex flex-wrap items-center gap-x-3 gap-y-1.5',
         framed
-          ? 'rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5'
+          ? 'rounded-[1px] border border-slate-200 bg-slate-50/60 px-3 py-2.5'
           : 'mt-3 border-t border-slate-200 pt-2.5',
       )}
     >
@@ -87,7 +87,7 @@ export function DraftReceipt({
       </Button>
 
       {file === null ? (
-        <span className={cn('text-xs', required ? 'text-amber-700' : 'text-slate-500')}>
+        <span className={cn('text-xs', required ? 'text-slate-800' : 'text-slate-500')}>
           <T k="claim.new.items.receipt.none" />
         </span>
       ) : (
@@ -99,7 +99,7 @@ export function DraftReceipt({
               {Math.max(1, Math.round(file.size / 1024))} KB
             </span>
           </span>
-          <span className="text-[11px] text-slate-500 italic">
+          <span className="text-[13px] text-slate-500 italic">
             <T k="claim.new.items.receipt.pending" />
           </span>
           <RowAction

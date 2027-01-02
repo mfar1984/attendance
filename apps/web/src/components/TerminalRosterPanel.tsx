@@ -1,15 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import {
-  ArrowLeft,
-  Download,
-  Eye,
-  Fingerprint,
-  IdCard,
-  Link2,
-  ScanFace,
-  TriangleAlert,
-  UserPlus,
-} from 'lucide-react';
+import { ArrowLeft, Download, Eye, Fingerprint, IdCard, Link2, ScanFace, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import {
@@ -156,7 +146,12 @@ function DeviceListPanel({ onOpen }: { onOpen: (device: RosterDevice) => void })
     <>
       <PanelSection
         title={<T k="terminalRoster.device.count" vars={{ count: devices.length }} />}
-        subtitle={<T k="terminalRoster.device.subtitle" />}
+        subtitle={
+          <>
+            <T k="terminalRoster.device.subtitle" />{' '}
+            <T k="terminalRoster.subtitle" />
+          </>
+        }
       />
 
       <FilterRow
@@ -167,16 +162,12 @@ function DeviceListPanel({ onOpen }: { onOpen: (device: RosterDevice) => void })
         onReset={() => setSearch('')}
       />
 
-      <PanelBody className="space-y-2 pb-0">
+      <PanelBody className="space-y-2">
         {(error !== null || notice !== null) && <Feedback error={error} notice={notice} />}
         {/* The one note on this view: what a reading is, and that nothing here is staff yet. */}
-        <PanelNote>
-          <T k="terminalRoster.subtitle" />
-        </PanelNote>
       </PanelBody>
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="terminalRoster.device.empty" />}
@@ -269,13 +260,11 @@ function DeviceRow({
       className={cn(
         'border-b border-slate-100 hover:bg-slate-50/70',
         // Tone before the status column is read: the eye finds colour first.
-        failed && 'bg-rose-50/40',
-        !failed && (reading?.unmatched ?? 0) > 0 && 'bg-amber-50/40',
       )}
     >
       <td className="px-5 py-2.5">
         <span className="block font-medium text-slate-800">{device.name}</span>
-        <span className="block font-mono text-[11px] text-slate-500">
+        <span className="block font-mono text-[13px] text-slate-500">
           {device.host}
           {device.viaConnector && (
             <>
@@ -289,7 +278,7 @@ function DeviceRow({
       {/* A timestamp, so `formatDateTime` — not a calendar field. */}
       <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-600">
         {reading === null || reading.readAt === null ? (
-          <span className="text-slate-400">
+          <span className="text-slate-500">
             <T k="terminalRoster.never" />
           </span>
         ) : (
@@ -309,7 +298,7 @@ function DeviceRow({
       <td
         className={cn(
           'px-2 py-2.5 text-right font-mono text-xs',
-          (reading?.unmatched ?? 0) > 0 ? 'font-semibold text-amber-800' : 'text-slate-700',
+          (reading?.unmatched ?? 0) > 0 ? 'font-semibold text-slate-800' : 'text-slate-700',
         )}
       >
         {reading === null ? '—' : reading.unmatched}
@@ -317,11 +306,11 @@ function DeviceRow({
       <td className="px-2 py-2.5">
         {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
         {attempt === null ? (
-          <Badge tone="neutral" className="uppercase">
+          <Badge tone="neutral">
             <T k="terminalRoster.never" />
           </Badge>
         ) : (
-          <Badge tone={READING_STATUS_TONES[attempt.status] ?? 'neutral'} className="uppercase">
+          <Badge tone={READING_STATUS_TONES[attempt.status] ?? 'neutral'}>
             <TEnum k={READING_STATUS_LABELS[attempt.status]} fallback={attempt.status} />
           </Badge>
         )}
@@ -331,7 +320,7 @@ function DeviceRow({
           the previous reading, which a failed re-read deliberately leaves in place.
         */}
         {failed && attempt.error !== null && (
-          <span className="mt-1 block text-[11px] text-rose-700">
+          <span className="mt-1 block text-[13px] text-rose-700">
             <T k="terminalRoster.failed.reason" vars={{ error: attempt.error }} />
           </span>
         )}
@@ -494,7 +483,7 @@ function PeoplePanel({
             id: 'unmatched',
             label: <T k="terminalRoster.chip.unmatched" />,
             count: data?.counts.unmatched ?? 0,
-            dot: 'bg-amber-500',
+            dot: 'border-2 border-slate-500',
           },
           {
             id: 'matched',
@@ -518,13 +507,12 @@ function PeoplePanel({
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={empty}
@@ -646,7 +634,6 @@ function PersonRow({
     <tr
       className={cn(
         'border-b border-slate-100 hover:bg-slate-50/70',
-        matched === null && 'bg-amber-50/40',
       )}
     >
       <td className="px-5 py-2.5 font-mono text-xs font-semibold text-slate-800">
@@ -655,7 +642,7 @@ function PersonRow({
       {/* Shown as a search hint only. It is editable at the keypad and names are not unique. */}
       <td className="px-2 py-2.5 text-slate-600">
         {person.deviceName === null || person.deviceName.length === 0 ? (
-          <span className="text-slate-400">
+          <span className="text-slate-500">
             <T k="mapping.row.noName" />
           </span>
         ) : (
@@ -671,13 +658,13 @@ function PersonRow({
       </td>
       <td className="px-2 py-2.5 text-xs">
         {matched === null ? (
-          <span className="text-slate-400">
+          <span className="text-slate-500">
             <T k="mapping.column.unmapped" />
           </span>
         ) : (
           <>
             <span className="block text-slate-700">{matched.fullName}</span>
-            <span className="block font-mono text-[11px] text-slate-400">
+            <span className="block font-mono text-[13px] text-slate-500">
               {matched.employeeNo}
               {!matched.confirmed && (
                 <>
@@ -745,11 +732,11 @@ function Credentials({
   return (
     <span className="inline-flex items-center gap-1.5">
       <ScanFace
-        className={cn('size-3.5', face > 0 ? 'text-emerald-600' : 'text-slate-300')}
+        className={cn('size-3.5', face > 0 ? 'text-slate-700' : 'text-slate-300')}
         aria-label={t(face > 0 ? 'staff.biometric.face.present' : 'staff.biometric.face.absent')}
       />
       <Fingerprint
-        className={cn('size-3.5', fingerprint > 0 ? 'text-emerald-600' : 'text-slate-300')}
+        className={cn('size-3.5', fingerprint > 0 ? 'text-slate-700' : 'text-slate-300')}
         aria-label={t(
           fingerprint > 0
             ? 'staff.biometric.fingerprint.present'
@@ -757,7 +744,7 @@ function Credentials({
         )}
       />
       <IdCard
-        className={cn('size-3.5', card > 0 ? 'text-emerald-600' : 'text-slate-300')}
+        className={cn('size-3.5', card > 0 ? 'text-slate-700' : 'text-slate-300')}
         aria-label={t(card > 0 ? 'staff.biometric.card.present' : 'staff.biometric.card.absent')}
       />
     </span>
@@ -811,7 +798,7 @@ function PullDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. One note: what is lost. */}
         <div className="pb-2">
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T
               k="terminalRoster.pull.supersedes"
               vars={{

@@ -12,7 +12,7 @@ import { fileSize, myAnnouncementApi, type OwnAnnouncement } from '../../lib/sta
 import { T } from '../../lib/translation';
 import { AnnouncementKindBadge } from '../staff-records/announcements';
 import { formatStamp, useMessage } from '../staff-records/shared';
-import { EmptyRow, FileLink, LoadState, SelfCard, SelfPage, useLoad } from './shared';
+import { EmptyRow, FileLink, LoadState, SelfCard, SelfPage, SelfTitle, useLoad } from './shared';
 
 export function MyAnnouncementsPage(): ReactNode {
   const view = useLoad(() => myAnnouncementApi.list(), []);
@@ -23,11 +23,12 @@ export function MyAnnouncementsPage(): ReactNode {
 
   return (
     <SelfPage>
-      <LoadState loading={view.loading && data === null} error={view.error} />
-      <SelfCard
+      <SelfTitle
         title={<T k="my.staffRec.announcements" />}
         subtitle={pending > 0 ? <T k="my.staffRec.announcements.pending" vars={{ count: pending }} /> : <T k="my.staffRec.announcements.hint" />}
-      >
+      />
+      <LoadState loading={view.loading && data === null} error={view.error} />
+      <SelfCard>
         <ul className="divide-y divide-slate-100">
           {data !== null && items.length === 0 && (
             <EmptyRow>
@@ -61,7 +62,7 @@ function AnnouncementItem({ row, onAcknowledged }: { row: OwnAnnouncement; onAck
   };
 
   return (
-    <li id={`pengumuman-${String(row.id)}`} className="space-y-2 px-4 py-4 md:px-5">
+    <li id={`pengumuman-${String(row.id)}`} className="space-y-2 px-4 py-4 md:px-6">
       <div className="flex flex-wrap items-center gap-2">
         <AnnouncementKindBadge kind={row.kind} />
         <p className="text-sm font-semibold text-slate-800">{row.title}</p>
@@ -89,7 +90,7 @@ function AnnouncementItem({ row, onAcknowledged }: { row: OwnAnnouncement; onAck
               <T k="my.staffRec.announcements.ack" />
             </Button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 text-xs text-slate-800">
               <CheckCircle2 className="size-4" aria-hidden />
               <T k="my.staffRec.announcements.acked" vars={{ when: formatStamp(row.acknowledgedAt) }} />
             </span>
@@ -122,8 +123,8 @@ export function AnnouncementsHomeCard(): ReactNode {
       <ul className="divide-y divide-slate-100">
         {data.items.slice(0, 3).map((row) => (
           <li key={row.id}>
-            <Link to={`/saya/pengumuman#pengumuman-${String(row.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-5">
-              <Megaphone className="size-4 shrink-0 text-slate-400" aria-hidden />
+            <Link to={`/saya/pengumuman#pengumuman-${String(row.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-6">
+              <Megaphone className="size-4 shrink-0 text-slate-500" aria-hidden />
               <span className="min-w-0 flex-1 truncate text-sm text-slate-800">{row.title}</span>
               {row.requiresAck && row.acknowledgedAt === null && (
                 <Badge tone="warning">

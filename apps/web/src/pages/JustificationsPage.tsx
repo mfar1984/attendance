@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { CircleCheck, CircleX, TriangleAlert, Undo2 } from 'lucide-react';
+import { CircleCheck, CircleX, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -43,8 +43,8 @@ import { useDuration } from '../lib/duration';
 const SCREEN = 'attendance.justifications';
 
 const STATUS_DOT: Record<JustificationStatus, string> = {
-  pending: 'bg-amber-500',
-  reverted: 'bg-sky-500',
+  pending: 'border-2 border-slate-500',
+  reverted: 'bg-brand-600',
   approved: 'bg-emerald-500',
   rejected: 'bg-rose-500',
 };
@@ -228,13 +228,12 @@ export function JustificationsPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="justify.empty" />}
@@ -319,12 +318,11 @@ function QueueRowView({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          row.status === 'pending' && !expanded && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2.5">
           <span className="block font-medium text-slate-800">{row.staffName}</span>
-          <span className="block font-mono text-[11px] text-slate-400">
+          <span className="block font-mono text-[13px] text-slate-500">
             {row.employeeNo}
             {row.departmentName !== null && ` · ${row.departmentName}`}
           </span>
@@ -343,7 +341,7 @@ function QueueRowView({
         </td>
         <td className="px-2 py-2.5">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-          <Badge tone={JUSTIFICATION_TONES[row.status]} className="uppercase">
+          <Badge tone={JUSTIFICATION_TONES[row.status]}>
             <T k={JUSTIFICATION_STATUS_LABELS[row.status]} />
           </Badge>
         </td>
@@ -420,7 +418,7 @@ function QueueRowView({
             </DetailGrid>
 
             <div className="mt-3 border-t border-slate-200 pt-2">
-              <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <p className="text-[13px] font-medium text-slate-500">
                 <T k="justify.form.reason" />
               </p>
               {/* The employee's words, read-only. A supervisor decides an explanation, not rewrites it. */}
@@ -437,7 +435,6 @@ function QueueRowView({
               <PanelNote
                 tone="warn"
                 className="mt-3"
-                icon={<TriangleAlert className="size-3.5" aria-hidden />}
               >
                 <T k="justify.decision.recordMissing" />
               </PanelNote>
@@ -457,7 +454,7 @@ function RecordSummary({ row }: { row: QueueRow }): ReactNode {
      * what was asked and answered, and the gap is shown rather than hidden.
      */
     return (
-      <span className="text-[11px] text-amber-700">
+      <span className="text-[13px] text-slate-800">
         <T k="justify.record.missing" />
       </span>
     );
@@ -468,12 +465,12 @@ function RecordSummary({ row }: { row: QueueRow }): ReactNode {
         {`${clockTime(row.record.checkInAt)} – ${clockTime(row.record.checkOutAt)}`}
       </span>
       {row.record.lateMinutes > 0 && (
-        <span className="block text-[11px] text-amber-700">
+        <span className="block text-[13px] text-slate-800">
           <T k="justify.record.late" vars={{ minutes: row.record.lateMinutes }} />
         </span>
       )}
       {row.record.earlyLeaveMinutes > 0 && (
-        <span className="block text-[11px] text-amber-700">
+        <span className="block text-[13px] text-slate-800">
           <T k="justify.record.early" vars={{ minutes: row.record.earlyLeaveMinutes }} />
         </span>
       )}
@@ -571,10 +568,10 @@ function DecisionDialog({
         </DetailGrid>
 
         <div>
-          <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+          <p className="text-[13px] font-medium text-slate-500">
             <T k="justify.form.reason" />
           </p>
-          <p className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm break-words whitespace-pre-wrap text-slate-800">
+          <p className="mt-1 rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2 text-sm break-words whitespace-pre-wrap text-slate-800">
             {target.reason}
           </p>
         </div>
@@ -595,7 +592,6 @@ function DecisionDialog({
         <div className="pb-2">
           <PanelNote
             tone={decision === 'rejected' ? 'danger' : decision === 'reverted' ? 'warn' : 'info'}
-            icon={<TriangleAlert className="size-3.5" aria-hidden />}
           >
             <T k={DECISION_NOTES[decision]} />
           </PanelNote>

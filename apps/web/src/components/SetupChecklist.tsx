@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { DashboardPayload } from '../lib/api';
+import { InfoTip } from './InfoTip';
 import { cn } from '../lib/cn';
 import { T, useLabels } from '../lib/translation';
 
@@ -64,15 +65,13 @@ export function SetupChecklist({ steps }: { steps: Step[] }): ReactNode {
   const next = steps.find((step) => step.state !== 'done');
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <header className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 pb-3">
+    <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 md:px-6">
         <div>
-          <h2 className="text-base font-semibold text-slate-800">
+          <h2 className="flex items-center gap-0.5 text-sm font-semibold text-slate-800">
             <T k="setup.title" />
+            <InfoTip label={<T k="setup.title" />} text={<T k="setup.subtitle" />} />
           </h2>
-          <p className="mt-0.5 text-sm text-slate-500">
-            <T k="setup.subtitle" />
-          </p>
         </div>
         <div className="flex items-baseline gap-3">
           <span className="text-sm font-medium text-slate-600">
@@ -82,7 +81,7 @@ export function SetupChecklist({ steps }: { steps: Step[] }): ReactNode {
             type="button"
             onClick={hide}
             title={t('setup.hide.hint')}
-            className="rounded-md px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-[1px] px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
             <T k="setup.hide" />
           </button>
@@ -98,20 +97,18 @@ export function SetupChecklist({ steps }: { steps: Step[] }): ReactNode {
               <Link
                 to={copy.to}
                 className={cn(
-                  'flex items-start gap-3 px-5 py-3 hover:bg-slate-50',
+                  'flex items-start gap-3 px-4 py-2.5 md:px-6 hover:bg-slate-50',
                   current && 'bg-brand-50/60',
                 )}
               >
                 <span
                   className={cn(
-                    'mt-0.5 grid size-6 shrink-0 place-items-center rounded-full',
-                    step.state === 'done' && 'bg-emerald-500 text-white',
-                    step.state === 'partial' && 'bg-amber-100 text-amber-700',
-                    step.state === 'todo' && 'bg-slate-100 text-slate-400',
+                    'mt-0.5 grid size-5 shrink-0 place-items-center',
+                    step.state === 'todo' ? 'text-slate-400' : 'text-slate-700',
                   )}
                 >
                   {step.state === 'done' ? (
-                    <Check className="size-4" strokeWidth={3} aria-hidden />
+                    <Check className="size-4" aria-hidden />
                   ) : step.state === 'partial' ? (
                     <CircleDot className="size-4" aria-hidden />
                   ) : (

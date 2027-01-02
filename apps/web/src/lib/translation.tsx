@@ -349,7 +349,7 @@ export function TEnum({
 /**
  * The stamp.
  *
- * Amber for a registered label, slate for one that is not in the registry yet — so turning
+ * Solid for a registered label, dashed for one that is not in the registry yet — so turning
  * the mode on also shows what has *not* been wired up, which is the other half of the
  * question somebody is asking when they turn it on.
  *
@@ -385,7 +385,7 @@ function LabelNumber({ id, translated }: { id: number | null; translated: boolea
 }
 
 const BADGE_TONES = {
-  source: 'bg-amber-200 text-amber-900',
+  source: 'bg-slate-200 text-slate-800',
   translated: 'bg-emerald-200 text-emerald-900',
   unregistered: 'bg-slate-200 text-slate-600',
   /** Neutral, for showing an id where its state is not the point. */

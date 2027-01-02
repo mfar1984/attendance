@@ -1,14 +1,4 @@
-﻿import {
-  ArrowLeftRight,
-  CircleCheck,
-  Download,
-  EyeOff,
-  Fingerprint,
-  IdCard,
-  Link2,
-  ScanFace,
-  TriangleAlert,
-} from 'lucide-react';
+﻿import { ArrowLeftRight, CircleCheck, Download, EyeOff, Fingerprint, IdCard, Link2, ScanFace } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -124,21 +114,18 @@ export function IdentityMappingPage(): ReactNode {
             id: 'unmapped',
             label: <T k="mapping.tab.unmapped" />,
             labelText: t('mapping.tab.unmapped'),
-            icon: <TriangleAlert className="size-4" aria-hidden />,
             count: unmapped.length,
           },
           {
             id: 'unconfirmed',
             label: <T k="mapping.tab.unconfirmed" />,
             labelText: t('mapping.tab.unconfirmed'),
-            icon: <Link2 className="size-4" aria-hidden />,
             count: unconfirmed.length,
           },
           {
             id: 'import',
             label: <T k="mapping.tab.import" />,
             labelText: t('mapping.tab.import'),
-            icon: <Download className="size-4" aria-hidden />,
           },
         ]}
       />
@@ -221,11 +208,11 @@ function UnmappedPanel({
       </FilterRow>
 
       {(feedback !== null || lostScans > 0) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           {feedback}
           {/* The one note: it says what is being lost and what recovers it. */}
           {lostScans > 0 && (
-            <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="danger">
               <T
                 k="mapping.unmapped.lostScans"
                 vars={{ scans: lostScans, ids: losing.length }}
@@ -236,7 +223,6 @@ function UnmappedPanel({
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="mapping.unmapped.empty" />}
@@ -257,7 +243,6 @@ function UnmappedPanel({
                 className={cn(
                   'border-b border-slate-100',
                   expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-                  row.scanCount > 0 && !expanded && 'bg-rose-50/40',
                 )}
               >
                 <td className="px-5 py-2.5 text-xs text-slate-700">{row.device.name}</td>
@@ -268,7 +253,7 @@ function UnmappedPanel({
                   {/* Shown only as a hint for whoever is reviewing. Never used to resolve the
                       mapping, because this field is editable at the terminal itself. */}
                   {row.deviceName ?? (
-                    <span className="text-slate-400 italic">
+                    <span className="text-slate-500 italic">
                       <T k="mapping.row.noName" />
                     </span>
                   )}
@@ -282,7 +267,7 @@ function UnmappedPanel({
                 </td>
                 <td className="px-2 py-2.5">
                   {row.scanCount > 0 ? (
-                    <Badge tone="danger" className="uppercase">
+                    <Badge tone="danger">
                       <T k="mapping.row.lost" vars={{ count: row.scanCount }} />
                     </Badge>
                   ) : (
@@ -324,7 +309,6 @@ function UnmappedPanel({
                       <Detail
                         label={<T k="mapping.column.terminalId" />}
                         value={row.deviceEmployeeNo}
-                        mono
                       />
                       <Detail
                         label={<T k="mapping.column.terminalName" />}
@@ -469,10 +453,9 @@ function UnconfirmedPanel({
         />
       </FilterRow>
 
-      {feedback !== null && <PanelBody className="pb-0">{feedback}</PanelBody>}
+      {feedback !== null && <PanelBody>{feedback}</PanelBody>}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="mapping.unconfirmed.empty" />}
@@ -486,10 +469,10 @@ function UnconfirmedPanel({
         ]}
       >
         {filtered.map((row) => (
-          // Amber because every one of these is crediting scans to a person nobody has agreed to.
+          // A warning because every one of these is crediting scans to a person nobody has agreed to.
           <tr
             key={row.id}
-            className="border-b border-slate-100 bg-amber-50/40 hover:bg-amber-50/70"
+            className="border-b border-slate-100"
           >
             <td className="px-5 py-2.5 text-xs text-slate-700">{row.device.name}</td>
             <td className="px-2 py-2.5 font-mono text-xs font-semibold text-slate-800">
@@ -608,10 +591,9 @@ function ImportPanel({
         onReset={() => setSearch('')}
       />
 
-      {feedback !== null && <PanelBody className="pb-0">{feedback}</PanelBody>}
+      {feedback !== null && <PanelBody>{feedback}</PanelBody>}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="mapping.import.noDevices" />}
@@ -630,12 +612,11 @@ function ImportPanel({
             key={row.id}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              row.unmapped > 0 && 'bg-amber-50/40',
             )}
           >
             <td className="px-5 py-2.5">
               <span className="block font-medium text-slate-800">{row.name}</span>
-              <span className="block font-mono text-[11px] text-slate-500">
+              <span className="block font-mono text-[13px] text-slate-500">
                 {row.host}
                 {row.viaConnector && (
                   <>
@@ -655,13 +636,13 @@ function ImportPanel({
             <td
               className={cn(
                 'px-2 py-2.5 text-right font-mono text-xs',
-                row.unmapped > 0 ? 'font-semibold text-amber-800' : 'text-slate-700',
+                row.unmapped > 0 ? 'font-semibold text-slate-800' : 'text-slate-700',
               )}
             >
               {row.unmapped}
             </td>
             <td className="px-2 py-2.5">
-              <Badge tone={DEVICE_STATUS_TONES[row.status] ?? 'neutral'} className="uppercase">
+              <Badge tone={DEVICE_STATUS_TONES[row.status] ?? 'neutral'}>
                 <TEnum k={DEVICE_STATUS_LABELS[row.status]} fallback={row.status} />
               </Badge>
             </td>
@@ -722,11 +703,11 @@ function Credentials({
   return (
     <span className="inline-flex items-center gap-1.5">
       <ScanFace
-        className={cn('size-3.5', face > 0 ? 'text-emerald-600' : 'text-slate-300')}
+        className={cn('size-3.5', face > 0 ? 'text-slate-700' : 'text-slate-300')}
         aria-label={t(face > 0 ? 'staff.biometric.face.present' : 'staff.biometric.face.absent')}
       />
       <Fingerprint
-        className={cn('size-3.5', fingerprint > 0 ? 'text-emerald-600' : 'text-slate-300')}
+        className={cn('size-3.5', fingerprint > 0 ? 'text-slate-700' : 'text-slate-300')}
         aria-label={t(
           fingerprint > 0
             ? 'staff.biometric.fingerprint.present'
@@ -734,7 +715,7 @@ function Credentials({
         )}
       />
       <IdCard
-        className={cn('size-3.5', card > 0 ? 'text-emerald-600' : 'text-slate-300')}
+        className={cn('size-3.5', card > 0 ? 'text-slate-700' : 'text-slate-300')}
         aria-label={t(card > 0 ? 'staff.biometric.card.present' : 'staff.biometric.card.absent')}
       />
     </span>
@@ -807,7 +788,7 @@ function ConfirmDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="mapping.unconfirmed.warning" />
           </PanelNote>
         </div>
@@ -880,7 +861,6 @@ function DismissDialog({
         <div className="pb-2">
           <PanelNote
             tone={row.scanCount > 0 ? 'danger' : 'warn'}
-            icon={<TriangleAlert className="size-3.5" aria-hidden />}
           >
             <T
               k={row.scanCount > 0 ? 'mapping.dismiss.note.scanning' : 'mapping.dismiss.note'}

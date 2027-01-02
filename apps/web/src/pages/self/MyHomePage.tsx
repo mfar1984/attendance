@@ -1,13 +1,4 @@
-import {
-  Banknote,
-  ChevronRight,
-  ClipboardCheck,
-  ClipboardList,
-  Clock,
-  DoorOpen,
-  GraduationCap,
-  MessageSquareWarning,
-} from 'lucide-react';
+import { ChevronRight, ClipboardCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -77,12 +68,9 @@ export function MyHomePage(): ReactNode {
 
   return (
     <SelfPage>
-      <div className="px-1">
-        <p className="text-lg font-semibold text-slate-800">{t('my.home.greeting', { name: first })}</p>
-        <p className="text-sm text-slate-500">
-          <T k="my.home.subtitle" />
-        </p>
-      </div>
+      <h1 className="flex min-h-10 items-center text-xl font-semibold text-slate-800">
+        {t('my.home.greeting', { name: first })}
+      </h1>
 
       <LoadState loading={home.loading && data === null} error={home.error} />
 
@@ -120,12 +108,12 @@ export function MyHomePage(): ReactNode {
           </div>
 
           <nav aria-label={t('my.home.shortcuts')} className="grid gap-3 sm:grid-cols-3">
-            <Shortcut to="/saya/kehadiran" icon={<Clock className="size-5" aria-hidden />} label={<T k="nav.self.attendance" />} />
-            <Shortcut to="/saya/permohonan" icon={<ClipboardList className="size-5" aria-hidden />} label={<T k="my.home.apply" />} />
-            <Shortcut to="/saya/slip-gaji" icon={<Banknote className="size-5" aria-hidden />} label={<T k="nav.self.payslips" />} />
-            <Shortcut to="/saya/latihan" icon={<GraduationCap className="size-5" aria-hidden />} label={<T k="nav.self.training" />} />
-            <Shortcut to="/saya/bilik" icon={<DoorOpen className="size-5" aria-hidden />} label={<T k="nav.self.rooms" />} />
-            <Shortcut to="/saya/aduan" icon={<MessageSquareWarning className="size-5" aria-hidden />} label={<T k="nav.self.complaints" />} />
+            <Shortcut to="/saya/kehadiran" label={<T k="nav.self.attendance" />} />
+            <Shortcut to="/saya/permohonan" label={<T k="my.home.apply" />} />
+            <Shortcut to="/saya/slip-gaji" label={<T k="nav.self.payslips" />} />
+            <Shortcut to="/saya/latihan" label={<T k="nav.self.training" />} />
+            <Shortcut to="/saya/bilik" label={<T k="nav.self.rooms" />} />
+            <Shortcut to="/saya/aduan" label={<T k="nav.self.complaints" />} />
           </nav>
         </>
       )}
@@ -139,22 +127,22 @@ function BalanceCard({ balances }: { balances: LeaveBalance[] }): ReactNode {
     <SelfCard
       title={<T k="my.home.balances" />}
       action={
-        <Link to="/saya/permohonan" className="text-brand-600 text-sm font-medium hover:underline">
+        <Link to="/saya/permohonan" className="text-brand-700 text-sm font-medium hover:underline">
           <T k="my.home.applyLeave" />
         </Link>
       }
     >
       {shown.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-slate-500 md:px-5">
+        <p className="px-4 py-6 text-sm text-slate-500 md:px-6">
           <T k="my.home.noBalances" />
         </p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {shown.map((row) => (
-            <li key={row.type.id} className="flex items-center gap-3 px-4 py-2.5 text-sm md:px-5">
+            <li key={row.type.id} className="flex items-center gap-3 px-4 py-2.5 text-sm md:px-6">
               <span className="min-w-0 flex-1 truncate text-slate-700">{row.type.name}</span>
               {row.genderPending ? (
-                <span className="text-right text-xs font-medium text-amber-700">
+                <span className="text-right text-xs font-medium text-slate-800">
                   <T k="my.leave.genderPendingShort" />
                 </span>
               ) : (
@@ -180,17 +168,17 @@ function PayslipCard({ row }: { row: OwnPayslipRow | null }): ReactNode {
     <SelfCard
       title={<T k="my.home.lastPayslip" />}
       action={
-        <Link to="/saya/slip-gaji" className="text-brand-600 text-sm font-medium hover:underline">
+        <Link to="/saya/slip-gaji" className="text-brand-700 text-sm font-medium hover:underline">
           <T k="my.home.allPayslips" />
         </Link>
       }
     >
       {row === null ? (
-        <p className="px-4 py-6 text-sm text-slate-500 md:px-5">
+        <p className="px-4 py-6 text-sm text-slate-500 md:px-6">
           <T k="my.payslip.none" />
         </p>
       ) : (
-        <Link to={`/saya/slip-gaji/${String(row.id)}`} className="flex items-center gap-3 px-4 py-4 hover:bg-slate-50 md:px-5">
+        <Link to={`/saya/slip-gaji/${String(row.id)}`} className="flex items-center gap-3 px-4 py-4 hover:bg-slate-50 md:px-6">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-slate-800">{row.periodName}</p>
             <p className="text-xs text-slate-500">
@@ -203,7 +191,7 @@ function PayslipCard({ row }: { row: OwnPayslipRow | null }): ReactNode {
             </p>
             <p className="text-lg font-semibold text-slate-800 tabular-nums">{ringgit(row.netPay)}</p>
           </div>
-          <ChevronRight className="size-4 text-slate-400" aria-hidden />
+          <ChevronRight className="size-4 text-slate-500" aria-hidden />
         </Link>
       )}
     </SelfCard>
@@ -219,9 +207,9 @@ function AppraisalCard({ rows }: { rows: OwnAppraisalRow[] }): ReactNode {
           <li key={row.id}>
             <Link
               to={`/saya/penilaian/${String(row.id)}`}
-              className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-5"
+              className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 md:px-6"
             >
-              <ClipboardCheck className="text-brand-600 size-5 shrink-0" aria-hidden />
+              <ClipboardCheck className="text-brand-700 size-5 shrink-0" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-800">{row.periodName}</p>
                 <p className="text-xs text-slate-500">
@@ -241,7 +229,7 @@ function AppraisalCard({ rows }: { rows: OwnAppraisalRow[] }): ReactNode {
                   }
                 />
               </span>
-              <ChevronRight className="size-4 text-slate-400" aria-hidden />
+              <ChevronRight className="size-4 text-slate-500" aria-hidden />
             </Link>
           </li>
         ))}
@@ -250,15 +238,14 @@ function AppraisalCard({ rows }: { rows: OwnAppraisalRow[] }): ReactNode {
   );
 }
 
-function Shortcut({ to, icon, label }: { to: string; icon: ReactNode; label: ReactNode }): ReactNode {
+function Shortcut({ to, label }: { to: string; label: ReactNode }): ReactNode {
   return (
     <Link
       to={to}
-      className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+      className="flex items-center justify-between gap-3 border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
     >
-      <span className="bg-brand-100 text-brand-700 grid size-9 place-items-center rounded-lg">{icon}</span>
-      <span className="flex-1">{label}</span>
-      <ChevronRight className="size-4 text-slate-400" aria-hidden />
+      {label}
+      <ChevronRight className="size-4 text-slate-500" aria-hidden />
     </Link>
   );
 }

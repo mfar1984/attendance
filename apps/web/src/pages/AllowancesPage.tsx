@@ -1,15 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import {
-  Landmark,
-  Pencil,
-  Plus,
-  Receipt,
-  Sparkles,
-  Tags,
-  Trash2,
-  TriangleAlert,
-  UserRound,
-} from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -73,19 +63,16 @@ export function AllowancesPage(): ReactNode {
             id: 'staff',
             label: <T k="pay.allowance.tab.staff" />,
             labelText: t('pay.allowance.tab.staff'),
-            icon: <UserRound className="size-4" aria-hidden />,
           },
           {
             id: 'types',
             label: <T k="pay.allowance.tab.types" />,
             labelText: t('pay.allowance.tab.types'),
-            icon: <Tags className="size-4" aria-hidden />,
           },
           {
             id: 'auto',
             label: <T k="otAllow.tab.auto" />,
             labelText: t('otAllow.tab.auto'),
-            icon: <Sparkles className="size-4" aria-hidden />,
           },
         ]}
       />
@@ -248,10 +235,10 @@ function StaffTab(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null || noTypes) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
           {noTypes && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="pay.allowance.type.empty" />
             </PanelNote>
           )}
@@ -259,7 +246,6 @@ function StaffTab(): ReactNode {
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="pay.allowance.empty" />}
@@ -278,16 +264,16 @@ function StaffTab(): ReactNode {
             key={row.id}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              !row.active && 'text-slate-400',
+              !row.active && 'text-slate-500',
             )}
           >
             <td className="px-5 py-2">
               <span className="block text-slate-800">{row.fullName}</span>
-              <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+              <span className="block font-mono text-[13px] text-slate-500">{row.employeeNo}</span>
             </td>
             <td className="px-2 py-2 text-xs text-slate-600">
               <span className="block">{row.typeName}</span>
-              <span className="block font-mono text-[11px] text-slate-400">{row.typeCode}</span>
+              <span className="block font-mono text-[13px] text-slate-500">{row.typeCode}</span>
             </td>
             <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
               {row.calcMode === 'percentOfBasic' ? (
@@ -317,7 +303,7 @@ function StaffTab(): ReactNode {
             </td>
             <td className="px-2 py-2">
               {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-              <Badge tone={row.active ? 'success' : 'neutral'} className="uppercase">
+              <Badge tone={row.active ? 'success' : 'neutral'}>
                 <T k={row.active ? 'app.status.active' : 'app.status.inactive'} />
               </Badge>
             </td>
@@ -685,7 +671,7 @@ function RemoveDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="pay.allowance.remove.body" />
           </PanelNote>
         </div>
@@ -774,13 +760,12 @@ function TypesTab(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="pay.allowance.type.empty" />}
@@ -810,7 +795,7 @@ function TypesTab(): ReactNode {
               </td>
               <td className="px-2 py-2.5">
                 <span
-                  className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}
+                  className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}
                 >
                   {row.name}
                 </span>
@@ -1043,14 +1028,12 @@ function TypeDialog({
             checked={epfLiable}
             onChange={setEpfLiable}
             disabled={frozen}
-            icon={<Landmark className="size-4" aria-hidden />}
             title={<T k="pay.allowance.type.form.epf" />}
             hint={<T k="pay.allowance.type.form.epf.hint" />}
           />
           <CheckCard
             checked={taxable}
             onChange={setTaxable}
-            icon={<Receipt className="size-4" aria-hidden />}
             title={<T k="pay.allowance.type.form.taxable" />}
             hint={<T k="pay.allowance.type.form.taxable.hint" />}
           />

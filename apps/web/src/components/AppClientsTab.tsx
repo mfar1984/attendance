@@ -450,7 +450,7 @@ function CreateAppClientDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4 [&>.sticky]:-bottom-4">
+      <div className="space-y-4">
         <Feedback error={error} />
 
         <Field id="client-name" label="users.apps.create.name">
@@ -535,7 +535,7 @@ function EditAppClientDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4 [&>.sticky]:-bottom-4">
+      <div className="space-y-4">
         <Feedback error={error} />
 
         <MinVersionField autoFocus value={minVersion} onChange={setMinVersion} />

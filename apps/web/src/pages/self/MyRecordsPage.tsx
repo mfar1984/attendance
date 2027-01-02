@@ -9,7 +9,7 @@ import { SalaryChange } from '../staff-records/career';
 import { ExpiryBadge, ExpiryKindLabel } from '../staff-records/expiry';
 import { beneficiaryText } from '../staff-records/insurance';
 import { formatStamp } from '../staff-records/shared';
-import { EmptyRow, FileLink, ListRow, LoadState, SelfCard, SelfPage, ringgit, useLoad } from './shared';
+import { EmptyRow, FileLink, ListRow, LoadState, SelfCard, SelfPage, SelfTitle, ringgit, useLoad } from './shared';
 
 /**
  * Rekod Saya: what the company keeps about the person signed in, read-only. Every list is the
@@ -21,6 +21,7 @@ export function MyRecordsPage(): ReactNode {
 
   return (
     <SelfPage>
+      <SelfTitle title={<T k="nav.self.records" />} />
       <LoadState loading={view.loading && data === null} error={view.error} />
 
       <SelfCard title={<T k="my.staffRec.expiries" />} subtitle={<T k="my.staffRec.expiries.hint" />}>

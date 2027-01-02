@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Plus, Receipt, Trash2, Wallet } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../../components/Dialog';
@@ -24,7 +24,7 @@ import {
   ListRow,
   LoadState,
   RowButton,
-  SelfPage,
+  SelfPage, SelfTitle,
   StatusBadge,
   messageOf,
   ringgit,
@@ -68,6 +68,16 @@ export function MyRequestsPage(): ReactNode {
 
   return (
     <SelfPage>
+      <SelfTitle
+        title={<T k="nav.self.requests" />}
+        subtitle={<T k="my.requests.subtitle" />}
+        action={
+          <Button onClick={() => setForm(tab)}>
+            <Plus className="size-4" aria-hidden />
+            <T k={NEW_LABEL[tab]} />
+          </Button>
+        }
+      />
       <LoadState loading={view.loading && view.data === null} error={view.error} />
       {notice !== null && (
         <PanelNote tone="success">
@@ -76,27 +86,18 @@ export function MyRequestsPage(): ReactNode {
       )}
 
       {view.data !== null && apps !== undefined && (
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center gap-3 px-4 pt-4 md:px-5">
-            <p className="min-w-0 flex-1 text-sm text-slate-500">
-              <T k="my.requests.subtitle" />
-            </p>
-            <Button onClick={() => setForm(tab)}>
-              <Plus className="size-4" aria-hidden />
-              <T k={NEW_LABEL[tab]} />
-            </Button>
-          </div>
+        <section className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
           {/* Scrolls sideways on a phone rather than wrapping a tab onto two lines. */}
-          <div className="mt-3 overflow-x-auto [scrollbar-width:none] [&_button]:whitespace-nowrap">
+          <div className="overflow-x-auto [scrollbar-width:none] [&_button]:whitespace-nowrap">
             <PanelTabs
               label={t('nav.self.requests')}
               active={tab}
               onChange={(id) => setTab(id as Tab)}
               tabs={[
-                { id: 'leave', label: <T k="my.tab.leave" />, icon: <CalendarDays className="hidden size-4 sm:block" aria-hidden />, count: pending(apps.leave) || undefined },
-                { id: 'overtime', label: <T k="my.tab.overtime" />, icon: <Clock className="hidden size-4 sm:block" aria-hidden />, count: pending(apps.overtime) || undefined },
-                { id: 'claims', label: <T k="my.tab.claims" />, icon: <Wallet className="hidden size-4 sm:block" aria-hidden />, count: pending(apps.claims) || undefined },
-                { id: 'expenses', label: <T k="my.tab.expenses" />, icon: <Receipt className="hidden size-4 sm:block" aria-hidden />, count: pending(apps.expenses) || undefined },
+                { id: 'leave', label: <T k="my.tab.leave" />, count: pending(apps.leave) || undefined },
+                { id: 'overtime', label: <T k="my.tab.overtime" />, count: pending(apps.overtime) || undefined },
+                { id: 'claims', label: <T k="my.tab.claims" />, count: pending(apps.claims) || undefined },
+                { id: 'expenses', label: <T k="my.tab.expenses" />, count: pending(apps.expenses) || undefined },
               ]}
             />
           </div>
@@ -169,12 +170,12 @@ function LeaveList({
   return (
     <>
       {shown.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto border-b border-slate-100 px-4 py-3 [scrollbar-width:none] md:px-5">
+        <div className="flex gap-2 overflow-x-auto border-b border-slate-100 px-4 py-3 [scrollbar-width:none] md:px-6">
           {shown.map((row) => (
-            <div key={row.type.id} className="min-w-36 rounded-lg border border-slate-200 px-3 py-2">
+            <div key={row.type.id} className="min-w-36 rounded-[1px] border border-slate-200 px-3 py-2">
               <p className="truncate text-xs text-slate-500">{row.type.name}</p>
               {row.genderPending ? (
-                <p className="text-xs font-medium text-amber-700">
+                <p className="text-xs font-medium text-slate-800">
                   <T k="my.leave.genderPendingShort" />
                 </p>
               ) : (
@@ -214,7 +215,7 @@ function LeaveList({
                 {row.reason !== null && <p>{row.reason}</p>}
                 <Decision note={row.decisionNote} />
                 {row.requiresDocument && !row.hasDocument && row.status === 'pending' && (
-                  <p className="text-amber-700">
+                  <p className="text-slate-800">
                     <T k="my.leave.documentMissing" />
                   </p>
                 )}
@@ -357,7 +358,7 @@ function ClaimList({
               <>
                 <Decision note={row.decisionNote} />
                 {row.receiptRequired && row.receiptsMissing > 0 && row.status === 'pending' && (
-                  <p className="text-amber-700">{t('my.claim.receiptsMissing', { count: String(row.receiptsMissing) })}</p>
+                  <p className="text-slate-800">{t('my.claim.receiptsMissing', { count: String(row.receiptsMissing) })}</p>
                 )}
               </>
             }
@@ -414,7 +415,7 @@ function ClaimDetailDialog({
     <Dialog title={detail.data?.requestNo ?? t('my.claim.open')} onClose={onClose} width="lg">
       <LoadState loading={detail.loading && detail.data === null} error={detail.error} />
       {detail.data !== null && (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-slate-100 rounded-[1px] border border-slate-200">
           {detail.data.items.map((item) => (
             <ListRow
               key={item.id}
@@ -912,7 +913,7 @@ function ClaimForm({
 
           <ol className="space-y-3">
             {lines.map((line, index) => (
-              <li key={index} className="rounded-lg border border-slate-200 p-3">
+              <li key={index} className="rounded-[1px] border border-slate-200 p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-xs font-semibold text-slate-500 uppercase">{t('my.claim.line', { n: String(index + 1) })}</p>
                   {lines.length > 1 && (
@@ -920,7 +921,7 @@ function ClaimForm({
                       type="button"
                       aria-label={t('my.claim.removeLine')}
                       onClick={() => setLines((current) => current.filter((_, at) => at !== index))}
-                      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-700"
+                      className="rounded-[1px] p-1 text-slate-500 hover:bg-slate-100 hover:text-rose-700"
                     >
                       <Trash2 className="size-4" aria-hidden />
                     </button>

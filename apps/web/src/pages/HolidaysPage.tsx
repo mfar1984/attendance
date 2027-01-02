@@ -1,8 +1,8 @@
 ﻿import { STATES, stateLabel, type LabelKey } from '@attendance/shared';
-import { Building2, CalendarPlus, Trash2 } from 'lucide-react';
+import { CalendarPlus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { SelectControl } from '../components/ChannelForm';
+import { SelectControl } from '../components/SheetForm';
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
 import {
   ChipBar,
@@ -161,13 +161,13 @@ export function HolidaysPage(): ReactNode {
             id: 'public',
             label: <T k="holidays.chip.public" />,
             count: counts.public,
-            dot: 'bg-sky-500',
+            dot: 'bg-brand-600',
           },
           {
             id: 'company',
             label: <T k="holidays.chip.company" />,
             count: counts.company,
-            dot: 'bg-amber-500',
+            dot: 'border-2 border-slate-500',
           },
         ]}
       />
@@ -228,13 +228,12 @@ export function HolidaysPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="holidays.empty" vars={{ year }} />}
@@ -262,7 +261,7 @@ export function HolidaysPage(): ReactNode {
                 {/* A holiday on a rest day changes nothing for most staff, but still matters for
                     anyone rostered that day. */}
                 {weekend && (
-                  <span className="ml-1 text-[10px] text-slate-400">
+                  <span className="ml-1 text-[13px] text-slate-500">
                     <T k="holidays.weekend" />
                   </span>
                 )}
@@ -276,7 +275,7 @@ export function HolidaysPage(): ReactNode {
                 )}
               </td>
               <td className="px-2 py-2.5">
-                <Badge tone={type.tone} className="uppercase">
+                <Badge tone={type.tone}>
                   <T k={type.key} />
                 </Badge>
               </td>
@@ -433,7 +432,6 @@ function AddHolidayDialog({
           <CheckCard
             checked={companyDeclared}
             onChange={setCompanyDeclared}
-            icon={<Building2 className="size-4" aria-hidden />}
             title={<T k="holidays.dialog.company" />}
             hint={
               companyDeclared ? (

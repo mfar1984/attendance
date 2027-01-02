@@ -1,4 +1,3 @@
-import { Bell, Mail, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Feedback } from './Dialog';
@@ -10,7 +9,7 @@ import {
   SettingsGroup,
   SettingsStack,
 } from './RecordPanel';
-import { SelectControl, SettingRow, Switch } from './ChannelForm';
+import { SelectControl, SettingRow, Switch } from './SheetForm';
 import { Button, Field } from './ui';
 import { useAuth } from '../lib/auth';
 import {
@@ -119,12 +118,11 @@ export function ModuleNotifications({
   return (
     <>
       <PanelSection
-        icon={<Bell className="size-4" aria-hidden />}
         title={<T k="hr.notify.title" />}
         subtitle={<T k="hr.notify.subtitle" />}
       />
 
-      <PanelBody className="space-y-2 pb-0">
+      <PanelBody className="space-y-2">
         <Feedback error={error} notice={notice} />
       </PanelBody>
 
@@ -138,10 +136,9 @@ export function ModuleNotifications({
             */}
             <SettingsGroup
               title={<T k="hr.notify.profile" />}
-              icon={<Mail className="size-3.5" aria-hidden />}
               action={
                 settings.emailProfileKey.trim() === '' ? (
-                  <span className="text-[11px] tracking-wide text-amber-700 uppercase">
+                  <span className="text-[13px] text-slate-800">
                     <T k="hr.notify.profile.none" />
                   </span>
                 ) : undefined
@@ -168,7 +165,7 @@ export function ModuleNotifications({
                 }
               >
                 {profiles.length === 0 ? (
-                  <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+                  <PanelNote tone="warn">
                     <T k="hr.notify.profile.empty" />
                   </PanelNote>
                 ) : (
@@ -193,7 +190,6 @@ export function ModuleNotifications({
 
             <SettingsGroup
               title={<T k="hr.notify.title" />}
-              icon={<Bell className="size-3.5" aria-hidden />}
             >
               <SettingRow label={<T k="hr.notify.applicant" />} hint={<T k="hr.notify.applicant.hint" />}>
                 {toggle('notifyApplicant', t('hr.notify.applicant'))}
@@ -240,7 +236,7 @@ export function ModuleNotifications({
             do gets read — at the moment of deciding to press it.
           */}
           {mayConfigure && (
-            <PanelActions hint={<T k="hr.notify.channels" />}>
+            <PanelActions about={<T k="hr.notify.channels" />}>
               <Button disabled={busy || loading} onClick={() => void save()}>
                 <T k="dialog.save" />
               </Button>

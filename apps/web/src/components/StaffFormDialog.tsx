@@ -10,15 +10,7 @@ import {
   type LindungStatusValue,
   type MaritalStatusValue,
 } from '@attendance/shared';
-import {
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  Loader2,
-  ScanFace,
-  TriangleAlert,
-  UserCheck,
-} from 'lucide-react';
+import { CircleAlert, CircleCheck, Clock, Loader2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { z } from 'zod';
 
@@ -892,7 +884,7 @@ export function StaffFormDialog({
                         <T k="staffForm.bankAccount.willClear" />{' '}
                         <button
                           type="button"
-                          className="font-medium text-sky-700 hover:underline"
+                          className="font-medium text-brand-700 hover:underline"
                           onClick={() => setClearBank(false)}
                         >
                           <T k="staffForm.bankAccount.keep" />
@@ -941,7 +933,6 @@ export function StaffFormDialog({
                     checked={values.active && values.deviceIds.includes(device.id)}
                     disabled={!values.active}
                     onChange={() => toggleDevice(device.id)}
-                    icon={<ScanFace className="size-4" aria-hidden />}
                     title={device.name}
                   />
                 ))}
@@ -953,7 +944,6 @@ export function StaffFormDialog({
             <CheckCard
               checked={values.active}
               onChange={(checked) => set('active', checked)}
-              icon={<UserCheck className="size-4" aria-hidden />}
               title={<T k="staffForm.active" />}
               hint={
                 <T
@@ -967,7 +957,7 @@ export function StaffFormDialog({
             />
 
             {editing && wasActive && !values.active && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="warn">
                 <T
                   k="staff.deactivate.note"
                   vars={{
@@ -989,7 +979,7 @@ export function StaffFormDialog({
           */}
           {sync !== null && sync.length > 0 && (
             <div className="pb-2">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="rounded-[1px] border border-slate-200 bg-slate-50 p-3">
                 <p className="mb-2 text-xs font-medium text-slate-700">
                   <T k="staffForm.sync.heading" />
                 </p>
@@ -998,7 +988,7 @@ export function StaffFormDialog({
 
                   `row.ok` alone badged a queued write `berjaya` — the command is recorded here and
                   the terminal has not collected it, so the person cannot scan at that door yet.
-                  Amber rather than emerald, and the strip below says what will change it.
+                  A warning rather than a tick, and the strip below says what will change it.
                 */}
                 <ul className="space-y-1.5">
                   {sync.map((row) => (
@@ -1006,10 +996,10 @@ export function StaffFormDialog({
                       {!row.ok ? (
                         <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-rose-500" aria-hidden />
                       ) : row.pending === true ? (
-                        <Clock className="mt-0.5 size-3.5 shrink-0 text-amber-600" aria-hidden />
+                        <Clock className="mt-0.5 size-3.5 shrink-0 text-slate-800" aria-hidden />
                       ) : (
                         <CircleCheck
-                          className="mt-0.5 size-3.5 shrink-0 text-emerald-600"
+                          className="mt-0.5 size-3.5 shrink-0 text-slate-700"
                           aria-hidden
                         />
                       )}
@@ -1018,11 +1008,11 @@ export function StaffFormDialog({
                         {!row.ok ? (
                           <span className="ml-1.5 text-rose-700">{row.error}</span>
                         ) : row.pending === true ? (
-                          <Badge tone="warning" className="uppercase">
+                          <Badge tone="warning">
                             <T k="app.status.pendingTerminal" />
                           </Badge>
                         ) : (
-                          <Badge tone="success" className="uppercase">
+                          <Badge tone="success">
                             <T k="staffForm.sync.ok" />
                           </Badge>
                         )}
@@ -1035,7 +1025,6 @@ export function StaffFormDialog({
                   <PanelNote
                     tone="warn"
                     className="mt-2"
-                    icon={<Clock className="size-3.5" aria-hidden />}
                   >
                     <T k="staffForm.sync.pending.note" />
                   </PanelNote>
@@ -1102,7 +1091,7 @@ function DateOfBirthField({
             <T k="staffForm.dateOfBirth.suggest" vars={{ date: formatDateOnly(suggested) }} />{' '}
             <button
               type="button"
-              className="font-medium text-sky-700 hover:underline"
+              className="font-medium text-brand-700 hover:underline"
               onClick={() => onChange(suggested)}
             >
               <T k="staffForm.dateOfBirth.use" />

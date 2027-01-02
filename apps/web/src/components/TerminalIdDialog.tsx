@@ -1,5 +1,4 @@
 import type { LabelKey } from '@attendance/shared';
-import { TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { identityApi, type StaffCandidate } from '../lib/api';
@@ -160,14 +159,14 @@ export function MapDialog({
             when the choice cannot be saved, why is the only thing worth reading. */}
         <div className="pb-2">
           {clash !== null && picked !== null ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T
                 k="mapping.dialog.clash.note"
                 vars={{ name: picked.fullName, employeeNo: clash }}
               />
             </PanelNote>
           ) : target.current !== null ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="mapping.remap.note" vars={{ name: target.current.fullName }} />
             </PanelNote>
           ) : (

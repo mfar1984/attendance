@@ -124,12 +124,12 @@ export function Spinner(): ReactNode {
   const { t } = useLabels();
   return (
     <div className="flex min-h-48 items-center justify-center">
-      <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
+      <Loader2 className="size-5 animate-spin text-slate-500" aria-label={t('app.loading')} />
     </div>
   );
 }
 
-export const SELECT = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
+export const SELECT = 'w-full rounded-[1px] border border-slate-300 bg-white px-3 py-2 text-sm';
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`;

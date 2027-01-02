@@ -1,4 +1,4 @@
-import { Plus, SquareCheck, Trash2, TriangleAlert } from 'lucide-react';
+import { Plus, SquareCheck, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -116,13 +116,12 @@ export function KpiPeriodsPage(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="kpi.period.empty" />}
@@ -146,14 +145,14 @@ export function KpiPeriodsPage(): ReactNode {
               className={cn(
                 'border-b border-slate-100 hover:bg-slate-50/70',
                 // Outstanding reviews on an open period are the thing to act on.
-                !closed && row.outstanding > 0 ? 'bg-amber-50/40' : closed && 'bg-slate-50/60',
+                !closed && row.outstanding > 0 ? '' : closed && 'bg-slate-50/60',
               )}
             >
               <td className="px-5 py-2.5">
                 <CodePill code={row.code} />
               </td>
               <td className="px-2 py-2.5">
-                <span className={cn('block font-medium', closed ? 'text-slate-400' : 'text-slate-800')}>
+                <span className={cn('block font-medium', closed ? 'text-slate-500' : 'text-slate-800')}>
                   {row.name}
                 </span>
               </td>
@@ -167,7 +166,7 @@ export function KpiPeriodsPage(): ReactNode {
                 {row.assignmentCount}
               </td>
               <td className="px-2 py-2.5 text-right text-xs tabular-nums">
-                <span className={row.outstanding > 0 ? 'font-medium text-amber-700' : 'text-slate-400'}>
+                <span className={row.outstanding > 0 ? 'font-medium text-slate-800' : 'text-slate-500'}>
                   {row.outstanding}
                 </span>
               </td>
@@ -186,17 +185,20 @@ export function KpiPeriodsPage(): ReactNode {
                     onClick={() => void toggleSelf(row)}
                     title={t(row.selfAssessment ? 'kpi.period.self.turnOff' : 'kpi.period.self.turnOn')}
                     className={cn(
-                      'inline-flex items-center gap-2 rounded-full border px-2 py-0.5 text-xs font-medium disabled:opacity-60',
-                      row.selfAssessment
-                        ? 'border-brand-500 bg-brand-100 text-brand-700'
-                        : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50',
+                      'relative block h-5 w-9 rounded-full disabled:opacity-60',
+                      row.selfAssessment ? 'bg-brand-700' : 'bg-slate-300',
                     )}
                   >
                     <span
                       aria-hidden
-                      className={cn('size-2 rounded-full', row.selfAssessment ? 'bg-brand-600' : 'bg-slate-300')}
+                      className={cn(
+                        'absolute top-0.5 size-4 rounded-full bg-white',
+                        row.selfAssessment ? 'left-4.5' : 'left-0.5',
+                      )}
                     />
-                    <T k={row.selfAssessment ? 'kpi.period.self.on' : 'kpi.period.self.off'} />
+                    <span className="sr-only">
+                      <T k={row.selfAssessment ? 'kpi.period.self.on' : 'kpi.period.self.off'} />
+                    </span>
                   </button>
                 ) : (
                   <span className="text-xs text-slate-500">
@@ -206,14 +208,14 @@ export function KpiPeriodsPage(): ReactNode {
               </td>
               <td className="px-2 py-2.5">
                 {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-                <Badge tone={closed ? 'neutral' : 'success'} className="uppercase">
+                <Badge tone={closed ? 'neutral' : 'success'}>
                   <T k={PERIOD_STATUS_LABELS[row.status]} />
                 </Badge>
               </td>
               <td className="px-2 py-2.5 pr-4">
                 <RowActions>
                   {/*
-                    Amber: closing changes the period's state, it does not remove it. Always a dialog,
+                    A warning: closing changes the period's state, it does not remove it. Always a dialog,
                     because it is the one thing on this screen that cannot be undone.
                   */}
                   {!closed && can(SCREEN, 'edit') && (
@@ -467,7 +469,6 @@ function CloseDialog({
         <div className="pb-2">
           <PanelNote
             tone={outstanding ? 'danger' : 'warn'}
-            icon={<TriangleAlert className="size-3.5" aria-hidden />}
           >
             {outstanding && (
               <>

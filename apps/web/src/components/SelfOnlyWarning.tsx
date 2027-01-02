@@ -13,7 +13,7 @@ import { T } from '../lib/translation';
 export function SelfOnlyWarning({ levels }: { levels: readonly number[] | undefined }): ReactNode {
   if (levels === undefined || levels.length === 0) return null;
   return (
-    <span className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-amber-800">
+    <span className="mt-1 flex items-start gap-1 text-[13px] leading-snug text-slate-800">
       <TriangleAlert className="mt-px size-3 shrink-0" aria-hidden />
       <span>
         <T k="hr.approval.selfOnly" vars={{ levels: levels.join(', ') }} />

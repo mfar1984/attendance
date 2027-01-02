@@ -1,4 +1,4 @@
-import { Ban, Check, Eye, Plus, RotateCcw, SkipForward, Trash2, TriangleAlert } from 'lucide-react';
+import { Ban, Check, Eye, Plus, RotateCcw, SkipForward, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -39,7 +39,7 @@ import { T, useLabels } from '../lib/translation';
 const SCREEN = 'staff.checklists';
 
 const STATUS_DOT: Record<ChecklistStatus, string> = {
-  open: 'bg-sky-500',
+  open: 'bg-brand-600',
   completed: 'bg-emerald-500',
   cancelled: 'bg-slate-300',
 };
@@ -130,7 +130,7 @@ export function ChecklistsPage(): ReactNode {
       <ChipBar
         chips={[
           { id: 'open', label: <T k="checklist.status.open" />, count: counts.open, dot: STATUS_DOT.open },
-          { id: 'mine', label: <T k="checklist.chip.mine" />, count: counts.mine, dot: 'bg-amber-500' },
+          { id: 'mine', label: <T k="checklist.chip.mine" />, count: counts.mine, dot: 'border-2 border-slate-500' },
           {
             id: 'completed',
             label: <T k="checklist.status.completed" />,
@@ -170,13 +170,12 @@ export function ChecklistsPage(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="checklist.empty" />}
@@ -350,7 +349,7 @@ function StartDialog({
           />
         </div>
         {templates.length === 0 ? (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="checklist.start.template.none" />
           </PanelNote>
         ) : (
@@ -515,7 +514,7 @@ function ChecklistDialog({
               </PanelNote>
             )}
 
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <ul className="divide-y divide-slate-100 rounded-[1px] border border-slate-200">
               {list.tasks.map((task) => {
                 const mine = user !== null && task.assigneeAccountId === user.accountId;
                 const mayTick = !closed && (mayEdit || mine);
@@ -532,7 +531,7 @@ function ChecklistDialog({
                         className={cn(
                           'text-sm font-medium',
                           task.status === 'done' && 'text-slate-500 line-through',
-                          task.status === 'skipped' && 'text-slate-400 italic',
+                          task.status === 'skipped' && 'text-slate-500 italic',
                           task.status === 'pending' && 'text-slate-800',
                         )}
                       >
@@ -550,7 +549,7 @@ function ChecklistDialog({
                                 assigneeAccountId: event.target.value === '' ? null : Number(event.target.value),
                               })
                             }
-                            className="max-w-48 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs"
+                            className="max-w-48 rounded-[1px] border border-slate-300 bg-white px-1.5 py-0.5 text-xs"
                           >
                             <option value="">{t('checklist.task.assignee.none')}</option>
                             {assignees.map((account) => (
@@ -572,7 +571,7 @@ function ChecklistDialog({
                             value={task.dueOn?.slice(0, 10) ?? ''}
                             disabled={busyTask === task.id}
                             onChange={(event) => void update(task, { dueOn: event.target.value || null })}
-                            className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs"
+                            className="rounded-[1px] border border-slate-300 bg-white px-1.5 py-0.5 text-xs"
                           />
                         ) : (
                           task.dueOn && (
@@ -637,7 +636,7 @@ function ChecklistDialog({
             </ul>
 
             {mayEdit && !closed && (
-              <div className="grid items-end gap-2 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-[1fr_12rem_9rem_auto]">
+              <div className="grid items-end gap-2 rounded-[1px] border border-dashed border-slate-300 p-3 sm:grid-cols-[1fr_12rem_9rem_auto]">
                 <Field
                   label={<T k="checklist.task.title" />}
                   value={newTask}
@@ -740,9 +739,9 @@ function TaskButton({
       disabled={disabled}
       title={title}
       className={cn(
-        'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center gap-1 rounded-[1px] border px-2 py-1 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50',
         tone === 'primary'
-          ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+          ? 'border-brand-700 bg-brand-700 text-white hover:bg-brand-600'
           : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
       )}
     >

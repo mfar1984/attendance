@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { CircleCheck, CircleX, Pencil, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
+import { CircleCheck, CircleX, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from '../lib/auth';
@@ -144,8 +144,8 @@ type AwardState = Extract<RecordState, 'pending' | 'approved' | 'paid' | 'cancel
 const STATES: AwardState[] = ['pending', 'approved', 'paid', 'cancelled'];
 
 const STATE_DOT: Record<AwardState, string> = {
-  pending: 'bg-amber-500',
-  approved: 'bg-sky-500',
+  pending: 'border-2 border-slate-500',
+  approved: 'bg-brand-600',
   paid: 'bg-emerald-600',
   cancelled: 'bg-slate-400',
 };
@@ -322,13 +322,12 @@ export function AwardsPanel({ copy }: { copy: AwardCopy }): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k={copy.empty} />}
@@ -362,16 +361,14 @@ export function AwardsPanel({ copy }: { copy: AwardCopy }): ReactNode {
               key={row.id}
               className={cn(
                 'border-b border-slate-100 hover:bg-slate-50/70',
-                row.status === 'cancelled' && 'text-slate-400',
+                row.status === 'cancelled' && 'text-slate-500',
                 // Approved with no period is money nobody will pay: the run reads by period.
-                approved && row.periodId === null && 'bg-rose-50/40',
-                pending && 'bg-amber-50/40',
               )}
             >
               <td className="px-5 py-2 font-mono text-xs text-slate-700">{row.reference}</td>
               <td className="px-2 py-2">
                 <span className="block text-slate-800">{row.fullName}</span>
-                <span className="block font-mono text-[11px] text-slate-400">{row.employeeNo}</span>
+                <span className="block font-mono text-[13px] text-slate-500">{row.employeeNo}</span>
               </td>
               <td className="px-2 py-2 text-xs text-slate-600">
                 <TEnum k={copy.kindLabels[row.kind]} fallback={row.kind} />
@@ -379,7 +376,7 @@ export function AwardsPanel({ copy }: { copy: AwardCopy }): ReactNode {
               <td className="px-2 py-2 text-xs text-slate-700">
                 <span className="block">{row.name}</span>
                 {row.fromAppraisal && (
-                  <span className="block text-[11px] text-slate-400">
+                  <span className="block text-[13px] text-slate-500">
                     <T k="pay.bonus.fromAppraisal" />
                   </span>
                 )}
@@ -393,7 +390,7 @@ export function AwardsPanel({ copy }: { copy: AwardCopy }): ReactNode {
               <td className="px-2 py-2 font-mono text-xs text-slate-600">
                 {row.periodCode ?? (
                   <span
-                    className={cn('font-sans', approved ? 'text-rose-600' : 'text-slate-400')}
+                    className={cn('font-sans', approved ? 'text-rose-600' : 'text-slate-500')}
                   >
                     <T k="pay.bonus.noPeriod" />
                   </span>
@@ -401,7 +398,7 @@ export function AwardsPanel({ copy }: { copy: AwardCopy }): ReactNode {
               </td>
               <td className="px-2 py-2">
                 {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-                <Badge tone={STATE_TONE[row.status] ?? 'neutral'} className="uppercase">
+                <Badge tone={STATE_TONE[row.status] ?? 'neutral'}>
                   <TEnum k={RECORD_STATE_LABELS[row.status]} fallback={row.status} />
                 </Badge>
               </td>
@@ -617,7 +614,7 @@ function AwardDialog({
               label={<T k={copy.formStaff} />}
               value={`${target.fullName} · ${target.employeeNo}`}
             />
-            <Detail label={<T k={copy.columnReference} />} value={target.reference} mono />
+            <Detail label={<T k={copy.columnReference} />} value={target.reference} />
           </DetailGrid>
         )}
 
@@ -797,7 +794,6 @@ function DecisionDialog({
         {/* The consequence, said at the moment of deciding. */}
         <PanelNote
           tone={approve ? 'warn' : 'danger'}
-          icon={<TriangleAlert className="size-3.5" aria-hidden />}
         >
           <T k={approve ? 'pay.award.approve.body' : 'pay.award.cancel.body'} />
         </PanelNote>
@@ -875,7 +871,7 @@ function RemoveDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="pay.award.remove.confirm" vars={{ reference: row.reference }} />
           </PanelNote>
         </div>

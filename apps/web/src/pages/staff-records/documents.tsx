@@ -90,7 +90,7 @@ export function DocumentsPanel({ staffId }: { staffId?: number }): ReactNode {
         }
       />
       <ChipBar
-        chips={DOCUMENT_CATEGORIES.map((id) => ({ id, label: <T k={`staffRec.category.${id}`} />, count: counts[id] ?? 0, dot: 'bg-sky-500' }))}
+        chips={DOCUMENT_CATEGORIES.map((id) => ({ id, label: <T k={`staffRec.category.${id}`} />, count: counts[id] ?? 0, dot: 'bg-brand-600' }))}
         active={category}
         onChange={(id) => setCategory(id as DocumentCategory | undefined)}
       />
@@ -107,12 +107,11 @@ export function DocumentsPanel({ staffId }: { staffId?: number }): ReactNode {
         />
       )}
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="staffRec.documents.empty" />}
@@ -138,7 +137,7 @@ export function DocumentsPanel({ staffId }: { staffId?: number }): ReactNode {
             )}
             <td className={staffId === undefined ? 'px-2 py-2.5' : 'px-5 py-2.5'}>
               <span className="flex items-center gap-1.5 font-medium text-slate-800">
-                <FileText className="size-3.5 shrink-0 text-slate-400" aria-hidden />
+                <FileText className="size-3.5 shrink-0 text-slate-500" aria-hidden />
                 {row.title}
               </span>
               <span className="text-xs text-slate-500">
@@ -148,7 +147,7 @@ export function DocumentsPanel({ staffId }: { staffId?: number }): ReactNode {
             </td>
             <td className="px-2 py-2.5 text-xs text-slate-600">
               {row.mime === 'application/pdf' ? 'PDF' : row.mime === 'image/png' ? 'PNG' : 'JPEG'}
-              <span className="block text-slate-400">{fileSize(row.sizeBytes)}</span>
+              <span className="block text-slate-500">{fileSize(row.sizeBytes)}</span>
             </td>
             <td className="px-2 py-2.5">
               <Badge tone={row.visibleToStaff ? 'success' : 'neutral'}>
@@ -157,7 +156,7 @@ export function DocumentsPanel({ staffId }: { staffId?: number }): ReactNode {
             </td>
             <td className="px-2 py-2.5 text-xs text-slate-600">
               {formatStamp(row.createdAt)}
-              <span className="block text-slate-400">{row.uploadedByLabel}</span>
+              <span className="block text-slate-500">{row.uploadedByLabel}</span>
             </td>
             <td className="px-2 py-2.5">
               <RowActions>
@@ -400,7 +399,6 @@ export function DocumentLogDialog({ document, onClose }: { document: StaffDocume
       <div className="space-y-3">
         <Feedback error={error} />
         <RecordTable
-          framed
           loading={rows === null && error === null}
           rowCount={rows?.length ?? 0}
           empty={<T k="staffRec.log.empty" />}

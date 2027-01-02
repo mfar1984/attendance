@@ -300,7 +300,7 @@ export function HolidaySourceTab({
         <div className="col-span-full">
           {(list?.rows.length ?? 0) === 0 ? (
             list !== null && (
-              <p className="border-t border-slate-200 py-8 text-center text-sm text-slate-500">
+              <p className="border-t border-slate-200 py-8 text-sm text-slate-500">
                 <T k="integration.holiday.list.empty" />
               </p>
             )

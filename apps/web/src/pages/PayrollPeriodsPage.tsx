@@ -1,20 +1,5 @@
 import { payslipDays, type LabelKey } from '@attendance/shared';
-import {
-  Banknote,
-  Calculator,
-  CircleCheck,
-  Download,
-  Eye,
-  FileText,
-  Info,
-  Pencil,
-  Play,
-  Plus,
-  SquareCheck,
-  Trash2,
-  TriangleAlert,
-  Wallet,
-} from 'lucide-react';
+import { CircleCheck, Download, Eye, Pencil, Play, Plus, SquareCheck, Trash2, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -99,19 +84,16 @@ export function PayrollPeriodsPage(): ReactNode {
             id: 'periods',
             label: <T k="pay.period.tab.periods" />,
             labelText: t('pay.period.tab.periods'),
-            icon: <Banknote className="size-4" aria-hidden />,
           },
           {
             id: 'payslips',
             label: <T k="pay.period.tab.payslips" />,
             labelText: t('pay.period.tab.payslips'),
-            icon: <FileText className="size-4" aria-hidden />,
           },
           {
             id: 'otPreview',
             label: <T k="otAllow.tab.preview" />,
             labelText: t('otAllow.tab.preview'),
-            icon: <Calculator className="size-4" aria-hidden />,
           },
         ]}
       />
@@ -131,14 +113,14 @@ type Action = 'process' | 'approve' | 'pay' | 'close' | 'remove';
 const STATUSES: PeriodStatus[] = ['draft', 'processing', 'approved', 'paid', 'closed'];
 
 const STATUS_DOT: Record<PeriodStatus, string> = {
-  draft: 'bg-amber-500',
-  processing: 'bg-orange-500',
-  approved: 'bg-sky-500',
+  draft: 'border-2 border-slate-500',
+  processing: 'border-2 border-rose-600',
+  approved: 'bg-brand-600',
   paid: 'bg-emerald-600',
   closed: 'bg-slate-400',
 };
 
-/** Amber while the figures can still change, blue once signed, green once money has moved. */
+/** Hollow while the figures can still change, blue once signed, green once money has moved. */
 const STATUS_TONE: Record<PeriodStatus, 'warning' | 'info' | 'success' | 'neutral'> = {
   draft: 'warning',
   processing: 'warning',
@@ -149,7 +131,7 @@ const STATUS_TONE: Record<PeriodStatus, 'warning' | 'info' | 'success' | 'neutra
 
 /** The export link wears the row action's blue, since it reads rather than changes anything. */
 const EXPORT_LINK =
-  'rounded-md border border-transparent p-1.5 text-sky-500 transition-colors hover:bg-sky-50 hover:text-sky-700';
+  'rounded-[1px] border border-transparent p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800';
 
 function PeriodsTab(): ReactNode {
   const [data, setData] = useState<PeriodPage | null>(null);
@@ -256,15 +238,15 @@ function PeriodsTab(): ReactNode {
       {(error !== null ||
         notice !== null ||
         (data !== null && (!data.ratesReviewed || data.lindungPhase !== null))) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
           {/*
-            The unverified-rates warning, in amber and actionable: seeded statutory rates look
+            The unverified-rates warning, marked and actionable: seeded statutory rates look
             identical to rates finance signed off, and the difference is every deduction in the
             period. It links to where the confirmation happens.
           */}
           {data !== null && !data.ratesReviewed && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="pay.period.note.unreviewed" />{' '}
               <Link className="font-medium underline" to="/hr/payroll/tetapan">
                 <T k="pay.period.note.reviewLink" />
@@ -276,7 +258,7 @@ function PeriodsTab(): ReactNode {
       )}
 
       {/* The totals of the rows shown, so a year filter reads as that year's cost. */}
-      <PanelBody className="grid gap-3 pb-0 sm:grid-cols-2 lg:grid-cols-4">
+      <PanelBody className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
           label={<T k="pay.period.stat.periods" />}
           value={String(rows.length)}
@@ -300,7 +282,6 @@ function PeriodsTab(): ReactNode {
       </PanelBody>
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="pay.period.empty" />}
@@ -322,9 +303,7 @@ function PeriodsTab(): ReactNode {
             key={row.id}
             className={cn(
               'border-b border-slate-100 hover:bg-slate-50/70',
-              row.status === 'closed' && 'text-slate-400',
-              // A draft is the row somebody still has to act on.
-              row.status === 'draft' && 'bg-amber-50/40',
+              row.status === 'closed' && 'text-slate-500',
             )}
           >
             <td className="px-5 py-2">
@@ -346,7 +325,7 @@ function PeriodsTab(): ReactNode {
             <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
               {amount(row.totalGross)}
             </td>
-            <td className="px-2 py-2 text-right text-xs tabular-nums text-rose-700">
+            <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-800">
               {amount(row.totalDeductions)}
             </td>
             <td className="px-2 py-2 text-right text-xs font-medium tabular-nums text-slate-800">
@@ -354,7 +333,7 @@ function PeriodsTab(): ReactNode {
             </td>
             <td className="px-2 py-2">
               {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-              <Badge tone={STATUS_TONE[row.status]} className="uppercase">
+              <Badge tone={STATUS_TONE[row.status]}>
                 <T k={PERIOD_STATUS_LABELS[row.status]} />
               </Badge>
             </td>
@@ -819,7 +798,6 @@ function ActionDialog({
             <div className={cn(!takesNote && 'pb-2')}>
               <PanelNote
                 tone={action === 'remove' ? 'danger' : 'warn'}
-                icon={<TriangleAlert className="size-3.5" aria-hidden />}
               >
                 <T k={copy.body} />
               </PanelNote>
@@ -871,7 +849,7 @@ function ActionDialog({
           </>
         ) : (
           <>
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="pay.period.process.skipped" vars={{ count: result.withoutSalary }} />
             </PanelNote>
             {/* The last block before the footer, so it carries the `pb-2`. */}
@@ -1020,7 +998,7 @@ function PayslipsTab(): ReactNode {
             setPeriodId(event.target.value);
             setPage(1);
           }}
-          className="min-w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+          className="min-w-44 rounded-[1px] border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
         >
           {(periods ?? []).length === 0 && <option value="">{t('pay.payslip.filter.period')}</option>}
           {(periods ?? []).map((row) => (
@@ -1046,21 +1024,20 @@ function PayslipsTab(): ReactNode {
       </FilterRow>
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       {periodId === '' ? (
         <PanelBody>
-          <p className="py-8 text-center text-sm text-slate-500">
+          <p className="py-8 text-sm text-slate-500">
             <T k="pay.payslip.selectPeriod" />
           </p>
         </PanelBody>
       ) : (
         <>
           <RecordTable
-            framed
             loading={loading}
             rowCount={rows.length}
             empty={<T k="pay.payslip.empty" />}
@@ -1083,7 +1060,7 @@ function PayslipsTab(): ReactNode {
                 <td className="px-5 py-2 font-mono text-xs text-slate-700">{row.payslipNo}</td>
                 <td className="px-2 py-2">
                   <span className="block text-slate-800">{row.fullName}</span>
-                  <span className="block font-mono text-[11px] text-slate-400">
+                  <span className="block font-mono text-[13px] text-slate-500">
                     {row.employeeNo}
                   </span>
                 </td>
@@ -1100,14 +1077,14 @@ function PayslipsTab(): ReactNode {
                 <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-700">
                   {amount(row.gross)}
                 </td>
-                <td className="px-2 py-2 text-right text-xs tabular-nums text-rose-700">
+                <td className="px-2 py-2 text-right text-xs tabular-nums text-slate-800">
                   {amount(row.totalDeductions)}
                 </td>
                 <td className="px-2 py-2 text-right text-xs font-medium tabular-nums text-slate-900">
                   {amount(row.netPay)}
                   {/* Said here because gross minus deductions no longer equals net on this row. */}
                   {row.reimbursementAmount > 0 && (
-                    <span className="block text-[10px] font-normal text-sky-700">
+                    <span className="block text-[13px] font-normal text-brand-700">
                       <T
                         k="pay.payslip.list.reimbursed"
                         vars={{ amount: amount(row.reimbursementAmount) }}
@@ -1117,7 +1094,7 @@ function PayslipsTab(): ReactNode {
                 </td>
                 <td className="px-2 py-2">
                   {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-                  <Badge tone={row.status === 'paid' ? 'success' : 'neutral'} className="uppercase">
+                  <Badge tone={row.status === 'paid' ? 'success' : 'neutral'}>
                     <TEnum k={RECORD_STATE_LABELS[row.status]} fallback={row.status} />
                   </Badge>
                 </td>
@@ -1246,14 +1223,14 @@ function PayslipDialog({
 
         {row === null ? (
           error === null && (
-            <p className="py-8 text-center text-sm text-slate-500">
+            <p className="py-8 text-sm text-slate-500">
               <T k="app.loading" />
             </p>
           )
         ) : (
           <>
             {row.balanceFault !== null && (
-              <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="danger">
                 {/* The server names the fault as a key; the map turns it into a LabelKey so
                     a key it does not know prints the fault rather than nothing. */}
                 <T
@@ -1264,8 +1241,8 @@ function PayslipDialog({
             )}
 
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <div className="overflow-hidden rounded-lg border border-slate-200">
-                <p className="border-b border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <div className="overflow-hidden rounded-[1px] border border-slate-200">
+                <p className="border-b border-slate-200 bg-slate-50/70 px-3 py-2 text-[13px] font-medium text-slate-500">
                   <T k="pay.payslip.detail.earnings" />
                 </p>
                 {earnings.map((line) => (
@@ -1287,8 +1264,8 @@ function PayslipDialog({
                 </div>
               </div>
 
-              <div className="overflow-hidden rounded-lg border border-slate-200">
-                <p className="border-b border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <div className="overflow-hidden rounded-[1px] border border-slate-200">
+                <p className="border-b border-slate-200 bg-slate-50/70 px-3 py-2 text-[13px] font-medium text-slate-500">
                   <T k="pay.payslip.detail.deductions" />
                 </p>
                 {deductions.map((line) => (
@@ -1299,14 +1276,14 @@ function PayslipDialog({
                     <span className="text-slate-700">
                       <PayslipLineText label={line.label} />
                     </span>
-                    <span className="tabular-nums text-rose-700">{amount(line.amount)}</span>
+                    <span className="tabular-nums text-slate-800">{amount(line.amount)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between px-3 py-2 text-sm font-medium">
                   <span className="text-slate-700">
                     <T k="pay.payslip.detail.totalDeductions" />
                   </span>
-                  <span className="tabular-nums text-rose-700">
+                  <span className="tabular-nums text-slate-800">
                     {amount(row.totalDeductions)}
                   </span>
                 </div>
@@ -1318,8 +1295,8 @@ function PayslipDialog({
               pay, so they sit outside gross and outside every statutory base, and are added to net.
             */}
             {reimbursements.length > 0 && (
-              <div className="overflow-hidden rounded-lg border border-sky-200">
-                <p className="border-b border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] font-medium tracking-wide text-sky-800 uppercase">
+              <div className="overflow-hidden rounded-[1px] border border-slate-300">
+                <p className="border-b border-slate-300 bg-slate-100 px-3 py-2 text-[13px] font-medium text-slate-800">
                   <T k="pay.payslip.detail.reimbursements" />
                 </p>
                 {reimbursements.map((line) => (
@@ -1330,14 +1307,14 @@ function PayslipDialog({
                     <span className="text-slate-700">
                       <PayslipLineText label={line.label} />
                     </span>
-                    <span className="tabular-nums text-sky-800">{amount(line.amount)}</span>
+                    <span className="tabular-nums text-slate-800">{amount(line.amount)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between px-3 py-2 text-sm font-medium">
                   <span className="text-slate-700">
                     <T k="pay.payslip.detail.totalReimbursements" />
                   </span>
-                  <span className="tabular-nums text-sky-800">
+                  <span className="tabular-nums text-slate-800">
                     {amount(row.reimbursementAmount)}
                   </span>
                 </div>
@@ -1348,7 +1325,7 @@ function PayslipDialog({
             )}
 
             {/* The figure that is paid, on a tinted strip of its own. */}
-            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-emerald-900">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-[1px] border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-emerald-900">
               <span className="text-sm font-medium">
                 <T k="pay.payslip.detail.net" />
               </span>
@@ -1362,7 +1339,6 @@ function PayslipDialog({
             {(row.statutoryNotes ?? '') !== '' || row.statutoryBasis === 'bands' ? (
               <PanelNote
                 tone={(row.statutoryNotes ?? '') !== '' ? 'warn' : 'info'}
-                icon={<Info className="size-3.5" aria-hidden />}
               >
                 <p className="font-medium">
                   <T k={row.statutoryBasis === 'bands' ? 'pay.payslip.detail.basis.bands' : 'pay.payslip.detail.basis.percent'} />
@@ -1381,7 +1357,7 @@ function PayslipDialog({
 
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+                <p className="text-[13px] font-medium text-slate-500">
                   <T k="pay.payslip.detail.employer" />
                 </p>
                 <DetailGrid>
@@ -1412,7 +1388,7 @@ function PayslipDialog({
               </div>
 
               <div className="space-y-2">
-                <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+                <p className="text-[13px] font-medium text-slate-500">
                   <T k="pay.payslip.detail.attendance" />
                 </p>
                 <DetailGrid>

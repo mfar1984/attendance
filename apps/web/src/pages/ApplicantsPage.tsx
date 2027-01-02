@@ -1,13 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  MoveRight,
-  Plus,
-  Trash2,
-  TriangleAlert,
-  UserPlus,
-} from 'lucide-react';
+import { CircleCheck, CircleX, MoveRight, Plus, Trash2, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -44,9 +35,9 @@ import { T, useLabels } from '../lib/translation';
 
 const STATUS_DOT: Record<ApplicantStatus, string> = {
   new: 'bg-slate-400',
-  screening: 'bg-sky-500',
-  interview: 'bg-violet-500',
-  offered: 'bg-amber-500',
+  screening: 'bg-brand-600',
+  interview: 'bg-brand-600',
+  offered: 'border-2 border-slate-500',
   hired: 'bg-emerald-600',
   rejected: 'bg-rose-500',
   withdrawn: 'bg-slate-300',
@@ -179,6 +170,7 @@ function ApplicantsPanel({ archived }: { archived: boolean }): ReactNode {
     <>
       <PanelSection
         title={<T k="recruit.applicant.count" vars={{ count }} />}
+        subtitle={archived ? undefined : <T k="recruit.applicant.note.offer" />}
         action={
           !archived && can(SCREEN, 'edit') ? (
             <Button onClick={() => setCreating(true)}>
@@ -229,20 +221,13 @@ function ApplicantsPanel({ archived }: { archived: boolean }): ReactNode {
         />
       </FilterRow>
 
-      {(error !== null || notice !== null || !archived) && (
-        <PanelBody className="space-y-2 pb-0">
+      {(error !== null || notice !== null) && (
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
-          {/* How an offer is made, on the screen where offers are made. */}
-          {!archived && (
-            <PanelNote icon={<CircleAlert className="size-3.5" aria-hidden />}>
-              <T k="recruit.applicant.note.offer" />
-            </PanelNote>
-          )}
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="recruit.applicant.empty" />}
@@ -411,46 +396,45 @@ function ApplicantRowView({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          !expanded && row.status === 'interview' && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2 font-mono text-xs text-slate-700">{row.applicantNo}</td>
         <td className="px-2 py-2">
           <span className="block text-slate-800">{row.fullName}</span>
-          <span className="block font-mono text-[11px] text-slate-400">{row.icNo ?? '—'}</span>
+          <span className="block font-mono text-[13px] text-slate-500">{row.icNo ?? '—'}</span>
         </td>
         <td className="px-2 py-2 text-xs text-slate-600">
-          <span className="block font-mono text-[11px] text-slate-400">{row.postingCode}</span>
+          <span className="block font-mono text-[13px] text-slate-500">{row.postingCode}</span>
           <span className="line-clamp-1">{row.postingTitle}</span>
         </td>
         <td className="px-2 py-2 text-xs text-slate-600">
           <span className="block line-clamp-1">{row.email ?? '—'}</span>
-          <span className="block text-[11px] text-slate-400">{row.phone ?? '—'}</span>
+          <span className="block text-[13px] text-slate-500">{row.phone ?? '—'}</span>
         </td>
         <td className="px-2 py-2 text-xs whitespace-nowrap text-slate-600">
           {row.interviewAt === null ? '—' : formatDateTime(row.interviewAt)}
         </td>
         <td className="px-2 py-2 text-xs">
           {row.employeeNo === null ? (
-            <span className="text-slate-400">—</span>
+            <span className="text-slate-500">—</span>
           ) : (
             <span className="text-brand-700 font-mono">{row.employeeNo}</span>
           )}
         </td>
         <td className="px-2 py-2">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
-          <Badge tone={STATUS_TONE[row.status]} className="uppercase">
+          <Badge tone={STATUS_TONE[row.status]}>
             <T k={APPLICANT_STATUS_LABELS[row.status]} />
           </Badge>
           {chainLength > 1 && row.status === 'interview' && row.currentLevel > 0 && (
-            <span className="mt-0.5 block text-[10px] text-slate-500">
+            <span className="mt-0.5 block text-[13px] text-slate-500">
               <T k="hr.approval.progress" vars={{ level: row.currentLevel, total: chainLength }} />
             </span>
           )}
         </td>
         <td className="px-2 py-2 pr-4">
           <RowActions>
-            {/* Amber: moving a candidate between stages changes the record. */}
+            {/* A warning: moving a candidate between stages changes the record. */}
             {canAdvance && can(SCREEN, 'edit') && (
               <RowAction
                 icon={<MoveRight className="size-4" aria-hidden />}
@@ -538,15 +522,15 @@ function ApplicantRowView({
             )}
 
             <div className="mt-3 border-t border-slate-200 pt-3">
-              <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <p className="text-[13px] font-medium text-slate-500">
                 <T k="hr.approval.trail.title" />
               </p>
               {detail === null ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="app.loading" />
                 </p>
               ) : detail.trail.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500">
                   <T k="hr.approval.trail.empty" />
                 </p>
               ) : (
@@ -559,7 +543,7 @@ function ApplicantRowView({
                       <span
                         className={cn(
                           'font-medium',
-                          entry.action === 'approved' ? 'text-emerald-700' : 'text-rose-700',
+                          entry.action === 'approved' ? 'text-slate-800' : 'text-rose-700',
                         )}
                       >
                         <T
@@ -571,7 +555,7 @@ function ApplicantRowView({
                         />
                       </span>
                       <span className="text-slate-600">{entry.actorLabel}</span>
-                      <span className="text-slate-400">{formatDateTime(entry.createdAt)}</span>
+                      <span className="text-slate-500">{formatDateTime(entry.createdAt)}</span>
                       {entry.remarks !== null && (
                         <span className="text-slate-500 italic">{entry.remarks}</span>
                       )}
@@ -643,7 +627,7 @@ function NewApplicantDialog({
           nothing below worth filling in.
         */}
         {postings.length === 0 ? (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             <T k="recruit.applicant.form.posting.hint" />
           </PanelNote>
         ) : (
@@ -964,7 +948,7 @@ function HireDialog({
           employee, because payroll and the statutory returns are keyed on it.
         */}
         {noIc && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="recruit.applicant.form.icNo.hint" />
           </PanelNote>
         )}
@@ -1101,7 +1085,7 @@ function RemoveDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger">
             <T k="recruit.applicant.note.delete" />
           </PanelNote>
         </div>

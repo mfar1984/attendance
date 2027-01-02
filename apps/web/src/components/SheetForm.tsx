@@ -105,14 +105,14 @@ export function SettingRow({
     const grid = children as ReactElement<GridProps>;
     if (!heading) return cloneElement(grid, { lead: { hint, required } });
     return (
-      <div className="col-span-full min-w-0">
+      <div data-cell className="col-span-full min-w-0">
         <Caption label={label} hint={hint} required={required} />
         <div className={COLUMNS}>{grid}</div>
       </div>
     );
   }
   return (
-    <div className={cn('min-w-0', wide && 'col-span-full')}>
+    <div data-cell className={cn('min-w-0', wide && 'col-span-full')}>
       <Caption label={label} hint={hint} required={required} />
       {children}
       {note !== undefined && <p className="mt-1 text-[13px] text-slate-600">{note}</p>}
@@ -153,7 +153,7 @@ export function ControlCell({ caption, hint, lead, className, children }: CellPr
       (lead?.hint ?? hint)
     );
   return (
-    <div className={cn('min-w-0', className)}>
+    <div data-cell className={cn('min-w-0', className)}>
       <Caption label={caption} hint={both} required={lead?.required} />
       {children}
     </div>

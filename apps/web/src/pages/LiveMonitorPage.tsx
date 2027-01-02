@@ -1,14 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import {
-  CircleAlert,
-  Fingerprint,
-  IdCard,
-  KeyRound,
-  Radio,
-  ScanFace,
-  Users,
-  WifiOff,
-} from 'lucide-react';
+import { CircleAlert, Fingerprint, IdCard, KeyRound, Radio, ScanFace, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Feedback } from '../components/Dialog';
@@ -28,6 +19,7 @@ import {
 import { TodayBoard } from '../components/TodayBoard';
 import { Badge } from '../components/ui';
 import { api } from '../lib/api';
+import { StateWord } from '../components/SettingsSheet';
 import { cn } from '../lib/cn';
 import { METHOD_LABELS, formatTime } from '../lib/operations-api';
 import { T, TEnum, useLabels } from '../lib/translation';
@@ -211,13 +203,11 @@ export function LiveMonitorPage(): ReactNode {
             id: 'people',
             label: <T k="monitor.tab.people" />,
             labelText: t('monitor.tab.people'),
-            icon: <Users className="size-4" aria-hidden />,
           },
           {
             id: 'scans',
             label: <T k="monitor.tab.scans" />,
             labelText: t('monitor.tab.scans'),
-            icon: <Radio className="size-4" aria-hidden />,
             count: scans.length,
           },
         ]}
@@ -233,13 +223,10 @@ export function LiveMonitorPage(): ReactNode {
         subtitle={<T k={connected ? 'monitor.connected.hint' : 'monitor.disconnected.hint'} />}
         action={
           <span
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
-              connected ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800',
-            )}
+            className="inline-flex items-center gap-1.5 text-[13px] text-slate-600"
           >
             {connected ? (
-              <Radio className="size-3.5 animate-pulse" aria-hidden />
+              <Radio className="size-3.5" aria-hidden />
             ) : (
               <WifiOff className="size-3.5" aria-hidden />
             )}
@@ -283,13 +270,13 @@ export function LiveMonitorPage(): ReactNode {
             id: 'problem',
             label: <T k="monitor.chip.problem" />,
             count: problems,
-            dot: 'bg-amber-500',
+            dot: 'border-2 border-slate-500',
           },
         ]}
       />
 
       {error !== null && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} />
         </PanelBody>
       )}
@@ -300,7 +287,6 @@ export function LiveMonitorPage(): ReactNode {
         aria-relevant="additions"
       >
         <RecordTable
-          framed
           loading={loading}
           rowCount={filtered.length}
           empty={
@@ -394,7 +380,6 @@ function ScanRow({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          scan.problem !== null && !expanded && 'bg-amber-50/40',
         )}
       >
         <td className="px-5 py-2.5 font-mono text-xs tabular-nums text-slate-500">
@@ -402,7 +387,7 @@ function ScanRow({
         </td>
         <td className="px-2 py-2.5">
           {scan.name === null ? (
-            <span className="text-sm text-slate-400 italic">
+            <span className="text-sm text-slate-500 italic">
               {scan.employeeNo === null ? (
                 <T k="monitor.row.unknown" />
               ) : (
@@ -412,7 +397,7 @@ function ScanRow({
           ) : (
             <>
               <span className="block font-medium text-slate-800">{scan.name}</span>
-              <span className="block font-mono text-[11px] text-slate-400">{scan.employeeNo}</span>
+              <span className="block font-mono text-[13px] text-slate-500">{scan.employeeNo}</span>
             </>
           )}
         </td>
@@ -420,7 +405,7 @@ function ScanRow({
         <td className="px-2 py-2.5">
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
             <Icon
-              className={cn('size-3.5', scan.problem === null ? 'text-slate-400' : 'text-amber-500')}
+              className={cn('size-3.5', scan.problem === null ? 'text-slate-500' : 'text-slate-800')}
               aria-hidden
             />
             <TEnum k={METHOD_LABELS[scan.method]} fallback={scan.method} />
@@ -429,16 +414,16 @@ function ScanRow({
         <td className="px-2 py-2.5">
           {/* Uppercased by the badge's class: a translated word cannot be upper-cased safely. */}
           {scan.problem !== null ? (
-            <Badge tone="warning" className="uppercase">
+            <Badge tone="warning">
               <CircleAlert className="size-3" aria-hidden />
               <TEnum k={PROBLEM_LABELS[scan.problem]} fallback={scan.problem} />
             </Badge>
           ) : scan.suppressed ? (
-            <Badge tone="neutral" className="uppercase">
-              <T k="scan.suppressed" />
+            <Badge tone="neutral">
+              <StateWord><T k="scan.suppressed" /></StateWord>
             </Badge>
           ) : (
-            <Badge tone={direction === 'out' ? 'info' : 'success'} className="uppercase">
+            <Badge tone={direction === 'out' ? 'info' : 'success'}>
               <T k={directionKey ?? 'monitor.row.recorded'} />
             </Badge>
           )}
@@ -452,14 +437,13 @@ function ScanRow({
         <tr className="border-b border-slate-200 bg-slate-50">
           <td colSpan={6} className="px-5 py-3">
             <DetailGrid>
-              <Detail label={<T k="monitor.detail.fullTime" />} value={scan.at} mono />
-              <Detail label={<T k="monitor.detail.serial" />} value={scan.serialNo ?? '—'} mono />
-              <Detail label={<T k="monitor.detail.eventKey" />} value={scan.eventKey} mono />
-              <Detail label={<T k="monitor.detail.rawEventId" />} value={scan.rawEventId} mono />
+              <Detail label={<T k="monitor.detail.fullTime" />} value={scan.at} />
+              <Detail label={<T k="monitor.detail.serial" />} value={scan.serialNo ?? '—'} />
+              <Detail label={<T k="monitor.detail.eventKey" />} value={scan.eventKey} />
+              <Detail label={<T k="monitor.detail.rawEventId" />} value={scan.rawEventId} />
               <Detail
                 label={<T k="monitor.detail.terminalId" />}
                 value={scan.employeeNo ?? '—'}
-                mono
               />
               <Detail
                 label={<T k="monitor.detail.punch" />}
@@ -470,7 +454,6 @@ function ScanRow({
                     `#${String(scan.punchId)}`
                   )
                 }
-                mono
               />
               <Detail
                 label={<T k="monitor.detail.direction" />}

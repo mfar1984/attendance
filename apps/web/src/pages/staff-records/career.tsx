@@ -23,7 +23,7 @@ export function SalaryChange({ change }: { change: { amount: number; percent: nu
   if (!change || change.amount === 0) return null;
   const up = change.amount > 0;
   return (
-    <span className={up ? 'text-emerald-700' : 'text-rose-700'}>
+    <span className={up ? 'text-slate-800' : 'text-rose-700'}>
       {up ? '+' : '−'}
       {ringgit(Math.abs(change.amount))}
       {change.percent !== null && ` (${up ? '+' : '−'}${Math.abs(change.percent).toFixed(1)}%)`}
@@ -74,7 +74,7 @@ export function CareerPanel({ staffId }: { staffId: number }): ReactNode {
           ) : undefined
         }
       />
-      <PanelBody className="pb-0">
+      <PanelBody>
         <Feedback error={error} notice={notice} />
         {(current.position !== null || current.grade !== null) && (
           <p className="text-sm text-slate-700">
@@ -83,7 +83,6 @@ export function CareerPanel({ staffId }: { staffId: number }): ReactNode {
         )}
       </PanelBody>
       <RecordTable
-        framed
         loading={rows === null && error === null}
         rowCount={rows?.length ?? 0}
         empty={<T k="staffRec.career.empty" />}
@@ -113,7 +112,7 @@ export function CareerPanel({ staffId }: { staffId: number }): ReactNode {
             {salary && (
               <td className="px-2 py-2.5 text-xs tabular-nums text-slate-700">
                 {row.basicSalary != null ? ringgit(row.basicSalary) : '—'}
-                {row.previousSalary != null && <span className="block text-slate-400">{ringgit(row.previousSalary)} →</span>}
+                {row.previousSalary != null && <span className="block text-slate-500">{ringgit(row.previousSalary)} →</span>}
                 <span className="block">
                   <SalaryChange change={row.change} />
                 </span>

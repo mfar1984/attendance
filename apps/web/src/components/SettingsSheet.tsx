@@ -824,6 +824,6 @@ export function EmptyList({
       <Loader2 className="size-5 animate-spin text-slate-400" aria-hidden />
     </div>
   ) : (
-    <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">{children}</p>
+    <p className="border-t border-slate-200 py-10 text-sm text-slate-500">{children}</p>
   );
 }

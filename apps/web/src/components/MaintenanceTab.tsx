@@ -17,7 +17,7 @@ import {
 } from '../lib/settings-api';
 import { T, useLabels, type LabelVars } from '../lib/translation';
 import { Spinner, formatBytes, useSettings } from '../pages/SettingsPage';
-import { Switch } from './ChannelForm';
+import { Switch } from './SheetForm';
 import { Dialog, DialogFooter } from './Dialog';
 import { PanelNote } from './RecordPanel';
 import {

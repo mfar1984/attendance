@@ -1,4 +1,4 @@
-import { Copy, TriangleAlert } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { T } from '../lib/translation';
@@ -50,7 +50,7 @@ export function RevealSecret({
   return (
     <Dialog title={title} onClose={onClose}>
       <div className="space-y-3">
-        <PanelNote icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+        <PanelNote>
           {note}
         </PanelNote>
 
@@ -96,7 +96,7 @@ function RevealedValue({ label, value }: { label: string; value: string }): Reac
   return (
     <div>
       <p className="text-xs font-medium text-slate-600">{label}</p>
-      <code className="mt-1 block overflow-x-auto rounded-lg bg-slate-900 px-3 py-2 text-xs break-all text-slate-100">
+      <code className="mt-1 block overflow-x-auto rounded-[1px] bg-slate-900 px-3 py-2 text-xs break-all text-slate-100">
         {value}
       </code>
     </div>

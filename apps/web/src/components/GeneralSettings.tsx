@@ -179,7 +179,7 @@ export function GeneralSettings({ actions }: { actions: HTMLElement | null }): R
                   className={cn(
                     'rounded-[1px] text-sm font-medium',
                     form.timeFormat === value
-                      ? 'text-brand-700 bg-white shadow-sm'
+                      ? 'text-brand-700 bg-white'
                       : 'text-slate-600 enabled:hover:text-slate-900',
                   )}
                 >
@@ -475,7 +475,7 @@ function Picture({
             onClick={() => void remove()}
             aria-label={t('settings.upload.delete', { label })}
             title={t('settings.upload.delete', { label })}
-            className="absolute -top-2 -right-2 grid size-5 place-items-center rounded-full border border-slate-300 bg-white text-slate-600 shadow-sm after:absolute after:-inset-1 hover:border-rose-600 hover:bg-rose-600 hover:text-white"
+            className="absolute -top-2 -right-2 grid size-5 place-items-center rounded-full border border-slate-300 bg-white text-slate-600 after:absolute after:-inset-1 hover:border-rose-600 hover:bg-rose-600 hover:text-white"
           >
             <X className="size-3" strokeWidth={3} aria-hidden />
           </button>

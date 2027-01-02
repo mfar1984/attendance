@@ -116,9 +116,9 @@ export function StaffAssetsPage(): ReactNode {
       <ChipBar
         chips={[
           { id: 'available', label: <T k="staffRec.asset.view.available" />, count: counts.available ?? 0, dot: 'bg-emerald-500' },
-          { id: 'onLoan', label: <T k="staffRec.asset.view.onLoan" />, count: counts.onLoan ?? 0, dot: 'bg-sky-500' },
+          { id: 'onLoan', label: <T k="staffRec.asset.view.onLoan" />, count: counts.onLoan ?? 0, dot: 'bg-brand-600' },
           { id: 'overdue', label: <T k="staffRec.asset.view.overdue" />, count: counts.overdue ?? 0, dot: 'bg-rose-500' },
-          { id: 'leavers', label: <T k="staffRec.asset.view.leavers" />, count: leavers, dot: 'bg-amber-500' },
+          { id: 'leavers', label: <T k="staffRec.asset.view.leavers" />, count: leavers, dot: 'border-2 border-slate-500' },
           { id: 'retired', label: <T k="staffRec.asset.status.retired" />, count: counts.retired ?? 0, dot: 'bg-slate-300' },
           { id: 'lost', label: <T k="staffRec.asset.status.lost" />, count: counts.lost ?? 0, dot: 'bg-slate-500' },
         ]}
@@ -138,13 +138,13 @@ export function StaffAssetsPage(): ReactNode {
         />
       )}
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       {view === 'leavers' ? (
         <>
-          <PanelBody className="pb-0">
+          <PanelBody>
             <PanelNote tone="info">
               <T k="staffRec.asset.leavers.hint" />
             </PanelNote>
@@ -153,7 +153,6 @@ export function StaffAssetsPage(): ReactNode {
         </>
       ) : (
         <RecordTable
-          framed
           loading={loading}
           rowCount={rows.length}
           empty={<T k="staffRec.assets.empty" />}
@@ -184,7 +183,7 @@ export function StaffAssetsPage(): ReactNode {
                     <T k={`staffRec.asset.status.${row.status}`} />
                   </Badge>
                 ) : row.loan === null ? (
-                  <span className="text-emerald-700">
+                  <span className="text-slate-800">
                     <T k="staffRec.asset.view.available" />
                   </span>
                 ) : (
@@ -251,7 +250,6 @@ function LoanTable({
   const { t } = useLabels();
   return (
     <RecordTable
-      framed
       loading={loading}
       rowCount={loans.length}
       empty={<T k="staffRec.asset.loans.empty" />}
@@ -308,7 +306,7 @@ function LoanTable({
             ) : (
               <>
                 {formatDateOnly(loan.returnedOn)} {loan.returnCondition && <ConditionBadge condition={loan.returnCondition} />}
-                {loan.receivedByLabel && <span className="block text-slate-400">{loan.receivedByLabel}</span>}
+                {loan.receivedByLabel && <span className="block text-slate-500">{loan.receivedByLabel}</span>}
               </>
             )}
           </td>
@@ -567,7 +565,7 @@ export function AssetLoansPanel({ staffId }: { staffId: number }): ReactNode {
     <>
       <PanelSection title={<T k="staffRec.asset.loans.title" />} />
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}

@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { useDuration } from '../../lib/duration';
 import { STATUS_LABELS, STATUS_TONES, formatDateOnly, formatShortTime } from '../../lib/operations-api';
 import { T, TEnum, useLabels } from '../../lib/translation';
-import { EmptyRow, LoadState, SelfCard, SelfPage, useLoad } from './shared';
+import { EmptyRow, LoadState, SelfCard, SelfPage, SelfTitle, useLoad } from './shared';
 
 interface OwnDay {
   workDate: string;
@@ -68,11 +68,9 @@ export function MyAttendancePage(): ReactNode {
 
   return (
     <SelfPage>
-      <div className="flex flex-wrap items-end gap-3 px-1">
-        <label className="text-sm">
-          <span className="mb-1 block font-medium text-slate-700">
-            <T k="my.attendance.month" />
-          </span>
+      <SelfTitle
+        title={<T k="nav.self.attendance" />}
+        action={
           <input
             type="month"
             value={month}
@@ -80,13 +78,11 @@ export function MyAttendancePage(): ReactNode {
             onChange={(event) => {
               if (event.target.value.length === 7) setMonth(event.target.value);
             }}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            aria-label={t('my.attendance.month')}
+            className="h-9 border border-slate-300 bg-white px-3 text-sm"
           />
-        </label>
-        <p className="pb-2 text-xs text-slate-500">
-          {formatDateOnly(from)} – {formatDateOnly(to)}
-        </p>
-      </div>
+        }
+      />
 
       <LoadState loading={view.loading && view.data === null} error={view.error} />
 
@@ -120,7 +116,7 @@ export function MyAttendancePage(): ReactNode {
                 </EmptyRow>
               )}
               {view.data.rows.map((row) => (
-                <li key={row.workDate} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[8rem_1fr_auto] md:px-5">
+                <li key={row.workDate} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[8rem_1fr_auto] md:px-6">
                   <div>
                     <p className="text-sm font-medium text-slate-800 tabular-nums">{formatDateOnly(row.workDate)}</p>
                     <p className="text-xs text-slate-500">
@@ -145,7 +141,7 @@ export function MyAttendancePage(): ReactNode {
                       </span>
                     )}
                     {row.lateMinutes !== null && row.lateMinutes > 0 && (
-                      <span className="text-amber-700">
+                      <span className="text-slate-800">
                         <T k="my.attendance.lateBy" vars={{ time: formatMinutes(row.lateMinutes) }} />
                       </span>
                     )}

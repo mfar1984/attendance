@@ -497,7 +497,7 @@ export function RoleEditorPage(): ReactNode {
                                       />
                                     ) : (
                                       <span
-                                        className="text-slate-400"
+                                        className="text-slate-500"
                                         aria-label={t('roles.editor.notApplicable')}
                                       >
                                         —

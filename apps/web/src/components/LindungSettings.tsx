@@ -1,15 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import {
-  ChevronDown,
-  ChevronRight,
-  CircleCheck,
-  Info,
-  Pencil,
-  Plus,
-  ShieldPlus,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { useAuth } from '../lib/auth';
@@ -52,7 +42,7 @@ const ringgit = (value: number): string =>
 export function LindungPhaseNote({ phase }: { phase: LindungPhaseNotice | null }): ReactNode {
   if (phase === null) return null;
   return (
-    <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+    <PanelNote tone="warn">
       <T
         k={phase.state === 'ended' ? 'pay.lindung.phase.ended' : 'pay.lindung.phase.soon'}
         vars={{
@@ -116,7 +106,6 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
   return (
     <>
       <PanelSection
-        icon={<ShieldPlus className="size-4" aria-hidden />}
         title={<T k="pay.lindung.title" />}
         subtitle={<T k="pay.lindung.subtitle" />}
       />
@@ -126,7 +115,7 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
         <LindungPhaseNote phase={payload?.phase ?? null} />
 
         {/* Who is charged, in the order PERKESO states it. Read before the numbers below. */}
-        <PanelNote icon={<Info className="size-3.5" aria-hidden />}>
+        <PanelNote>
           <span className="block font-medium">
             <T k="pay.lindung.who.heading" />
           </span>
@@ -169,7 +158,6 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
         }
       />
       <RecordTable
-        framed
         loading={loading}
         rowCount={rates.length}
         empty={<T k="pay.lindung.rates.empty" />}
@@ -218,19 +206,18 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
       />
       {!loading && affected.length === 0 ? (
         <PanelBody>
-          <PanelNote tone="success" icon={<CircleCheck className="size-3.5" aria-hidden />}>
+          <PanelNote tone="success">
             <T k="pay.lindung.affected.none" />
           </PanelNote>
         </PanelBody>
       ) : (
         <>
-          <PanelBody className="pb-0">
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelBody>
+            <PanelNote tone="warn">
               <T k="pay.lindung.affected.warn" />
             </PanelNote>
           </PanelBody>
           <RecordTable
-            framed
             loading={loading}
             rowCount={affected.length}
             empty={<T k="pay.lindung.affected.none" />}
@@ -271,7 +258,7 @@ export function LindungTab({ screen }: { screen: string }): ReactNode {
                 </td>
                 <td className="px-2 py-2 tabular-nums">{row.monthKey}</td>
                 <td className="px-2 py-2">
-                  <Badge tone={STATUS_TONE[row.status]} className="uppercase">
+                  <Badge tone={STATUS_TONE[row.status]}>
                     <T k={`pay.status.${row.status}`} />
                   </Badge>
                 </td>

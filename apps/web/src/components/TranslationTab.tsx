@@ -20,7 +20,7 @@ import {
   type TranslationLocalesPayload,
 } from '../lib/settings-api';
 import { Spinner } from '../pages/SettingsPage';
-import { Switch } from './ChannelForm';
+import { Switch } from './SheetForm';
 import { Dialog, DialogFooter, Feedback } from './Dialog';
 import { InfoTip } from './InfoTip';
 import { RemoveDialog } from './RemoveDialog';

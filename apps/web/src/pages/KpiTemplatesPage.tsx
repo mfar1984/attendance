@@ -1,4 +1,4 @@
-import { Pencil, Plus, Scale, Trash2, TriangleAlert } from 'lucide-react';
+import { Pencil, Plus, Scale, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -120,10 +120,10 @@ export function KpiTemplatesPage(): ReactNode {
       />
 
       {(error !== null || notice !== null || catalogueEmpty) && (
-        <PanelBody className="space-y-2 pb-0">
+        <PanelBody className="space-y-2">
           <Feedback error={error} notice={notice} />
           {catalogueEmpty && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="kpi.template.form.catalogueEmpty" />
             </PanelNote>
           )}
@@ -131,7 +131,6 @@ export function KpiTemplatesPage(): ReactNode {
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={filtered.length}
         empty={<T k="kpi.template.empty" />}
@@ -228,7 +227,7 @@ function TemplateRowView({
           <CodePill code={row.code} />
         </td>
         <td className="px-2 py-2.5">
-          <span className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-400')}>
+          <span className={cn('block font-medium', row.active ? 'text-slate-800' : 'text-slate-500')}>
             {row.name}
           </span>
           {row.description !== null && row.description.length > 0 && (
@@ -304,10 +303,10 @@ function TemplateRowView({
         <tr className="border-b border-slate-200 bg-slate-50">
           <td colSpan={7} className="px-5 py-3">
             {/* The questions, framed like the lines of a claim: a table of its own inside the row. */}
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50/70">
-                  <tr className="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
+                  <tr className="border-b border-slate-200 text-left text-[13px] text-slate-500">
                     <th scope="col" className="px-3 py-2 font-medium">
                       <T k="kpi.template.form.item.competency" />
                     </th>
@@ -323,7 +322,7 @@ function TemplateRowView({
                         <span className="block">
                           {item.competencyName}
                           {item.category !== null && (
-                            <span className="ml-1.5 text-xs text-slate-400">
+                            <span className="ml-1.5 text-xs text-slate-500">
                               <T k={CATEGORY_LABELS[item.category]} />
                             </span>
                           )}
@@ -332,7 +331,7 @@ function TemplateRowView({
                           <span className="block text-xs text-slate-500">{item.description}</span>
                         )}
                         {item.competencyRetired === true && (
-                          <span className="block text-xs text-amber-700">
+                          <span className="block text-xs text-slate-800">
                             <T k="kpi.template.retiredItem" />
                           </span>
                         )}
@@ -610,10 +609,10 @@ function TemplateDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="space-y-2 pb-2">
-          <div className="overflow-hidden rounded-lg border border-slate-200">
+          <div className="overflow-hidden rounded-[1px] border border-slate-200">
             <table className="w-full text-sm">
               <thead className="bg-slate-50/70">
-                <tr className="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
+                <tr className="border-b border-slate-200 text-left text-[13px] text-slate-500">
                   <th scope="col" className="px-3 py-2 font-medium">
                     <T k="kpi.template.form.item.competency" />
                   </th>
@@ -639,8 +638,8 @@ function TemplateDialog({
                           setItem(item.key, { competencyId: event.target.value, retiredName: null })
                         }
                         className={cn(
-                          'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800',
-                          item.retiredName === null ? 'border-slate-300' : 'border-amber-400',
+                          'w-full rounded-[1px] border bg-white px-3 py-2 text-sm text-slate-800',
+                          item.retiredName === null ? 'border-slate-300' : 'border-slate-400',
                         )}
                       >
                         <option value="">{t('kpi.template.form.item.competency.placeholder')}</option>
@@ -680,7 +679,7 @@ function TemplateDialog({
                         max={100}
                         value={item.weight}
                         onChange={(event) => setItem(item.key, { weight: event.target.value })}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums text-slate-800"
+                        className="w-full rounded-[1px] border border-slate-300 bg-white px-3 py-2 text-right text-sm tabular-nums text-slate-800"
                       />
                     </td>
                     <td className="px-2 py-2 text-right">
@@ -708,7 +707,7 @@ function TemplateDialog({
           {/* The total on a tinted strip, because it is what the save is refused on. */}
           <div
             className={cn(
-              'flex flex-wrap items-baseline justify-between gap-2 rounded-lg border px-3 py-2.5',
+              'flex flex-wrap items-baseline justify-between gap-2 rounded-[1px] border px-3 py-2.5',
               balanced
                 ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
                 : 'border-rose-200 bg-rose-50 text-rose-900',
@@ -732,7 +731,7 @@ function TemplateDialog({
           )}
 
           {retired !== null && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="warn">
               <T k="kpi.template.form.retired" vars={{ name: retired }} />
             </PanelNote>
           )}

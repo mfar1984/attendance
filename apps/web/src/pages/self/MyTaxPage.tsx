@@ -27,7 +27,7 @@ export function MyTaxPage(): ReactNode {
           <T k="my.payslip.back" />
         </Link>
         <select
-          className="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+          className="ml-auto rounded-[1px] border border-slate-300 bg-white px-3 py-1.5 text-sm"
           value={year}
           onChange={(event) => setYear(Number(event.target.value))}
           aria-label="year"
@@ -45,7 +45,7 @@ export function MyTaxPage(): ReactNode {
       {data !== null && (
         <>
           <SelfCard title={<T k="my.statutory.title" vars={{ year: String(data.year) }} />} subtitle={<T k="my.statutory.subtitle" />}>
-            <div className="space-y-3 px-4 py-4 md:px-5">
+            <div className="space-y-3 px-4 py-4 md:px-6">
               <PanelNote>
                 <T k="my.statutory.note" />
               </PanelNote>
@@ -70,7 +70,7 @@ export function MyTaxPage(): ReactNode {
                 </EmptyRow>
               </ul>
             ) : (
-              <dl className="grid gap-x-6 gap-y-2 px-4 py-4 text-sm sm:grid-cols-2 md:px-5">
+              <dl className="grid gap-x-6 gap-y-2 px-4 py-4 text-sm sm:grid-cols-2 md:px-6">
                 <div>
                   <dt className="text-xs text-slate-500"><T k="statutory.field.prevEmployerName" /></dt>
                   <dd className="text-slate-800">{declaration.prevEmployerName ?? '—'}</dd>

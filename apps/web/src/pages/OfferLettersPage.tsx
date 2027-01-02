@@ -1,4 +1,4 @@
-import { Check, Copy, Eye, FileDown, Plus, Send, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import { Check, Copy, Eye, FileDown, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -37,10 +37,10 @@ const STATUSES: OfferDisplayStatus[] = ['draft', 'sent', 'accepted', 'declined',
 
 const STATUS_DOT: Record<OfferDisplayStatus, string> = {
   draft: 'bg-slate-400',
-  sent: 'bg-sky-500',
+  sent: 'bg-brand-600',
   accepted: 'bg-emerald-500',
   declined: 'bg-rose-500',
-  expired: 'bg-amber-500',
+  expired: 'border-2 border-slate-500',
   withdrawn: 'bg-slate-300',
 };
 
@@ -132,13 +132,12 @@ export function OfferLettersPage(): ReactNode {
       />
 
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
 
       <RecordTable
-        framed
         loading={loading}
         rowCount={rows.length}
         empty={<T k="offer.empty" />}
@@ -371,7 +370,7 @@ function LetterFormDialog({
               <T k="offer.form.applicant" />
             </span>
             {applicant ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                 <CodePill code={applicant.applicantNo} />
                 <span className="font-medium text-slate-800">{applicant.fullName}</span>
                 <span className="text-xs text-slate-500">{applicant.posting.title}</span>
@@ -390,9 +389,9 @@ function LetterFormDialog({
                   onChange={(event) => setApplicantQuery(event.target.value)}
                   placeholder={t('offer.form.applicant.search')}
                   aria-label={t('offer.form.applicant.search')}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="w-full rounded-[1px] border border-slate-300 px-3 py-2 text-sm"
                 />
-                <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200">
+                <div className="max-h-36 overflow-y-auto rounded-[1px] border border-slate-200">
                   {candidates.length === 0 ? (
                     <p className="px-3 py-2 text-xs text-slate-500">
                       <T k="offer.form.applicant.none" />
@@ -535,14 +534,14 @@ function LetterFormDialog({
 export function PlaceholderList({ names }: { names: string[] }): ReactNode {
   if (names.length === 0) return null;
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+    <div className="rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
       <p className="mb-1.5">
         <T k="offer.form.placeholders" />
       </p>
       <div className="flex flex-wrap gap-1.5">
         {names.map((name) => (
-          <span key={name} className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5">
-            <code className="font-mono text-[11px] text-slate-800">{`{{${name}}}`}</code>
+          <span key={name} className="inline-flex items-center gap-1 rounded-[1px] border border-slate-200 bg-white px-1.5 py-0.5">
+            <code className="font-mono text-[13px] text-slate-800">{`{{${name}}}`}</code>
             <span className="text-slate-500">
               <T k={`offer.ph.${name}` as never} />
             </span>
@@ -636,7 +635,7 @@ function LetterDetailDialog({
             </DetailGrid>
 
             {letter.displayStatus === 'expired' && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+              <PanelNote tone="warn">
                 <T k="offer.detail.expiredNote" />
               </PanelNote>
             )}
@@ -644,10 +643,10 @@ function LetterDetailDialog({
             {link !== null && <LinkBox link={link} />}
 
             <div>
-              <p className="mb-1.5 text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+              <p className="mb-1.5 text-[13px] font-medium text-slate-500">
                 <T k="offer.detail.preview" />
               </p>
-              <div className="max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-slate-700">
+              <div className="max-h-80 overflow-y-auto rounded-[1px] border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-slate-700">
                 <p className="mb-3 font-semibold text-slate-800">{letter.rendered.subject}</p>
                 <p className="whitespace-pre-wrap">{letter.rendered.body}</p>
               </div>
@@ -658,7 +657,7 @@ function LetterDetailDialog({
                 href={offerApi.pdfUrl(letter.id)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-[1px] border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
               >
                 <FileDown className="size-4" aria-hidden />
                 <T k="offer.action.pdf" />
@@ -745,12 +744,12 @@ function LetterDetailDialog({
 function LinkBox({ link }: { link: string }): ReactNode {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="space-y-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5">
+    <div className="space-y-2 rounded-[1px] border border-emerald-300 bg-emerald-50 px-3 py-2.5">
       <p className="text-sm font-medium text-emerald-900">
         <T k="offer.link.title" />
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <code className="min-w-0 flex-1 rounded border border-emerald-200 bg-white px-2 py-1 font-mono text-xs break-all text-slate-800">
+        <code className="min-w-0 flex-1 rounded-[1px] border border-emerald-200 bg-white px-2 py-1 font-mono text-xs break-all text-slate-800">
           {link}
         </code>
         <Button
@@ -799,7 +798,7 @@ function SendDialog({
 
   const option = (value: 'email' | 'manual', label: ReactNode, disabled = false): ReactNode => (
     <label
-      className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+      className={`flex items-start gap-2 rounded-[1px] border px-3 py-2 text-sm ${
         channel === value ? 'border-brand-500 bg-brand-50' : 'border-slate-200'
       } ${disabled ? 'opacity-50' : 'cursor-pointer'}`}
     >

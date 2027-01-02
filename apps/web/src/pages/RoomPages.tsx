@@ -267,7 +267,7 @@ export function RoomBookingsPage(): ReactNode {
 
         {/* Laptop: rooms down, days across. */}
         {rooms.length > 0 && (
-          <div className="hidden overflow-x-auto rounded-lg border border-slate-200 md:block">
+          <div className="hidden overflow-x-auto rounded-[1px] border border-slate-200 md:block">
             <table className="w-full min-w-[56rem] table-fixed text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-600">
@@ -275,7 +275,7 @@ export function RoomBookingsPage(): ReactNode {
                     <T k="room.book.room" />
                   </th>
                   {days.map((day) => (
-                    <th key={day} className={`px-2 py-2 text-left font-medium ${day === todayIso() ? 'text-sky-700' : ''}`}>
+                    <th key={day} className={`px-2 py-2 text-left font-medium ${day === todayIso() ? 'text-brand-700' : ''}`}>
                       {weekdayName(day, locale)} {day.slice(8, 10)}/{day.slice(5, 7)}
                     </th>
                   ))}
@@ -308,13 +308,13 @@ export function RoomBookingsPage(): ReactNode {
                               key={row.id}
                               type="button"
                               onClick={() => setSelected(row)}
-                              className={`block w-full rounded px-1.5 py-1 text-left ${
-                                row.status === 'cancelled' ? 'bg-slate-100 text-slate-400 line-through' : 'bg-sky-100 text-sky-900 hover:bg-sky-200'
+                              className={`block w-full rounded-[1px] px-1.5 py-1 text-left ${
+                                row.status === 'cancelled' ? 'bg-slate-100 text-slate-500 line-through' : 'bg-slate-100 text-slate-800 hover:bg-slate-100'
                               }`}
                             >
                               <span className="block font-medium tabular-nums">{timeRange(row.startsAt, row.endsAt)}</span>
                               <span className="block truncate">{row.title}</span>
-                              <span className="block truncate text-[11px] opacity-75">{row.staff.fullName}</span>
+                              <span className="block truncate text-[13px] opacity-75">{row.staff.fullName}</span>
                             </button>
                           ))}
                           {room.active !== false && can('schedule.roomBookings', 'create') && day >= todayIso() && (
@@ -322,7 +322,7 @@ export function RoomBookingsPage(): ReactNode {
                               type="button"
                               aria-label={t('room.book')}
                               onClick={() => setBooking({ roomId: room.id, date: day })}
-                              className="block w-full rounded border border-dashed border-slate-200 py-0.5 text-slate-400 hover:border-sky-300 hover:text-sky-700"
+                              className="block w-full rounded-[1px] border border-dashed border-slate-200 py-0.5 text-slate-500 hover:border-slate-300 hover:text-brand-700"
                             >
                               +
                             </button>
@@ -343,11 +343,11 @@ export function RoomBookingsPage(): ReactNode {
             const today = items.filter((row) => localDay(row.startsAt) === day);
             return (
               <section key={day}>
-                <h3 className={`text-xs font-semibold ${day === todayIso() ? 'text-sky-700' : 'text-slate-600'}`}>
+                <h3 className={`text-xs font-semibold ${day === todayIso() ? 'text-brand-700' : 'text-slate-600'}`}>
                   {weekdayName(day, locale)} {formatDateOnly(day)}
                 </h3>
                 {today.length === 0 ? (
-                  <p className="text-xs text-slate-400">—</p>
+                  <p className="text-xs text-slate-500">—</p>
                 ) : (
                   <ul className="mt-1 space-y-1">
                     {today.map((row) => (
@@ -355,8 +355,8 @@ export function RoomBookingsPage(): ReactNode {
                         <button
                           type="button"
                           onClick={() => setSelected(row)}
-                          className={`w-full rounded-lg border px-3 py-2 text-left text-sm ${
-                            row.status === 'cancelled' ? 'border-slate-200 text-slate-400 line-through' : 'border-sky-200 bg-sky-50 text-sky-900'
+                          className={`w-full rounded-[1px] border px-3 py-2 text-left text-sm ${
+                            row.status === 'cancelled' ? 'border-slate-200 text-slate-500 line-through' : 'border-slate-300 bg-slate-100 text-slate-800'
                           }`}
                         >
                           <span className="font-medium tabular-nums">{timeRange(row.startsAt, row.endsAt)}</span> · {row.room.name}
@@ -518,12 +518,11 @@ export function RoomsPage(): ReactNode {
         }
       />
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       <RecordTable
-        framed
         loading={rows === null}
         rowCount={rows?.length ?? 0}
         empty={<T k="room.empty" />}

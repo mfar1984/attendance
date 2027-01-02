@@ -1,4 +1,3 @@
-import { Building2, TriangleAlert, UserRound } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -133,14 +132,12 @@ export function MonthlyReportPage(): ReactNode {
             id: 'staff',
             label: <T k="monthly.tab.staff" />,
             labelText: t('monthly.tab.staff'),
-            icon: <UserRound className="size-4" aria-hidden />,
             count: data?.total,
           },
           {
             id: 'departments',
             label: <T k="monthly.tab.departments" />,
             labelText: t('monthly.tab.departments'),
-            icon: <Building2 className="size-4" aria-hidden />,
             count: data === null ? undefined : departments.length,
           },
         ]}
@@ -225,10 +222,10 @@ export function MonthlyReportPage(): ReactNode {
       </FilterRow>
 
       {/* The totals for whatever the filters above select, so they sit under them. */}
-      <PanelBody className="space-y-4 pb-0">
+      <PanelBody className="space-y-4">
         <Feedback error={error} />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
           <StatTile
             label={<T k="monthly.stat.presentDays" />}
             value={number.format(org?.presentDays ?? 0)}
@@ -279,7 +276,7 @@ export function MonthlyReportPage(): ReactNode {
           is a short day, and a short day is short pay.
         */}
         {unresolved > 0 && (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="warn">
             {/*
               One sentence with three slots rather than prose broken around a `<strong>`, a
               conditional clause and a `<Link>`. Splitting it would fix where each piece sits, and in
@@ -321,7 +318,6 @@ export function MonthlyReportPage(): ReactNode {
       {tab === 'staff' ? (
         <>
           <RecordTable
-            framed
             loading={loading}
             rowCount={data?.rows.length ?? 0}
             empty={<T k="monthly.empty" />}
@@ -365,7 +361,6 @@ export function MonthlyReportPage(): ReactNode {
       ) : (
         <>
           <RecordTable
-            framed
             loading={loading}
             rowCount={departments.length}
             empty={<T k="monthly.byDept.empty" />}
@@ -418,23 +413,22 @@ function DepartmentRow({ row }: { row: DepartmentTotal }): ReactNode {
     <tr
       className={cn(
         'border-b border-slate-100 hover:bg-slate-50/70',
-        (row.absentDays > 0 || row.openExceptions > 0) && 'bg-amber-50/40',
       )}
     >
       <td className="px-5 py-2.5 font-medium text-slate-800">{row.name}</td>
       <td className="px-2 py-2.5 text-right text-xs text-slate-600 tabular-nums">
         {row.staffCount}
       </td>
-      <td className="px-2 py-2.5 text-right text-xs text-emerald-700 tabular-nums">
+      <td className="px-2 py-2.5 text-right text-xs text-slate-800 tabular-nums">
         {row.presentDays}
       </td>
-      <CountCell value={row.lateDays} tone="text-amber-700" />
+      <CountCell value={row.lateDays} tone="text-slate-800" />
       <CountCell value={row.absentDays} tone="font-medium text-rose-700" />
-      <CountCell value={row.incompleteDays} tone="text-orange-700" />
+      <CountCell value={row.incompleteDays} tone="text-slate-800" />
       <td className="px-2 py-2.5 text-right font-mono text-xs text-slate-700 tabular-nums">
         {formatHours(row.workedMinutes)}
       </td>
-      <CountCell value={row.openExceptions} tone="font-medium text-amber-700" />
+      <CountCell value={row.openExceptions} tone="font-medium text-slate-800" />
     </tr>
   );
 }
@@ -450,7 +444,6 @@ function SummaryRow({
 }): ReactNode {
   const { formatHours } = useDuration();
   const { t } = useLabels();
-  const problem = row.absentDays > 0 || row.incompleteDays > 0 || row.openExceptions > 0;
   // A person with no records at all in the period usually cannot scan rather than did not work,
   // so it reads differently from a zero.
   const noRecords = row.scheduledDays === 0 && row.leaveDays === 0 && row.restDays === 0;
@@ -461,19 +454,17 @@ function SummaryRow({
         className={cn(
           'border-b border-slate-100',
           expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          problem && !expanded && 'bg-amber-50/40',
-          noRecords && !expanded && 'bg-rose-50/40',
         )}
       >
         <td className="px-5 py-2.5">
           <span className="block font-medium text-slate-800">{row.staff.fullName}</span>
-          <span className="block font-mono text-[11px] text-slate-400">{row.staff.employeeNo}</span>
+          <span className="block font-mono text-[13px] text-slate-500">{row.staff.employeeNo}</span>
         </td>
         <td className="px-2 py-2.5 text-xs text-slate-600">{row.staff.department?.name ?? '—'}</td>
-        <td className="px-2 py-2.5 text-right text-xs text-emerald-700 tabular-nums">
+        <td className="px-2 py-2.5 text-right text-xs text-slate-800 tabular-nums">
           {row.presentDays}
         </td>
-        <CountCell value={row.lateDays} tone="text-amber-700" />
+        <CountCell value={row.lateDays} tone="text-slate-800" />
         <CountCell value={row.absentDays} tone="font-medium text-rose-700" />
         <CountCell value={row.leaveDays} tone="text-slate-600" />
         <td className="px-2 py-2.5 text-right font-mono text-xs text-slate-700 tabular-nums">
@@ -483,7 +474,7 @@ function SummaryRow({
           {row.overtimeMinutes === 0 ? (
             <span className="text-slate-300">—</span>
           ) : (
-            <span className="text-emerald-700">{formatHours(row.overtimeMinutes)}</span>
+            <span className="text-slate-800">{formatHours(row.overtimeMinutes)}</span>
           )}
         </td>
         <td className="px-2 py-2.5 pr-4">
@@ -529,7 +520,7 @@ function SummaryRow({
                 value={String(row.openExceptions)}
               />
               <Detail label={<T k="staff.detail.location" />} value={row.staff.location?.name ?? '—'} />
-              <Detail label={<T k="staff.detail.staffId" />} value={String(row.staff.id)} mono />
+              <Detail label={<T k="staff.detail.staffId" />} value={String(row.staff.id)} />
             </DetailGrid>
 
             {/*
@@ -540,7 +531,6 @@ function SummaryRow({
               <PanelNote
                 tone="danger"
                 className="mt-3"
-                icon={<TriangleAlert className="size-3.5" aria-hidden />}
               >
                 <T k="monthly.detail.noRecords" />
               </PanelNote>

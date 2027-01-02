@@ -1,5 +1,5 @@
 import type { LabelKey } from '@attendance/shared';
-import { CircleCheck, Download, FileUp, Loader2, Play, ScanFace, TriangleAlert } from 'lucide-react';
+import { Download, FileUp, Loader2, Play } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Feedback } from '../components/Dialog';
@@ -17,6 +17,7 @@ import {
 import { Badge, Button, CheckCard, StatTile } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { InfoTip } from '../components/InfoTip';
 import { cn } from '../lib/cn';
 import { lookupsApi, type Lookups } from '../lib/operations-api';
 import { T, TEnum, useLabels } from '../lib/translation';
@@ -314,7 +315,7 @@ export function BulkImportPage(): ReactNode {
           can(SCREEN, 'template') ? (
             <a
               href="/api/staff/import/template"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-[1px] border border-slate-300 bg-white px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50"
             >
               <Download className="size-4" aria-hidden />
               <T k="import.template" />
@@ -343,17 +344,15 @@ export function BulkImportPage(): ReactNode {
                 <FileUp className="size-4" aria-hidden />
                 <T k="import.pick" />
               </Button>
+              {/* A format rule for the one input on this step, so it is that input's hint. */}
+              <InfoTip label={<T k="import.pick" />} text={<T k="import.commas" />} />
               {fileName !== null && (
                 <span className="font-mono text-xs text-slate-600">{fileName}</span>
               )}
               {busy && (
-                <Loader2 className="size-4 animate-spin text-slate-400" aria-label={t('app.loading')} />
+                <Loader2 className="size-4 animate-spin text-slate-500" aria-label={t('app.loading')} />
               )}
             </div>
-            {/* A format rule for the one input on this step, so it is that input's hint. */}
-            <p className="mt-1.5 text-xs text-slate-500">
-              <T k="import.commas" />
-            </p>
           </div>
         )}
 
@@ -398,8 +397,8 @@ export function BulkImportPage(): ReactNode {
 
           {/* The one note on the preview: committing creates these, and nobody asked for them by name. */}
           {(preview.newDepartments.length > 0 || preview.newLocations.length > 0) && (
-            <PanelBody className="pb-0">
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelBody>
+              <PanelNote tone="warn">
                 <T k="import.newRefs" />
                 {preview.newDepartments.length > 0 && (
                   <span className="mt-1 block">
@@ -422,7 +421,6 @@ export function BulkImportPage(): ReactNode {
           )}
 
           <RecordTable
-            framed
             loading={false}
             rowCount={filtered.length}
             empty={<T k="import.preview.empty" />}
@@ -440,7 +438,6 @@ export function BulkImportPage(): ReactNode {
                 key={line.line}
                 className={cn(
                   'border-b border-slate-100 hover:bg-slate-50/70',
-                  line.state === 'problem' && 'bg-rose-50/40',
                 )}
               >
                 <td className="px-5 py-2.5 font-mono text-xs text-slate-500 tabular-nums">
@@ -469,7 +466,7 @@ export function BulkImportPage(): ReactNode {
                 <td className="px-2 py-2.5 text-xs text-slate-600">{line.department ?? '—'}</td>
                 <td className="px-2 py-2.5 text-xs text-slate-600">{line.location ?? '—'}</td>
                 <td className="px-2 py-2.5">
-                  <Badge tone={STATE_TONES[line.state]} className="uppercase">
+                  <Badge tone={STATE_TONES[line.state]}>
                     <T k={STATE_LABELS[line.state]} />
                   </Badge>
                 </td>
@@ -523,7 +520,6 @@ export function BulkImportPage(): ReactNode {
                             : [...current, device.id],
                         )
                       }
-                      icon={<ScanFace className="size-4" aria-hidden />}
                       title={device.name}
                     />
                   ))}
@@ -566,7 +562,6 @@ export function BulkImportPage(): ReactNode {
                 tone={
                   job.status === 'running' ? 'info' : job.status === 'done' ? 'success' : 'danger'
                 }
-                className="uppercase"
               >
                 <T
                   k={
@@ -629,7 +624,7 @@ export function BulkImportPage(): ReactNode {
             <Feedback error={job.error ?? null} />
 
             {job.status === 'done' && job.pushFailed === 0 && (
-              <PanelNote tone="success" icon={<CircleCheck className="size-3.5" aria-hidden />}>
+              <PanelNote tone="success">
                 <T k="import.done" />
               </PanelNote>
             )}
@@ -643,7 +638,6 @@ export function BulkImportPage(): ReactNode {
               />
 
               <RecordTable
-                framed
                 loading={false}
                 rowCount={job.failures.length}
                 empty={null}
@@ -656,13 +650,13 @@ export function BulkImportPage(): ReactNode {
                 {job.failures.map((failure, index) => (
                   <tr
                     key={`${failure.employeeNo}-${failure.deviceName}-${String(index)}`}
-                    className="border-b border-slate-100 bg-amber-50/40"
+                    className="border-b border-slate-100"
                   >
                     <td className="px-5 py-2.5 font-mono text-xs text-slate-700">
                       {failure.employeeNo}
                     </td>
                     <td className="px-2 py-2.5 text-xs text-slate-700">{failure.deviceName}</td>
-                    <td className="px-2 py-2.5 font-mono text-[11px] text-amber-900">
+                    <td className="px-2 py-2.5 font-mono text-[13px] text-slate-800">
                       {failure.error}
                     </td>
                   </tr>

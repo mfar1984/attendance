@@ -756,7 +756,7 @@ function CreateAccountDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4 [&>.sticky]:-bottom-4">
+      <div className="space-y-4">
         <Feedback error={error} />
 
         {/* Name first, then the form — the same two stages as every form that names a person. */}
@@ -903,7 +903,7 @@ function EditAccountDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4 [&>.sticky]:-bottom-4">
+      <div className="space-y-4">
         <Feedback error={error} />
 
         <div className="grid items-start gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -1020,7 +1020,7 @@ function ResetPasswordDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4 [&>.sticky]:-bottom-4">
+      <div className="space-y-4">
         <Feedback error={error} />
 
         <PasswordField

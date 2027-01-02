@@ -1,5 +1,5 @@
 import { isSelfServiceOnly } from '@attendance/shared';
-import { CircleAlert, Fingerprint, IdCard, Loader2, Radio, Router, ScanFace } from 'lucide-react';
+import { Fingerprint, IdCard, Loader2, ScanFace } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router';
 
@@ -16,6 +16,8 @@ import { SetupChecklist } from '../components/SetupChecklist';
 import { StatTile } from '../components/ui';
 import type { DashboardDevice, DashboardException, DashboardScan } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { OwnSectionTabs } from '../components/layout/SectionTabs';
+import { StateText, StateWord, type SheetState } from '../components/SettingsSheet';
 import { cn } from '../lib/cn';
 import { EXCEPTION_LABELS, formatterLocale } from '../lib/operations-api';
 import { T, useLabels } from '../lib/translation';
@@ -35,7 +37,7 @@ export function DashboardPage(): ReactNode {
   if (loading && !data) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
+        <Loader2 className="size-5 animate-spin text-slate-500" aria-label={t('app.loading')} />
       </div>
     );
   }
@@ -66,9 +68,13 @@ export function DashboardPage(): ReactNode {
 
   return (
     <div className="space-y-5">
+      <OwnSectionTabs />
+      <h1 className="mb-3 flex min-h-10 items-center text-xl font-semibold text-slate-800">
+        <T k="nav.dashboard" />
+      </h1>
       {data.setup !== undefined && <SetupChecklist steps={data.setup} />}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
         <StatTile
           label={<T k="dashboard.stat.present" />}
           value={number.format(today.present)}
@@ -88,7 +94,7 @@ export function DashboardPage(): ReactNode {
         <StatTile
           label={<T k="dashboard.stat.absent" />}
           value={number.format(today.absent)}
-          tone="danger"
+          tone={today.absent > 0 ? 'danger' : 'neutral'}
         />
         <StatTile
           label={<T k="dashboard.stat.onLeave" />}
@@ -107,7 +113,7 @@ export function DashboardPage(): ReactNode {
         />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3 [&>*]:mt-0 [&>*]:min-w-0">
         <div className="xl:col-span-2">
           <PanelCard title={<T k="dashboard.scans.title" />}>
             <PanelSection
@@ -122,9 +128,8 @@ export function DashboardPage(): ReactNode {
               action={
                 <Link
                   to="/kehadiran/monitor"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-[1px] border border-slate-300 h-9 px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  <Radio className="size-3.5" aria-hidden />
                   <T k="dashboard.scans.monitor" />
                 </Link>
               }
@@ -165,7 +170,7 @@ export function DashboardPage(): ReactNode {
             action={
               <Link
                 to="/kehadiran/pengecualian"
-                className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center rounded-[1px] border border-slate-300 h-9 px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 <T k="dashboard.exceptions.open" />
               </Link>
@@ -179,7 +184,7 @@ export function DashboardPage(): ReactNode {
               </PanelNote>
             </PanelBody>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-200 border-t border-slate-200">
               {exceptions.map((exception) => (
                 <ExceptionRow key={exception.id} exception={exception} />
               ))}
@@ -195,9 +200,8 @@ export function DashboardPage(): ReactNode {
           action={
             <Link
               to="/tetapan/peranti"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-[1px] border border-slate-300 h-9 px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              <Router className="size-3.5" aria-hidden />
               <T k="dashboard.devices.manage" />
             </Link>
           }
@@ -225,6 +229,12 @@ export function DashboardPage(): ReactNode {
   );
 }
 
+const DEVICE_STATE: Record<string, SheetState> = {
+  online: 'ok',
+  degraded: 'attention',
+  offline: 'bad',
+};
+
 function ScanRow({ scan }: { scan: DashboardScan }): ReactNode {
   const Icon = METHOD_ICONS[scan.method] ?? ScanFace;
 
@@ -235,10 +245,10 @@ function ScanRow({ scan }: { scan: DashboardScan }): ReactNode {
       </td>
       <td className="px-2 py-2">
         <span className="flex items-center gap-1.5">
-          <Icon className="size-3.5 shrink-0 text-slate-400" aria-hidden />
+          <Icon className="size-3.5 shrink-0 text-slate-500" aria-hidden />
           <span className="min-w-0">
             <span className="block truncate text-slate-800">{scan.name}</span>
-            <span className="block font-mono text-[11px] text-slate-400">{scan.employeeNo}</span>
+            <span className="block font-mono text-[13px] text-slate-500">{scan.employeeNo}</span>
           </span>
         </span>
       </td>
@@ -250,21 +260,13 @@ function ScanRow({ scan }: { scan: DashboardScan }): ReactNode {
           would make this view disagree with the raw device log.
         */}
         {scan.suppressed ? (
-          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600">
-            <T k="scan.suppressed" />
-          </span>
+          <StateWord><T k="scan.suppressed" /></StateWord>
         ) : scan.direction === 'in' ? (
-          <span className="inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-700">
-            <T k="scan.in" />
-          </span>
+          <StateWord><T k="scan.in" /></StateWord>
         ) : scan.direction === 'out' ? (
-          <span className="inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-sky-700">
-            <T k="scan.out" />
-          </span>
+          <StateWord><T k="scan.out" /></StateWord>
         ) : (
-          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600">
-            <T k="scan.undecided" />
-          </span>
+          <StateWord><T k="scan.undecided" /></StateWord>
         )}
       </td>
     </tr>
@@ -276,8 +278,7 @@ function ExceptionRow({ exception }: { exception: DashboardException }): ReactNo
   const who = exception.name ?? exception.employeeNo;
 
   return (
-    <li className="flex gap-2.5 px-5 py-2.5">
-      <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
+    <li className="px-4 py-2.5 md:px-6">
       <div className="min-w-0">
         {/* Falls back to the raw enum value: an unmapped kind should still be readable
             rather than rendering as blank. */}
@@ -289,7 +290,7 @@ function ExceptionRow({ exception }: { exception: DashboardException }): ReactNo
           {formatDateTime(exception.occurredAt)}
         </p>
         {exception.detail !== null && (
-          <p className="truncate text-xs text-slate-400">
+          <p className="truncate text-xs text-slate-500">
             <ExceptionDetail detail={exception.detail} />
           </p>
         )}
@@ -307,25 +308,16 @@ function DeviceRow({
 }): ReactNode {
   const drift = device.clockDriftSeconds;
   const drifting = drift !== null && Math.abs(drift) > threshold;
-  const unhealthy = device.status === 'offline' || device.status === 'degraded';
 
   return (
-    <tr className={cn('border-b border-slate-100', (unhealthy || drifting) && 'bg-rose-50/40')}>
+    <tr className={"border-b border-slate-100"}>
       <td className="px-5 py-2.5">
         <span className="block font-medium text-slate-800">{device.name}</span>
-        <span className="block text-[11px] text-slate-400">{device.model ?? '—'}</span>
+        <span className="block text-[13px] text-slate-500">{device.model ?? '—'}</span>
       </td>
       <td className="px-2 py-2.5 font-mono text-xs text-slate-600">{device.host}</td>
       <td className="px-2 py-2.5">
-        <span
-          className={cn(
-            'inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide',
-            device.status === 'online' && 'bg-emerald-50 text-emerald-700',
-            device.status === 'degraded' && 'bg-amber-50 text-amber-800',
-            device.status === 'offline' && 'bg-rose-50 text-rose-700',
-            device.status === 'unknown' && 'bg-slate-100 text-slate-600',
-          )}
-        >
+        <StateText state={DEVICE_STATE[device.status] ?? 'off'}>
           {device.status === 'online' ? (
             <T k="device.status.online" />
           ) : device.status === 'degraded' ? (
@@ -335,18 +327,18 @@ function DeviceRow({
           ) : (
             <T k="device.status.unknown" />
           )}
-        </span>
+        </StateText>
       </td>
       <td className="px-2 py-2.5">
         <CapacityBar enrolled={device.enrolled} capacity={device.capacity} />
       </td>
       <td className="px-2 py-2.5">
         {drifting ? (
-          <span className="inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-800">
+          <span className="text-[13px] font-medium text-rose-700">
             {formatDrift(drift)}
           </span>
         ) : drift === null ? (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-xs text-slate-500">—</span>
         ) : (
           <span className="text-xs text-slate-500">
             <T
@@ -390,7 +382,7 @@ function CapacityBar({ enrolled, capacity }: { enrolled: number; capacity: numbe
   const safeCapacity = capacity > 0 ? capacity : 1;
   const ratio = enrolled / safeCapacity;
   const percent = Math.min(100, Math.round(ratio * 100));
-  const tone = ratio >= 0.95 ? 'bg-rose-500' : ratio >= 0.8 ? 'bg-amber-500' : 'bg-emerald-500';
+  const tone = ratio >= 0.95 ? 'bg-rose-500' : ratio >= 0.8 ? 'bg-rose-400' : 'bg-slate-500';
 
   return (
     <div className="flex items-center gap-2">
@@ -405,7 +397,7 @@ function CapacityBar({ enrolled, capacity }: { enrolled: number; capacity: numbe
       </div>
       <span className="font-mono text-xs tabular-nums text-slate-600">
         {enrolled}
-        <span className="text-slate-400">/{capacity}</span>
+        <span className="text-slate-500">/{capacity}</span>
       </span>
     </div>
   );

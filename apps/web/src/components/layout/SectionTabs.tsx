@@ -1,38 +1,4 @@
 import {
-  Archive,
-  Banknote,
-  BarChart3,
-  Briefcase,
-  CalendarRange,
-  ClipboardCheck,
-  ClipboardList,
-  Coins,
-  Download,
-  FileBarChart,
-  FileSpreadsheet,
-  Gift,
-  HandCoins,
-  Inbox,
-  Landmark,
-  Link2,
-  ListChecks,
-  MessageSquareText,
-  Percent,
-  Receipt,
-  ScanFace,
-  ScrollText,
-  Settings,
-  ShieldCheck,
-  Target,
-  TriangleAlert,
-  Upload,
-  UserCog,
-  UserPlus,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react';
-import {
   createContext,
   useContext,
   useId,
@@ -48,49 +14,6 @@ import { useAuth } from '../../lib/auth';
 import { cn } from '../../lib/cn';
 import { navOwner, visibleTabs } from '../../lib/nav';
 import { T, useLabels } from '../../lib/translation';
-
-/**
- * An icon per tab, by label key.
- *
- * Here rather than on the nav entries because it is how the strip is drawn, not what the
- * navigation is. A tab with no entry is drawn without one.
- */
-const TAB_ICONS: Record<string, LucideIcon> = {
-  'nav.tab.records': ClipboardList,
-  'nav.attendance.rawLog': ScrollText,
-  'nav.attendance.exceptions': TriangleAlert,
-  'nav.attendance.justifications': MessageSquareText,
-  'nav.tab.directory': Users,
-  'staff.tab.terminal': Download,
-  'nav.staff.import': Upload,
-  'nav.tab.enrolment': ScanFace,
-  'nav.tab.mapping': Link2,
-  'nav.tab.requests': Inbox,
-  'nav.tab.settings': Settings,
-  'nav.tab.staffClaims': Receipt,
-  'nav.tab.expenses': Wallet,
-  'nav.tab.claimSettings': Settings,
-  'nav.tab.expenseSettings': Settings,
-  'nav.hr.career': Briefcase,
-  'nav.hr.applicants': UserPlus,
-  'nav.tab.archive': Archive,
-  'nav.tab.kpiAssignments': Target,
-  'nav.tab.kpiReviews': ClipboardCheck,
-  'nav.tab.kpiResults': BarChart3,
-  'nav.tab.kpiTemplates': ListChecks,
-  'nav.tab.kpiPeriods': CalendarRange,
-  'nav.tab.payrollPeriods': CalendarRange,
-  'nav.hr.allowances': Coins,
-  'nav.hr.bonuses': Gift,
-  'nav.hr.commissions': Percent,
-  'nav.hr.loans': Landmark,
-  'nav.hr.advances': HandCoins,
-  'nav.reports.monthly': FileBarChart,
-  'nav.reports.payroll': Banknote,
-  'nav.reports.builder': FileSpreadsheet,
-  'nav.tab.users': UserCog,
-  'nav.tab.roles': ShieldCheck,
-};
 
 /**
  * Lets the page's first card carry the tabs, under its title, the way the Logs card does.
@@ -121,41 +44,30 @@ function useTabs(): { label: string; tabs: ReturnType<typeof visibleTabs> } | nu
   return { label: t(owner.item.labelKey), tabs };
 }
 
-/**
- * The strip itself: the same underlined tabs as `PanelTabs`, as links.
- *
- * `overflow-y-hidden` is not decoration. Each tab is pulled down a pixel (`-mb-px`) so its
- * underline sits on the strip's border, and a box that scrolls sideways also scrolls up and
- * down — so that one pixel gave every strip a vertical scrollbar, drawn as a pair of arrows
- * at its right end on Windows.
- */
-function TabStrip({ className }: { className: string }): ReactNode {
+/** The entry's screens, as links. Drawn like the tabs of a settings page. */
+export function SectionTabs({ fallback = null }: { fallback?: ReactNode }): ReactNode {
   const found = useTabs();
-  if (found === null) return null;
+  if (found === null) return fallback;
 
   return (
-    <nav aria-label={found.label} className={cn('flex gap-1 overflow-x-auto overflow-y-hidden', className)}>
-      {found.tabs.map((tab) => {
-        const Icon = TAB_ICONS[tab.labelKey];
-        return (
-          <NavLink
-            key={tab.to}
-            to={tab.to}
-            end
-            className={({ isActive }) =>
-              cn(
-                '-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium',
-                isActive
-                  ? 'border-brand-600 text-brand-600'
-                  : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700',
-              )
-            }
-          >
-            {Icon !== undefined && <Icon className="size-4" aria-hidden />}
-            <T k={tab.labelKey} />
-          </NavLink>
-        );
-      })}
+    <nav aria-label={found.label} className="flex gap-6 overflow-x-auto overflow-y-hidden">
+      {found.tabs.map((tab) => (
+        <NavLink
+          key={tab.to}
+          to={tab.to}
+          end
+          className={({ isActive }) =>
+            cn(
+              'shrink-0 border-b-2 py-2.5 text-sm whitespace-nowrap',
+              isActive
+                ? 'border-brand-700 font-semibold text-slate-800'
+                : 'border-transparent text-slate-500 hover:text-slate-800',
+            )
+          }
+        >
+          <T k={tab.labelKey} />
+        </NavLink>
+      ))}
     </nav>
   );
 }
@@ -168,16 +80,14 @@ export function SectionTabsProvider({ children }: { children: ReactNode }): Reac
 
   return (
     <TabHostContext.Provider value={host}>
-      {!hosted && (
-        <TabStrip className="mb-3 rounded-xl border border-slate-200 bg-white px-3 shadow-sm" />
-      )}
+      {!hosted && <SectionTabs />}
       {children}
     </TabHostContext.Provider>
   );
 }
 
 /** Takes the tabs from the shell, for the first thing on the page to ask. */
-function useClaimedTabs(): boolean {
+export function useClaimedTabs(): boolean {
   const host = useContext(TabHostContext);
   const id = useId();
 
@@ -200,10 +110,4 @@ function useClaimedTabs(): boolean {
 export function OwnSectionTabs(): ReactNode {
   useClaimedTabs();
   return null;
-}
-
-/** For `PanelCard`: the tabs, if this card is the first on the page. Otherwise nothing. */
-export function CardSectionTabs(): ReactNode {
-  if (!useClaimedTabs()) return null;
-  return <TabStrip className="border-b border-slate-200 px-5" />;
 }

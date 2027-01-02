@@ -1,4 +1,4 @@
-import { Pencil, Plus, ShieldCheck, Trash2, TriangleAlert, UserMinus } from 'lucide-react';
+import { Pencil, Plus, Trash2, UserMinus } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
@@ -69,23 +69,23 @@ export function ComplaintSettingsPage(): ReactNode {
   return (
     <PanelCard title={<T k="complaint.settings.title" />} subtitle={<T k="complaint.settings.subtitle" />}>
       {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
+        <PanelBody>
           <Feedback error={error} notice={notice} />
         </PanelBody>
       )}
       {data !== null && data.unhandled > 0 && (
-        <PanelBody className="pb-0">
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+        <PanelBody>
+          <PanelNote tone="danger">
             <T k="complaint.settings.unhandled" vars={{ count: data.unhandled }} />
           </PanelNote>
         </PanelBody>
       )}
 
-      <PanelSection title={<T k="complaint.settings.handlers" />} />
+      <PanelSection
+        title={<T k="complaint.settings.handlers" />}
+        subtitle={<T k="complaint.settings.handlers.note" />}
+      />
       <PanelBody className="space-y-3">
-        <PanelNote tone="info" icon={<ShieldCheck className="size-3.5" aria-hidden />}>
-          <T k="complaint.settings.handlers.note" />
-        </PanelNote>
         {data !== null && (
           <>
             {data.handlers.length === 0 ? (
@@ -93,7 +93,7 @@ export function ComplaintSettingsPage(): ReactNode {
                 <T k="complaint.settings.noHandlers" />
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <ul className="divide-y divide-slate-100 rounded-[1px] border border-slate-200">
                 {data.handlers.map((handler) => (
                   <li key={handler.accountId} className="flex flex-wrap items-center gap-2 px-3 py-2">
                     <span className="min-w-0 flex-1 text-sm text-slate-800">
@@ -166,7 +166,6 @@ export function ComplaintSettingsPage(): ReactNode {
         }
       />
       <RecordTable
-        framed
         loading={data === null}
         rowCount={data?.categories.length ?? 0}
         empty={<T k="complaint.settings.noCategories" />}

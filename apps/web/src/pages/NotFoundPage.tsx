@@ -13,7 +13,7 @@ import { T } from '../lib/translation';
 export function NotFoundPage({ broken = false }: { broken?: boolean }): ReactNode {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-20 text-center">
-      <Compass className="size-8 text-slate-400" aria-hidden />
+      <Compass className="size-8 text-slate-500" aria-hidden />
       <h2 className="text-lg font-semibold text-slate-800">
         <T k={broken ? 'notFound.broken.title' : 'notFound.title'} />
       </h2>
@@ -22,7 +22,7 @@ export function NotFoundPage({ broken = false }: { broken?: boolean }): ReactNod
       </p>
       <Link
         to="/"
-        className="bg-brand-600 hover:bg-brand-700 mt-2 rounded-lg px-4 py-2 text-sm font-medium text-white"
+        className="bg-brand-600 hover:bg-brand-700 mt-2 rounded-[1px] px-4 py-2 text-sm font-medium text-white"
       >
         <T k="notFound.back" />
       </Link>
