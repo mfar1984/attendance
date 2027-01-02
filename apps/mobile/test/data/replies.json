@@ -1,0 +1,1449 @@
+{
+ "/api/saya/punch/hari-ini": {
+  "today": "2027-01-03",
+  "serverTime": "2027-01-02T16:41:41.598Z",
+  "canPunch": true,
+  "reasons": [],
+  "location": {
+   "name": "Blok Utama",
+   "latitude": 2.2873,
+   "longitude": 111.8305,
+   "radiusM": 200
+  },
+  "record": {
+   "status": "rest_day",
+   "checkInAt": null,
+   "checkOutAt": null,
+   "scheduledStart": null,
+   "scheduledEnd": null,
+   "lateMinutes": 0,
+   "earlyLeaveMinutes": 0,
+   "workedMinutes": 0
+  },
+  "punches": [
+   {
+    "punchAt": "2027-01-02T16:32:48.394Z",
+    "source": "app",
+    "direction": "in",
+    "counted": true,
+    "distanceM": 56,
+    "clientPunchId": "48eb2aef-9c1f-490d-bf7e-3fca28f1abb7",
+    "flags": []
+   },
+   {
+    "punchAt": "2027-01-02T16:34:23.256Z",
+    "source": "app",
+    "direction": "out",
+    "counted": true,
+    "distanceM": 56,
+    "clientPunchId": "35cabc25-8e99-4dd7-8d9c-379f646fb19b",
+    "flags": []
+   },
+   {
+    "punchAt": "2027-01-02T16:34:44.015Z",
+    "source": "app",
+    "direction": "out",
+    "counted": false,
+    "distanceM": 56,
+    "clientPunchId": "70ab23c6-83e8-4d5b-b98d-5f6d6d6bd95c",
+    "flags": []
+   },
+   {
+    "punchAt": "2027-01-02T16:34:53.125Z",
+    "source": "app",
+    "direction": "in",
+    "counted": false,
+    "distanceM": 56,
+    "clientPunchId": "ca6a9a92-2709-4128-83e4-bd3f13176beb",
+    "flags": []
+   }
+  ],
+  "limits": {
+   "minAccuracyM": 100,
+   "selfie": false
+  }
+ },
+ "/api/saya/jadual": {
+  "today": "2027-01-03",
+  "from": "2027-01-01",
+  "to": "2027-01-31",
+  "rows": [
+   {
+    "workDate": "2027-01-01",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": "Hari Tahun Baru",
+    "shift": {
+     "code": "MALAM",
+     "name": "Malam",
+     "colour": "#6366f1"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "21:00",
+      "end": "07:00",
+      "endsNextDay": true,
+      "breakMinutes": 60
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-02",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-03",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-04",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-05",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-06",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PETANG",
+     "name": "Petang",
+     "colour": "#3b82f6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "14:00",
+      "end": "21:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-07",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PETANG",
+     "name": "Petang",
+     "colour": "#3b82f6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "14:00",
+      "end": "21:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-08",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "MALAM",
+     "name": "Malam",
+     "colour": "#6366f1"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "21:00",
+      "end": "07:00",
+      "endsNextDay": true,
+      "breakMinutes": 60
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-09",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "MALAM",
+     "name": "Malam",
+     "colour": "#6366f1"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "21:00",
+      "end": "07:00",
+      "endsNextDay": true,
+      "breakMinutes": 60
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-10",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-11",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-12",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-13",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-14",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PETANG",
+     "name": "Petang",
+     "colour": "#3b82f6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "14:00",
+      "end": "21:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-15",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PETANG",
+     "name": "Petang",
+     "colour": "#3b82f6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "14:00",
+      "end": "21:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-16",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "MALAM",
+     "name": "Malam",
+     "colour": "#6366f1"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "21:00",
+      "end": "07:00",
+      "endsNextDay": true,
+      "breakMinutes": 60
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-17",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "MALAM",
+     "name": "Malam",
+     "colour": "#6366f1"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "21:00",
+      "end": "07:00",
+      "endsNextDay": true,
+      "breakMinutes": 60
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-18",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-19",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-20",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-21",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-22",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PETANG",
+     "name": "Petang",
+     "colour": "#3b82f6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "14:00",
+      "end": "21:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-23",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PETANG",
+     "name": "Petang",
+     "colour": "#3b82f6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "14:00",
+      "end": "21:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-24",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "MALAM",
+     "name": "Malam",
+     "colour": "#6366f1"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "21:00",
+      "end": "07:00",
+      "endsNextDay": true,
+      "breakMinutes": 60
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-25",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "MALAM",
+     "name": "Malam",
+     "colour": "#6366f1"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "21:00",
+      "end": "07:00",
+      "endsNextDay": true,
+      "breakMinutes": 60
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-26",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-27",
+    "rostered": true,
+    "entryType": "rest",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": null,
+    "blocks": []
+   },
+   {
+    "workDate": "2027-01-28",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-29",
+    "rostered": true,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": {
+     "code": "PAGI",
+     "name": "Pagi",
+     "colour": "#14b8a6"
+    },
+    "patternName": null,
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-30",
+    "rostered": false,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": "Syif Pagi 07:00-14:00",
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   },
+   {
+    "workDate": "2027-01-31",
+    "rostered": false,
+    "entryType": "work",
+    "leaveHalf": null,
+    "holidayName": null,
+    "shift": null,
+    "patternName": "Syif Pagi 07:00-14:00",
+    "blocks": [
+     {
+      "start": "07:00",
+      "end": "14:00",
+      "endsNextDay": false,
+      "breakMinutes": 0
+     }
+    ]
+   }
+  ]
+ },
+ "/api/saya/kehadiran": {
+  "from": "2026-12-20",
+  "to": "2026-12-31",
+  "justifiableStatuses": [
+   "late",
+   "early_leave",
+   "incomplete",
+   "absent"
+  ],
+  "backdateWindowDays": 90,
+  "rows": [
+   {
+    "workDate": "2026-12-31",
+    "status": "on_time",
+    "shiftName": "Malam",
+    "scheduledStart": "2026-12-31T13:00:00.000Z",
+    "scheduledEnd": "2026-12-31T23:00:00.000Z",
+    "checkInAt": "2026-12-31T12:47:00.000Z",
+    "checkOutAt": "2026-12-31T23:01:00.000Z",
+    "workedMinutes": 554,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 1,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-30",
+    "status": "on_time",
+    "shiftName": "Petang",
+    "scheduledStart": "2026-12-30T06:00:00.000Z",
+    "scheduledEnd": "2026-12-30T13:00:00.000Z",
+    "checkInAt": "2026-12-30T05:51:00.000Z",
+    "checkOutAt": "2026-12-30T13:08:00.000Z",
+    "workedMinutes": 437,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 8,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-29",
+    "status": "on_time",
+    "shiftName": "Petang",
+    "scheduledStart": "2026-12-29T06:00:00.000Z",
+    "scheduledEnd": "2026-12-29T13:00:00.000Z",
+    "checkInAt": "2026-12-29T05:48:00.000Z",
+    "checkOutAt": "2026-12-29T13:17:00.000Z",
+    "workedMinutes": 449,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 17,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-28",
+    "status": "on_time",
+    "shiftName": "Pagi",
+    "scheduledStart": "2026-12-27T23:00:00.000Z",
+    "scheduledEnd": "2026-12-28T06:00:00.000Z",
+    "checkInAt": "2026-12-27T22:50:00.000Z",
+    "checkOutAt": "2026-12-28T06:09:00.000Z",
+    "workedMinutes": 439,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 9,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-27",
+    "status": "late",
+    "shiftName": "Pagi",
+    "scheduledStart": "2026-12-26T23:00:00.000Z",
+    "scheduledEnd": "2026-12-27T06:00:00.000Z",
+    "checkInAt": "2026-12-26T23:36:00.000Z",
+    "checkOutAt": "2026-12-27T06:16:00.000Z",
+    "workedMinutes": 400,
+    "lateMinutes": 36,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 16,
+    "justifiable": true,
+    "justifications": {
+     "late": {
+      "id": 13,
+      "reason": "Jalan ditutup kerana banjir",
+      "status": "pending",
+      "decisionNote": null,
+      "submittedAt": "2027-01-02T16:38:03.483Z",
+      "decidedAt": null
+     }
+    }
+   },
+   {
+    "workDate": "2026-12-26",
+    "status": "rest_day",
+    "shiftName": null,
+    "scheduledStart": null,
+    "scheduledEnd": null,
+    "checkInAt": null,
+    "checkOutAt": null,
+    "workedMinutes": 0,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 0,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-25",
+    "status": "rest_day",
+    "shiftName": null,
+    "scheduledStart": null,
+    "scheduledEnd": null,
+    "checkInAt": null,
+    "checkOutAt": null,
+    "workedMinutes": 0,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 0,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-24",
+    "status": "on_time",
+    "shiftName": "Malam",
+    "scheduledStart": "2026-12-24T13:00:00.000Z",
+    "scheduledEnd": "2026-12-24T23:00:00.000Z",
+    "checkInAt": "2026-12-24T12:42:00.000Z",
+    "checkOutAt": "2026-12-24T23:11:00.000Z",
+    "workedMinutes": 569,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 11,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-23",
+    "status": "on_time",
+    "shiftName": "Malam",
+    "scheduledStart": "2026-12-23T13:00:00.000Z",
+    "scheduledEnd": "2026-12-23T23:00:00.000Z",
+    "checkInAt": "2026-12-23T12:45:00.000Z",
+    "checkOutAt": "2026-12-23T23:03:00.000Z",
+    "workedMinutes": 558,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 3,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-22",
+    "status": "on_time",
+    "shiftName": "Petang",
+    "scheduledStart": "2026-12-22T06:00:00.000Z",
+    "scheduledEnd": "2026-12-22T13:00:00.000Z",
+    "checkInAt": "2026-12-22T05:54:00.000Z",
+    "checkOutAt": "2026-12-22T13:02:00.000Z",
+    "workedMinutes": 428,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 2,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-21",
+    "status": "on_time",
+    "shiftName": "Petang",
+    "scheduledStart": "2026-12-21T06:00:00.000Z",
+    "scheduledEnd": "2026-12-21T13:00:00.000Z",
+    "checkInAt": "2026-12-21T05:46:00.000Z",
+    "checkOutAt": "2026-12-21T13:08:00.000Z",
+    "workedMinutes": 442,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 8,
+    "justifiable": false,
+    "justifications": {}
+   },
+   {
+    "workDate": "2026-12-20",
+    "status": "on_time",
+    "shiftName": "Pagi",
+    "scheduledStart": "2026-12-19T23:00:00.000Z",
+    "scheduledEnd": "2026-12-20T06:00:00.000Z",
+    "checkInAt": "2026-12-19T22:54:00.000Z",
+    "checkOutAt": "2026-12-20T06:17:00.000Z",
+    "workedMinutes": 443,
+    "lateMinutes": 0,
+    "earlyLeaveMinutes": 0,
+    "overtimeMinutes": 17,
+    "justifiable": false,
+    "justifications": {}
+   }
+  ],
+  "generatedAt": "2027-01-02T16:41:41.613Z"
+ },
+ "/api/saya/kehadiran/ringkasan": {
+  "from": "2026-12-01",
+  "to": "2026-12-31",
+  "summary": {
+   "staffId": 1137,
+   "scheduledDays": 23,
+   "presentDays": 23,
+   "lateDays": 2,
+   "absentDays": 0,
+   "leaveDays": 0,
+   "restDays": 8,
+   "holidayDays": 0,
+   "incompleteDays": 0,
+   "workedMinutes": 11161,
+   "lateMinutes": 58,
+   "earlyLeaveMinutes": 0,
+   "overtimeMinutes": 411,
+   "openExceptions": 0,
+   "halfDayLeaves": 0,
+   "halfDayAbsences": 0
+  },
+  "earlyLeaveDays": 0,
+  "justified": {
+   "late": 0,
+   "early_leave": 0,
+   "incomplete": 0,
+   "absent": 0
+  },
+  "pending": 1,
+  "generatedAt": "2027-01-02T16:41:41.619Z"
+ },
+ "/api/saya/justifikasi": {
+  "rows": [
+   {
+    "id": 13,
+    "workDate": "2026-12-27",
+    "statusKind": "late",
+    "reason": "Jalan ditutup kerana banjir",
+    "status": "pending",
+    "decisionNote": null,
+    "submittedAt": "2027-01-02T16:38:03.483Z",
+    "decidedAt": null
+   }
+  ],
+  "counts": {
+   "pending": 1
+  },
+  "generatedAt": "2027-01-02T16:41:41.624Z"
+ },
+ "/api/saya/permohonan": {
+  "leave": [
+   {
+    "id": 26,
+    "typeName": "Cuti Tahunan",
+    "fromDate": "2027-01-20",
+    "toDate": "2027-01-20",
+    "days": 1,
+    "halfDay": null,
+    "status": "cancelled",
+    "reason": "Urusan keluarga",
+    "decisionNote": null,
+    "hasDocument": false,
+    "requiresDocument": false,
+    "createdAt": "2027-01-02T16:36:35.024Z"
+   },
+   {
+    "id": 18,
+    "typeName": "Cuti Tahunan",
+    "fromDate": "2027-01-08",
+    "toDate": "2027-01-09",
+    "days": 2,
+    "halfDay": null,
+    "status": "pending",
+    "reason": "Menghadiri majlis konvokesyen adik",
+    "decisionNote": null,
+    "hasDocument": false,
+    "requiresDocument": false,
+    "createdAt": "2027-01-01T01:13:00.000Z"
+   }
+  ],
+  "overtime": [
+   {
+    "id": 37,
+    "requestNo": "OT-202701-001",
+    "workDate": "2027-01-01",
+    "requestedMinutes": 1,
+    "dayType": "holiday",
+    "amount": 0,
+    "task": "Bantu wad kecemasan",
+    "status": "pending",
+    "decisionNote": null,
+    "createdAt": "2027-01-02T16:40:16.384Z"
+   },
+   {
+    "id": 10,
+    "requestNo": "OT-202612-010",
+    "workDate": "2026-12-12",
+    "requestedMinutes": 90,
+    "dayType": "weekday",
+    "amount": 36.79,
+    "task": "Pemindahan pesakit ke ICU",
+    "status": "rejected",
+    "decisionNote": "Kerja boleh diselesaikan dalam waktu biasa.",
+    "createdAt": "2026-12-13T02:09:00.000Z"
+   },
+   {
+    "id": 8,
+    "requestNo": "OT-202612-008",
+    "workDate": "2026-12-11",
+    "requestedMinutes": 90,
+    "dayType": "weekday",
+    "amount": 36.79,
+    "task": "Pemindahan pesakit ke ICU",
+    "status": "approved",
+    "decisionNote": null,
+    "createdAt": "2026-12-12T05:05:00.000Z"
+   }
+  ],
+  "claims": [
+   {
+    "id": 11,
+    "requestNo": "TT-202701-001",
+    "typeName": "Perubatan",
+    "incurredOn": "2027-01-03",
+    "amount": 45.5,
+    "approvedAmount": 0,
+    "itemCount": 1,
+    "receiptRequired": true,
+    "receiptsMissing": 1,
+    "status": "pending",
+    "decisionNote": null,
+    "createdAt": "2027-01-02T16:40:30.267Z"
+   },
+   {
+    "id": 9,
+    "requestNo": "TT-202612-009",
+    "typeName": "Perubatan",
+    "incurredOn": "2026-12-30",
+    "amount": 65,
+    "approvedAmount": 0,
+    "itemCount": 0,
+    "receiptRequired": true,
+    "receiptsMissing": 0,
+    "status": "pending",
+    "decisionNote": null,
+    "createdAt": "2026-12-31T05:04:00.000Z"
+   }
+  ],
+  "expenses": [],
+  "generatedAt": "2027-01-02T16:41:41.630Z"
+ },
+ "/api/saya/permohonan/pilihan": {
+  "today": "2027-01-03",
+  "maxUploadBytes": 4194304,
+  "genderMissing": false,
+  "genderPending": [],
+  "leaveTypes": [
+   {
+    "id": 1,
+    "code": "AL",
+    "name": "Cuti Tahunan",
+    "paid": true,
+    "allowHalfDay": false,
+    "allowBackdated": false,
+    "requiresDocument": false,
+    "requiresApproval": true,
+    "countedIn": "working"
+   },
+   {
+    "id": 3,
+    "code": "EL",
+    "name": "Cuti Kecemasan",
+    "paid": true,
+    "allowHalfDay": false,
+    "allowBackdated": false,
+    "requiresDocument": false,
+    "requiresApproval": true,
+    "countedIn": "working"
+   },
+   {
+    "id": 2,
+    "code": "MC",
+    "name": "Cuti Sakit",
+    "paid": true,
+    "allowHalfDay": false,
+    "allowBackdated": false,
+    "requiresDocument": false,
+    "requiresApproval": true,
+    "countedIn": "working"
+   },
+   {
+    "id": 4,
+    "code": "UL",
+    "name": "Cuti Tanpa Gaji",
+    "paid": false,
+    "allowHalfDay": false,
+    "allowBackdated": false,
+    "requiresDocument": false,
+    "requiresApproval": true,
+    "countedIn": "working"
+   }
+  ],
+  "claimTypes": [
+   {
+    "id": 4,
+    "code": "ENT",
+    "name": "Keraian",
+    "ratePerUnit": null,
+    "unitLabel": null,
+    "maxAmount": null,
+    "requiresReceipt": true
+   },
+   {
+    "id": 2,
+    "code": "MED",
+    "name": "Perubatan",
+    "ratePerUnit": null,
+    "unitLabel": null,
+    "maxAmount": null,
+    "requiresReceipt": true
+   },
+   {
+    "id": 1,
+    "code": "MLG",
+    "name": "Perbatuan",
+    "ratePerUnit": 0.6,
+    "unitLabel": "km",
+    "maxAmount": null,
+    "requiresReceipt": true
+   },
+   {
+    "id": 3,
+    "code": "TRV",
+    "name": "Perjalanan",
+    "ratePerUnit": null,
+    "unitLabel": null,
+    "maxAmount": null,
+    "requiresReceipt": true
+   }
+  ],
+  "expenseCategories": [
+   {
+    "id": 2,
+    "code": "ALATTULIS",
+    "name": "Alat Tulis",
+    "maxAmount": null
+   },
+   {
+    "id": 1,
+    "code": "PERALATAN",
+    "name": "Peralatan",
+    "maxAmount": null
+   }
+  ],
+  "overtime": {
+   "hasSalary": true,
+   "active": true,
+   "monthCapMinutes": 6240
+  }
+ },
+ "/api/saya/cuti/baki": {
+  "year": 2027,
+  "balances": [
+   {
+    "type": {
+     "id": 1,
+     "code": "AL",
+     "name": "Cuti Tahunan",
+     "paid": true
+    },
+    "annualDays": 14,
+    "entitlementBase": 14,
+    "carriedIn": 0,
+    "taken": 0,
+    "pending": 2,
+    "remaining": 12,
+    "prorataNoStartDate": false,
+    "genderPending": false
+   },
+   {
+    "type": {
+     "id": 3,
+     "code": "EL",
+     "name": "Cuti Kecemasan",
+     "paid": true
+    },
+    "annualDays": 3,
+    "entitlementBase": 3,
+    "carriedIn": 0,
+    "taken": 0,
+    "pending": 0,
+    "remaining": 3,
+    "prorataNoStartDate": false,
+    "genderPending": false
+   },
+   {
+    "type": {
+     "id": 2,
+     "code": "MC",
+     "name": "Cuti Sakit",
+     "paid": true
+    },
+    "annualDays": 14,
+    "entitlementBase": 14,
+    "carriedIn": 0,
+    "taken": 0,
+    "pending": 0,
+    "remaining": 14,
+    "prorataNoStartDate": false,
+    "genderPending": false
+   },
+   {
+    "type": {
+     "id": 4,
+     "code": "UL",
+     "name": "Cuti Tanpa Gaji",
+     "paid": false
+    },
+    "annualDays": 0,
+    "entitlementBase": 0,
+    "carriedIn": 0,
+    "taken": 0,
+    "pending": 0,
+    "remaining": null,
+    "prorataNoStartDate": false,
+    "genderPending": false
+   }
+  ]
+ },
+ "/api/saya/slip-gaji": {
+  "rows": [
+   {
+    "id": 24,
+    "payslipNo": "PS-202612-024",
+    "periodCode": "2026-12",
+    "periodName": "Gaji Disember 2026",
+    "periodStatus": "paid",
+    "paymentDate": "2026-12-25",
+    "gross": 3576.79,
+    "totalDeductions": 414.18,
+    "netPay": 3162.61
+   }
+  ]
+ },
+ "/api/saya/pengumuman": {
+  "items": [
+   {
+    "id": 3,
+    "kind": "policy",
+    "title": "Polisi cuti tahunan dan bawa ke hadapan",
+    "body": "Baki cuti tahunan yang tidak digunakan boleh dibawa ke hadapan sehingga had yang ditetapkan. Permohonan cuti melebihi tiga hari hendaklah dikemukakan sekurang-kurangnya tujuh hari lebih awal.",
+    "audience": "all",
+    "requiresAck": true,
+    "status": "published",
+    "expiresOn": null,
+    "attachmentName": null,
+    "attachmentBytes": null,
+    "publishedAt": "2026-12-30T01:30:00.000Z",
+    "publishedByLabel": "Pentadbir Contoh",
+    "archivedAt": null,
+    "createdAt": "2027-01-02T07:13:04.655Z",
+    "updatedAt": "2027-01-02T07:13:04.655Z",
+    "acknowledgedAt": null
+   },
+   {
+    "id": 2,
+    "kind": "memo",
+    "title": "Pemakaian pas keselamatan di kawasan wad",
+    "body": "Berkuat kuasa serta-merta, semua staf wajib memakai pas keselamatan yang kelihatan semasa bertugas di kawasan wad dan Jabatan Kecemasan.",
+    "audience": "selected",
+    "requiresAck": true,
+    "status": "published",
+    "expiresOn": null,
+    "attachmentName": null,
+    "attachmentBytes": null,
+    "publishedAt": "2026-12-27T01:30:00.000Z",
+    "publishedByLabel": "Pentadbir Contoh",
+    "archivedAt": null,
+    "createdAt": "2027-01-02T07:13:04.607Z",
+    "updatedAt": "2027-01-02T07:13:04.607Z",
+    "acknowledgedAt": null
+   },
+   {
+    "id": 1,
+    "kind": "announcement",
+    "title": "Jadual syif musim cuti sekolah",
+    "body": "Jadual syif bagi dua minggu akan datang telah dikemas kini. Sila semak jadual masing-masing di Ruang Staf dan maklumkan penyelia sekiranya terdapat pertembungan.",
+    "audience": "all",
+    "requiresAck": false,
+    "status": "published",
+    "expiresOn": null,
+    "attachmentName": null,
+    "attachmentBytes": null,
+    "publishedAt": "2026-12-23T01:30:00.000Z",
+    "publishedByLabel": "Pentadbir Contoh",
+    "archivedAt": null,
+    "createdAt": "2027-01-02T07:13:04.604Z",
+    "updatedAt": "2027-01-02T07:13:04.604Z",
+    "acknowledgedAt": null
+   }
+  ],
+  "pending": 2
+ },
+ "/api/profile": {
+  "editable": {
+   "phone": "0120000000",
+   "position": "Jururawat Terlatih",
+   "addressLine1": "No. 78, Lorong 14",
+   "addressLine2": "Jalan Sentosa, Kampung Bahagia Jaya",
+   "city": "Sibu",
+   "state": "Sarawak",
+   "postcode": "96007",
+   "country": "Malaysia",
+   "contactEmail": "nurul@hospital.example"
+  },
+  "managed": {
+   "employeeNo": "C0001",
+   "fullName": "Nurul Ain binti Contoh Panjang Sekali",
+   "icNo": "000000000000",
+   "department": "Wad",
+   "location": "Blok Utama",
+   "hireDate": "2023-02-02T00:00:00.000Z",
+   "basicSalary": 3400,
+   "loginEmail": "nurul@hospital.example",
+   "accountType": "staff",
+   "roleName": "Kakitangan",
+   "lastLoginAt": "2027-01-02T16:41:41.572Z",
+   "twoFactorEnabled": false,
+   "biometrics": {
+    "face": 1,
+    "fingerprint": 0,
+    "card": 0
+   }
+  },
+  "photo": {
+   "set": false,
+   "url": null,
+   "bytes": null
+  },
+  "language": {
+   "chosen": "",
+   "fallback": {
+    "code": "ms",
+    "name": "Bahasa Melayu"
+   },
+   "options": [
+    {
+     "code": "ms",
+     "name": "Bahasa Melayu",
+     "isSource": true
+    },
+    {
+     "code": "en",
+     "name": "English",
+     "isSource": false
+    }
+   ]
+  },
+  "twoFactor": {
+   "mode": "optional",
+   "enrolled": false,
+   "mayDisable": false
+  },
+  "limits": {
+   "maxPhotoBytes": 524288,
+   "passwordMinLength": 12
+  }
+ },
+ "/api/saya/lebih-masa/sebut-harga": {
+  "workDate": "2026-12-30",
+  "staffName": "Nurul Ain binti Contoh Panjang Sekali",
+  "staffActive": true,
+  "hasSalary": true,
+  "hourlyRate": 16.35,
+  "measuredMinutes": 8,
+  "monthMinutes": 90,
+  "monthCapMinutes": 6240,
+  "dayType": "weekday",
+  "holidayName": null,
+  "rateId": null,
+  "rateName": null,
+  "multiplier": 1.5,
+  "usingStatutoryFloor": true,
+  "estimate": 3.27
+ },
+ "/api/saya/cuti/sebut-harga": {
+  "days": 1,
+  "restDays": 1,
+  "holidays": 0,
+  "totalDays": 2,
+  "type": {
+   "id": 1,
+   "code": "AL",
+   "name": "Cuti Tahunan",
+   "paid": true,
+   "allowHalfDay": false,
+   "requiresDocument": false,
+   "requiresApproval": true
+  },
+  "prorataNoStartDate": false,
+  "halfDay": null,
+  "annualDays": 14,
+  "entitlementBase": 14,
+  "carriedIn": 0,
+  "taken": 0,
+  "pending": 2,
+  "remaining": 12,
+  "wouldExceed": false,
+  "overlaps": [],
+  "backdated": false,
+  "allowBackdated": false
+ },
+ "/api/saya/tuntutan/11": {
+  "id": 11,
+  "requestNo": "TT-202701-001",
+  "typeName": "Perubatan",
+  "unitLabel": null,
+  "receiptRequired": true,
+  "incurredOn": "2027-01-03",
+  "description": "Rawatan klinik",
+  "amount": 45.5,
+  "approvedAmount": 0,
+  "status": "pending",
+  "decisionNote": null,
+  "items": [
+   {
+    "id": 1,
+    "incurredOn": "2027-01-03",
+    "description": "Klinik Sibu",
+    "category": null,
+    "quantity": null,
+    "amount": 45.5,
+    "hasReceipt": false
+   }
+  ]
+ },
+ "/api/saya/slip-gaji/24": {
+  "id": 24,
+  "payslipNo": "PS-202612-024",
+  "period": {
+   "code": "2026-12",
+   "name": "Gaji Disember 2026",
+   "status": "paid",
+   "paymentDate": "2026-12-25"
+  },
+  "staff": {
+   "employeeNo": "C0001",
+   "fullName": "Nurul Ain binti Contoh Panjang Sekali",
+   "departmentName": "Wad"
+  },
+  "earnings": {
+   "basicSalary": 3400,
+   "allowanceAmount": 140,
+   "overtimeAmount": 36.79,
+   "bonusAmount": 0,
+   "commissionAmount": 0,
+   "gross": 3576.79
+  },
+  "deductions": {
+   "epfEmployee": 389.4,
+   "socsoEmployee": 17.7,
+   "eisEmployee": 7.08,
+   "lindungEmployee": 0,
+   "taxDeduction": 0,
+   "loanDeduction": 0,
+   "advanceDeduction": 0,
+   "otherDeductions": 0,
+   "unpaidLeaveDays": 0,
+   "unpaidLeaveDeduction": 0,
+   "totalDeductions": 414.18
+  },
+  "reimbursementAmount": 0,
+  "netPay": 3162.61,
+  "employer": {
+   "epfEmployer": 460.2,
+   "socsoEmployer": 61.95,
+   "eisEmployer": 7.08
+  },
+  "attendance": {
+   "scheduledDays": 23,
+   "presentDays": 23,
+   "absentDays": 0,
+   "leaveDays": 0,
+   "overtimeMinutes": 90
+  },
+  "lines": [
+   {
+    "kind": "earning",
+    "label": "Gaji asas",
+    "amount": 3400
+   },
+   {
+    "kind": "earning",
+    "label": "Elaun Syif Malam (7 hari × RM20.00)",
+    "amount": 140
+   },
+   {
+    "kind": "earning",
+    "label": "Kerja lebih masa diluluskan (1.50 jam)",
+    "amount": 36.79
+   },
+   {
+    "kind": "deduction",
+    "label": "KWSP (pekerja)",
+    "amount": 389.4
+   },
+   {
+    "kind": "deduction",
+    "label": "PERKESO (pekerja)",
+    "amount": 17.7
+   },
+   {
+    "kind": "deduction",
+    "label": "SIP (pekerja)",
+    "amount": 7.08
+   }
+  ]
+ }
+}
