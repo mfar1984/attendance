@@ -11,6 +11,7 @@ import { db, isLoopback } from '../db.js';
 import { loadEnv, parseDatabaseUrl } from '../env.js';
 import { HttpError, conflict, notFound } from '../http.js';
 import { logger } from '../logger.js';
+import { FILE_PATTERN } from '../routes/backup.js';
 import { ensureSource, syncLabels } from '../routes/translations.js';
 import { gazettedHolidays } from '../schedule/gazette.js';
 import { TWO_FACTOR_SETTING_KEY, assertPasswordAcceptable, securityPolicy } from '../security/policy.js';
@@ -246,6 +247,10 @@ export async function adoptExisting(input: {
       [newToken(), input.name, input.type, locale?.code === 'en' ? 'en' : 'ms', database, owner.fullName, ownerEmail, new Date()],
     );
     await connection.query('UPDATE tenants SET slug = ? WHERE id = ?', [slugOf(row.insertId, input.name), row.insertId]);
+    const administrators = await connection.query<unknown[]>(
+      `SELECT d.id FROM administrators d JOIN ${source}.user_accounts a ON LOWER(a.email) = d.email LIMIT 1`,
+    );
+    if (administrators.length > 0) throw emailUsed();
     // Fails on an email another tenant has, and then none of this has happened.
     await connection.query(`INSERT INTO tenant_emails (email, tenant_id) SELECT LOWER(email), ? FROM ${source}.user_accounts`, [
       row.insertId,
@@ -258,18 +263,23 @@ export async function adoptExisting(input: {
     await ensureSupportAccount();
     await syncLabels();
     await addMissingEnglish();
-    await moveInto(resolve(loadEnv().STORAGE_DIR), storagePath());
-    await moveInto(resolve(loadEnv().BACKUP_DIR), backupPath());
+    await moveInto(resolve(loadEnv().STORAGE_DIR), storagePath(), () => true);
+    // Only the system's own: the server may keep other files beside them.
+    await moveInto(
+      resolve(loadEnv().BACKUP_DIR),
+      backupPath(),
+      (name) => FILE_PATTERN.test(name) && name.startsWith(`${database}-`),
+    );
   });
   return tenant;
 }
 
-/** Everything in `from` but the tenants' own folders. Undone by moving it back. */
-async function moveInto(from: string, to: string): Promise<void> {
+/** What belongs to the organisation, never the tenants' own folders. Undone by moving it back. */
+async function moveInto(from: string, to: string, belongs: (name: string) => boolean): Promise<void> {
   const names = await readdir(from).catch(() => []);
   await mkdir(to, { recursive: true });
   for (const name of names) {
-    if (name !== 'tenants') await rename(join(from, name), join(to, name));
+    if (name !== 'tenants' && belongs(name)) await rename(join(from, name), join(to, name));
   }
 }
 

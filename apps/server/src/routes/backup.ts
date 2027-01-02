@@ -37,7 +37,7 @@ import { everyTenant } from '../tenant/every.js';
  * joining an unchecked string onto a directory path is how a download endpoint
  * turns into arbitrary file access.
  */
-const FILE_PATTERN = /^[a-z0-9_-]+-\d{8}-\d{6}\.sql$/;
+export const FILE_PATTERN = /^[a-z0-9_-]+-\d{8}-\d{6}\.sql$/;
 
 /**
  * Where dumps live and what they are dumps of.
