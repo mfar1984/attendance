@@ -18,7 +18,7 @@ import { InfoTip } from './InfoTip';
 
 export const FIELD =
   'h-9 w-full rounded-[1px] border border-slate-300 bg-white px-2.5 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500 aria-invalid:border-rose-500';
-export const COLUMNS = 'grid gap-x-6 gap-y-4 lg:grid-cols-3';
+export const COLUMNS = 'grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-3';
 
 /** Where the open tab puts its save controls: level with the page title. */
 export interface SheetProps {
@@ -147,6 +147,40 @@ export function Toolbar({
   );
 }
 
+/** Narrows a list to one state; choosing the same one again shows everything. */
+export function StateFilter({
+  options,
+  active,
+  onChange,
+}: {
+  options: ReadonlyArray<{ id: string; state: SheetState; label: ReactNode; count: number }>;
+  active: string | undefined;
+  onChange: (id: string | undefined) => void;
+}): ReactNode {
+  return (
+    <div className="-ml-2.5 flex flex-wrap gap-1">
+      {options.map(({ id, state, label, count }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={active === id}
+          onClick={() => onChange(active === id ? undefined : id)}
+          className={cn(
+            'inline-flex h-9 items-center gap-2 rounded-[1px] px-2.5 text-[13px] whitespace-nowrap',
+            active === id
+              ? 'bg-slate-200/70 font-medium text-slate-900'
+              : 'text-slate-600 hover:bg-slate-100',
+          )}
+        >
+          <Dot state={state} />
+          <StateWord>{label}</StateWord>
+          <span className="text-slate-500 tabular-nums">{count}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export type SheetState = 'ok' | 'attention' | 'bad' | 'off';
 
 const DOTS: Record<SheetState, string> = {
@@ -158,11 +192,19 @@ const DOTS: Record<SheetState, string> = {
 };
 
 export function Dot({ state }: { state: SheetState }): ReactNode {
-  return <span aria-hidden className={cn('inline-block size-2 shrink-0 rounded-full', DOTS[state])} />;
+  return (
+    <span aria-hidden className={cn('inline-block size-2 shrink-0 rounded-full', DOTS[state])} />
+  );
 }
 
 /** A dot and its word. Red only where somebody has to do something. */
-export function StateText({ state, children }: { state: SheetState; children: ReactNode }): ReactNode {
+export function StateText({
+  state,
+  children,
+}: {
+  state: SheetState;
+  children: ReactNode;
+}): ReactNode {
   return (
     <span
       className={cn(
@@ -211,7 +253,10 @@ export function Row({
               {help !== undefined && <InfoTip label={t(title, vars)} text={help} />}
               {refresh !== undefined && (
                 <IconAction label={t('app.refresh')} onClick={refresh.run} disabled={refresh.busy}>
-                  <RefreshCw className={cn('size-3.5', refresh.busy && 'animate-spin')} aria-hidden />
+                  <RefreshCw
+                    className={cn('size-3.5', refresh.busy && 'animate-spin')}
+                    aria-hidden
+                  />
                 </IconAction>
               )}
             </span>
@@ -372,7 +417,9 @@ export function Fact({
         )}
         <span className="min-w-0 break-words">{value}</span>
       </p>
-      {detail !== undefined && <p className="mt-0.5 text-[13px] break-words text-rose-700">{detail}</p>}
+      {detail !== undefined && (
+        <p className="mt-0.5 text-[13px] break-words text-rose-700">{detail}</p>
+      )}
     </div>
   );
 }
@@ -541,6 +588,7 @@ export function SaveBar({
   busy,
   invalid = null,
   warning = null,
+  incomplete = false,
   onDiscard,
   onSave,
 }: {
@@ -551,6 +599,8 @@ export function SaveBar({
   invalid?: string | null;
   /** What saving will do that somebody has to know before pressing it. */
   warning?: string | null;
+  /** Something required is still empty. Not a mistake yet, so it is not said in red. */
+  incomplete?: boolean;
   onDiscard: () => void;
   onSave: () => void;
 }): ReactNode {
@@ -559,9 +609,12 @@ export function SaveBar({
   return createPortal(
     dirty ? (
       <>
-        {note !== null && (
-          <span role="status" className="text-[13px] text-rose-700">
-            {note}
+        {(note !== null || incomplete) && (
+          <span
+            role="status"
+            className={cn('text-[13px]', note !== null ? 'text-rose-700' : 'text-slate-500')}
+          >
+            {note ?? <T k="settings.state.incomplete" />}
           </span>
         )}
         <button
@@ -572,7 +625,12 @@ export function SaveBar({
         >
           <T k="settings.discard" />
         </button>
-        <SheetButton tone="primary" busy={busy} disabled={invalid !== null} onClick={onSave}>
+        <SheetButton
+          tone="primary"
+          busy={busy}
+          disabled={invalid !== null || incomplete}
+          onClick={onSave}
+        >
           <T k="settings.save" />
         </SheetButton>
       </>

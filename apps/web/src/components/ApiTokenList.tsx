@@ -1,4 +1,4 @@
-import { Ban, CalendarOff, CircleCheck, Eye, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Ban, ChevronDown, RefreshCw, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import type { LabelKey } from '@attendance/shared';
@@ -14,24 +14,27 @@ import {
   type ApiTokenStatus,
   type IssuedApiToken,
 } from '../lib/settings-api';
+import { Spinner } from '../pages/SettingsPage';
 import { Dialog, DialogFooter, Feedback } from './Dialog';
-import {
-  ChipBar,
-  Detail,
-  DetailGrid,
-  ExpandButton,
-  FilterRow,
-  PanelBody,
-  PanelFooter,
-  PanelNote,
-  PanelSection,
-  RecordTable,
-  RowAction,
-  RowActions,
-} from './RecordPanel';
+import { InfoTip } from './InfoTip';
 import { RemoveDialog } from './RemoveDialog';
 import { RevealSecret } from './RevealSecret';
-import { Badge, Button, CheckCard, Field } from './ui';
+import {
+  COLUMNS,
+  FIELD,
+  Fact,
+  Field,
+  IconAction,
+  Outcome,
+  SheetActions,
+  SheetButton,
+  SheetTable,
+  StateFilter,
+  StateText,
+  Toolbar,
+  type SheetProps,
+  type SheetState,
+} from './SettingsSheet';
 
 /**
  * API tokens.
@@ -55,12 +58,13 @@ const STATUS_LABELS: Record<ApiTokenStatus, LabelKey> = {
   revoked: 'tokenStatus.revoked',
 };
 
-const STATUS_TONES: Record<ApiTokenStatus, 'success' | 'warning' | 'neutral' | 'danger'> = {
-  active: 'success',
-  grace: 'warning',
-  superseded: 'neutral',
-  expired: 'neutral',
-  revoked: 'danger',
+/** Revoked is a decision somebody made, not a fault to chase. */
+const STATUS_STATES: Record<ApiTokenStatus, SheetState> = {
+  active: 'ok',
+  grace: 'attention',
+  superseded: 'off',
+  expired: 'off',
+  revoked: 'off',
 };
 
 /** Only two actions are offerable as scopes, so the map is two entries. */
@@ -69,12 +73,12 @@ const SCOPE_ACTIONS: Record<string, LabelKey> = {
   export: 'action.export',
 };
 
-export function ApiTokenList({ graceHours }: { graceHours: number }): ReactNode {
+export function ApiTokenList({ actions }: SheetProps): ReactNode {
   const { can } = useAuth();
   const { t, locale } = useLabels();
   const [rows, setRows] = useState<ApiTokenRow[] | null>(null);
   const [scopes, setScopes] = useState<ApiScope[]>([]);
-  const [loadedAt, setLoadedAt] = useState<string | null>(null);
+  const [graceHours, setGraceHours] = useState(24);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -85,7 +89,9 @@ export function ApiTokenList({ graceHours }: { graceHours: number }): ReactNode 
   const [removing, setRemoving] = useState<ApiTokenRow | null>(null);
   const [revoking, setRevoking] = useState<ApiTokenRow | null>(null);
   const [rotating, setRotating] = useState<ApiTokenRow | null>(null);
-  const [revealed, setRevealed] = useState<{ value: IssuedApiToken; rotated: boolean } | null>(null);
+  const [revealed, setRevealed] = useState<{ value: IssuedApiToken; rotated: boolean } | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,7 +99,6 @@ export function ApiTokenList({ graceHours }: { graceHours: number }): ReactNode 
       const payload = await apiAdminApi.tokens();
       setRows(payload.tokens);
       setScopes(payload.scopes);
-      setLoadedAt(new Date().toISOString());
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('token.error.load'));
@@ -105,6 +110,16 @@ export function ApiTokenList({ graceHours }: { graceHours: number }): ReactNode 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Only for the figure quoted when a token is rotated, so a failure is not worth a message.
+  const maySeePolicy = can('settings.security', 'view');
+  useEffect(() => {
+    if (!maySeePolicy) return;
+    apiAdminApi
+      .security()
+      .then((config) => setGraceHours(config.policy.rotationGraceHours))
+      .catch(() => undefined);
+  }, [maySeePolicy]);
 
   const all = rows ?? [];
   const needle = search.trim().toLowerCase();
@@ -132,288 +147,213 @@ export function ApiTokenList({ graceHours }: { graceHours: number }): ReactNode 
 
   return (
     <>
-      <PanelSection
-        title={<T k="token.count" vars={{ count: all.length }} />}
-        subtitle={<T k="token.subtitle" />}
-        action={
-          can('settings.integration.api', 'create') ? (
-            <Button onClick={() => setCreating(true)}>
-              <Plus className="size-4" aria-hidden />
-              <T k="token.action.new" />
-            </Button>
-          ) : undefined
-        }
-      />
+      {can('settings.integration.api', 'create') && (
+        <SheetActions slot={actions}>
+          <SheetButton tone="primary" onClick={() => setCreating(true)}>
+            <T k="token.action.new" />
+          </SheetButton>
+        </SheetActions>
+      )}
 
-      <ChipBar
-        active={statusFilter}
-        onChange={setStatusFilter}
-        chips={[
-          {
-            id: 'active',
-            label: <T k="tokenStatus.active" />,
-            count: counts.active,
-            dot: 'bg-emerald-500',
-          },
-          {
-            id: 'grace',
-            label: <T k="tokenStatus.grace" />,
-            count: counts.grace,
-            dot: 'bg-amber-500',
-          },
-          {
-            id: 'revoked',
-            label: <T k="tokenStatus.revoked" />,
-            count: counts.revoked,
-            dot: 'bg-rose-500',
-          },
-          {
-            id: 'expired',
-            label: <T k="tokenStatus.expired" />,
-            count: counts.expired,
-            dot: 'bg-slate-400',
-          },
-        ]}
-      />
+      <Outcome error={error} notice={notice} />
 
-      <FilterRow
+      <Toolbar
         search={search}
         onSearch={setSearch}
         placeholder={t('token.search')}
-        dirty={search.length > 0 || statusFilter !== undefined}
-        onReset={() => {
-          setSearch('');
-          setStatusFilter(undefined);
-        }}
-      />
-
-      {/* The one note: a lost value cannot be recovered, and rotating is what replaces it. */}
-      <PanelBody className="space-y-2 pb-0">
-        <Feedback error={error} notice={notice} />
-        <PanelNote icon={<KeyRound className="size-3.5" aria-hidden />}>
-          <T
-            k="token.hashNote"
-            vars={{
-              rotate: (
-                <strong className="font-medium">
-                  <T k="token.hashNote.rotate" />
-                </strong>
-              ),
-            }}
-          />
-        </PanelNote>
-      </PanelBody>
-
-      <RecordTable
-        framed
-        loading={loading}
-        rowCount={filtered.length}
-        empty={<T k="token.empty" />}
-        columns={[
-          { header: <T k="token.column.name" /> },
-          { header: <T k="token.column.scopes" />, width: 'w-24', align: 'right' },
-          { header: <T k="token.column.lastUsed" />, width: 'w-40' },
-          { header: <T k="token.column.expires" />, width: 'w-28' },
-          { header: <T k="panel.column.status" />, width: 'w-32' },
-          { header: <T k="panel.column.actions" />, width: 'w-40', align: 'right' },
-        ]}
-      >
-        {filtered.map((row) => {
-          const expanded = open === row.id;
-          const dead = row.status === 'revoked' || row.status === 'expired';
-          const attention = row.status === 'grace';
-          const expiringSoon =
-            row.status === 'active' &&
-            row.expiresAt !== null &&
-            new Date(row.expiresAt).getTime() - Date.now() < 14 * 86_400_000;
-
-          return (
-            <Fragment key={row.id}>
-              <tr
-                className={cn(
-                  'border-b border-slate-100',
-                  expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-                  // The eye finds the colour before it reads the status column.
-                  !expanded && dead && 'bg-rose-50/40',
-                  !expanded && (attention || expiringSoon) && 'bg-amber-50/40',
-                )}
-              >
-                <td className="px-5 py-2.5">
-                  <span className="block font-medium text-slate-800">{row.name}</span>
-                  <span className="block font-mono text-[11px] text-slate-400">{row.prefix}</span>
-                </td>
-                <td className="px-2 py-2.5 text-right text-xs text-slate-600 tabular-nums">
-                  {row.scopes.length}
-                </td>
-                <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-500">
-                  {row.lastUsedAt === null ? (
-                    <span className="text-slate-400">
-                      <T k="token.row.neverUsed" />
-                    </span>
-                  ) : (
-                    formatDateTime(row.lastUsedAt)
-                  )}
-                </td>
-                <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-500">
-                  {row.expiresAt === null ? (
-                    <span className="text-amber-700">
-                      <T k="token.row.noExpiry" />
-                    </span>
-                  ) : (
-                    formatDate(row.expiresAt)
-                  )}
-                </td>
-                <td className="px-2 py-2.5">
-                  <Badge tone={STATUS_TONES[row.status]} className="uppercase">
-                    <TEnum k={STATUS_LABELS[row.status]} fallback={row.status} />
-                  </Badge>
-                </td>
-                <td className="px-2 py-2.5 pr-4">
-                  <RowActions>
-                    <RowAction
-                      icon={<Eye className="size-4" aria-hidden />}
-                      label={t('token.row.view')}
-                      tone="view"
-                      onClick={() => setOpen(expanded ? null : row.id)}
-                    />
-                    {can('settings.integration.api', 'create') && (
-                      <RowAction
-                        icon={<RefreshCw className="size-4" aria-hidden />}
-                        label={t(
-                          row.status === 'active' ? 'token.row.rotate' : 'token.row.rotate.blocked',
-                        )}
-                        tone="edit"
-                        disabled={row.status !== 'active'}
-                        onClick={() => setRotating(row)}
-                      />
-                    )}
-                    {can('settings.integration.api', 'edit') && (
-                      <RowAction
-                        icon={
-                          row.revokedAt === null ? (
-                            <Ban className="size-4" aria-hidden />
-                          ) : (
-                            <CircleCheck className="size-4" aria-hidden />
-                          )
-                        }
-                        label={t(
-                          row.revokedAt === null ? 'token.row.revoke' : 'token.row.revoke.done',
-                        )}
-                        tone="warn"
-                        disabled={row.revokedAt !== null}
-                        onClick={() => setRevoking(row)}
-                      />
-                    )}
-                    {can('settings.integration.api', 'delete') && (
-                      <RowAction
-                        icon={<Trash2 className="size-4" aria-hidden />}
-                        label={t(
-                          row.revokedAt === null ? 'token.row.remove.blocked' : 'token.row.remove',
-                        )}
-                        tone="danger"
-                        disabled={row.revokedAt === null}
-                        onClick={() => setRemoving(row)}
-                      />
-                    )}
-                    <ExpandButton
-                      expanded={expanded}
-                      onClick={() => setOpen(expanded ? null : row.id)}
-                      label={t('token.row.expand')}
-                    />
-                  </RowActions>
-                </td>
-              </tr>
-
-              {expanded && (
-                <tr className="border-b border-slate-200 bg-slate-50">
-                  <td colSpan={6} className="px-5 py-3">
-                    <DetailGrid>
-                      <Detail label={<T k="token.detail.prefix" />} value={row.prefix} mono />
-                      <Detail
-                        label={<T k="panel.column.created" />}
-                        value={formatDateTime(row.createdAt)}
-                      />
-                      <Detail
-                        label={<T k="token.detail.value" />}
-                        value={t('token.detail.value.hashed')}
-                      />
-                      <Detail
-                        label={<T k="token.detail.requests" />}
-                        value={number.format(row.requestCount)}
-                      />
-                      <Detail
-                        label={<T k="token.detail.lastIp" />}
-                        value={row.lastUsedIp ?? '—'}
-                        mono
-                      />
-                      <Detail
-                        label={<T k="token.detail.rate" />}
-                        value={
-                          row.rateWindow === null
-                            ? t('token.detail.rate.none')
-                            : t('token.detail.rate.count', { count: row.rateWindow.count })
-                        }
-                      />
-                      {row.supersededAt !== null && (
-                        <>
-                          <Detail
-                            label={<T k="token.detail.rotatedAt" />}
-                            value={formatDateTime(row.supersededAt)}
-                          />
-                          <Detail
-                            label={<T k="token.detail.rotatedTo" />}
-                            value={row.rotatedToPrefix ?? '—'}
-                            mono
-                          />
-                          <Detail
-                            label={<T k="token.detail.graceEnds" />}
-                            value={formatDateTime(row.graceUntil)}
-                          />
-                        </>
-                      )}
-                      {row.revokedAt !== null && (
-                        <Detail
-                          label={<T k="token.detail.revokedAt" />}
-                          value={formatDateTime(row.revokedAt)}
-                        />
-                      )}
-                    </DetailGrid>
-
-                    <div className="mt-3">
-                      <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
-                        <T k="token.detail.scopes" />
-                      </p>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {row.scopes.map((scope) => (
-                          <span
-                            key={scope}
-                            className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-600 ring-1 ring-slate-200"
-                          >
-                            {scope}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          );
-        })}
-      </RecordTable>
-
-      <PanelFooter
-        shown={filtered.length}
-        total={all.length}
-        page={1}
-        pageSize={Math.max(1, all.length)}
-        pageSizes={[Math.max(1, all.length)]}
-        generatedAt={loadedAt}
-        loading={loading}
-        onPage={() => undefined}
-        onPageSize={() => undefined}
+        refreshing={loading}
         onRefresh={() => void load()}
-      />
+      >
+        <StateFilter
+          active={statusFilter}
+          onChange={setStatusFilter}
+          options={(['active', 'grace', 'revoked', 'expired'] as const).map((status) => ({
+            id: status,
+            state: STATUS_STATES[status],
+            label: <T k={STATUS_LABELS[status]} />,
+            count: counts[status],
+          }))}
+        />
+        {/* A lost value cannot be read back, and rotating is what replaces it. */}
+        <InfoTip
+          label={t('integration.tab.tokens')}
+          text={`${t('token.subtitle')} ${t('token.hashNote', { rotate: t('token.hashNote.rotate') })}`}
+        />
+      </Toolbar>
+
+      <div className="px-4 pb-4 md:px-6">
+        {filtered.length === 0 ? (
+          loading ? (
+            <Spinner />
+          ) : (
+            <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">
+              <T k="token.empty" />
+            </p>
+          )
+        ) : (
+          <SheetTable
+            columns={[
+              { label: 'token.column.name' },
+              { label: 'token.column.scopes', className: 'w-20' },
+              { label: 'token.column.lastUsed', className: 'w-44' },
+              { label: 'token.column.expires', className: 'w-32' },
+              { label: 'panel.column.status', className: 'w-36' },
+              { label: 'panel.column.actions', className: 'w-36 text-right' },
+            ]}
+          >
+            {filtered.map((row) => {
+              const expanded = open === row.id;
+              const expiringSoon =
+                row.status === 'active' &&
+                row.expiresAt !== null &&
+                new Date(row.expiresAt).getTime() - Date.now() < 14 * 86_400_000;
+
+              return (
+                <Fragment key={row.id}>
+                  <tr
+                    className={cn('align-top', STATUS_STATES[row.status] === 'off' && 'opacity-60')}
+                  >
+                    <td className="min-w-48">
+                      <span className="block text-sm font-medium">{row.name}</span>
+                      <span className="block text-slate-500">{row.prefix}</span>
+                    </td>
+                    <td className="tabular-nums">{row.scopes.length}</td>
+                    <td className="whitespace-nowrap tabular-nums">
+                      {row.lastUsedAt === null ? (
+                        <T k="token.row.neverUsed" />
+                      ) : (
+                        formatDateTime(row.lastUsedAt)
+                      )}
+                    </td>
+                    <td
+                      className={cn(
+                        'whitespace-nowrap tabular-nums',
+                        expiringSoon && 'font-medium text-rose-700',
+                      )}
+                    >
+                      {row.expiresAt === null ? (
+                        <T k="token.row.noExpiry" />
+                      ) : (
+                        formatDate(row.expiresAt)
+                      )}
+                    </td>
+                    <td>
+                      <StateText state={STATUS_STATES[row.status]}>
+                        <TEnum k={STATUS_LABELS[row.status]} fallback={row.status} />
+                      </StateText>
+                    </td>
+                    <td>
+                      <span className="flex justify-end">
+                        {can('settings.integration.api', 'create') && (
+                          <IconAction
+                            label={t(
+                              row.status === 'active'
+                                ? 'token.row.rotate'
+                                : 'token.row.rotate.blocked',
+                            )}
+                            disabled={row.status !== 'active'}
+                            onClick={() => setRotating(row)}
+                          >
+                            <RefreshCw className="size-4" aria-hidden />
+                          </IconAction>
+                        )}
+                        {can('settings.integration.api', 'edit') && (
+                          <IconAction
+                            label={t(
+                              row.revokedAt === null ? 'token.row.revoke' : 'token.row.revoke.done',
+                            )}
+                            disabled={row.revokedAt !== null}
+                            onClick={() => setRevoking(row)}
+                          >
+                            <Ban className="size-4" aria-hidden />
+                          </IconAction>
+                        )}
+                        {can('settings.integration.api', 'delete') && (
+                          <IconAction
+                            danger
+                            label={t(
+                              row.revokedAt === null
+                                ? 'token.row.remove.blocked'
+                                : 'token.row.remove',
+                            )}
+                            disabled={row.revokedAt === null}
+                            onClick={() => setRemoving(row)}
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </IconAction>
+                        )}
+                        <IconAction
+                          label={t(expanded ? 'panel.expand.close' : 'panel.expand.open', {
+                            label: t('token.row.expand'),
+                          })}
+                          expanded={expanded}
+                          onClick={() => setOpen(expanded ? null : row.id)}
+                        >
+                          <ChevronDown
+                            className={cn('size-4', expanded && 'rotate-180')}
+                            aria-hidden
+                          />
+                        </IconAction>
+                      </span>
+                    </td>
+                  </tr>
+
+                  {expanded && (
+                    <tr className="bg-slate-50">
+                      <td colSpan={6} className="px-4!">
+                        <div className={cn(COLUMNS, 'py-2')}>
+                          <Fact
+                            label="panel.column.created"
+                            value={formatDateTime(row.createdAt)}
+                          />
+                          <Fact
+                            label="token.detail.requests"
+                            value={number.format(row.requestCount)}
+                          />
+                          <Fact
+                            label="token.detail.rate"
+                            value={
+                              row.rateWindow === null
+                                ? t('token.detail.rate.none')
+                                : t('token.detail.rate.count', { count: row.rateWindow.count })
+                            }
+                          />
+                          <Fact label="token.detail.lastIp" value={row.lastUsedIp ?? '—'} />
+                          {row.supersededAt !== null && (
+                            <>
+                              <Fact
+                                label="token.detail.rotatedAt"
+                                value={formatDateTime(row.supersededAt)}
+                              />
+                              <Fact
+                                label="token.detail.rotatedTo"
+                                value={row.rotatedToPrefix ?? '—'}
+                              />
+                              <Fact
+                                label="token.detail.graceEnds"
+                                value={formatDateTime(row.graceUntil)}
+                              />
+                            </>
+                          )}
+                          {row.revokedAt !== null && (
+                            <Fact
+                              label="token.detail.revokedAt"
+                              value={formatDateTime(row.revokedAt)}
+                            />
+                          )}
+                          <div className="lg:col-span-3">
+                            <Fact label="token.detail.scopes" value={row.scopes.join(', ')} />
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </SheetTable>
+        )}
+      </div>
 
       {creating && (
         <CreateTokenDialog
@@ -509,9 +449,9 @@ export function ApiTokenList({ graceHours }: { graceHours: number }): ReactNode 
               k="token.reveal.hint"
               vars={{
                 bearer: (
-                  <code className="font-mono text-[11px]">Authorization: Bearer &lt;token&gt;</code>
+                  <code className="font-mono text-xs">Authorization: Bearer &lt;token&gt;</code>
                 ),
-                apiKey: <code className="font-mono text-[11px]">X-Api-Key: &lt;token&gt;</code>,
+                apiKey: <code className="font-mono text-xs">X-Api-Key: &lt;token&gt;</code>,
               }}
             />
           }
@@ -593,88 +533,89 @@ function CreateTokenDialog({
         <Feedback error={error} />
 
         {/* Identity first: what the token is for, then how long it lives. */}
-        <div className="grid items-start gap-4 sm:grid-cols-[1fr_10rem]">
-          <Field
-            label={<T k="token.create.name" />}
-            hint={<T k="token.create.name.hint" />}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t('token.create.name.placeholder')}
-            autoFocus
-          />
-          <Field
-            label={<T k="token.create.days" />}
-            inputMode="numeric"
-            value={neverExpires ? '' : days}
-            onChange={(event) => setDays(event.target.value.replace(/\D/g, ''))}
-            disabled={neverExpires}
-          />
+        <div className="grid items-end gap-x-6 gap-y-4 sm:grid-cols-2">
+          <Field id="token-name" label="token.create.name" help={t('token.create.name.hint')}>
+            <input
+              id="token-name"
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t('token.create.name.placeholder')}
+              className={FIELD}
+            />
+          </Field>
+          <div className="flex items-end gap-6">
+            <Field id="token-days" label="token.create.days">
+              <input
+                id="token-days"
+                inputMode="numeric"
+                value={neverExpires ? '' : days}
+                onChange={(event) => setDays(event.target.value.replace(/\D/g, ''))}
+                disabled={neverExpires}
+                className={cn(FIELD, 'max-w-24')}
+              />
+            </Field>
+            <span className="flex h-9 items-center gap-0.5">
+              <label className="flex items-center gap-2 text-sm whitespace-nowrap text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={neverExpires}
+                  onChange={(event) => setNeverExpires(event.target.checked)}
+                  className="size-4 accent-brand-700"
+                />
+                <T k="token.create.neverExpires" />
+              </label>
+              <InfoTip
+                label={t('token.create.neverExpires')}
+                text={t('token.create.validity.hint')}
+              />
+            </span>
+          </div>
         </div>
-
-        <CheckCard
-          checked={neverExpires}
-          onChange={setNeverExpires}
-          icon={<CalendarOff className="size-4" aria-hidden />}
-          title={<T k="token.create.neverExpires" />}
-          hint={<T k="token.create.validity.hint" />}
-        />
 
         {/* The last block before the footer, so it carries the `pb-2`. */}
         <div className="pb-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-medium text-slate-700">
-              <T k="token.detail.scopes" />
-              <span className="text-rose-500" aria-hidden>
-                {' *'}
-              </span>
-            </p>
-            <p className="text-xs text-slate-500">
-              <T k="token.create.scopes.chosen" vars={{ count: chosen.length }} />
-            </p>
-          </div>
-          {/* The rule for this one field, as its hint. The two scope names are the values a token
-              carries, so they come from the same map the catalogue is rendered with. */}
-          <p className="mt-0.5 text-xs text-slate-500">
-            <T
-              k="token.create.scopes.note"
-              vars={{
-                view: <strong className="font-medium">{t('action.view')}</strong>,
-                export: <strong className="font-medium">{t('action.export')}</strong>,
-              }}
+          <div className="flex min-h-6 items-center gap-0.5 text-[13px] font-medium text-slate-700">
+            <T k="token.detail.scopes" />
+            <InfoTip
+              label={t('token.detail.scopes')}
+              text={t('token.create.scopes.note', {
+                view: t('action.view'),
+                export: t('action.export'),
+              })}
             />
-          </p>
+            <span className="ml-auto font-normal text-slate-500">
+              <T k="token.create.scopes.chosen" vars={{ count: chosen.length }} />
+            </span>
+          </div>
 
-          <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+          <div className="mt-1 max-h-64 overflow-y-auto border border-slate-200">
             {groupScopes(scopes).map(({ group, entries }) => (
-              <div key={group} className="border-b border-slate-100 last:border-b-0">
-                <p className="bg-slate-50 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                  {group}
-                </p>
+              <div
+                key={group}
+                className="grid gap-x-6 border-b border-slate-200 px-3 py-1.5 last:border-b-0 sm:grid-cols-2"
+              >
                 {entries.map((entry) => (
                   <label
                     key={entry.scope}
-                    className="flex cursor-pointer items-start gap-2.5 px-3 py-2 hover:bg-slate-50"
+                    title={entry.scope}
+                    className="flex min-h-8 cursor-pointer items-center gap-2 text-[13px] text-slate-800"
                   >
                     <input
                       type="checkbox"
                       checked={chosen.includes(entry.scope)}
                       onChange={() => toggle(entry.scope)}
-                      className="mt-0.5"
+                      className="size-4 shrink-0 accent-brand-700"
                     />
-                    <span className="min-w-0">
-                      <span className="block font-mono text-xs text-slate-700">{entry.scope}</span>
-                      <span className="block text-[11px] text-slate-500">
-                        {/* Screen name and action composed here: the dash belongs to the label,
-                            and the server has no reader to resolve either half for. */}
-                        <T
-                          k="token.scope.label"
-                          vars={{
-                            screen: t(entry.labelKey),
-                            action: tEnum(SCOPE_ACTIONS[entry.action], entry.action),
-                          }}
-                        />
-                      </span>
-                    </span>
+                    {/* Screen name and action composed here: the dash belongs to the label, and
+                        the server has no reader to resolve either half for. */}
+                    <T
+                      k="token.scope.label"
+                      vars={{
+                        screen: t(entry.labelKey),
+                        action: tEnum(SCOPE_ACTIONS[entry.action], entry.action),
+                      }}
+                    />
                   </label>
                 ))}
               </div>

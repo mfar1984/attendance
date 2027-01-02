@@ -1,31 +1,20 @@
-import { BadgeCheck, Bell, Bot, Loader2, Save, Send, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { cn } from '../lib/cn';
-import {
-  channelsApi,
-  type NotificationTrigger,
-  type TelegramConfig,
-} from '../lib/settings-api';
+import { Spinner } from '../pages/SettingsPage';
+import { channelsApi, type NotificationTrigger, type TelegramConfig } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
+import { Outcome, SaveBar, SheetButton, type SheetProps } from './SettingsSheet';
 import {
-  CONTROL,
-  ChannelHint,
-  ChannelSwitch,
-  LastTestResult,
+  ChannelEnable,
+  SecretControl,
   SettingRow,
-  TriggerToggles,
-} from './ChannelForm';
-import { Feedback } from './Dialog';
-import {
-  PanelActions,
-  PanelBody,
-  PanelNote,
-  PanelSection,
   SettingsGroup,
-  SettingsStack,
-} from './RecordPanel';
-import { Badge, Button } from './ui';
+  StaticControl,
+  TestResult,
+  TextControl,
+  TriggerPicker,
+  sameSet,
+} from './SheetForm';
 
 /**
  * Telegram notifications through a bot.
@@ -35,7 +24,7 @@ import { Badge, Button } from './ui';
  * but cannot post means the bot was never made an administrator of the channel, and no
  * amount of retyping the token fixes it.
  */
-export function TelegramTab(): ReactNode {
+export function TelegramTab({ actions }: SheetProps): ReactNode {
   const [config, setConfig] = useState<TelegramConfig | null>(null);
   const [triggers, setTriggers] = useState<NotificationTrigger[]>([]);
 
@@ -174,249 +163,170 @@ export function TelegramTab(): ReactNode {
     }
   }
 
-  if (loading && config === null) {
-    return (
-      <div className="flex min-h-48 items-center justify-center">
-        <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-      </div>
-    );
+  if (config === null) return loading ? <Spinner /> : <Outcome error={error} />;
+
+  const dirty =
+    enabled !== config.enabled ||
+    botToken !== '' ||
+    chatId.trim() !== config.chatId ||
+    ownerUserId.trim() !== config.ownerUserId ||
+    ownerUsername.trim() !== config.ownerUsername ||
+    !sameSet(selected, config.triggers);
+
+  function discard(stored: TelegramConfig): void {
+    setEnabled(stored.enabled);
+    setBotToken('');
+    setChatId(stored.chatId);
+    setOwnerUserId(stored.ownerUserId);
+    setOwnerUsername(stored.ownerUsername);
+    setSelected(stored.triggers);
+    setError(null);
   }
 
   return (
     <>
-      <PanelSection
-        icon={<Send className="size-4" aria-hidden />}
-        title={<T k="telegram.title" />}
-        subtitle={<T k="telegram.subtitle" />}
-        action={<ChannelSwitch enabled={enabled} onChange={setEnabled} />}
+      <SaveBar
+        slot={actions}
+        dirty={dirty}
+        busy={busy}
+        onDiscard={() => discard(config)}
+        onSave={() => void save()}
       />
+      <Outcome error={error} notice={notice} />
 
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="telegram.group.bot" />}
-          icon={<Bot className="size-3.5" aria-hidden />}
-          action={
-            config?.botUsername !== null && config?.botUsername !== undefined ? (
-              <Badge tone="success">
-                <BadgeCheck className="size-3" aria-hidden />@{config.botUsername}
-              </Badge>
-            ) : (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600">
-                <T k="telegram.unverified" />
-              </span>
-            )
-          }
+      <SettingsGroup
+        title={<T k="telegram.title" />}
+        subtitle={
+          <T
+            k="telegram.hint"
+            vars={{
+              botFather: '@BotFather',
+              channelName: '@namachannel',
+              channelId: '-1001234567890',
+            }}
+          />
+        }
+      >
+        <ChannelEnable
+          enabled={enabled}
+          onChange={setEnabled}
+          hint={<T k="telegram.disabled.hint" />}
+        />
+        <SettingRow
+          label={<T k="telegram.botToken" />}
+          hint={<T k="telegram.botToken.hint" />}
+          required
         >
-          <ChannelHint>
-            {/*
-              One sentence with three nodes in it rather than four labels. The bot name and the
-              two examples are the parts that must not move relative to the prose, and splitting
-              them would assume the same word order in every language.
-            */}
-            <T
-              k="telegram.hint"
-              vars={{
-                botFather: <strong className="font-medium">@BotFather</strong>,
-                channelName: <code className="font-mono text-[11px]">@namachannel</code>,
-                channelId: <code className="font-mono text-[11px]">-1001234567890</code>,
-              }}
-            />
-          </ChannelHint>
-
-          <SettingRow
-            label={<T k="telegram.botToken" />}
-            hint={<T k="telegram.botToken.hint" />}
-            required
-          >
-            <input
-              type="password"
-              value={botToken}
-              onChange={(event) => setBotToken(event.target.value)}
-              autoComplete="off"
-              aria-label={t('telegram.botToken')}
-              placeholder={config?.botTokenSet === true ? t('telegram.botToken.stored') : ''}
-              className={CONTROL}
-            />
-            {/* The only way out. Blank means keep, so without this a decommissioned bot's
-                token would stay in the database indefinitely. */}
-            {config?.botTokenSet === true && botToken.length === 0 && (
-              <button
-                type="button"
-                onClick={() => void clearToken()}
-                disabled={busy}
-                className="mt-1.5 text-xs font-medium text-rose-700 hover:underline disabled:opacity-50"
-              >
-                <T k="telegram.botToken.clear" />
-              </button>
-            )}
-          </SettingRow>
-
-          {/*
-            Read from Telegram rather than typed. A hand-entered username can disagree with
-            the token, and the screen would then name a bot that is not the one posting.
-          */}
-          <SettingRow
-            label={<T k="telegram.botUsername" />}
-            hint={<T k="telegram.botUsername.hint" />}
-          >
-            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-600">
-              {config?.botUsername === null || config?.botUsername === undefined
-                ? t('telegram.botUsername.none')
-                : `@${config.botUsername}`}
-            </p>
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="telegram.chatId" />}
-            hint={<T k="telegram.chatId.hint" />}
-            required
-          >
-            <input
-              value={chatId}
-              onChange={(event) => setChatId(event.target.value)}
-              placeholder="@kehadiran_hospital atau -1001234567890"
-              aria-label={t('telegram.chatId')}
-              className={cn(CONTROL, 'font-mono')}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="telegram.ownerUserId" />}
-            hint={<T k="telegram.ownerUserId.hint" />}
-          >
-            <input
-              value={ownerUserId}
-              onChange={(event) => setOwnerUserId(event.target.value.replace(/\D/g, ''))}
-              placeholder="123456789"
-              aria-label={t('telegram.ownerUserId')}
-              className={cn(CONTROL, 'max-w-56 font-mono')}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="telegram.ownerUsername" />}
-            hint={<T k="telegram.ownerUsername.hint" />}
-          >
-            <input
-              value={ownerUsername}
-              onChange={(event) => setOwnerUsername(event.target.value)}
-              placeholder="@nama_admin"
-              aria-label={t('telegram.ownerUsername')}
-              className={cn(CONTROL, 'max-w-56 font-mono')}
-            />
-          </SettingRow>
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="telegram.group.triggers" />}
-          icon={<Bell className="size-3.5" aria-hidden />}
-          subtitle={<T k="telegram.group.triggers.subtitle" />}
-          action={
-            <span className="text-[11px] text-slate-400">
-              <T k="telegram.triggers.count" vars={{ count: selected.length }} />
-            </span>
-          }
+          <SecretControl
+            label={t('telegram.botToken')}
+            value={botToken}
+            onChange={setBotToken}
+            stored={config.botTokenSet}
+            storedText={t('telegram.botToken.stored')}
+            onClear={() => void clearToken()}
+            clearLabel={<T k="telegram.botToken.clear" />}
+            busy={busy}
+          />
+        </SettingRow>
+        {/* Read from Telegram: a typed name could disagree with the token. */}
+        <SettingRow
+          label={<T k="telegram.botUsername" />}
+          hint={<T k="telegram.botUsername.hint" />}
         >
-          <TriggerToggles triggers={triggers} selected={selected} onChange={setSelected} />
-        </SettingsGroup>
-      </SettingsStack>
-
-      <PanelActions hint={enabled ? undefined : <T k="telegram.disabled.hint" />}>
-        <Button onClick={() => void save()} disabled={busy}>
-          {busy ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Save className="size-4" aria-hidden />
-          )}
-          <T k="telegram.action.save" />
-        </Button>
-      </PanelActions>
-
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="telegram.group.test" />}
-          icon={<BadgeCheck className="size-3.5" aria-hidden />}
-          subtitle={<T k="telegram.group.test.subtitle" />}
+          <StaticControl
+            value={
+              config.botUsername === null ? (
+                <T k="telegram.botUsername.none" />
+              ) : (
+                `@${config.botUsername}`
+              )
+            }
+          />
+        </SettingRow>
+        <SettingRow
+          label={<T k="telegram.chatId" />}
+          hint={<T k="telegram.chatId.hint" />}
+          required
         >
-          <SettingRow label={<T k="telegram.test.lastResult" />}>
-            <LastTestResult
-              at={config?.lastTestAt ?? null}
-              ok={config?.lastTestOk ?? null}
-              detail={config?.lastTestDetail ?? null}
-            />
-          </SettingRow>
+          <TextControl
+            label={t('telegram.chatId')}
+            value={chatId}
+            onChange={(event) => setChatId(event.target.value)}
+            placeholder="-1001234567890"
+          />
+        </SettingRow>
+        <SettingRow
+          label={<T k="telegram.ownerUserId" />}
+          hint={<T k="telegram.ownerUserId.hint" />}
+        >
+          <TextControl
+            label={t('telegram.ownerUserId')}
+            value={ownerUserId}
+            onChange={(event) => setOwnerUserId(event.target.value.replace(/\D/g, ''))}
+            placeholder="123456789"
+          />
+        </SettingRow>
+        <SettingRow
+          label={<T k="telegram.ownerUsername" />}
+          hint={<T k="telegram.ownerUsername.hint" />}
+        >
+          <TextControl
+            label={t('telegram.ownerUsername')}
+            value={ownerUsername}
+            onChange={(event) => setOwnerUsername(event.target.value)}
+            placeholder="@nama_admin"
+          />
+        </SettingRow>
+      </SettingsGroup>
 
-          <div className="my-2 flex flex-wrap items-center gap-2">
-          <Button
-            variant="ghost"
+      <SettingsGroup
+        title={<T k="telegram.group.triggers" />}
+        subtitle={<T k="telegram.group.triggers.subtitle" />}
+        action={<T k="telegram.triggers.count" vars={{ count: selected.length }} />}
+      >
+        <TriggerPicker triggers={triggers} selected={selected} onChange={setSelected} />
+      </SettingsGroup>
+
+      {/*
+        The two buttons answer different questions, which is what stops somebody retyping a good
+        token because the post failed. Both use what is stored, so both wait for a save.
+      */}
+      <SettingsGroup
+        title={<T k="telegram.group.test" />}
+        subtitle={
+          <T
+            k="telegram.test.note"
+            vars={{
+              verify: <T k="telegram.test.note.verify" />,
+              send: <T k="telegram.test.note.send" />,
+            }}
+          />
+        }
+      >
+        <SettingRow label={<T k="telegram.test.lastResult" />}>
+          <TestResult
+            at={config.lastTestAt}
+            ok={config.lastTestOk}
+            detail={config.lastTestDetail}
+          />
+        </SettingRow>
+        <div className="flex flex-wrap items-start gap-2 lg:col-span-2 lg:pt-5">
+          <SheetButton
+            busy={verifying}
+            disabled={!config.botTokenSet || dirty}
             onClick={() => void verify()}
-            disabled={verifying || config?.botTokenSet !== true}
           >
-            {verifying ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <BadgeCheck className="size-4" aria-hidden />
-            )}
             <T k="telegram.action.verify" />
-          </Button>
-          <Button
-            variant="ghost"
+          </SheetButton>
+          <SheetButton
+            busy={testing}
+            disabled={!config.enabled || dirty || config.chatId === ''}
             onClick={() => void runTest()}
-            disabled={testing || !enabled || chatId.trim() === ''}
           >
-            {testing ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <Send className="size-4" aria-hidden />
-            )}
             <T k="telegram.action.send" />
-          </Button>
+          </SheetButton>
         </div>
-
-          <div className="my-2 space-y-2">
-            {/*
-              The two buttons answer different questions, and saying so is what stops somebody
-              retyping a perfectly good token because the channel post failed.
-            */}
-            <PanelNote>
-              <T
-                k="telegram.test.note"
-                vars={{
-                  verify: (
-                    <strong className="font-medium">
-                      <T k="telegram.test.note.verify" />
-                    </strong>
-                  ),
-                  send: (
-                    <strong className="font-medium">
-                      <T k="telegram.test.note.send" />
-                    </strong>
-                  ),
-                }}
-              />
-            </PanelNote>
-
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-              <T
-                k="telegram.test.usesStored"
-                vars={{
-                  emphasis: (
-                    <strong className="font-medium">
-                      <T k="telegram.test.usesStored.emphasis" />
-                    </strong>
-                  ),
-                }}
-              />
-            </PanelNote>
-          </div>
-        </SettingsGroup>
-      </SettingsStack>
+      </SettingsGroup>
     </>
   );
 }

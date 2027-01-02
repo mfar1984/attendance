@@ -1,7 +1,6 @@
-import { Bell, KeyRound, Loader2, MessageSquare, Save, Send } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { cn } from '../lib/cn';
+import { Spinner } from '../pages/SettingsPage';
 import {
   channelsApi,
   countSmsSegments,
@@ -9,24 +8,18 @@ import {
   type SmsConfig,
 } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
+import { Outcome, SaveBar, SheetButton, type SheetProps } from './SettingsSheet';
 import {
-  CONTROL,
-  ChannelHint,
-  ChannelSwitch,
-  LastTestResult,
+  AreaControl,
+  ChannelEnable,
+  SecretControl,
   SettingRow,
-  TriggerToggles,
-} from './ChannelForm';
-import { Feedback } from './Dialog';
-import {
-  PanelActions,
-  PanelBody,
-  PanelNote,
-  PanelSection,
   SettingsGroup,
-  SettingsStack,
-} from './RecordPanel';
-import { Button } from './ui';
+  TestResult,
+  TextControl,
+  TriggerPicker,
+  sameSet,
+} from './SheetForm';
 
 /**
  * SMS through Infobip.
@@ -37,7 +30,7 @@ import { Button } from './ui';
  * The test sends a real message, which costs real money. That is stated on the button
  * rather than discovered from an invoice.
  */
-export function SmsTab(): ReactNode {
+export function SmsTab({ actions }: SheetProps): ReactNode {
   const [config, setConfig] = useState<SmsConfig | null>(null);
   const [triggers, setTriggers] = useState<NotificationTrigger[]>([]);
 
@@ -147,240 +140,161 @@ export function SmsTab(): ReactNode {
     }
   }
 
-  const count = countSmsSegments(text);
-  const limit = count.unicode ? 70 : 160;
+  if (config === null) return loading ? <Spinner /> : <Outcome error={error} />;
 
-  if (loading && config === null) {
-    return (
-      <div className="flex min-h-48 items-center justify-center">
-        <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-      </div>
-    );
+  const count = countSmsSegments(text);
+  const dirty =
+    enabled !== config.enabled ||
+    baseUrl.trim() !== config.baseUrl ||
+    senderId.trim() !== config.senderId ||
+    apiKey !== '' ||
+    !sameSet(selected, config.triggers);
+
+  function discard(stored: SmsConfig): void {
+    setEnabled(stored.enabled);
+    setBaseUrl(stored.baseUrl);
+    setSenderId(stored.senderId);
+    setSelected(stored.triggers);
+    setApiKey('');
+    setError(null);
   }
 
   return (
     <>
-      <PanelSection
-        icon={<MessageSquare className="size-4" aria-hidden />}
-        title={<T k="sms.title" />}
-        subtitle={<T k="sms.subtitle" />}
-        action={<ChannelSwitch enabled={enabled} onChange={setEnabled} />}
+      <SaveBar
+        slot={actions}
+        dirty={dirty}
+        busy={busy}
+        onDiscard={() => discard(config)}
+        onSave={() => void save()}
       />
+      <Outcome error={error} notice={notice} />
 
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="sms.group.credentials" />}
-          icon={<KeyRound className="size-3.5" aria-hidden />}
-          action={
-            <span
-              className={cn(
-                'rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide',
-                config?.apiKeySet === true
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-slate-100 text-slate-600',
-              )}
-            >
-              <T k={config?.apiKeySet === true ? 'sms.keySet' : 'sms.keyMissing'} />
-            </span>
+      <SettingsGroup
+        title={<T k="sms.title" />}
+        subtitle={
+          <T k="sms.hint" vars={{ scope: 'sms:message:send', wrongHost: 'api.infobip.com' }} />
+        }
+      >
+        <ChannelEnable enabled={enabled} onChange={setEnabled} hint={<T k="sms.disabled.hint" />} />
+        <SettingRow label={<T k="sms.apiKey" />} hint={<T k="sms.apiKey.hint" />} required>
+          <SecretControl
+            label={t('sms.apiKey.aria')}
+            value={apiKey}
+            onChange={setApiKey}
+            stored={config.apiKeySet}
+            storedText={t('sms.apiKey.stored')}
+            onClear={() => void clearKey()}
+            clearLabel={<T k="sms.apiKey.clear" />}
+            busy={busy}
+          />
+        </SettingRow>
+        <SettingRow label={<T k="sms.baseUrl" />} hint={<T k="sms.baseUrl.hint" />} required>
+          <TextControl
+            label={t('sms.baseUrl')}
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+            placeholder="xyz123.api.infobip.com"
+          />
+        </SettingRow>
+        {/* An unregistered sender is accepted here and dropped by the carrier, with no error. */}
+        <SettingRow
+          label={<T k="sms.senderId" />}
+          hint={
+            <>
+              <T k="sms.senderId.hint" /> <T k="sms.senderId.note" />
+            </>
           }
+          required
         >
-          <ChannelHint>
-            {/*
-              The scope and the wrong host arrive as nodes rather than as three labels.
-              Splitting the sentence would assume the same word order in every language, and the
-              `<code>` runs are exactly the parts that must not move relative to the prose.
-            */}
-            <T
-              k="sms.hint"
-              vars={{
-                scope: <code className="font-mono text-[11px]">sms:message:send</code>,
-                wrongHost: <code className="font-mono text-[11px]">api.infobip.com</code>,
-              }}
-            />
-          </ChannelHint>
+          <TextControl
+            label={t('sms.senderId')}
+            value={senderId}
+            onChange={(event) => setSenderId(event.target.value)}
+            placeholder="ServiceSMS"
+          />
+        </SettingRow>
+      </SettingsGroup>
 
-          <div>
-            <SettingRow
-              label={<T k="sms.apiKey" />}
-              hint={<T k="sms.apiKey.hint" />}
-              required
-            >
-              <input
-                type="password"
-                value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
-                autoComplete="off"
-                aria-label={t('sms.apiKey.aria')}
-                placeholder={config?.apiKeySet === true ? t('sms.apiKey.stored') : ''}
-                className={CONTROL}
-              />
-              {/* The only way out. Blank means keep, so without this a decommissioned
-                  gateway's key would stay in the database indefinitely. */}
-              {config?.apiKeySet === true && apiKey.length === 0 && (
-                <button
-                  type="button"
-                  onClick={() => void clearKey()}
-                  disabled={busy}
-                  className="mt-1.5 text-xs font-medium text-rose-700 hover:underline disabled:opacity-50"
-                >
-                  <T k="sms.apiKey.clear" />
-                </button>
-              )}
-            </SettingRow>
+      <SettingsGroup
+        title={<T k="sms.group.triggers" />}
+        subtitle={<T k="sms.group.triggers.subtitle" />}
+        action={<T k="sms.triggers.count" vars={{ count: selected.length }} />}
+      >
+        <TriggerPicker triggers={triggers} selected={selected} onChange={setSelected} />
+      </SettingsGroup>
 
-            <SettingRow label={<T k="sms.baseUrl" />} hint={<T k="sms.baseUrl.hint" />} required>
-              <input
-                value={baseUrl}
-                onChange={(event) => setBaseUrl(event.target.value)}
-                placeholder="xyz123.api.infobip.com"
-                aria-label={t('sms.baseUrl')}
-                className={cn(CONTROL, 'font-mono')}
-              />
-            </SettingRow>
-
-            <SettingRow label={<T k="sms.senderId" />} hint={<T k="sms.senderId.hint" />} required>
-              <input
-                value={senderId}
-                onChange={(event) => setSenderId(event.target.value)}
-                placeholder="ServiceSMS"
-                aria-label={t('sms.senderId')}
-                className={cn(CONTROL, 'max-w-48 font-mono')}
-              />
-            </SettingRow>
-          </div>
-
-          {/*
-            A registered sender is the difference between a message that arrives and one the
-            API accepts and the carrier drops, which produces no error anywhere.
-          */}
-          <PanelNote className="my-2">
-            <T k="sms.senderId.note" />
-          </PanelNote>
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="sms.group.triggers" />}
-          icon={<Bell className="size-3.5" aria-hidden />}
-          subtitle={<T k="sms.group.triggers.subtitle" />}
-          action={
-            <span className="text-[11px] text-slate-400">
-              <T k="sms.triggers.count" vars={{ count: selected.length }} />
-            </span>
-          }
-        >
-          <TriggerToggles triggers={triggers} selected={selected} onChange={setSelected} />
-        </SettingsGroup>
-      </SettingsStack>
-
-      <PanelActions hint={enabled ? undefined : <T k="sms.disabled.hint" />}>
-        <Button onClick={() => void save()} disabled={busy}>
-          {busy ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Save className="size-4" aria-hidden />
-          )}
-          <T k="sms.action.save" />
-        </Button>
-      </PanelActions>
-
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="sms.group.test" />}
-          icon={<Send className="size-3.5" aria-hidden />}
-          subtitle={<T k="sms.group.test.subtitle" />}
-          action={
-            <span className="text-[11px] text-slate-400">
-              <T k="sms.test.usesStored" />
-            </span>
-          }
-        >
-          <SettingRow label={<T k="sms.test.lastResult" />}>
-            <LastTestResult
-              at={config?.lastTestAt ?? null}
-              ok={config?.lastTestOk ?? null}
-              detail={config?.lastTestDetail ?? null}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="sms.test.phone" />}
-            hint={<T k="sms.test.phone.hint" />}
-            required
-          >
-            <input
-              value={to}
-              onChange={(event) => setTo(event.target.value)}
-              placeholder="+60123456789"
-              aria-label={t('sms.test.phone.aria')}
-              className={cn(CONTROL, 'max-w-64 font-mono')}
-            />
-          </SettingRow>
-
-          <SettingRow label={<T k="sms.test.message" />} required>
-            <div className="space-y-1.5">
-              <textarea
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                rows={3}
-                aria-label={t('sms.test.message.aria')}
-                className={cn(CONTROL, 'resize-y')}
-              />
-              {/*
-                Segments, not characters. One accented character drops the limit from 160 to
-                70 and turns a single message into three — which is a tripled bill, not an
-                error, so it has to be visible while typing.
-              */}
-              <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span className="tabular-nums">
-                  <T k="sms.segments.characters" vars={{ count: count.length, limit }} />
-                </span>
-                <span
-                  className={cn(
-                    'rounded px-1.5 py-0.5 font-medium tabular-nums',
-                    count.segments > 1
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-slate-100 text-slate-600',
-                  )}
-                >
-                  <T k="sms.segments.billed" vars={{ count: count.segments }} />
-                </span>
-                {count.unicode && (
-                  <span className="text-amber-700">
-                    <T k="sms.segments.unicode" />
-                  </span>
-                )}
-              </p>
-            </div>
-          </SettingRow>
-
-          <div className="my-2 flex flex-wrap items-center gap-3">
-            <Button
-              variant="ghost"
-              onClick={() => void runTest()}
-              disabled={testing || !enabled || to.trim() === '' || text.trim() === ''}
-            >
-              {testing ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-              ) : (
-                <Send className="size-4" aria-hidden />
-              )}
-              <T k="sms.test.submit" />
-            </Button>
-            {!enabled && (
-              <p className="flex items-center gap-1.5 text-xs text-amber-800">
-                <MessageSquare className="size-3.5 shrink-0" aria-hidden />
+      {/* Sent with what is stored, so it waits for a save rather than testing half a form. */}
+      <SettingsGroup
+        title={<T k="sms.group.test" />}
+        subtitle={
+          <>
+            <T k="sms.group.test.subtitle" />
+            {!config.enabled && (
+              <>
+                {' '}
                 <T k="sms.test.mustEnable" />
-              </p>
+              </>
             )}
-          </div>
-        </SettingsGroup>
-      </SettingsStack>
+          </>
+        }
+      >
+        <SettingRow label={<T k="sms.test.phone" />} hint={<T k="sms.test.phone.hint" />} required>
+          <TextControl
+            label={t('sms.test.phone.aria')}
+            value={to}
+            onChange={(event) => setTo(event.target.value)}
+            placeholder="+60123456789"
+          />
+        </SettingRow>
+        {/*
+          Segments, not characters. One accented character drops the limit from 160 to 70 and
+          turns one message into three: a tripled bill, not an error, so it shows while typing.
+        */}
+        <SettingRow
+          label={<T k="sms.test.message" />}
+          required
+          note={
+            <>
+              <T
+                k="sms.segments.characters"
+                vars={{ count: count.length, limit: count.unicode ? 70 : 160 }}
+              />
+              {' · '}
+              <T k="sms.segments.billed" vars={{ count: count.segments }} />
+              {count.unicode && (
+                <>
+                  {' · '}
+                  <T k="sms.segments.unicode" />
+                </>
+              )}
+            </>
+          }
+        >
+          <AreaControl
+            label={t('sms.test.message.aria')}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            rows={3}
+          />
+        </SettingRow>
+        <SettingRow label={<T k="sms.test.lastResult" />}>
+          <TestResult
+            at={config.lastTestAt}
+            ok={config.lastTestOk}
+            detail={config.lastTestDetail}
+          />
+        </SettingRow>
+        <div>
+          <SheetButton
+            busy={testing}
+            disabled={!config.enabled || dirty || to.trim() === '' || text.trim() === ''}
+            onClick={() => void runTest()}
+          >
+            <T k="sms.test.submit" />
+          </SheetButton>
+        </div>
+      </SettingsGroup>
     </>
   );
 }

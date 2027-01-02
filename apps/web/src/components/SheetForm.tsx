@@ -6,11 +6,15 @@ import {
   type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 
 import { cn } from '../lib/cn';
+import { formatDateTime } from '../lib/operations-api';
+import type { NotificationTrigger } from '../lib/settings-api';
+import { T, useLabels } from '../lib/translation';
 import { InfoTip } from './InfoTip';
-import { COLUMNS, FIELD } from './SettingsSheet';
+import { COLUMNS, FIELD, StateText } from './SettingsSheet';
 
 /**
  * The long settings forms, on the settings sheet.
@@ -162,6 +166,48 @@ export function TextControl({
   ...rest
 }: InputHTMLAttributes<HTMLInputElement> & { label: string }): ReactNode {
   return <input aria-label={label} className={cn(FIELD, className)} {...rest} />;
+}
+
+export function AreaControl({
+  label,
+  className,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }): ReactNode {
+  return (
+    <textarea
+      aria-label={label}
+      className={cn(FIELD, 'h-auto min-h-20 py-2', className)}
+      {...rest}
+    />
+  );
+}
+
+/** A number with its unit beside it. Red when it is outside what the server takes. */
+export function UnitControl({
+  label,
+  unit,
+  invalid = false,
+  onChange,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
+  label: string;
+  unit: ReactNode;
+  invalid?: boolean;
+  onChange: (value: string) => void;
+}): ReactNode {
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        inputMode="numeric"
+        aria-label={label}
+        aria-invalid={invalid ? true : undefined}
+        onChange={(event) => onChange(event.target.value.replace(/\D/g, ''))}
+        className={cn(FIELD, 'max-w-24')}
+        {...rest}
+      />
+      <span className="text-[13px] text-slate-500">{unit}</span>
+    </div>
+  );
 }
 
 export function SelectControl({
@@ -318,4 +364,176 @@ export function NoteStack({ children }: { children: ReactNode }): ReactNode {
       {children}
     </div>
   );
+}
+
+/** A list of things to tick, in the sheet's three columns. */
+export function TickGrid({
+  options,
+  selected,
+  onChange,
+}: {
+  options: ReadonlyArray<{ id: string; label: ReactNode; hint?: ReactNode; suffix?: ReactNode }>;
+  selected: string[];
+  onChange: (next: string[]) => void;
+}): ReactNode {
+  return (
+    <div className="col-span-full grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+      {options.map(({ id, label, hint, suffix }) => (
+        <div key={id} className="flex min-h-9 items-center gap-0.5">
+          <label className="flex min-w-0 cursor-pointer items-center gap-2 text-sm text-slate-800">
+            <input
+              type="checkbox"
+              checked={selected.includes(id)}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? [...selected, id]
+                    : selected.filter((entry) => entry !== id),
+                )
+              }
+              className="size-4 shrink-0 accent-brand-700"
+            />
+            <span>
+              {label}
+              {suffix !== undefined && <span className="text-slate-500"> ({suffix})</span>}
+            </span>
+          </label>
+          {hint !== undefined && <InfoTip label={label} text={hint} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Which events send through a channel. One nothing raises yet says so instead of being hidden. */
+export function TriggerPicker({
+  triggers,
+  selected,
+  onChange,
+}: {
+  triggers: NotificationTrigger[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}): ReactNode {
+  return (
+    <TickGrid
+      selected={selected}
+      onChange={onChange}
+      options={triggers.map((trigger) => ({
+        id: trigger.key,
+        label: <T k={trigger.labelKey} />,
+        hint: <T k={trigger.detailKey} />,
+        ...(trigger.wired ? {} : { suffix: <T k="trigger.notWired" /> }),
+      }))}
+    />
+  );
+}
+
+/** How the last test of a channel ended, and when. */
+export function TestResult({
+  at,
+  ok,
+  detail,
+}: {
+  at: string | null;
+  ok: boolean | null;
+  detail: string | null;
+}): ReactNode {
+  if (at === null) return <StaticControl value={<T k="channel.test.never" />} />;
+  return (
+    <div className="text-sm text-slate-800">
+      <p className="flex min-h-9 flex-wrap items-center gap-x-2">
+        <StateText state={ok === true ? 'ok' : 'bad'}>
+          <T k={ok === true ? 'channel.test.ok' : 'channel.test.failed'} />
+        </StateText>
+        <span className="text-[13px] text-slate-500 tabular-nums">{formatDateTime(at)}</span>
+      </p>
+      {detail !== null && (
+        <p
+          className={cn(
+            'text-[13px] break-words',
+            ok === true ? 'text-slate-600' : 'text-rose-700',
+          )}
+        >
+          {detail}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A stored credential: never shown, kept when left blank, and removable. */
+export function SecretControl({
+  label,
+  value,
+  onChange,
+  stored,
+  storedText,
+  onClear,
+  clearLabel,
+  busy = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  stored: boolean;
+  /** Says, in the empty box, that one is held. */
+  storedText: string;
+  /** Blank means keep, so without this a retired credential would stay stored for good. */
+  onClear?: () => void;
+  clearLabel?: ReactNode;
+  busy?: boolean;
+}): ReactNode {
+  return (
+    <>
+      <TextControl
+        label={label}
+        type="password"
+        autoComplete="new-password"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={stored ? storedText : ''}
+      />
+      {stored && value === '' && onClear !== undefined && (
+        <button
+          type="button"
+          onClick={onClear}
+          disabled={busy}
+          className="mt-1 text-[13px] text-rose-700 hover:underline disabled:opacity-50"
+        >
+          {clearLabel}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** The switch for a whole channel, as the first setting of its first group. */
+export function ChannelEnable({
+  enabled,
+  onChange,
+  hint,
+  disabled,
+}: {
+  enabled: boolean;
+  onChange: (value: boolean) => void;
+  hint?: ReactNode;
+  disabled?: boolean;
+}): ReactNode {
+  const { t } = useLabels();
+  return (
+    <SettingRow label={<T k="channel.toggle" />} hint={hint}>
+      <Switch
+        checked={enabled}
+        onChange={onChange}
+        label={t('channel.toggle')}
+        {...(disabled === undefined ? {} : { disabled })}
+      />
+    </SettingRow>
+  );
+}
+
+/** Same members, whatever the order. */
+export function sameSet(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((entry) => right.includes(entry));
 }

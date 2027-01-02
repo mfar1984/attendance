@@ -3832,6 +3832,8 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   'settings.state.saved': 'All changes saved',
   'settings.state.invalid': 'Enter the repeat scan window first',
   'settings.state.check': 'Fix the fields marked in red first',
+  'settings.unit.seconds': 'seconds',
+  'settings.state.incomplete': 'Fill in every field marked *',
   'settings.datetime.example': 'Reports will show {sample}',
   'settings.upload.hint': 'Click the box to choose a picture. It is saved straight away.',
   'settings.upload.pick': 'Choose a picture: {label}',
@@ -3863,9 +3865,6 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Security policy
   // ---------------------------------------------------------------------------
-  'security.title': 'Security',
-  'security.subtitle':
-    'The authentication policy the server enforces, and the system’s current posture.',
   'security.error.load': 'Could not load the security settings',
   'security.saved': 'Security policy saved. In force within a few seconds.',
 
@@ -3880,14 +3879,10 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   'security.group.login': 'Sign-in & Passwords',
   'security.group.login.subtitle':
     'Read on every sign-in attempt and every password change.',
-  'security.group.login.summary':
-    '{attempts} attempts · {minutes} minutes · {characters} characters',
   /*
    * "no server restart is needed" is the claim being made. These were once hardcoded, and the note
    * exists so nobody assumes they still are.
    */
-  'security.group.login.hint':
-    'These values used to be hardcoded in the server. They are now read from the database on every attempt, so changing them here genuinely changes the behaviour — no server restart is needed.',
   'security.maxFailedLogins': 'Attempts before lockout',
   'security.maxFailedLogins.hint':
     'Minimum 3. A single attempt would lock somebody out of their own account over one typo.',
@@ -3905,9 +3900,6 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
     'A minimum length does not check existing passwords. It takes effect at the next change — forcing 5000 people to change immediately would produce five thousand passwords written on sticky notes.',
 
   'security.group.tokens': 'API Tokens',
-  'security.group.tokens.subtitle':
-    'The defaults for tokens issued in the API & Webhooks tab.',
-  'security.group.tokens.summary': '{validity} · {grace} hours grace',
   'security.tokenDefaultDays': 'Default validity',
   'security.tokenDefaultDays.hint':
     'The value suggested when a new token is issued. Zero means no expiry.',
@@ -3920,11 +3912,7 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   'security.rotation.note.emphasis': 'somebody pressed',
 
   'security.group.env': 'Fixed at Deploy',
-  'security.group.env.subtitle':
-    'Read from the environment file when the server starts. Shown here, not editable here.',
   'security.env.require2fa': 'Admin 2FA required',
-  'security.env.yes': 'YES',
-  'security.env.no': 'NO',
   'security.env.sessionTtl': 'Session lifetime',
   'security.env.sessionTtl.value': '{hours} hours',
   'security.env.connectorMode': 'Connector mode',
@@ -3951,9 +3939,7 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   'security.twoFactor.source.environment': 'Not chosen on this screen yet, so the server environment file decides: {mode}.',
   'security.twoFactor.source.setting': 'Chosen on this screen.',
   'security.twoFactor.warning': 'Without 2FA, an account is protected by its password only. The sign-in attempt limit and account lockout still apply.',
-  'security.twoFactor.adminsWithout': 'Active admin accounts without 2FA: {count}',
   'security.twoFactor.requiredWarning': 'If Required, admin accounts without 2FA will not be able to sign in. There is no screen for setting up 2FA; a system administrator does it.',
-  'security.twoFactor.save': 'Save 2FA setting',
   'security.twoFactor.saved': '2FA setting saved.',
   'security.twoFactor.refuse.selfLockout': 'Your own account has no 2FA. If 2FA were made Required you could not sign in again to change it. Ask an admin who has 2FA to make this change.',
   'security.env.require2faDefault': '2FA default from the environment file',
@@ -3979,19 +3965,12 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   'users.twoFactor.refuse.self': 'You cannot reset your own 2FA here. Turn it off in Profile, which asks for your password.',
   'users.twoFactor.refuse.none': 'This account has no 2FA to reset.',
 
-  'security.dirty': 'There are unsaved changes.',
-  'security.clean': 'No changes. The values above are the ones being enforced.',
-  'security.action.save': 'Save policy',
   'security.action.reset': 'Back to defaults',
   'security.unit.attempts': 'attempts',
   'security.unit.minutes': 'minutes',
   'security.unit.characters': 'characters',
   'security.unit.hours': 'hours',
   'security.unit.days': 'days',
-  'security.unit.daysNoExpiry': 'days (no expiry)',
-  'security.noExpiry': 'no expiry',
-  'security.validity.days': '{count} days',
-  'security.default': 'default {value}',
 
   // ---------------------------------------------------------------------------
   // Backup & restore
@@ -4324,7 +4303,12 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'integration.tab.email': 'Email',
   'integration.tab.sms': 'SMS',
   'integration.tab.telegram': 'Telegram',
-  'integration.tab.api': 'API & Webhooks',
+  'security.twoFactor.without': 'Active admin accounts without 2FA',
+  'security.range': 'Between {min} and {max}. Default: {value}.',
+  'api.enable': 'Enable the public API',
+  'integration.tab.webhooks': 'Webhooks',
+  'integration.tab.tokens': 'API Tokens',
+  'integration.tab.access': 'API',
   'integration.tab.security': 'Security',
   'integration.tab.holidays': 'Public Holidays',
   'integration.notice.saved': 'Integration settings saved.',
@@ -4340,7 +4324,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'integration.holiday.title': 'Public holiday source',
   'integration.holiday.subtitle':
     'Public holidays affect pay, so the list is entered and checked by a person.',
-  'integration.holiday.group': 'External Feed',
   'integration.holiday.managed':
     'The actual list is managed under {link}. Sarawak holidays differ from other states and Islamic holiday dates can move on a late announcement.',
   'integration.holiday.managed.link': 'Schedule › Public Holidays',
@@ -4358,12 +4341,10 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Email profiles
   // ---------------------------------------------------------------------------
-  'emailProfile.title': 'Email Profile Management',
   'emailProfile.subtitle':
     'The SMTP profiles used for system email. Each notification sends through the profile that matches it — HR notices from HR, support tickets from Support.',
   'emailProfile.error.load': 'Could not load email profiles',
   'emailProfile.error.save': 'Could not save the profile',
-  'emailProfile.error.remove': 'Could not remove the profile',
   'emailProfile.error.test': 'Could not run the test',
   'emailProfile.created': 'Profile “{name}” created. Send a test to confirm it works.',
   'emailProfile.saved': 'Profile “{name}” saved.',
@@ -4371,7 +4352,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'emailProfile.test.sent': 'Test email sent to {recipient}.',
   'emailProfile.test.failed': 'The test failed.',
   'emailProfile.select': 'Choose a profile:',
-  'emailProfile.action.add': 'New',
   'emailProfile.action.add.aria': 'Add an email profile',
   'emailProfile.none':
     'No email profiles yet. Press {newButton} to add the first one. Until a profile is configured and tested, no system email can be sent.',
@@ -4393,7 +4373,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'emailProfile.status.hint':
     'An inactive profile is skipped, and anything that needs it stops sending.',
   'emailProfile.status.switch': 'This profile is active',
-  'emailProfile.action.remove': 'Remove',
 
   'emailProfile.group.smtp': 'SMTP Server',
   'emailProfile.provider': 'Provider',
@@ -4416,9 +4395,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
     'Only transient failures are retried. A rejected password is rejected the same way on every attempt.',
 
   'emailProfile.group.auth': 'Authentication',
-  'emailProfile.auth.none': 'NONE',
-  'emailProfile.auth.stored': 'PASSWORD STORED',
-  'emailProfile.auth.needed': 'PASSWORD NEEDED',
   'emailProfile.authenticate': 'Authenticate',
   'emailProfile.authenticate.hint':
     'Switch off for an internal relay that authorises by source address.',
@@ -4428,10 +4404,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'emailProfile.password.hint':
     'Encrypted before storage and never returned to the browser.',
   'emailProfile.password.stored': 'Stored — leave blank to keep it',
-  'emailProfile.action.create': 'Create profile',
-  'emailProfile.action.save': 'Save settings',
-  'emailProfile.saveFirst':
-    'The profile is saved first, then tested. A test sends a real email through this relay.',
 
   'emailProfile.group.test': 'Test This Profile',
   /*
@@ -4441,9 +4413,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'emailProfile.group.test.subtitle':
     'Sends a real email. Verifying the credentials alone does not prove the relay will accept this sender address — that is what genuinely fails in practice.',
   'emailProfile.test.lastResult': 'Last result',
-  'emailProfile.test.never': 'Not tested yet.',
-  'emailProfile.test.ok': 'Succeeded',
-  'emailProfile.test.bad': 'Failed',
   'emailProfile.test.recipient': 'Recipient',
   'emailProfile.test.recipient.hint': 'Leave blank to send to {address}.',
   'emailProfile.test.recipient.aria': 'Test recipient',
@@ -4451,12 +4420,8 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'emailProfile.test.inactive':
     'This profile is inactive, so testing is disabled. Switch the status on above and save before testing — otherwise the test would pass against something that will not send anyway.',
   // `{emphasis}` carries the word below, already wrapped in a <strong>.
-  'emailProfile.test.usesStored':
-    'The test uses the {emphasis} credentials, not what is in the form. Save first if you have just changed them.',
-  'emailProfile.test.usesStored.emphasis': 'stored',
 
   'emailProfile.remove.title': 'Remove profile “{name}”?',
-  'emailProfile.remove.description': 'Key: {key}',
   'emailProfile.remove.body':
     'Any notification that selects {key} will stop sending, and it stops silently. If you only want to pause it, switch its status off instead.',
   'emailProfile.remove.submit': 'Remove profile',
@@ -4466,8 +4431,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Infobip is the gateway's name and stays throughout.
   'sms.title': 'SMS via Infobip',
-  'sms.subtitle':
-    'Sends automatic SMS notifications through the hospital’s Infobip account.',
   'sms.error.load': 'Could not load the SMS settings',
   'sms.error.clear': 'Could not remove the key',
   'sms.error.test': 'Could not run the test',
@@ -4476,9 +4439,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
     'API key removed. The channel was switched off at the same time — it cannot send without a key.',
   'sms.test.sent': 'Test SMS sent.',
   'sms.test.failed': 'The test failed.',
-  'sms.group.credentials': 'Infobip Credentials',
-  'sms.keySet': 'KEY STORED',
-  'sms.keyMissing': 'NO KEY',
   // The portal path and the scope name are Infobip's own wording and stay.
   'sms.hint':
     'Get an API key from the Infobip portal: Account Settings › API Keys, with the {scope} scope. The base URL is unique to your account — it is not {wrongHost}.',
@@ -4504,11 +4464,9 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'sms.triggers.count': '{count} selected',
   'sms.disabled.hint':
     'The channel is off: settings are saved but no SMS is sent, including by the triggers above.',
-  'sms.action.save': 'Save settings',
   'sms.group.test': 'Send a Test SMS',
   'sms.group.test.subtitle':
     'Sends a real message through Infobip. It is billed like any other SMS.',
-  'sms.test.usesStored': 'uses the stored credentials',
   'sms.test.lastResult': 'Last result',
   'sms.test.phone': 'Phone number',
   // The Malaysian dialling forms are literal examples and stay as digits.
@@ -4529,8 +4487,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   // Telegram
   // ---------------------------------------------------------------------------
   'telegram.title': 'Telegram Notifications',
-  'telegram.subtitle':
-    'Sends automatic notifications to one Telegram channel through a bot.',
   'telegram.error.load': 'Could not load the Telegram settings',
   'telegram.error.clear': 'Could not remove the token',
   'telegram.error.verify': 'Could not verify the token',
@@ -4544,8 +4500,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'telegram.verify.failed': 'The token could not be verified.',
   'telegram.test.sent': 'Test message sent.',
   'telegram.test.failed': 'The test failed.',
-  'telegram.group.bot': 'Bot Configuration',
-  'telegram.unverified': 'NOT VERIFIED',
   // `{botFather}` carries @BotFather; the two channel slots carry the example forms.
   'telegram.hint':
     'Message {botFather} to create a bot and get its token. Add that bot to your channel as an administrator, then use the channel name ({channelName}) or its numeric ID ({channelId}).',
@@ -4573,10 +4527,7 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'telegram.triggers.count': '{count} selected',
   'telegram.disabled.hint':
     'The channel is off: settings are saved but no message is sent, including by the triggers above.',
-  'telegram.action.save': 'Save settings',
   'telegram.group.test': 'Test the Connection',
-  'telegram.group.test.subtitle':
-    'Verify the token first, then send a real message to the channel.',
   'telegram.test.lastResult': 'Last result',
   'telegram.action.verify': 'Verify the bot token',
   'telegram.action.send': 'Send to the channel',
@@ -4588,9 +4539,6 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
     '{verify} only proves the token is valid — it sends nothing. {send} proves the bot is genuinely allowed to post there. A valid token that fails to post means the bot has not been made a channel administrator.',
   'telegram.test.note.verify': 'Verify the token',
   'telegram.test.note.send': 'Send to the channel',
-  'telegram.test.usesStored':
-    'The test uses the {emphasis} credentials, not what is in the form. Save first if you have just changed the token.',
-  'telegram.test.usesStored.emphasis': 'stored',
 };
 
 /** Batch 7b: public API configuration, API tokens, and the shared notification triggers. */
@@ -4598,10 +4546,7 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Public API configuration
   // ---------------------------------------------------------------------------
-  'api.subtitle': 'Access rules for the public API, and outbound webhook subscriptions.',
   'api.error.load': 'Could not load the API configuration',
-  'api.state.on': 'Enabled',
-  'api.state.off': 'Disabled',
   'api.notice.saved.on': 'Configuration saved. The public API is now answering requests.',
   'api.notice.saved.off':
     'Configuration saved. The public API is off — every one of its endpoints answers 404.',
@@ -4613,8 +4558,6 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
     'This combination {emphasis}: enabled, no token required, and no IP whitelist means the entire staff directory is open to anything that can reach this port. Switch on “Require a token”, or restrict it to specific addresses.',
   'api.wideOpen.emphasis': 'will not be saved',
   'api.access.group': 'Access',
-  'api.access.answering': 'Answering',
-  'api.access.silent': '404',
   // `{code}` carries the status code.
   'api.access.note':
     'When it is off, every endpoint answers {code} rather than 403. An endpoint that admits it exists is an endpoint worth trying again with a longer word list.',
@@ -4630,17 +4573,13 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
   'api.baseUrl.hint': 'The path callers should target.',
   'api.endpoints.group': 'Available Endpoints',
   'api.endpoints.subtitle': 'Read-only, and small on purpose.',
-  'api.endpoints.count': '{count} endpoints',
   'api.endpoints.privacy':
     'NRIC numbers, phone numbers, email addresses and leave reasons are not sent: that is personal data with no stated purpose here.',
   // Lowercase prose, sits inside a scope line.
   'api.scope.anyToken': 'any valid token',
   'api.rate.group': 'Rate Limit & IP Filter',
   'api.rate.subtitle': 'Counted per token where there is one, per address otherwise.',
-  'api.rate.summary.limited': '{count}/min',
-  'api.rate.summary.unlimited': 'no limit',
   // Mid-sentence clause: keeps its own leading space and separator.
-  'api.rate.summary.whitelist': '· {count} addresses allowed',
   'api.rate.enable': 'Limit the request rate',
   'api.rate.perMinute': 'Requests per minute',
   'api.rate.perMinute.hint':
@@ -4649,13 +4588,10 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
   'api.whitelist': 'IP whitelist',
   'api.whitelist.hint':
     'One address or CIDR per line, IPv4 or IPv6. Empty means no address restriction.',
-  'api.whitelist.empty': 'Empty: any address may try.',
   'api.whitelist.count':
     '{count} entries. Addresses outside this list receive 404, not 403 — an address that is not allowed should not learn the endpoint exists.',
   'api.cors.group': 'CORS',
   'api.cors.subtitle': 'Origins allowed to call from inside a browser.',
-  'api.cors.summary.all': 'all origins',
-  'api.cors.summary.listed': '{count} listed',
   /*
    * The two slots carry phrases already wrapped in <strong>. The last sentence is the whole point:
    * CORS is not a control, and reading it as one leaves the API open while looking configured.
@@ -4669,7 +4605,6 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
   'api.cors.origins': 'Allowed origins',
   'api.cors.origins.hint':
     'One per line, scheme and host with no path. Example: https://portal.hospital.local',
-  'api.install.group': 'Installation',
   'api.install.mode': 'Connection mode',
   'api.install.mode.hint': 'Set in the environment file, not here.',
   /*
@@ -4678,15 +4613,10 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
    */
   'api.install.mode.lanNote':
     'On a LAN installation this API is only reachable from inside the hospital network to begin with. That changes what every setting above is worth, so it is stated rather than assumed.',
-  'api.save': 'Save configuration',
-  'api.save.hint.on': 'Takes effect within a second. Tokens already issued do not change.',
-  'api.save.hint.off':
-    'The API is off: settings are saved but every public endpoint answers 404.',
 
   // ---------------------------------------------------------------------------
   // API tokens
   // ---------------------------------------------------------------------------
-  'token.count': '{count} API tokens',
   'token.rotate.title': 'Rotate the token “{name}”?',
   'token.rotate.body':
     'A new token is issued with the same scopes and shown once. {prefix} keeps working for {hours} more hours, then is refused.',
@@ -4720,7 +4650,6 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
   'token.column.expires': 'Expires',
   'token.row.neverUsed': 'Never used',
   'token.row.noExpiry': 'No expiry',
-  'token.row.view': 'View details',
   'token.row.rotate':
     'Rotate token — a replacement is issued, the old one stays valid through the grace period',
   'token.row.rotate.blocked': 'Only an active token can be rotated',
@@ -4729,9 +4658,6 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
   'token.row.remove': 'Remove the token row',
   'token.row.remove.blocked': 'Revoke it first before it can be removed',
   'token.row.expand': 'token details',
-  'token.detail.prefix': 'Prefix',
-  'token.detail.value': 'Token value',
-  'token.detail.value.hashed': 'Stored as a hash — cannot be shown',
   'token.detail.requests': 'Total requests',
   'token.detail.lastIp': 'Last address',
   'token.detail.rate': 'Rate this minute',
@@ -4851,7 +4777,6 @@ export const EN_LABELS_API: Partial<Record<LabelKey, string>> = {
 
 /** Batch 7c: outbound webhook subscriptions, signing secrets and the delivery log. */
 export const EN_LABELS_WEBHOOK: Partial<Record<LabelKey, string>> = {
-  'webhook.count': '{count} webhooks',
   'webhook.regenerate.title': 'Generate a new key for “{name}”?',
   'webhook.regenerate.body':
     'The old key stops being valid at once. The receiver refuses every delivery until it is updated with the new key, which is shown once.',

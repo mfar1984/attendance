@@ -21,7 +21,6 @@ import { RemoveDialog } from '../components/RemoveDialog';
 import { RevealSecret } from '../components/RevealSecret';
 import {
   COLUMNS,
-  Dot,
   FIELD,
   Fact,
   Field as SheetField,
@@ -33,8 +32,8 @@ import {
   SheetButton,
   SheetPage,
   SheetTable,
+  StateFilter,
   StateText,
-  StateWord,
   Toolbar,
   type SheetProps,
   type SheetState,
@@ -678,28 +677,16 @@ function ListPanel({ actions, onChanged }: SheetProps & { onChanged: () => void 
           onChanged();
         }}
       >
-        <div className="-ml-2.5 flex flex-wrap gap-1">
-          {STATUS_CHIPS.map((status) => (
-            <button
-              key={status}
-              type="button"
-              aria-pressed={statusFilter === status}
-              onClick={() => setStatusFilter(statusFilter === status ? undefined : status)}
-              className={cn(
-                'inline-flex h-9 items-center gap-2 rounded-[1px] px-2.5 text-[13px] whitespace-nowrap',
-                statusFilter === status
-                  ? 'bg-slate-200/70 font-medium text-slate-900'
-                  : 'text-slate-600 hover:bg-slate-100',
-              )}
-            >
-              <Dot state={STATUS_STATES[status] ?? 'off'} />
-              <StateWord>
-                <TEnum k={STATUS_LABELS[status]} fallback={status} />
-              </StateWord>
-              <span className="text-slate-500 tabular-nums">{counts[status] ?? 0}</span>
-            </button>
-          ))}
-        </div>
+        <StateFilter
+          active={statusFilter}
+          onChange={setStatusFilter}
+          options={STATUS_CHIPS.map((status) => ({
+            id: status,
+            state: STATUS_STATES[status] ?? 'off',
+            label: <TEnum k={STATUS_LABELS[status]} fallback={status} />,
+            count: counts[status] ?? 0,
+          }))}
+        />
       </Toolbar>
 
       <div className="px-4 pb-4 md:px-6">

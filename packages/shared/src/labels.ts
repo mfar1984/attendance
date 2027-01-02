@@ -5387,6 +5387,8 @@ export const LABELS = {
   'settings.state.saved': 'Semua perubahan disimpan',
   'settings.state.invalid': 'Isi tempoh scan berulang dahulu',
   'settings.state.check': 'Betulkan medan bertanda merah dahulu',
+  'settings.unit.seconds': 'saat',
+  'settings.state.incomplete': 'Isi semua medan bertanda *',
   'settings.datetime.example': 'Laporan akan memaparkan {sample}',
   'settings.upload.hint': 'Klik kotak untuk memilih gambar. Ia disimpan serta-merta.',
   'settings.upload.pick': 'Pilih gambar: {label}',
@@ -7313,7 +7315,6 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Tetapan › Integrasi › Token API
   // -------------------------------------------------------------------------
-  'token.count': '{count} token API',
   'token.rotate.title': 'Putar token "{name}"?',
   'token.rotate.body':
     'Token baharu dikeluarkan dengan skop yang sama dan dipaparkan sekali sahaja. {prefix} terus berfungsi selama {hours} jam lagi, kemudian ditolak.',
@@ -7344,7 +7345,6 @@ export const LABELS = {
   'token.column.expires': 'Luput',
   'token.row.neverUsed': 'Belum digunakan',
   'token.row.noExpiry': 'Tanpa luput',
-  'token.row.view': 'Lihat butiran',
   'token.row.rotate': 'Putar token — ganti baharu, yang lama sah dalam tempoh rahmat',
   'token.row.rotate.blocked': 'Hanya token aktif boleh diputar',
   'token.row.revoke': 'Batalkan token — berkuat kuasa serta-merta',
@@ -7353,9 +7353,6 @@ export const LABELS = {
   'token.row.remove.blocked': 'Batalkan dahulu sebelum boleh dibuang',
   'token.row.expand': 'butiran token',
 
-  'token.detail.prefix': 'Prefiks',
-  'token.detail.value': 'Nilai token',
-  'token.detail.value.hashed': 'Disimpan sebagai hash — tidak boleh dipapar',
   'token.detail.requests': 'Jumlah permintaan',
   'token.detail.lastIp': 'Alamat terakhir',
   'token.detail.rate': 'Kadar minit ini',
@@ -7409,7 +7406,12 @@ export const LABELS = {
   'integration.tab.email': 'Emel',
   'integration.tab.sms': 'SMS',
   'integration.tab.telegram': 'Telegram',
-  'integration.tab.api': 'API & Webhook',
+  'security.twoFactor.without': 'Akaun admin aktif tanpa 2FA',
+  'security.range': 'Antara {min} dan {max}. Nilai asal: {value}.',
+  'api.enable': 'Aktifkan API awam',
+  'integration.tab.webhooks': 'Webhook',
+  'integration.tab.tokens': 'Token API',
+  'integration.tab.access': 'API',
   'integration.tab.security': 'Keselamatan',
   'integration.tab.holidays': 'Cuti Umum',
   'integration.notice.saved': 'Tetapan integrasi disimpan.',
@@ -7422,7 +7424,6 @@ export const LABELS = {
   'integration.holiday.title': 'Cuti Umum',
   'integration.holiday.subtitle':
     'Cuti kebangsaan dan negeri yang digunakan oleh pengiraan cuti, serta tarikh khusus organisasi.',
-  'integration.holiday.group': 'Sumber Cuti',
   'integration.holiday.never': 'Belum pernah disync',
   'integration.holiday.enabled': 'Aktifkan cuti umum',
   'integration.holiday.enabled.hint':
@@ -7482,10 +7483,7 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Tetapan › Integrasi › API & Webhook
   // -------------------------------------------------------------------------
-  'api.subtitle': 'Peraturan akses untuk API awam, dan langganan webhook keluar.',
   'api.error.load': 'Gagal memuatkan konfigurasi API',
-  'api.state.on': 'Dihidupkan',
-  'api.state.off': 'Dimatikan',
   'api.notice.saved.on': 'Konfigurasi disimpan. API awam kini menjawab permintaan.',
   'api.notice.saved.off':
     'Konfigurasi disimpan. API awam dimatikan — setiap endpointnya menjawab 404.',
@@ -7495,8 +7493,6 @@ export const LABELS = {
   'api.wideOpen.emphasis': 'tidak akan disimpan',
 
   'api.access.group': 'Akses',
-  'api.access.answering': 'Menjawab',
-  'api.access.silent': '404',
   'api.access.note':
     'Bila dimatikan, setiap endpoint menjawab {code} dan bukan 403. Endpoint yang mengaku ia wujud adalah endpoint yang berbaloi dicuba lagi dengan senarai perkataan yang lebih panjang.',
   'api.requireToken': 'Perlukan token',
@@ -7512,7 +7508,6 @@ export const LABELS = {
 
   'api.endpoints.group': 'Endpoint Tersedia',
   'api.endpoints.subtitle': 'Baca-sahaja, dan kecil dengan sengaja.',
-  'api.endpoints.count': '{count} endpoint',
   'api.endpoints.privacy':
     'Nombor kad pengenalan, telefon, emel dan sebab cuti tidak dihantar: itu data peribadi tanpa tujuan yang dinyatakan di sini.',
   /**
@@ -7524,9 +7519,6 @@ export const LABELS = {
 
   'api.rate.group': 'Had Kadar & Penapis IP',
   'api.rate.subtitle': 'Dikira per token di mana ada token, per alamat kalau tidak.',
-  'api.rate.summary.limited': '{count}/min',
-  'api.rate.summary.unlimited': 'tiada had',
-  'api.rate.summary.whitelist': '· {count} alamat dibenarkan',
   'api.rate.enable': 'Hadkan kadar permintaan',
   'api.rate.perMinute': 'Permintaan per minit',
   'api.rate.perMinute.hint':
@@ -7535,14 +7527,11 @@ export const LABELS = {
   'api.whitelist': 'Senarai putih IP',
   'api.whitelist.hint':
     'Satu alamat atau CIDR per baris, IPv4 atau IPv6. Kosong bermakna tiada sekatan alamat.',
-  'api.whitelist.empty': 'Kosong: mana-mana alamat boleh mencuba.',
   'api.whitelist.count':
     '{count} entri. Alamat di luar senarai ini menerima 404, bukan 403 — alamat yang tidak dibenarkan tidak patut belajar endpoint itu wujud.',
 
   'api.cors.group': 'CORS',
   'api.cors.subtitle': 'Origin yang dibenarkan memanggil dari dalam penyemak imbas.',
-  'api.cors.summary.all': 'semua origin',
-  'api.cors.summary.listed': '{count} disenaraikan',
   'api.cors.note':
     'CORS dikuatkuasakan oleh {browser}, bukan oleh pelayan ini. Ia menyekat halaman yang berjalan dalam penyemak imbas seseorang dan tidak melakukan apa-apa kepada pemanggil pelayan-ke-pelayan. Ini {notAccessControl} — token dan senarai putih IP di atas itulah kawalannya.',
   'api.cors.note.browser': 'penyemak imbas',
@@ -7553,16 +7542,11 @@ export const LABELS = {
   'api.cors.origins.hint':
     'Satu per baris, skema dan host tanpa laluan. Contoh: https://portal.hospital.local',
 
-  'api.install.group': 'Pemasangan',
   'api.install.mode': 'Mod sambungan',
   'api.install.mode.hint': 'Ditetapkan dalam fail persekitaran, bukan di sini.',
   'api.install.mode.lanNote':
     'Pada pemasangan LAN, API ini hanya boleh dicapai dari dalam rangkaian hospital untuk bermula dengan. Itu mengubah nilai setiap tetapan di atas, jadi ia dinyatakan dan bukan diandaikan.',
 
-  'api.save': 'Simpan konfigurasi',
-  'api.save.hint.on': 'Berkuat kuasa dalam satu saat. Token yang sudah dikeluarkan tidak berubah.',
-  'api.save.hint.off':
-    'API dimatikan: tetapan disimpan tetapi setiap endpoint awam menjawab 404.',
 
   // -------------------------------------------------------------------------
   // Pencetus notifikasi
@@ -8791,7 +8775,6 @@ export const LABELS = {
   // Integrasi › SMS melalui Infobip
   // -------------------------------------------------------------------------
   'sms.title': 'SMS melalui Infobip',
-  'sms.subtitle': 'Menghantar notifikasi SMS automatik melalui akaun Infobip hospital.',
   'sms.error.load': 'Gagal memuatkan tetapan SMS',
   'sms.error.clear': 'Gagal membuang kunci',
   'sms.error.test': 'Gagal menjalankan ujian',
@@ -8801,9 +8784,6 @@ export const LABELS = {
   'sms.test.sent': 'SMS ujian dihantar.',
   'sms.test.failed': 'Ujian gagal.',
 
-  'sms.group.credentials': 'Kredensial Infobip',
-  'sms.keySet': 'KUNCI TERSIMPAN',
-  'sms.keyMissing': 'TIADA KUNCI',
   'sms.hint':
     'Dapatkan kunci API dari portal Infobip: Account Settings › API Keys, dengan skop {scope}. Base URL adalah unik untuk akaun anda — ia bukan {wrongHost}.',
 
@@ -8834,12 +8814,10 @@ export const LABELS = {
   'sms.triggers.count': '{count} dipilih',
   'sms.disabled.hint':
     'Saluran dimatikan: tetapan disimpan tetapi tiada SMS dihantar, termasuk oleh pencetus di atas.',
-  'sms.action.save': 'Simpan tetapan',
 
   'sms.group.test': 'Hantar SMS Ujian',
   'sms.group.test.subtitle':
     'Menghantar mesej sebenar melalui Infobip. Ia dibil seperti mana-mana SMS lain.',
-  'sms.test.usesStored': 'menggunakan kredensial tersimpan',
   'sms.test.lastResult': 'Keputusan terakhir',
   'sms.test.phone': 'Nombor telefon',
   'sms.test.phone.hint': 'Sertakan kod negara. 012… ditukar kepada 6012… secara automatik.',
@@ -8864,8 +8842,6 @@ export const LABELS = {
   // Integrasi › Telegram
   // -------------------------------------------------------------------------
   'telegram.title': 'Notifikasi Telegram',
-  'telegram.subtitle':
-    'Menghantar notifikasi automatik ke satu channel Telegram melalui bot.',
   'telegram.error.load': 'Gagal memuatkan tetapan Telegram',
   'telegram.error.clear': 'Gagal membuang token',
   'telegram.error.verify': 'Gagal menyahkan token',
@@ -8880,8 +8856,6 @@ export const LABELS = {
   'telegram.test.sent': 'Mesej ujian dihantar.',
   'telegram.test.failed': 'Ujian gagal.',
 
-  'telegram.group.bot': 'Konfigurasi Bot',
-  'telegram.unverified': 'BELUM DISAHKAN',
   'telegram.hint':
     'Mesej {botFather} untuk mencipta bot dan mendapatkan tokennya. Tambah bot itu ke channel anda sebagai administrator, kemudian gunakan nama channel ({channelName}) atau ID numeriknya ({channelId}).',
 
@@ -8910,11 +8884,8 @@ export const LABELS = {
   'telegram.triggers.count': '{count} dipilih',
   'telegram.disabled.hint':
     'Saluran dimatikan: tetapan disimpan tetapi tiada mesej dihantar, termasuk oleh pencetus di atas.',
-  'telegram.action.save': 'Simpan tetapan',
 
   'telegram.group.test': 'Uji Sambungan',
-  'telegram.group.test.subtitle':
-    'Sahkan token dahulu, kemudian hantar mesej sebenar ke channel.',
   'telegram.test.lastResult': 'Keputusan terakhir',
   'telegram.action.verify': 'Sahkan token bot',
   'telegram.action.send': 'Hantar ke channel',
@@ -8929,16 +8900,10 @@ export const LABELS = {
     '{verify} hanya membuktikan token itu sah — ia tidak menghantar apa-apa. {send} membuktikan bot itu benar-benar dibenarkan menyiarkan di sana. Token yang sah tetapi gagal menyiarkan bermakna bot belum dijadikan administrator channel.',
   'telegram.test.note.verify': 'Sahkan token',
   'telegram.test.note.send': 'Hantar ke channel',
-  'telegram.test.usesStored':
-    'Ujian menggunakan kredensial {emphasis}, bukan apa yang ada dalam borang. Simpan dahulu jika anda baru menukar token.',
-  'telegram.test.usesStored.emphasis': 'tersimpan',
 
   // -------------------------------------------------------------------------
   // Tetapan › Keselamatan
   // -------------------------------------------------------------------------
-  'security.title': 'Keselamatan',
-  'security.subtitle':
-    'Dasar pengesahan yang dikuatkuasakan oleh pelayan, dan keadaan semasa sistem.',
   'security.error.load': 'Gagal memuatkan tetapan keselamatan',
   'security.saved': 'Dasar keselamatan disimpan. Berkuat kuasa dalam beberapa saat.',
 
@@ -8954,10 +8919,6 @@ export const LABELS = {
   'security.group.login': 'Log Masuk & Kata Laluan',
   'security.group.login.subtitle':
     'Dibaca pada setiap percubaan log masuk dan setiap penukaran kata laluan.',
-  'security.group.login.summary':
-    '{attempts} percubaan · {minutes} minit · {characters} aksara',
-  'security.group.login.hint':
-    'Nilai ini dahulunya dikodkan tetap dalam pelayan. Ia kini dibaca dari pangkalan data pada setiap percubaan, jadi menukarnya di sini benar-benar menukar tingkah laku — tiada pelayan perlu dimulakan semula.',
 
   'security.maxFailedLogins': 'Percubaan sebelum dikunci',
   'security.maxFailedLogins.hint':
@@ -8972,9 +8933,6 @@ export const LABELS = {
     'Panjang minimum tidak menyemak kata laluan lama. Ia berkuat kuasa pada penukaran seterusnya — memaksa 5000 orang menukar serta-merta akan menghasilkan lima ribu kata laluan yang ditulis pada nota melekat.',
 
   'security.group.tokens': 'Token API',
-  'security.group.tokens.subtitle':
-    'Nilai lalai untuk token yang dikeluarkan dalam tab API & Webhook.',
-  'security.group.tokens.summary': '{validity} · rahmat {grace} jam',
   'security.tokenDefaultDays': 'Tempoh sah lalai',
   'security.tokenDefaultDays.hint':
     'Nilai yang dicadangkan bila token baharu dikeluarkan. Sifar bermakna tanpa luput.',
@@ -8992,11 +8950,7 @@ export const LABELS = {
   'security.rotation.note.emphasis': 'seseorang tekan',
 
   'security.group.env': 'Ditetapkan Semasa Deploy',
-  'security.group.env.subtitle':
-    'Dibaca dari fail persekitaran pada permulaan pelayan. Dipapar di sini, tidak boleh disunting di sini.',
   'security.env.require2fa': '2FA wajib untuk admin',
-  'security.env.yes': 'YA',
-  'security.env.no': 'TIDAK',
   'security.env.sessionTtl': 'Tempoh sesi',
   'security.env.sessionTtl.value': '{hours} jam',
   'security.env.connectorMode': 'Mod sambungan',
@@ -9024,9 +8978,7 @@ export const LABELS = {
   'security.twoFactor.source.environment': 'Belum dipilih di skrin ini, jadi mengikut fail persekitaran pelayan: {mode}.',
   'security.twoFactor.source.setting': 'Dipilih di skrin ini.',
   'security.twoFactor.warning': 'Tanpa 2FA, akaun hanya dilindungi kata laluan. Had cubaan log masuk dan kunci akaun kekal berfungsi.',
-  'security.twoFactor.adminsWithout': 'Akaun admin aktif tanpa 2FA: {count}',
   'security.twoFactor.requiredWarning': 'Jika Wajib, akaun admin tanpa 2FA tidak akan boleh log masuk. Tiada skrin untuk mendaftar 2FA; pendaftaran dibuat oleh pentadbir sistem.',
-  'security.twoFactor.save': 'Simpan tetapan 2FA',
   'security.twoFactor.saved': 'Tetapan 2FA disimpan.',
   'security.twoFactor.refuse.selfLockout': 'Akaun anda sendiri belum ada 2FA. Jika 2FA dijadikan Wajib, anda tidak boleh log masuk semula untuk mengubahnya. Minta admin yang sudah ada 2FA membuat perubahan ini.',
   'security.env.require2faDefault': 'Lalai 2FA dari fail persekitaran',
@@ -9052,19 +9004,12 @@ export const LABELS = {
   'users.twoFactor.refuse.self': 'Anda tidak boleh menetapkan semula 2FA anda sendiri di sini. Matikannya di Profil, yang meminta kata laluan anda.',
   'users.twoFactor.refuse.none': 'Akaun ini tiada 2FA untuk ditetapkan semula.',
 
-  'security.dirty': 'Ada perubahan belum disimpan.',
-  'security.clean': 'Tiada perubahan. Nilai di atas adalah yang sedang dikuatkuasakan.',
-  'security.action.save': 'Simpan dasar',
   'security.action.reset': 'Kembali ke nilai lalai',
   'security.unit.attempts': 'percubaan',
   'security.unit.minutes': 'minit',
   'security.unit.characters': 'aksara',
   'security.unit.hours': 'jam',
   'security.unit.days': 'hari',
-  'security.unit.daysNoExpiry': 'hari (tanpa luput)',
-  'security.noExpiry': 'tanpa luput',
-  'security.validity.days': '{count} hari',
-  'security.default': 'lalai {value}',
 
   // -------------------------------------------------------------------------
   // Profil Saya
@@ -9249,7 +9194,6 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Integrasi › Webhook
   // -------------------------------------------------------------------------
-  'webhook.count': '{count} webhook',
   'webhook.regenerate.title': 'Jana kunci baharu untuk "{name}"?',
   'webhook.regenerate.body':
     'Kunci lama berhenti sah serta-merta. Penerima menolak setiap penghantaran sehingga ia dikemas kini dengan kunci baharu, yang dipaparkan sekali sahaja.',
@@ -9369,12 +9313,10 @@ export const LABELS = {
   // leave decision from HR, and one shared address means a recipient cannot tell which — and a
   // reply lands in whoever owns that mailbox.
   // -------------------------------------------------------------------------
-  'emailProfile.title': 'Pengurusan Profil Emel',
   'emailProfile.subtitle':
     'Profil SMTP yang digunakan untuk emel sistem. Setiap notifikasi menghantar melalui profil yang sepadan dengannya — makluman HR dari HR, tiket bantuan dari Support.',
   'emailProfile.error.load': 'Gagal memuatkan profil emel',
   'emailProfile.error.save': 'Gagal menyimpan profil',
-  'emailProfile.error.remove': 'Gagal membuang profil',
   'emailProfile.error.test': 'Gagal menjalankan ujian',
   'emailProfile.created': 'Profil "{name}" dicipta. Hantar ujian untuk mengesahkan ia berfungsi.',
   'emailProfile.saved': 'Profil "{name}" disimpan.',
@@ -9383,7 +9325,6 @@ export const LABELS = {
   'emailProfile.test.failed': 'Ujian gagal.',
 
   'emailProfile.select': 'Pilih profil:',
-  'emailProfile.action.add': 'Baharu',
   'emailProfile.action.add.aria': 'Tambah profil emel',
   'emailProfile.none':
     'Belum ada profil emel. Tekan {newButton} untuk menambah yang pertama. Sehingga satu profil dikonfigurasikan dan diuji, tiada emel sistem yang boleh dihantar.',
@@ -9411,7 +9352,6 @@ export const LABELS = {
   'emailProfile.status.hint':
     'Profil tidak aktif dilangkau, dan apa-apa yang memerlukannya berhenti menghantar.',
   'emailProfile.status.switch': 'Profil ini aktif',
-  'emailProfile.action.remove': 'Buang',
 
   'emailProfile.group.smtp': 'Pelayan SMTP',
   'emailProfile.provider': 'Penyedia',
@@ -9436,9 +9376,6 @@ export const LABELS = {
     'Hanya kegagalan sementara diulang. Kata laluan yang ditolak akan ditolak sama pada setiap cubaan.',
 
   'emailProfile.group.auth': 'Pengesahan',
-  'emailProfile.auth.none': 'TIADA',
-  'emailProfile.auth.stored': 'KATA LALUAN TERSIMPAN',
-  'emailProfile.auth.needed': 'PERLU KATA LALUAN',
   'emailProfile.authenticate': 'Sahkan',
   'emailProfile.authenticate.hint':
     'Matikan untuk relay dalaman yang membenarkan berdasarkan alamat sumber.',
@@ -9449,10 +9386,6 @@ export const LABELS = {
     'Disulitkan sebelum disimpan dan tidak pernah dipulangkan ke pelayar.',
   'emailProfile.password.stored': 'Tersimpan — biarkan kosong untuk kekalkan',
 
-  'emailProfile.action.create': 'Cipta profil',
-  'emailProfile.action.save': 'Simpan tetapan',
-  'emailProfile.saveFirst':
-    'Profil disimpan dahulu, kemudian diuji. Ujian menghantar emel sebenar melalui relay ini.',
 
   'emailProfile.group.test': 'Uji Profil Ini',
   /**
@@ -9464,21 +9397,14 @@ export const LABELS = {
   'emailProfile.group.test.subtitle':
     'Menghantar emel sebenar. Mengesahkan kredensial sahaja tidak membuktikan relay akan menerima alamat pengirim ini — itu yang benar-benar gagal dalam praktik.',
   'emailProfile.test.lastResult': 'Keputusan terakhir',
-  'emailProfile.test.never': 'Belum diuji.',
-  'emailProfile.test.ok': 'Berjaya',
-  'emailProfile.test.bad': 'Gagal',
   'emailProfile.test.recipient': 'Penerima',
   'emailProfile.test.recipient.hint': 'Biarkan kosong untuk menghantar ke {address}.',
   'emailProfile.test.recipient.aria': 'Penerima ujian',
   'emailProfile.test.submit': 'Hantar ujian',
   'emailProfile.test.inactive':
     'Profil ini tidak aktif, jadi ujian dimatikan. Hidupkan status di atas dan simpan sebelum menguji — kalau tidak ujian akan lulus terhadap sesuatu yang tetap tidak akan menghantar.',
-  'emailProfile.test.usesStored':
-    'Ujian menggunakan kredensial yang {emphasis}, bukan apa yang ada dalam borang. Simpan dahulu jika anda baru menukarnya.',
-  'emailProfile.test.usesStored.emphasis': 'tersimpan',
 
   'emailProfile.remove.title': 'Buang profil "{name}"?',
-  'emailProfile.remove.description': 'Kunci: {key}',
   /** Silently, which is the part worth saying: nothing errors, mail just stops. */
   'emailProfile.remove.body':
     'Apa-apa notifikasi yang memilih {key} akan berhenti menghantar, dan ia berhenti secara senyap. Jika anda hanya mahu menghentikannya sementara, matikan statusnya sebaliknya.',

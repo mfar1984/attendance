@@ -1,22 +1,6 @@
-import {
-  CircleCheck,
-  CircleX,
-  KeyRound,
-  Loader2,
-  Mail,
-  Plus,
-  Save,
-  Send,
-  Server,
-  ShieldCheck,
-  Trash2,
-  TriangleAlert,
-  UserRound,
-} from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
-import { formatDateTime } from '../lib/operations-api';
 import {
   ENCRYPTION_LABELS,
   emailProfilesApi,
@@ -25,17 +9,20 @@ import {
   type EmailProfilePage,
 } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
-import { CONTROL, SettingRow, Switch } from './ChannelForm';
-import { Dialog, DialogFooter, Feedback } from './Dialog';
+import { Spinner } from '../pages/SettingsPage';
+import { RemoveDialog } from './RemoveDialog';
+import { Dot, Outcome, SaveBar, SheetActions, SheetButton, type SheetProps } from './SettingsSheet';
 import {
-  PanelActions,
-  PanelBody,
-  PanelNote,
-  PanelSection,
+  SecretControl,
+  SelectControl,
+  SettingRow,
   SettingsGroup,
-  SettingsStack,
-} from './RecordPanel';
-import { Badge, Button } from './ui';
+  StaticControl,
+  Switch,
+  TestResult,
+  TextControl,
+  UnitControl,
+} from './SheetForm';
 
 /**
  * SMTP sender profiles.
@@ -102,7 +89,7 @@ function toDraft(profile: EmailProfile): Draft {
   };
 }
 
-export function EmailProfilesTab(): ReactNode {
+export function EmailProfilesTab({ actions }: SheetProps): ReactNode {
   const [page, setPage] = useState<EmailProfilePage | null>(null);
   /** A row id, or `'new'` for an unsaved draft. */
   const [selected, setSelected] = useState<number | 'new' | null>(null);
@@ -117,30 +104,33 @@ export function EmailProfilesTab(): ReactNode {
   const [recipient, setRecipient] = useState('');
   const { t } = useLabels();
 
-  const load = useCallback(async (keep?: number) => {
-    setLoading(true);
-    try {
-      const result = await emailProfilesApi.list();
-      setPage(result);
-      setError(null);
+  const load = useCallback(
+    async (keep?: number) => {
+      setLoading(true);
+      try {
+        const result = await emailProfilesApi.list();
+        setPage(result);
+        setError(null);
 
-      const target =
-        keep !== undefined
-          ? result.profiles.find((row) => row.id === keep)
-          : (result.profiles[0] ?? undefined);
-      if (target) {
-        setSelected(target.id);
-        setDraft(toDraft(target));
-      } else if (result.profiles.length === 0) {
-        setSelected(null);
+        const target =
+          keep !== undefined
+            ? result.profiles.find((row) => row.id === keep)
+            : (result.profiles[0] ?? undefined);
+        if (target) {
+          setSelected(target.id);
+          setDraft(toDraft(target));
+        } else if (result.profiles.length === 0) {
+          setSelected(null);
+        }
+        setPassword('');
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : t('emailProfile.error.load'));
+      } finally {
+        setLoading(false);
       }
-      setPassword('');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('emailProfile.error.load'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+    },
+    [t],
+  );
 
   useEffect(() => {
     void load();
@@ -211,21 +201,6 @@ export function EmailProfilesTab(): ReactNode {
     }
   }
 
-  async function remove(): Promise<void> {
-    if (!current) return;
-    setBusy(true);
-    try {
-      await emailProfilesApi.remove(current.id);
-      setConfirming(false);
-      setNotice(t('emailProfile.removed', { name: current.name }));
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('emailProfile.error.remove'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function runTest(): Promise<void> {
     if (!current) return;
     setTesting(true);
@@ -250,206 +225,128 @@ export function EmailProfilesTab(): ReactNode {
     draft.fromName.trim() !== '' &&
     draft.fromEmail.trim() !== '' &&
     draft.host.trim() !== '' &&
+    draft.port !== '' &&
+    draft.timeoutSeconds !== '' &&
+    draft.maxRetries !== '' &&
     (!creating || /^[a-z][a-z0-9-]*$/.test(draft.key.trim())) &&
     (!draft.authenticate ||
       (draft.username.trim() !== '' && (password.length > 0 || current?.passwordSet === true)));
 
+  if (loading && page === null) return <Spinner />;
+
+  const dirty =
+    creating ||
+    (current != null &&
+      (password !== '' || JSON.stringify(draft) !== JSON.stringify(toDraft(current))));
+
+  function show(profile: EmailProfile | null): void {
+    setSelected(profile === null ? 'new' : profile.id);
+    setDraft(profile === null ? BLANK : toDraft(profile));
+    setPassword('');
+    setError(null);
+    setNotice(null);
+  }
+
+  function discard(): void {
+    const back = current ?? profiles[0];
+    if (back === undefined) {
+      setSelected(null);
+      setDraft(BLANK);
+      setError(null);
+    } else show(back);
+  }
+
   return (
     <>
-      <PanelSection
-        icon={<Mail className="size-4" aria-hidden />}
-        title={<T k="emailProfile.title" />}
-        subtitle={<T k="emailProfile.subtitle" />}
-      />
+      <SheetActions slot={actions}>
+        {current && (
+          <SheetButton tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
+            <T k="emailProfile.remove.submit" />
+          </SheetButton>
+        )}
+        {!creating && (
+          <SheetButton onClick={() => show(null)}>
+            <T k="emailProfile.action.add.aria" />
+          </SheetButton>
+        )}
+      </SheetActions>
+      {selected !== null && (
+        <SaveBar
+          slot={actions}
+          dirty={dirty}
+          busy={busy}
+          incomplete={!complete}
+          onDiscard={discard}
+          onSave={() => void submit()}
+        />
+      )}
 
-      {/* Selector strip. Chips rather than a dropdown: at this count the whole set is
-          worth seeing, including which ones are switched off. */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50/60 px-5 py-3">
-        <span className="text-xs font-medium text-slate-500">
-          <T k="emailProfile.select" />
-        </span>
-        {profiles.map((profile) => {
-          const active = profile.id === selected;
-          return (
+      <Outcome error={error} notice={notice} />
+
+      {/* Every sender at once, with the switched-off ones marked: there are only a few. */}
+      {(profiles.length > 1 || (creating && profiles.length > 0)) && (
+        <div
+          role="group"
+          aria-label={t('emailProfile.select')}
+          className="flex flex-wrap gap-1 border-b border-slate-200 px-4 py-2 md:px-6"
+        >
+          {profiles.map((profile) => (
             <button
               key={profile.id}
               type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setSelected(profile.id);
-                setDraft(toDraft(profile));
-                setPassword('');
-                setError(null);
-                setNotice(null);
-              }}
+              aria-pressed={profile.id === selected}
+              onClick={() => show(profile)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium',
-                active
-                  ? 'border-brand-300 bg-brand-100 text-brand-700 shadow-sm'
-                  : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
+                'inline-flex h-9 items-center gap-2 rounded-[1px] px-2.5 text-[13px] whitespace-nowrap first:-ml-2.5',
+                profile.id === selected
+                  ? 'bg-slate-200/70 font-medium text-slate-900'
+                  : 'text-slate-600 hover:bg-slate-100',
               )}
             >
-              <Mail className="size-3.5" aria-hidden />
+              <Dot state={profile.active ? 'ok' : 'off'} />
               {profile.name}
-              <span
-                aria-hidden
-                className={cn(
-                  'size-1.5 rounded-full',
-                  profile.active ? 'bg-emerald-500' : 'bg-slate-300',
-                )}
-              />
             </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => {
-            setSelected('new');
-            setDraft(BLANK);
-            setPassword('');
-            setError(null);
-            setNotice(null);
-          }}
-          aria-label={t('emailProfile.action.add.aria')}
-          title={t('emailProfile.action.add.aria')}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-full border border-dashed px-3 py-1.5 text-xs font-medium',
-            creating
-              ? 'border-brand-400 bg-brand-100 text-brand-700'
-              : 'border-slate-400 text-slate-600 hover:bg-white',
-          )}
-        >
-          <Plus className="size-3.5" aria-hidden />
-          <T k="emailProfile.action.add" />
-        </button>
-      </div>
-
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
+          ))}
+        </div>
       )}
 
-      {loading && profiles.length === 0 ? (
-        <div className="flex min-h-48 items-center justify-center">
-          <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-        </div>
-      ) : selected === null ? (
-        <PanelBody>
-          <PanelNote icon={<Mail className="size-3.5" aria-hidden />}>
-            <T
-              k="emailProfile.none"
-              vars={{
-                newButton: (
-                  <strong className="font-medium">
-                    <T k="emailProfile.action.add" />
-                  </strong>
-                ),
-              }}
-            />
-          </PanelNote>
-        </PanelBody>
+      {selected === null ? (
+        <p className="px-4 py-12 text-center text-sm text-slate-500 md:px-6">
+          <T k="emailProfile.none" vars={{ newButton: <T k="emailProfile.action.add.aria" /> }} />
+        </p>
       ) : (
         <>
-          {/* Three groups, one card each: who the mail claims to be from, which relay
-              carries it, and how it authenticates. Read in that order when something
-              bounces. */}
-          <SettingsStack>
-            <SettingsGroup
-              title={<T k="emailProfile.group.sender" />}
-              icon={<UserRound className="size-3.5" aria-hidden />}
-              subtitle={creating ? <T k="emailProfile.group.sender.new" /> : undefined}
-              action={
-                current && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => setConfirming(true)}
-                    disabled={busy}
-                    className="border-rose-300 text-rose-700 hover:bg-rose-50"
-                  >
-                    <Trash2 className="size-4" aria-hidden />
-                    <T k="emailProfile.action.remove" />
-                  </Button>
-                )
-              }
-            >
+          <SettingsGroup
+            title={<T k="emailProfile.group.sender" />}
+            subtitle={<T k="emailProfile.subtitle" />}
+            action={creating ? <T k="emailProfile.group.sender.new" /> : undefined}
+          >
+            <SettingRow label={<T k="emailProfile.name" />} required>
+              <TextControl
+                label={t('emailProfile.name')}
+                value={draft.name}
+                onChange={(event) => set('name', event.target.value)}
+                placeholder="Akaun"
+              />
+            </SettingRow>
             <SettingRow
               label={<T k="emailProfile.key" />}
-              hint={
-                creating ? (
-                  <T k="emailProfile.key.hintNew" />
-                ) : (
-                  <T k="emailProfile.key.hint" />
-                )
-              }
+              hint={<T k={creating ? 'emailProfile.key.hintNew' : 'emailProfile.key.hint'} />}
               required={creating}
             >
               {creating ? (
-                <input
+                <TextControl
+                  label={t('emailProfile.key')}
                   value={draft.key}
                   onChange={(event) =>
                     set('key', event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
                   }
                   placeholder="accounting"
-                  aria-label={t('emailProfile.key')}
-                  className={cn(CONTROL, 'font-mono')}
                 />
               ) : (
-                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm text-slate-600">
-                  {draft.key}
-                </p>
+                <StaticControl value={draft.key} />
               )}
             </SettingRow>
-
-            <SettingRow label={<T k="emailProfile.name" />} required>
-              <input
-                value={draft.name}
-                onChange={(event) => set('name', event.target.value)}
-                placeholder="Akaun"
-                aria-label={t('emailProfile.name')}
-                className={CONTROL}
-              />
-            </SettingRow>
-
-            <SettingRow
-              label={<T k="emailProfile.fromName" />}
-              hint={<T k="emailProfile.fromName.hint" />}
-              required
-            >
-              <input
-                value={draft.fromName}
-                onChange={(event) => set('fromName', event.target.value)}
-                placeholder="Jabatan Akaun Hospital Sibu"
-                aria-label={t('emailProfile.fromName')}
-                className={CONTROL}
-              />
-            </SettingRow>
-
-            <SettingRow label={<T k="emailProfile.fromEmail" />} required>
-              <input
-                type="email"
-                value={draft.fromEmail}
-                onChange={(event) => set('fromEmail', event.target.value)}
-                placeholder="akaun@hospital.local"
-                aria-label={t('emailProfile.fromEmail')}
-                className={CONTROL}
-              />
-            </SettingRow>
-
-            <SettingRow
-              label={<T k="emailProfile.replyTo" />}
-              hint={<T k="emailProfile.replyTo.hint" />}
-            >
-              <input
-                type="email"
-                value={draft.replyTo}
-                onChange={(event) => set('replyTo', event.target.value)}
-                aria-label={t('emailProfile.replyTo')}
-                className={CONTROL}
-              />
-            </SettingRow>
-
             <SettingRow
               label={<T k="emailProfile.status" />}
               hint={<T k="emailProfile.status.hint" />}
@@ -460,132 +357,121 @@ export function EmailProfilesTab(): ReactNode {
                 label={t('emailProfile.status.switch')}
               />
             </SettingRow>
-            </SettingsGroup>
-
-            <SettingsGroup
-              title={<T k="emailProfile.group.smtp" />}
-              icon={<Server className="size-3.5" aria-hidden />}
-              action={
-                <span className="font-mono text-[11px] text-slate-400">
-                  {draft.host === '' ? '—' : `${draft.host}:${String(draft.port)}`}
-                </span>
-              }
+            <SettingRow
+              label={<T k="emailProfile.fromName" />}
+              hint={<T k="emailProfile.fromName.hint" />}
+              required
             >
+              <TextControl
+                label={t('emailProfile.fromName')}
+                value={draft.fromName}
+                onChange={(event) => set('fromName', event.target.value)}
+                placeholder="Jabatan Akaun Hospital Sibu"
+              />
+            </SettingRow>
+            <SettingRow label={<T k="emailProfile.fromEmail" />} required>
+              <TextControl
+                label={t('emailProfile.fromEmail')}
+                type="email"
+                value={draft.fromEmail}
+                onChange={(event) => set('fromEmail', event.target.value)}
+                placeholder="akaun@hospital.local"
+              />
+            </SettingRow>
+            <SettingRow
+              label={<T k="emailProfile.replyTo" />}
+              hint={<T k="emailProfile.replyTo.hint" />}
+            >
+              <TextControl
+                label={t('emailProfile.replyTo')}
+                type="email"
+                value={draft.replyTo}
+                onChange={(event) => set('replyTo', event.target.value)}
+              />
+            </SettingRow>
+          </SettingsGroup>
+
+          <SettingsGroup title={<T k="emailProfile.group.smtp" />}>
             <SettingRow
               label={<T k="emailProfile.provider" />}
               hint={<T k="emailProfile.provider.hint" />}
             >
-              <select
+              <SelectControl
+                label={t('emailProfile.provider')}
                 value={draft.provider}
                 onChange={(event) => applyProvider(event.target.value)}
-                aria-label={t('emailProfile.provider')}
-                className={CONTROL}
               >
                 {(page?.providers ?? []).map((provider) => (
                   <option key={provider.key} value={provider.key}>
                     {provider.label}
                   </option>
                 ))}
-              </select>
+              </SelectControl>
             </SettingRow>
-
             <SettingRow label={<T k="emailProfile.host" />} required>
-              <input
+              <TextControl
+                label={t('emailProfile.host')}
                 value={draft.host}
                 onChange={(event) => set('host', event.target.value)}
                 placeholder="smtp.hospital.local"
-                aria-label={t('emailProfile.host')}
-                className={cn(CONTROL, 'font-mono')}
               />
             </SettingRow>
-
             <SettingRow
               label={<T k="emailProfile.port" />}
               hint={<T k="emailProfile.port.hint" />}
+              required
             >
-              <input
+              <TextControl
+                label={t('emailProfile.port')}
                 inputMode="numeric"
                 value={draft.port}
                 onChange={(event) => set('port', event.target.value.replace(/\D/g, ''))}
-                aria-label={t('emailProfile.port')}
-                className={cn(CONTROL, 'font-mono')}
+                className="max-w-24"
               />
             </SettingRow>
-
             <SettingRow
               label={<T k="emailProfile.encryption" />}
               hint={<T k="emailProfile.encryption.hint" />}
             >
-              <div className="flex flex-wrap gap-4">
+              <SelectControl
+                label={t('emailProfile.encryption')}
+                value={draft.encryption}
+                onChange={(event) => set('encryption', event.target.value as EmailEncryption)}
+              >
                 {(['none', 'tls', 'ssl'] as const).map((mode) => (
-                  <label key={mode} className="flex items-center gap-2 text-sm text-slate-700">
-                    <input
-                      type="radio"
-                      name="encryption"
-                      checked={draft.encryption === mode}
-                      onChange={() => set('encryption', mode)}
-                    />
-                    {/* Through the shared map rather than derived from the enum: `TLS` and
-                        `SSL` happen to upper-case cleanly, `none` does not. */}
-                    <T k={ENCRYPTION_LABELS[mode]} />
-                  </label>
+                  <option key={mode} value={mode}>
+                    {t(ENCRYPTION_LABELS[mode])}
+                  </option>
                 ))}
-              </div>
+              </SelectControl>
             </SettingRow>
-
             <SettingRow
               label={<T k="emailProfile.timeout" />}
               hint={<T k="emailProfile.timeout.hint" />}
+              required
             >
-              <input
-                inputMode="numeric"
+              <UnitControl
+                label={t('emailProfile.timeout')}
+                unit={<T k="settings.unit.seconds" />}
                 value={draft.timeoutSeconds}
-                onChange={(event) => set('timeoutSeconds', event.target.value.replace(/\D/g, ''))}
-                aria-label={t('emailProfile.timeout')}
-                className={cn(CONTROL, 'font-mono')}
+                onChange={(value) => set('timeoutSeconds', value)}
               />
             </SettingRow>
-
             <SettingRow
               label={<T k="emailProfile.maxRetries" />}
               hint={<T k="emailProfile.maxRetries.hint" />}
+              required
             >
-              <input
-                inputMode="numeric"
+              <UnitControl
+                label={t('emailProfile.maxRetries')}
+                unit={<T k="security.unit.attempts" />}
                 value={draft.maxRetries}
-                onChange={(event) => set('maxRetries', event.target.value.replace(/\D/g, ''))}
-                aria-label={t('emailProfile.maxRetries')}
-                className={cn(CONTROL, 'font-mono')}
+                onChange={(value) => set('maxRetries', value)}
               />
             </SettingRow>
-            </SettingsGroup>
+          </SettingsGroup>
 
-            <SettingsGroup
-              title={<T k="emailProfile.group.auth" />}
-              icon={<KeyRound className="size-3.5" aria-hidden />}
-              action={
-                <span
-                  className={cn(
-                    'rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide',
-                    !draft.authenticate
-                      ? 'bg-slate-100 text-slate-600'
-                      : current?.passwordSet === true
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-amber-50 text-amber-700',
-                  )}
-                >
-                  <T
-                    k={
-                      !draft.authenticate
-                        ? 'emailProfile.auth.none'
-                        : current?.passwordSet === true
-                          ? 'emailProfile.auth.stored'
-                          : 'emailProfile.auth.needed'
-                    }
-                  />
-                </span>
-              }
-            >
+          <SettingsGroup title={<T k="emailProfile.group.auth" />}>
             <SettingRow
               label={<T k="emailProfile.authenticate" />}
               hint={<T k="emailProfile.authenticate.hint" />}
@@ -596,188 +482,98 @@ export function EmailProfilesTab(): ReactNode {
                 label={t('emailProfile.authenticate.switch')}
               />
             </SettingRow>
-
             {draft.authenticate && (
               <>
                 <SettingRow label={<T k="emailProfile.username" />} required>
-                  <input
+                  <TextControl
+                    label={t('emailProfile.username')}
+                    autoComplete="off"
                     value={draft.username}
                     onChange={(event) => set('username', event.target.value)}
-                    autoComplete="off"
-                    aria-label={t('emailProfile.username')}
-                    className={CONTROL}
                   />
                 </SettingRow>
-
                 <SettingRow
                   label={<T k="emailProfile.password" />}
                   hint={<T k="emailProfile.password.hint" />}
-                  required={creating}
+                  required={current?.passwordSet !== true}
                 >
-                  <input
-                    type="password"
+                  <SecretControl
+                    label={t('emailProfile.password')}
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="new-password"
-                    aria-label={t('emailProfile.password')}
-                    placeholder={
-                      current?.passwordSet === true ? t('emailProfile.password.stored') : ''
-                    }
-                    className={CONTROL}
+                    onChange={setPassword}
+                    stored={current?.passwordSet === true}
+                    storedText={t('emailProfile.password.stored')}
                   />
                 </SettingRow>
               </>
             )}
-            </SettingsGroup>
-          </SettingsStack>
+          </SettingsGroup>
 
-          <PanelActions
-            hint={creating ? <T k="emailProfile.saveFirst" /> : undefined}
-          >
-            <Button onClick={() => void submit()} disabled={busy || !complete}>
-              {busy ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-              ) : (
-                <Save className="size-4" aria-hidden />
-              )}
-              <T k={creating ? 'emailProfile.action.create' : 'emailProfile.action.save'} />
-            </Button>
-          </PanelActions>
-
-          {/*
-            Only for a saved profile. Testing a draft would mean sending through values
-            the server does not hold, so a pass would prove nothing about what is stored.
-          */}
+          {/* A draft is not offered a test: it would go out through values nobody has stored. */}
           {current && (
-            <SettingsStack>
-              <SettingsGroup
-                title={<T k="emailProfile.group.test" />}
-                icon={<Send className="size-3.5" aria-hidden />}
-                subtitle={<T k="emailProfile.group.test.subtitle" />}
-              >
-                <SettingRow label={<T k="emailProfile.test.lastResult" />}>
-                  {current.lastTestAt === null ? (
-                    <p className="text-sm text-slate-500">
-                      <T k="emailProfile.test.never" />
-                    </p>
-                  ) : (
-                    <div className="space-y-1">
-                      <p className="flex items-center gap-2 text-sm">
-                        {current.lastTestOk === true ? (
-                          <Badge tone="success">
-                            <CircleCheck className="size-3" aria-hidden />
-                            <T k="emailProfile.test.ok" />
-                          </Badge>
-                        ) : (
-                          <Badge tone="danger">
-                            <CircleX className="size-3" aria-hidden />
-                            <T k="emailProfile.test.bad" />
-                          </Badge>
-                        )}
-                        <span className="text-xs text-slate-500">
-                          {formatDateTime(current.lastTestAt)}
-                        </span>
-                      </p>
-                      {current.lastTestDetail !== null && (
-                        <p
-                          className={cn(
-                            'text-xs',
-                            current.lastTestOk === true ? 'text-slate-600' : 'text-rose-700',
-                          )}
-                        >
-                          {current.lastTestDetail}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </SettingRow>
-
-                <SettingRow
-                  label={<T k="emailProfile.test.recipient" />}
-                  hint={
-                    <T
-                      k="emailProfile.test.recipient.hint"
-                      vars={{ address: current.fromEmail }}
-                    />
-                  }
-                >
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      type="email"
-                      value={recipient}
-                      onChange={(event) => setRecipient(event.target.value)}
-                      placeholder={current.fromEmail}
-                      aria-label={t('emailProfile.test.recipient.aria')}
-                      className={cn(CONTROL, 'min-w-56 flex-1')}
-                    />
-                    <Button
-                      variant="ghost"
-                      onClick={() => void runTest()}
-                      disabled={testing || !current.active}
-                    >
-                      {testing ? (
-                        <Loader2 className="size-4 animate-spin" aria-hidden />
-                      ) : (
-                        <Send className="size-4" aria-hidden />
-                      )}
-                      <T k="emailProfile.test.submit" />
-                    </Button>
-                  </div>
-                </SettingRow>
-
-                <div className="my-2 space-y-2">
+            <SettingsGroup
+              title={<T k="emailProfile.group.test" />}
+              subtitle={
+                <>
+                  <T k="emailProfile.group.test.subtitle" />
                   {!current.active && (
-                    <PanelNote
-                      tone="warn"
-                      icon={<TriangleAlert className="size-3.5" aria-hidden />}
-                    >
+                    <>
+                      {' '}
                       <T k="emailProfile.test.inactive" />
-                    </PanelNote>
+                    </>
                   )}
-
-                  {draft.authenticate && current.passwordSet && (
-                    <PanelNote icon={<ShieldCheck className="size-3.5" aria-hidden />}>
-                      <T
-                        k="emailProfile.test.usesStored"
-                        vars={{
-                          emphasis: (
-                            <strong className="font-medium">
-                              <T k="emailProfile.test.usesStored.emphasis" />
-                            </strong>
-                          ),
-                        }}
-                      />
-                    </PanelNote>
-                  )}
-                </div>
-              </SettingsGroup>
-            </SettingsStack>
+                </>
+              }
+            >
+              <SettingRow
+                label={<T k="emailProfile.test.recipient" />}
+                hint={
+                  <T k="emailProfile.test.recipient.hint" vars={{ address: current.fromEmail }} />
+                }
+              >
+                <TextControl
+                  label={t('emailProfile.test.recipient.aria')}
+                  type="email"
+                  value={recipient}
+                  onChange={(event) => setRecipient(event.target.value)}
+                  placeholder={current.fromEmail}
+                />
+              </SettingRow>
+              <div className="lg:pt-7">
+                <SheetButton
+                  busy={testing}
+                  disabled={!current.active || dirty}
+                  onClick={() => void runTest()}
+                >
+                  <T k="emailProfile.test.submit" />
+                </SheetButton>
+              </div>
+              <SettingRow label={<T k="emailProfile.test.lastResult" />}>
+                <TestResult
+                  at={current.lastTestAt}
+                  ok={current.lastTestOk}
+                  detail={current.lastTestDetail}
+                />
+              </SettingRow>
+            </SettingsGroup>
           )}
         </>
       )}
 
       {confirming && current && (
-        <Dialog
+        <RemoveDialog
           title={<T k="emailProfile.remove.title" vars={{ name: current.name }} />}
           titleText={t('emailProfile.remove.title', { name: current.name })}
-          description={<T k="emailProfile.remove.description" vars={{ key: current.key }} />}
+          description={<T k="emailProfile.remove.body" vars={{ key: current.key }} />}
+          submitLabel={<T k="emailProfile.remove.submit" />}
+          onConfirm={async () => {
+            await emailProfilesApi.remove(current.id);
+            setConfirming(false);
+            await load();
+            setNotice(t('emailProfile.removed', { name: current.name }));
+          }}
           onClose={() => setConfirming(false)}
-        >
-          <div className="space-y-3">
-            <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-              <T
-                k="emailProfile.remove.body"
-                vars={{ key: <code className="font-mono">{current.key}</code> }}
-              />
-            </PanelNote>
-            <DialogFooter
-              onClose={() => setConfirming(false)}
-              onSubmit={() => void remove()}
-              busy={busy}
-              submitLabel={<T k="emailProfile.remove.submit" />}
-            />
-          </div>
-        </Dialog>
+        />
       )}
     </>
   );

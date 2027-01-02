@@ -1,13 +1,12 @@
 import {
   Ban,
+  ChevronDown,
   CircleCheck,
   KeyRound,
   Loader2,
   Pencil,
-  Plus,
   Send,
   Trash2,
-  TriangleAlert,
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 
@@ -22,23 +21,24 @@ import {
   type WebhookSignatureDoc,
 } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
-import { CONTROL, SettingRow, Switch, TriggerToggles } from './ChannelForm';
+import { Spinner } from '../pages/SettingsPage';
 import { Dialog, DialogFooter, Feedback } from './Dialog';
-import {
-  ChipBar,
-  ExpandButton,
-  FilterRow,
-  PanelBody,
-  PanelFooter,
-  PanelNote,
-  PanelSection,
-  RecordTable,
-  RowAction,
-  RowActions,
-} from './RecordPanel';
+import { InfoTip } from './InfoTip';
 import { RemoveDialog } from './RemoveDialog';
 import { RevealSecret } from './RevealSecret';
-import { Badge, Button } from './ui';
+import {
+  Fact,
+  IconAction,
+  Outcome,
+  SheetActions,
+  SheetButton,
+  SheetTable,
+  StateFilter,
+  StateText,
+  Toolbar,
+  type SheetProps,
+} from './SettingsSheet';
+import { Note, SettingRow, Switch, TextControl, TriggerPicker } from './SheetForm';
 
 /**
  * Outbound webhook subscriptions.
@@ -48,7 +48,7 @@ import { Badge, Button } from './ui';
  * anybody can forge once they learn the URL. And the target check, because a webhook is
  * the one feature that makes this server issue requests to an address somebody chooses.
  */
-export function WebhookList(): ReactNode {
+export function WebhookList({ actions }: SheetProps): ReactNode {
   const { can } = useAuth();
   const { t } = useLabels();
   const [rows, setRows] = useState<WebhookRow[] | null>(null);
@@ -65,7 +65,6 @@ export function WebhookList(): ReactNode {
   const [removing, setRemoving] = useState<WebhookRow | null>(null);
   const [regenerating, setRegenerating] = useState<WebhookRow | null>(null);
   const [revealed, setRevealed] = useState<{ secret: string; regenerated: boolean } | null>(null);
-  const [loadedAt, setLoadedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,7 +73,6 @@ export function WebhookList(): ReactNode {
       setRows(payload.webhooks);
       setTriggers(payload.triggers);
       setSignature(payload.signature);
-      setLoadedAt(new Date().toISOString());
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('webhook.error.load'));
@@ -157,257 +155,210 @@ export function WebhookList(): ReactNode {
     broken: searched.filter((row) => stateOf(row) === 'broken').length,
   };
 
+  const may = (action: 'create' | 'edit' | 'delete' | 'test'): boolean =>
+    can('settings.integration.api', action);
+
   return (
     <>
-      <PanelSection
-        title={<T k="webhook.count" vars={{ count: all.length }} />}
-        subtitle={<T k="webhook.subtitle" />}
-        action={
-          can('settings.integration.api', 'create') ? (
-            <Button onClick={() => setEditing('new')}>
-              <Plus className="size-4" aria-hidden />
-              <T k="webhook.action.add" />
-            </Button>
-          ) : undefined
-        }
-      />
+      {may('create') && (
+        <SheetActions slot={actions}>
+          <SheetButton tone="primary" onClick={() => setEditing('new')}>
+            <T k="webhook.action.add" />
+          </SheetButton>
+        </SheetActions>
+      )}
 
-      <ChipBar
-        active={statusFilter}
-        onChange={setStatusFilter}
-        chips={[
-          {
-            id: 'active',
-            label: <T k="webhook.chip.active" />,
-            count: counts.active,
-            dot: 'bg-emerald-500',
-          },
-          {
-            id: 'off',
-            label: <T k="webhook.chip.off" />,
-            count: counts.off,
-            dot: 'bg-slate-400',
-          },
-          {
-            id: 'broken',
-            label: <T k="webhook.chip.broken" />,
-            count: counts.broken,
-            dot: 'bg-rose-500',
-          },
-        ]}
-      />
+      <Outcome error={error} notice={notice} />
 
-      <FilterRow
+      <Toolbar
         search={search}
         onSearch={setSearch}
         placeholder={t('webhook.search')}
-        dirty={search.length > 0 || statusFilter !== undefined}
-        onReset={() => {
-          setSearch('');
-          setStatusFilter(undefined);
-        }}
-      />
-
-      {/* The one note: how a receiver proves a request is ours, which is what it is built against. */}
-      {(error !== null || notice !== null || signature !== null) && (
-        <PanelBody className="space-y-2 pb-0">
-          <Feedback error={error} notice={notice} />
-          {signature !== null && (
-            <PanelNote icon={<KeyRound className="size-3.5" aria-hidden />}>
-              {/*
-                One sentence with the three signed parts as nodes. Splitting it into five labels
-                would assume the same word order in every language, and the <code> runs are exactly
-                what must not move relative to the prose around them.
-              */}
-              <T
-                k="webhook.signature"
-                vars={{
-                  header: (
-                    <code className="font-mono text-[11px] text-slate-800">{signature.header}</code>
-                  ),
-                  format: <code className="font-mono text-[11px]">{signature.format}</code>,
-                  payload: <code className="font-mono text-[11px]">{signature.signedPayload}</code>,
-                  seconds: signature.toleranceSeconds,
-                }}
-              />
-            </PanelNote>
-          )}
-        </PanelBody>
-      )}
-
-      <RecordTable
-          framed
-          loading={loading}
-          rowCount={filtered.length}
-          empty={<T k="webhook.empty" />}
-          columns={[
-            { header: <T k="webhook.column.name" /> },
-            { header: <T k="webhook.column.events" />, width: 'w-24', align: 'right' },
-            { header: <T k="webhook.column.lastSent" />, width: 'w-44' },
-            { header: <T k="panel.column.status" />, width: 'w-36' },
-            { header: <T k="panel.column.actions" />, width: 'w-44', align: 'right' },
+        refreshing={loading}
+        onRefresh={() => void load()}
+      >
+        <StateFilter
+          active={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            {
+              id: 'active',
+              state: 'ok',
+              label: <T k="webhook.chip.active" />,
+              count: counts.active,
+            },
+            { id: 'off', state: 'off', label: <T k="webhook.chip.off" />, count: counts.off },
+            {
+              id: 'broken',
+              state: 'bad',
+              label: <T k="webhook.chip.broken" />,
+              count: counts.broken,
+            },
           ]}
-        >
-          {filtered.map((row) => {
-            const expanded = open === row.id;
-            const autoOff = !row.active && row.disabledReason !== null;
-            const failing = row.active && row.failureCount > 0;
+        />
+        {/* How a receiver proves a request is ours, which is what it is built against. */}
+        {signature !== null && (
+          <InfoTip
+            label={t('integration.tab.webhooks')}
+            text={`${t('webhook.subtitle')} ${t('webhook.signature', {
+              header: signature.header,
+              format: signature.format,
+              payload: signature.signedPayload,
+              seconds: signature.toleranceSeconds,
+            })}`}
+          />
+        )}
+      </Toolbar>
 
-            return (
-              <Fragment key={row.id}>
-                <tr
-                  className={cn(
-                    'border-b border-slate-100',
-                    expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-                    !expanded && autoOff && 'bg-rose-50/40',
-                    !expanded && failing && 'bg-amber-50/40',
-                  )}
-                >
-                  <td className="px-5 py-2.5">
-                    <span className="block font-medium text-slate-800">{row.name}</span>
-                    <span className="block truncate font-mono text-[11px] text-slate-400">
-                      {row.url}
-                    </span>
-                  </td>
-                  <td className="px-2 py-2.5 text-right text-xs text-slate-600 tabular-nums">
-                    {row.events.length}
-                  </td>
-                  <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-500">
-                    {row.lastDeliveryAt === null ? (
-                      <span className="text-slate-400">
+      <div className="px-4 pb-4 md:px-6">
+        {filtered.length === 0 ? (
+          loading ? (
+            <Spinner />
+          ) : (
+            <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">
+              <T k="webhook.empty" />
+            </p>
+          )
+        ) : (
+          <SheetTable
+            columns={[
+              { label: 'webhook.column.name' },
+              { label: 'webhook.column.events', className: 'w-20' },
+              { label: 'webhook.column.lastSent', className: 'w-52' },
+              { label: 'panel.column.status', className: 'w-44' },
+              { label: 'panel.column.actions', className: 'w-48 text-right' },
+            ]}
+          >
+            {filtered.map((row) => {
+              const expanded = open === row.id;
+              const autoOff = !row.active && row.disabledReason !== null;
+              const failing = row.active && row.failureCount > 0;
+              const refused =
+                row.lastStatus !== null && (row.lastStatus < 200 || row.lastStatus >= 300);
+
+              return (
+                <Fragment key={row.id}>
+                  <tr className={cn('align-top', !row.active && !autoOff && 'opacity-60')}>
+                    <td className="min-w-48">
+                      <span className="block text-sm font-medium">{row.name}</span>
+                      <span className="block break-all text-slate-500">{row.url}</span>
+                    </td>
+                    <td className="tabular-nums">{row.events.length}</td>
+                    <td className="whitespace-nowrap tabular-nums">
+                      {row.lastDeliveryAt === null ? (
                         <T k="webhook.never" />
-                      </span>
-                    ) : (
-                      <>
-                        {formatDateTime(row.lastDeliveryAt)}
-                        {row.lastStatus !== null && (
-                          <span
-                            className={cn(
-                              'ml-1.5 font-mono',
-                              row.lastStatus >= 200 && row.lastStatus < 300
-                                ? 'text-emerald-700'
-                                : 'text-rose-700',
-                            )}
+                      ) : (
+                        <>
+                          {formatDateTime(row.lastDeliveryAt)}
+                          {row.lastStatus !== null && (
+                            <span className={cn('ml-2', refused && 'font-medium text-rose-700')}>
+                              {row.lastStatus}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      <StateText
+                        state={autoOff ? 'bad' : failing ? 'attention' : row.active ? 'ok' : 'off'}
+                      >
+                        <T
+                          k={
+                            autoOff
+                              ? 'webhook.status.autoOff'
+                              : row.active
+                                ? 'webhook.status.active'
+                                : 'webhook.status.off'
+                          }
+                        />
+                      </StateText>
+                      {failing && (
+                        <span className="block text-rose-700">
+                          <T k="webhook.failures" vars={{ count: row.failureCount }} />
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <span className="flex justify-end">
+                        {may('test') && (
+                          <IconAction
+                            label={t('webhook.action.test')}
+                            disabled={testing !== null}
+                            onClick={() => void runTest(row)}
                           >
-                            {row.lastStatus}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </td>
-                  <td className="px-2 py-2.5">
-                    <Badge
-                      tone={autoOff ? 'danger' : row.active ? 'success' : 'neutral'}
-                      className="uppercase"
-                    >
-                      <T
-                        k={
-                          autoOff
-                            ? 'webhook.status.autoOff'
-                            : row.active
-                              ? 'webhook.status.active'
-                              : 'webhook.status.off'
-                        }
-                      />
-                    </Badge>
-                    {failing && (
-                      <span className="mt-0.5 block text-[11px] text-amber-700">
-                        <T k="webhook.failures" vars={{ count: row.failureCount }} />
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-2 py-2.5 pr-4">
-                    <RowActions>
-                      {can('settings.integration.api', 'test') && (
-                        <RowAction
-                          icon={
-                            testing === row.id ? (
+                            {testing === row.id ? (
                               <Loader2 className="size-4 animate-spin" aria-hidden />
                             ) : (
                               <Send className="size-4" aria-hidden />
-                            )
-                          }
-                          label={t('webhook.action.test')}
-                          tone="view"
-                          disabled={testing !== null}
-                          onClick={() => void runTest(row)}
-                        />
-                      )}
-                      {can('settings.integration.api', 'edit') && (
-                        <RowAction
-                          icon={<Pencil className="size-4" aria-hidden />}
-                          label={t('webhook.action.edit')}
-                          tone="edit"
-                          onClick={() => setEditing(row)}
-                        />
-                      )}
-                      {can('settings.integration.api', 'edit') && (
-                        <RowAction
-                          icon={<KeyRound className="size-4" aria-hidden />}
-                          label={t('webhook.action.regenerate')}
-                          tone="warn"
-                          onClick={() => setRegenerating(row)}
-                        />
-                      )}
-                      {can('settings.integration.api', 'edit') && (
-                        <RowAction
-                          icon={
-                            row.active ? (
-                              <Ban className="size-4" aria-hidden />
-                            ) : (
-                              <CircleCheck className="size-4" aria-hidden />
-                            )
-                          }
-                          label={
-                            row.active
-                              ? t('webhook.action.disable')
-                              : t('webhook.action.enable')
-                          }
-                          tone="warn"
-                          onClick={() => void setActive(row, !row.active)}
-                        />
-                      )}
-                      {can('settings.integration.api', 'delete') && (
-                        <RowAction
-                          icon={<Trash2 className="size-4" aria-hidden />}
-                          label={t('webhook.action.remove')}
-                          tone="danger"
-                          onClick={() => setRemoving(row)}
-                        />
-                      )}
-                      <ExpandButton
-                        expanded={expanded}
-                        onClick={() => setOpen(expanded ? null : row.id)}
-                        label={t('webhook.expand')}
-                      />
-                    </RowActions>
-                  </td>
-                </tr>
-
-                {expanded && (
-                  <tr className="border-b border-slate-200 bg-slate-50">
-                    <td colSpan={5} className="px-5 py-3">
-                      <WebhookDetail row={row} triggers={triggers} />
+                            )}
+                          </IconAction>
+                        )}
+                        {may('edit') && (
+                          <>
+                            <IconAction
+                              label={t('webhook.action.edit')}
+                              onClick={() => setEditing(row)}
+                            >
+                              <Pencil className="size-4" aria-hidden />
+                            </IconAction>
+                            <IconAction
+                              label={t('webhook.action.regenerate')}
+                              onClick={() => setRegenerating(row)}
+                            >
+                              <KeyRound className="size-4" aria-hidden />
+                            </IconAction>
+                            <IconAction
+                              label={t(
+                                row.active ? 'webhook.action.disable' : 'webhook.action.enable',
+                              )}
+                              onClick={() => void setActive(row, !row.active)}
+                            >
+                              {row.active ? (
+                                <Ban className="size-4" aria-hidden />
+                              ) : (
+                                <CircleCheck className="size-4" aria-hidden />
+                              )}
+                            </IconAction>
+                          </>
+                        )}
+                        {may('delete') && (
+                          <IconAction
+                            danger
+                            label={t('webhook.action.remove')}
+                            onClick={() => setRemoving(row)}
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </IconAction>
+                        )}
+                        <IconAction
+                          label={t(expanded ? 'panel.expand.close' : 'panel.expand.open', {
+                            label: t('webhook.expand'),
+                          })}
+                          expanded={expanded}
+                          onClick={() => setOpen(expanded ? null : row.id)}
+                        >
+                          <ChevronDown
+                            className={cn('size-4', expanded && 'rotate-180')}
+                            aria-hidden
+                          />
+                        </IconAction>
+                      </span>
                     </td>
                   </tr>
-                )}
-              </Fragment>
-            );
-          })}
-      </RecordTable>
 
-      <PanelFooter
-        shown={filtered.length}
-        total={all.length}
-        page={1}
-        pageSize={Math.max(1, all.length)}
-        pageSizes={[Math.max(1, all.length)]}
-        generatedAt={loadedAt}
-        loading={loading}
-        onPage={() => undefined}
-        onPageSize={() => undefined}
-        onRefresh={() => void load()}
-      />
+                  {expanded && (
+                    <tr className="bg-slate-50">
+                      <td colSpan={5} className="px-4!">
+                        <WebhookDetail row={row} triggers={triggers} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </SheetTable>
+        )}
+      </div>
 
       {editing !== null && (
         <WebhookDialog
@@ -432,9 +383,7 @@ export function WebhookList(): ReactNode {
           label={t('webhook.secret.label')}
           value={revealed.secret}
           note={
-            revealed.regenerated
-              ? t('webhook.secret.noteRegenerated')
-              : t('webhook.secret.noteNew')
+            revealed.regenerated ? t('webhook.secret.noteRegenerated') : t('webhook.secret.noteNew')
           }
           hint={<T k="webhook.secret.hint" />}
           onClose={() => setRevealed(null)}
@@ -504,117 +453,68 @@ function WebhookDetail({
       .catch((cause: unknown) =>
         setError(cause instanceof Error ? cause.message : t('webhook.error.deliveries')),
       );
-    // 	 is deliberately absent from the deps: refetching the log because the dictionary
+    // `t` is deliberately absent from the deps: refetching the log because the dictionary
     // loaded would replay the request for no new information.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [row.id, row.lastDeliveryAt]);
 
   // Resolved through the registry: the catalogue carries keys, not words.
   const labelFor = (key: string): string => {
-    const labelKey = triggers.find((trigger) => trigger.key === key)?.labelKey;
-    return labelKey === undefined ? key : t(labelKey);
+    const trigger = triggers.find((entry) => entry.key === key);
+    if (trigger === undefined) return key;
+    // Marked, or a subscription to something nothing raises yet reads as one that never fires.
+    return trigger.wired
+      ? t(trigger.labelKey)
+      : `${t(trigger.labelKey)} (${t('trigger.notWired')})`;
   };
 
   return (
-    <div className="space-y-3">
-      {row.disabledReason !== null && (
-        <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-          {row.disabledReason}
-        </PanelNote>
-      )}
+    <div className="space-y-4 py-2">
+      {row.disabledReason !== null && <Note tone="danger">{row.disabledReason}</Note>}
+
+      <Fact label="webhook.detail.subscribed" value={row.events.map(labelFor).join(', ')} />
 
       <div>
-        <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
-          <T k="webhook.detail.subscribed" />
-        </p>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {row.events.map((event) => {
-            const wired = triggers.find((trigger) => trigger.key === event)?.wired ?? false;
-            return (
-              <span
-                key={event}
-                className="inline-flex items-center gap-1.5 rounded bg-white px-1.5 py-0.5 text-[11px] text-slate-600 ring-1 ring-slate-200"
-              >
-                {labelFor(event)}
-                {/* Marked rather than hidden: a subscription to something nothing raises
-                    yet would otherwise read as a webhook that silently never fires. */}
-                {!wired && (
-                  <span className="text-[10px] text-slate-400">
-                    <T k="trigger.notWired" />
-                  </span>
-                )}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+        <p className="flex min-h-6 items-center gap-0.5 text-[13px] text-slate-500">
           <T k="webhook.detail.recent" />
-        </p>
-        {/* The retry rule, beside the attempts it explains: why one failure shows one attempt and
-            another shows three. */}
-        <p className="mt-0.5 text-[11px] text-slate-500">
-          <T
-            k="webhook.retry.note"
-            vars={{
-              noRetry: (
-                <strong className="font-medium">
-                  <T k="webhook.retry.note.noRetry" />
-                </strong>
-              ),
-              retried: (
-                <strong className="font-medium">
-                  <T k="webhook.retry.note.retried" />
-                </strong>
-              ),
-            }}
+          {/* Why one failure shows one attempt and another shows three. */}
+          <InfoTip
+            label={t('webhook.detail.recent')}
+            text={t('webhook.retry.note', {
+              noRetry: t('webhook.retry.note.noRetry'),
+              retried: t('webhook.retry.note.retried'),
+            })}
           />
         </p>
 
-        {error !== null && <p className="mt-1 text-xs text-rose-700">{error}</p>}
-
-        {deliveries === null && error === null && (
-          <p className="mt-1 text-xs text-slate-500">
-            <T k="webhook.detail.loading" />
-          </p>
-        )}
-
-        {deliveries !== null && deliveries.length === 0 && (
-          <p className="mt-1 text-xs text-slate-500">
-            <T k="webhook.detail.none" />
+        {error !== null && <p className="text-rose-700">{error}</p>}
+        {error === null && (deliveries === null || deliveries.length === 0) && (
+          <p>
+            <T k={deliveries === null ? 'webhook.detail.loading' : 'webhook.detail.none'} />
           </p>
         )}
 
         {deliveries !== null && deliveries.length > 0 && (
-          <ul className="mt-1 divide-y divide-slate-200 overflow-hidden rounded-lg bg-white ring-1 ring-slate-200">
+          <ul className="divide-y divide-slate-200 border-y border-slate-200">
             {deliveries.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-2.5 py-1.5">
-                <span
-                  className={cn(
-                    'inline-block w-14 shrink-0 rounded px-1.5 py-0.5 text-center text-[10px] font-semibold',
-                    entry.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700',
-                  )}
-                >
+              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-4 py-1.5">
+                <span className={cn('w-12 shrink-0', !entry.ok && 'font-medium text-rose-700')}>
                   {entry.httpStatus ?? t('webhook.detail.error')}
                 </span>
-                <span className="font-mono text-[11px] text-slate-600">{entry.event}</span>
-                <span className="text-[11px] text-slate-400">
+                <span>{entry.event}</span>
+                <span className="text-slate-500">
                   <T k="webhook.detail.attempt" vars={{ count: entry.attempt }} />
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  {entry.durationMs === null ? (
-                    '—'
-                  ) : (
+                {entry.durationMs !== null && (
+                  <span className="text-slate-500">
                     <T k="webhook.detail.duration" vars={{ ms: entry.durationMs }} />
-                  )}
-                </span>
-                <span className="ml-auto text-[11px] whitespace-nowrap text-slate-400">
+                  </span>
+                )}
+                <span className="ml-auto whitespace-nowrap text-slate-500 tabular-nums">
                   {formatDateTime(entry.createdAt)}
                 </span>
                 {entry.error !== null && (
-                  <span className="w-full text-[11px] break-words text-rose-700">{entry.error}</span>
+                  <span className="w-full break-words text-rose-700">{entry.error}</span>
                 )}
               </li>
             ))}
@@ -683,9 +583,7 @@ function WebhookDialog({
         )
       }
       titleText={
-        row === null
-          ? t('webhook.form.titleNew')
-          : t('webhook.form.titleEdit', { name: row.name })
+        row === null ? t('webhook.form.titleNew') : t('webhook.form.titleEdit', { name: row.name })
       }
       description={<T k="webhook.form.description" />}
       width="lg"
@@ -694,72 +592,62 @@ function WebhookDialog({
       <div className="space-y-4">
         <Feedback error={error} />
 
-        <div>
+        <div className="grid items-start gap-x-6 gap-y-4 sm:grid-cols-2">
           <SettingRow
             label={<T k="webhook.form.name" />}
             hint={<T k="webhook.form.name.hint" />}
             required
           >
-            <input
+            <TextControl
+              label={t('webhook.form.name.aria')}
+              autoFocus
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder={t('webhook.form.name.placeholder')}
-              aria-label={t('webhook.form.name.aria')}
-              autoFocus
-              className={CONTROL}
             />
           </SettingRow>
-
-          <SettingRow
-            label={<T k="webhook.form.url" />}
-            hint={<T k="webhook.form.url.hint" />}
-            required
-          >
-            <input
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              placeholder="https://portal.hospital.local/webhook/kehadiran"
-              aria-label={t('webhook.form.url')}
-              className={cn(CONTROL, 'font-mono')}
-            />
-          </SettingRow>
-
           <SettingRow
             label={<T k="webhook.form.active" />}
             hint={<T k="webhook.form.active.hint" />}
           >
-            <Switch
-              checked={active}
-              onChange={setActive}
-              label={t('webhook.form.active.switch')}
+            <Switch checked={active} onChange={setActive} label={t('webhook.form.active.switch')} />
+          </SettingRow>
+          <SettingRow
+            wide
+            label={<T k="webhook.form.url" />}
+            hint={
+              <>
+                <T k="webhook.form.url.hint" />{' '}
+                <T k="webhook.form.ssrf" vars={{ address: '169.254.169.254' }} />
+              </>
+            }
+            required
+          >
+            <TextControl
+              label={t('webhook.form.url')}
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder="https://portal.hospital.local/webhook/kehadiran"
             />
           </SettingRow>
         </div>
 
-        <PanelNote>
-          <T
-            k="webhook.form.ssrf"
-            vars={{
-              address: <code className="font-mono text-[11px]">169.254.169.254</code>,
-            }}
-          />
-        </PanelNote>
-
-        <div>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-medium text-slate-700">
-              <T k="webhook.form.events" />
-              <span className="text-rose-500" aria-hidden>
-                {' *'}
-              </span>
-            </p>
-            <p className="text-xs text-slate-500">
-              <T k="webhook.form.events.count" vars={{ count: events.length }} />
-            </p>
-          </div>
-          <div className="mt-1">
-            <TriggerToggles triggers={triggers} selected={events} onChange={setEvents} />
-          </div>
+        <div className="pb-2">
+          <SettingRow
+            label={
+              <>
+                <T k="webhook.form.events" />{' '}
+                <span className="font-normal text-slate-500">
+                  (<T k="webhook.form.events.count" vars={{ count: events.length }} />)
+                </span>
+              </>
+            }
+            required
+          >
+            <div className="max-h-72 overflow-y-auto border border-slate-200 px-3 py-1.5">
+              <TriggerPicker triggers={triggers} selected={events} onChange={setEvents} />
+            </div>
+          </SettingRow>
         </div>
 
         <DialogFooter
@@ -767,9 +655,7 @@ function WebhookDialog({
           onSubmit={() => void submit()}
           busy={busy}
           disabled={name.trim().length === 0 || url.trim().length === 0 || events.length === 0}
-          submitLabel={
-            row === null ? <T k="webhook.form.submitNew" /> : <T k="dialog.save" />
-          }
+          submitLabel={row === null ? <T k="webhook.form.submitNew" /> : <T k="dialog.save" />}
         />
       </div>
     </Dialog>

@@ -1,41 +1,25 @@
-import {
-  Activity,
-  KeyRound,
-  Loader2,
-  Lock,
-  RotateCcw,
-  Save,
-  Server,
-  ShieldCheck,
-  Smartphone,
-  TriangleAlert,
-  UserX,
-} from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
+import type { LabelKey } from '@attendance/shared';
+
 import { useAuth } from '../lib/auth';
-import { cn } from '../lib/cn';
 import {
   apiAdminApi,
   type SecurityConfig,
   type SecurityPolicy,
   type TwoFactorMode,
-  type TwoFactorStatus,
 } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
-import { CONTROL, ChannelHint, SettingRow } from './ChannelForm';
-import { Feedback } from './Dialog';
+import { Spinner } from '../pages/SettingsPage';
+import { Outcome, SaveBar, SheetActions, SheetButton, type SheetProps } from './SettingsSheet';
 import {
-  KeyValue,
-  KeyValueList,
-  PanelActions,
-  PanelBody,
-  PanelNote,
-  PanelSection,
+  Note,
+  SelectControl,
+  SettingRow,
   SettingsGroup,
-  SettingsStack,
-} from './RecordPanel';
-import { Button } from './ui';
+  StaticControl,
+  UnitControl,
+} from './SheetForm';
 
 /**
  * Authentication policy and the live security posture.
@@ -50,11 +34,13 @@ import { Button } from './ui';
  * Separate from the API tab on purpose. Deciding the lockout policy and deciding who may
  * mint API tokens are different jobs, and they are held by different people.
  */
-export function SecurityTab(): ReactNode {
+export function SecurityTab({ actions }: SheetProps): ReactNode {
   const { can } = useAuth();
   const { t } = useLabels();
   const [data, setData] = useState<SecurityConfig | null>(null);
-  const [form, setForm] = useState<SecurityPolicy | null>(null);
+  /** As typed, so a field can be emptied on the way to another number. */
+  const [form, setForm] = useState<Draft | null>(null);
+  const [mode, setMode] = useState<TwoFactorMode>('required');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +51,8 @@ export function SecurityTab(): ReactNode {
     try {
       const current = await apiAdminApi.security();
       setData(current);
-      setForm(current.policy);
+      setForm(toDraft(current.policy));
+      setMode(current.twoFactor.mode);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('security.error.load'));
@@ -78,15 +65,39 @@ export function SecurityTab(): ReactNode {
     void load();
   }, [load]);
 
-  async function save(): Promise<void> {
-    if (form === null) return;
+  if (data === null || form === null) return loading ? <Spinner /> : <Outcome error={error} />;
+
+  const editable = can('settings.security', 'edit');
+  const policy = toPolicy(form);
+  const policyChanged = FIELDS.some(({ key }) => form[key] !== String(data.policy[key]));
+  const modeChanged = mode !== data.twoFactor.mode;
+  const outOfRange = (field: PolicyField): boolean =>
+    form[field.key] === '' || policy[field.key] < field.min || policy[field.key] > field.max;
+  const { posture, twoFactor, environment, defaults } = data;
+  const modeLabel = (value: TwoFactorMode): string =>
+    t(
+      value === 'required'
+        ? 'security.twoFactor.mode.required'
+        : 'security.twoFactor.mode.optional',
+    );
+
+  /**
+   * One button, two requests. Whether 2FA is required is a different act from changing a number,
+   * and the server records it as one. Each is sent only if it changed.
+   */
+  async function save(stored: SecurityConfig): Promise<void> {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      await apiAdminApi.saveSecurity(form);
-      setNotice(t('security.saved'));
+      if (policyChanged) {
+        await apiAdminApi.saveSecurity(policy);
+        // So that a refusal of the second request does not leave the first looking unsaved.
+        setData({ ...stored, policy });
+      }
+      if (modeChanged) await apiAdminApi.saveTwoFactor(mode);
       await load();
+      setNotice(t(policyChanged ? 'security.saved' : 'security.twoFactor.saved'));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('app.error.save'));
     } finally {
@@ -94,491 +105,244 @@ export function SecurityTab(): ReactNode {
     }
   }
 
-  if (loading && data === null) {
+  const number = (key: keyof SecurityPolicy, extra?: LabelKey): ReactNode => {
+    const field = FIELDS.find((entry) => entry.key === key);
+    if (field === undefined) return null;
     return (
-      <div className="flex min-h-48 items-center justify-center">
-        <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-      </div>
+      <SettingRow
+        label={<T k={field.label} />}
+        hint={
+          <>
+            <T k={field.hint} />{' '}
+            {extra !== undefined && (
+              <>
+                <T k={extra} />{' '}
+              </>
+            )}
+            <T k="security.range" vars={{ min: field.min, max: field.max, value: defaults[key] }} />
+          </>
+        }
+      >
+        <UnitControl
+          label={t(field.label)}
+          unit={<T k={field.unit} />}
+          value={form[key]}
+          invalid={outOfRange(field)}
+          disabled={!editable}
+          onChange={(value) => setForm({ ...form, [key]: value })}
+        />
+      </SettingRow>
     );
-  }
+  };
 
-  if (data === null || form === null) {
-    return (
-      <PanelBody>
-        <Feedback error={error} />
-      </PanelBody>
-    );
-  }
-
-  const editable = can('settings.security', 'edit');
-  const changed = JSON.stringify(form) !== JSON.stringify(data.policy);
-
-  function set<K extends keyof SecurityPolicy>(key: K, value: string): void {
-    setForm((current) => (current === null ? current : { ...current, [key]: Number(value) }));
-  }
+  const count = (label: LabelKey, value: number, alarm: boolean): ReactNode => (
+    <SettingRow label={<T k={label} />}>
+      <StaticControl value={value} tone={alarm ? 'danger' : 'neutral'} />
+    </SettingRow>
+  );
 
   return (
     <>
-      <PanelSection
-        icon={<ShieldCheck className="size-4" aria-hidden />}
-        title={<T k="security.title" />}
-        subtitle={<T k="security.subtitle" />}
-        action={
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600 uppercase">
-            {data.environment.nodeEnv}
-          </span>
-        }
-      />
-
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      <SettingsStack>
-        {/* Worth opening even when nothing is being changed, which a screen of switches
-            alone is not. */}
-        <SettingsGroup
-          title={<T k="security.group.posture" />}
-          icon={<Activity className="size-3.5" aria-hidden />}
-          subtitle={<T k="security.group.posture.subtitle" />}
-        >
-          <div className="my-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <Posture
-              label={<T k="security.posture.locked" />}
-              value={data.posture.lockedAccounts}
-              icon={<UserX className="size-3.5" aria-hidden />}
-              tone={data.posture.lockedAccounts > 0 ? 'warn' : 'calm'}
-            />
-            <Posture
-              label={<T k="security.posture.failed" />}
-              value={data.posture.failedLoginsLastDay}
-              icon={<Lock className="size-3.5" aria-hidden />}
-              tone={data.posture.failedLoginsLastDay > 20 ? 'warn' : 'calm'}
-            />
-            <Posture
-              label={<T k="security.posture.tokens" />}
-              value={data.posture.activeTokens}
-              icon={<KeyRound className="size-3.5" aria-hidden />}
-              tone="calm"
-            />
-            <Posture
-              label={<T k="security.posture.expiring" />}
-              value={data.posture.tokensExpiringSoon}
-              icon={<RotateCcw className="size-3.5" aria-hidden />}
-              tone={data.posture.tokensExpiringSoon > 0 ? 'warn' : 'calm'}
-            />
-            <Posture
-              label={<T k="security.posture.webhooks" />}
-              value={data.posture.webhooksFailing}
-              icon={<TriangleAlert className="size-3.5" aria-hidden />}
-              tone={data.posture.webhooksFailing > 0 ? 'danger' : 'calm'}
-            />
-          </div>
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="security.group.login" />}
-          icon={<Lock className="size-3.5" aria-hidden />}
-          subtitle={<T k="security.group.login.subtitle" />}
-          action={
-            <span className="text-[11px] text-slate-400 tabular-nums">
-              <T
-                k="security.group.login.summary"
-                vars={{
-                  attempts: form.maxFailedLogins,
-                  minutes: form.lockoutMinutes,
-                  characters: form.passwordMinLength,
-                }}
-              />
-            </span>
-          }
-        >
-          <ChannelHint>
-            <T k="security.group.login.hint" />
-          </ChannelHint>
-
-          <SettingRow
-            label={<T k="security.maxFailedLogins" />}
-            hint={<T k="security.maxFailedLogins.hint" />}
-          >
-            <NumberInput
-              value={form.maxFailedLogins}
-              min={3}
-              max={50}
-              unit={t('security.unit.attempts')}
-              disabled={!editable}
-              onChange={(value) => set('maxFailedLogins', value)}
-              fallback={data.defaults.maxFailedLogins}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="security.lockoutMinutes" />}
-            hint={<T k="security.lockoutMinutes.hint" />}
-          >
-            <NumberInput
-              value={form.lockoutMinutes}
-              min={1}
-              max={1440}
-              unit={t('security.unit.minutes')}
-              disabled={!editable}
-              onChange={(value) => set('lockoutMinutes', value)}
-              fallback={data.defaults.lockoutMinutes}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="security.passwordMinLength" />}
-            hint={<T k="security.passwordMinLength.hint" />}
-          >
-            <NumberInput
-              value={form.passwordMinLength}
-              min={8}
-              max={128}
-              unit={t('security.unit.characters')}
-              disabled={!editable}
-              onChange={(value) => set('passwordMinLength', value)}
-              fallback={data.defaults.passwordMinLength}
-            />
-          </SettingRow>
-
-          <PanelNote className="my-2">
-            <T k="security.passwordMinLength.note" />
-          </PanelNote>
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="security.group.tokens" />}
-          icon={<KeyRound className="size-3.5" aria-hidden />}
-          subtitle={<T k="security.group.tokens.subtitle" />}
-          action={
-            <span className="text-[11px] text-slate-400 tabular-nums">
-              <T
-                k="security.group.tokens.summary"
-                vars={{
-                  validity:
-                    form.tokenDefaultDays === 0
-                      ? t('security.noExpiry')
-                      : t('security.validity.days', { count: form.tokenDefaultDays }),
-                  grace: form.rotationGraceHours,
-                }}
-              />
-            </span>
-          }
-        >
-          <SettingRow
-            label={<T k="security.tokenDefaultDays" />}
-            hint={<T k="security.tokenDefaultDays.hint" />}
-          >
-            <NumberInput
-              value={form.tokenDefaultDays}
-              min={0}
-              max={3650}
-              unit={
-                form.tokenDefaultDays === 0
-                  ? t('security.unit.daysNoExpiry')
-                  : t('security.unit.days')
-              }
-              disabled={!editable}
-              onChange={(value) => set('tokenDefaultDays', value)}
-              fallback={data.defaults.tokenDefaultDays}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="security.rotationGraceHours" />}
-            hint={<T k="security.rotationGraceHours.hint" />}
-          >
-            <NumberInput
-              value={form.rotationGraceHours}
-              min={1}
-              max={720}
-              unit={t('security.unit.hours')}
-              disabled={!editable}
-              onChange={(value) => set('rotationGraceHours', value)}
-              fallback={data.defaults.rotationGraceHours}
-            />
-          </SettingRow>
-
-          <PanelNote
-            tone="warn"
-            icon={<TriangleAlert className="size-3.5" aria-hidden />}
-            className="my-2"
-          >
-            <T
-              k="security.rotation.note"
-              vars={{
-                emphasis: (
-                  <strong className="font-medium">
-                    <T k="security.rotation.note.emphasis" />
-                  </strong>
-                ),
-              }}
-            />
-          </PanelNote>
-        </SettingsGroup>
-
-        <TwoFactorGroup
-          status={data.twoFactor}
-          editable={editable}
-          onSaved={async () => {
-            setError(null);
-            setNotice(t('security.twoFactor.saved'));
-            await load();
-          }}
-          onError={(message) => {
-            setNotice(null);
-            setError(message);
-          }}
-        />
-
-        <SettingsGroup
-          title={<T k="security.group.env" />}
-          icon={<Server className="size-3.5" aria-hidden />}
-          subtitle={<T k="security.group.env.subtitle" />}
-        >
-          <div className="my-2 space-y-3">
-            <KeyValueList>
-              <KeyValue
-                label={<T k="security.env.require2faDefault" />}
-                value={
-                  <span
-                    className={
-                      data.environment.requireAdmin2fa ? 'text-emerald-700' : 'text-rose-700'
-                    }
-                  >
-                    <T k={data.environment.requireAdmin2fa ? 'security.env.yes' : 'security.env.no'} />
-                  </span>
-                }
-              />
-              <KeyValue
-                label={<T k="security.env.sessionTtl" />}
-                value={
-                  <T
-                    k="security.env.sessionTtl.value"
-                    vars={{ hours: data.environment.sessionTtlHours }}
-                  />
-                }
-              />
-              <KeyValue
-                label={<T k="security.env.connectorMode" />}
-                value={data.environment.connectorMode}
-              />
-              <KeyValue label={<T k="security.env.nodeEnv" />} value={data.environment.nodeEnv} />
-            </KeyValueList>
-
-            {/*
-              A switch here would be a lie: these are read once at boot, so flipping a
-              database row would leave the screen disagreeing with the running server.
-            */}
-            <PanelNote>
-              <T
-                k="security.env.note"
-                vars={{ envFile: <code className="font-mono text-[11px]">.env</code> }}
-              />
-            </PanelNote>
-
-          </div>
-        </SettingsGroup>
-      </SettingsStack>
-
       {editable && (
-        <PanelActions
-          hint={changed ? <T k="security.dirty" /> : <T k="security.clean" />}
-        >
-          <Button onClick={() => void save()} disabled={busy || !changed}>
-            {busy ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <Save className="size-4" aria-hidden />
-            )}
-            <T k="security.action.save" />
-          </Button>
-          <Button variant="ghost" onClick={() => setForm(data.defaults)} disabled={busy}>
-            <RotateCcw className="size-4" aria-hidden />
-            <T k="security.action.reset" />
-          </Button>
-        </PanelActions>
+        <>
+          {FIELDS.some(({ key }) => form[key] !== String(defaults[key])) && (
+            <SheetActions slot={actions}>
+              <SheetButton disabled={busy} onClick={() => setForm(toDraft(defaults))}>
+                <T k="security.action.reset" />
+              </SheetButton>
+            </SheetActions>
+          )}
+          <SaveBar
+            slot={actions}
+            dirty={policyChanged || modeChanged}
+            busy={busy}
+            invalid={FIELDS.some(outOfRange) ? t('settings.state.check') : null}
+            onDiscard={() => {
+              setForm(toDraft(data.policy));
+              setMode(twoFactor.mode);
+              setError(null);
+            }}
+            onSave={() => void save(data)}
+          />
+        </>
       )}
+      <Outcome error={error} notice={notice} />
+
+      {/* Worth opening even when nothing is being changed. Red where somebody has to look. */}
+      <SettingsGroup
+        title={<T k="security.group.posture" />}
+        subtitle={<T k="security.group.posture.subtitle" />}
+      >
+        {count('security.posture.locked', posture.lockedAccounts, posture.lockedAccounts > 0)}
+        {count(
+          'security.posture.failed',
+          posture.failedLoginsLastDay,
+          posture.failedLoginsLastDay > 20,
+        )}
+        {count('security.posture.webhooks', posture.webhooksFailing, posture.webhooksFailing > 0)}
+        {count('security.posture.tokens', posture.activeTokens, false)}
+        {count(
+          'security.posture.expiring',
+          posture.tokensExpiringSoon,
+          posture.tokensExpiringSoon > 0,
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup
+        title={<T k="security.group.login" />}
+        subtitle={<T k="security.group.login.subtitle" />}
+      >
+        {number('maxFailedLogins')}
+        {number('lockoutMinutes')}
+        {number('passwordMinLength', 'security.passwordMinLength.note')}
+      </SettingsGroup>
+
+      <SettingsGroup
+        title={<T k="security.group.twoFactor" />}
+        subtitle={<T k="security.group.twoFactor.subtitle" />}
+      >
+        <SettingRow
+          label={<T k="security.twoFactor.mode" />}
+          hint={
+            <>
+              <T k="security.twoFactor.mode.hint" />{' '}
+              {twoFactor.source === 'setting' ? (
+                <T k="security.twoFactor.source.setting" />
+              ) : (
+                <T
+                  k="security.twoFactor.source.environment"
+                  vars={{ mode: modeLabel(twoFactor.environmentMode) }}
+                />
+              )}
+            </>
+          }
+        >
+          <SelectControl
+            label={t('security.twoFactor.mode')}
+            value={mode}
+            disabled={!editable || busy}
+            onChange={(event) => setMode(event.target.value as TwoFactorMode)}
+          >
+            <option value="required">{modeLabel('required')}</option>
+            <option value="optional">{modeLabel('optional')}</option>
+          </SelectControl>
+        </SettingRow>
+        <SettingRow label={<T k="security.twoFactor.without" />}>
+          <StaticControl value={twoFactor.adminsWithout} />
+        </SettingRow>
+        {/* Printed before it is saved: this is what the change will do. */}
+        {modeChanged && mode === 'optional' && (
+          <Note tone="danger">
+            <T k="security.twoFactor.warning" />
+          </Note>
+        )}
+        {modeChanged && mode === 'required' && twoFactor.adminsWithout > 0 && (
+          <Note tone="danger">
+            <T k="security.twoFactor.requiredWarning" />
+          </Note>
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup
+        title={<T k="security.group.tokens" />}
+        subtitle={
+          <T
+            k="security.rotation.note"
+            vars={{ emphasis: <T k="security.rotation.note.emphasis" /> }}
+          />
+        }
+      >
+        {number('tokenDefaultDays')}
+        {number('rotationGraceHours')}
+      </SettingsGroup>
+
+      {/* Read once at boot, so a switch here would disagree with the running server. */}
+      <SettingsGroup
+        title={<T k="security.group.env" />}
+        subtitle={<T k="security.env.note" vars={{ envFile: '.env' }} />}
+      >
+        <SettingRow label={<T k="security.env.require2faDefault" />}>
+          <StaticControl value={modeLabel(environment.requireAdmin2fa ? 'required' : 'optional')} />
+        </SettingRow>
+        <SettingRow label={<T k="security.env.sessionTtl" />}>
+          <StaticControl
+            value={
+              <T k="security.env.sessionTtl.value" vars={{ hours: environment.sessionTtlHours }} />
+            }
+          />
+        </SettingRow>
+        <SettingRow label={<T k="security.env.connectorMode" />}>
+          <StaticControl value={environment.connectorMode} />
+        </SettingRow>
+        <SettingRow label={<T k="security.env.nodeEnv" />}>
+          <StaticControl value={environment.nodeEnv} />
+        </SettingRow>
+      </SettingsGroup>
     </>
   );
 }
 
-// ---------------------------------------------------------------------------
+type Draft = Record<keyof SecurityPolicy, string>;
 
-/**
- * Whether admin accounts must have 2FA (`security/policy.ts` on the server).
- *
- * Saved on its own, not with the policy above: flipping it is a different act from changing a
- * number, and the server records it as one.
- */
-function TwoFactorGroup({
-  status,
-  editable,
-  onSaved,
-  onError,
-}: {
-  status: TwoFactorStatus;
-  editable: boolean;
-  onSaved: () => Promise<void>;
-  onError: (message: string) => void;
-}): ReactNode {
-  const { t } = useLabels();
-  const [mode, setMode] = useState<TwoFactorMode>(status.mode);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => setMode(status.mode), [status.mode]);
-
-  const modeLabel = (value: TwoFactorMode): string =>
-    t(value === 'required' ? 'security.twoFactor.mode.required' : 'security.twoFactor.mode.optional');
-
-  async function save(): Promise<void> {
-    setBusy(true);
-    try {
-      await apiAdminApi.saveTwoFactor(mode);
-      await onSaved();
-    } catch (cause) {
-      onError(cause instanceof Error ? cause.message : t('app.error.save'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <SettingsGroup
-      title={<T k="security.group.twoFactor" />}
-      icon={<Smartphone className="size-3.5" aria-hidden />}
-      subtitle={<T k="security.group.twoFactor.subtitle" />}
-    >
-      <SettingRow label={<T k="security.twoFactor.mode" />} hint={<T k="security.twoFactor.mode.hint" />}>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={mode}
-            disabled={!editable || busy}
-            onChange={(event) => setMode(event.target.value as TwoFactorMode)}
-            aria-label={t('security.twoFactor.mode')}
-            className={cn(CONTROL, 'max-w-64 disabled:bg-slate-50 disabled:text-slate-500')}
-          >
-            <option value="required">{modeLabel('required')}</option>
-            <option value="optional">{modeLabel('optional')}</option>
-          </select>
-          {editable && (
-            <Button onClick={() => void save()} disabled={busy || mode === status.mode}>
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
-              <T k="security.twoFactor.save" />
-            </Button>
-          )}
-        </div>
-        <p className="mt-1.5 text-[11px] text-slate-500">
-          {status.source === 'setting' ? (
-            <T k="security.twoFactor.source.setting" />
-          ) : (
-            <T k="security.twoFactor.source.environment" vars={{ mode: modeLabel(status.environmentMode) }} />
-          )}
-          {/* The source sentence ends with its own full stop. */}
-          {' '}
-          <T k="security.twoFactor.adminsWithout" vars={{ count: status.adminsWithout }} />
-        </p>
-      </SettingRow>
-
-      {mode === 'optional' && (
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="my-2">
-          <T k="security.twoFactor.warning" />
-        </PanelNote>
-      )}
-      {mode === 'required' && status.mode === 'optional' && status.adminsWithout > 0 && (
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="my-2">
-          <T k="security.twoFactor.requiredWarning" />
-        </PanelNote>
-      )}
-    </SettingsGroup>
-  );
-}
-
-function NumberInput({
-  value,
-  min,
-  max,
-  unit,
-  disabled,
-  onChange,
-  fallback,
-}: {
-  value: number;
+interface PolicyField {
+  key: keyof SecurityPolicy;
+  label: LabelKey;
+  hint: LabelKey;
+  unit: LabelKey;
+  /** The server's own limits. */
   min: number;
   max: number;
-  unit: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
-  /** The shipped default, stated so a changed value can be judged against it. */
-  fallback: number;
-}): ReactNode {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={String(value)}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        aria-label={unit}
-        className={cn(CONTROL, 'max-w-24 disabled:bg-slate-50 disabled:text-slate-500')}
-      />
-      <span className="text-sm text-slate-500">{unit}</span>
-      {value !== fallback && (
-        <span className="text-[11px] text-slate-400">
-          <T k="security.default" vars={{ value: fallback }} />
-        </span>
-      )}
-    </div>
-  );
 }
 
-function Posture({
-  label,
-  value,
-  icon,
-  tone,
-}: {
-  /** A node so it can carry the label number badge, like every other widened prop. */
-  label: ReactNode;
-  value: number;
-  icon: ReactNode;
-  tone: 'calm' | 'warn' | 'danger';
-}): ReactNode {
-  return (
-    <div
-      className={cn(
-        'rounded-lg border px-3 py-2',
-        tone === 'calm' && 'border-slate-200 bg-slate-50',
-        tone === 'warn' && 'border-amber-300 bg-amber-50',
-        tone === 'danger' && 'border-rose-300 bg-rose-50',
-      )}
-    >
-      <p
-        className={cn(
-          'flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase',
-          tone === 'calm' && 'text-slate-500',
-          tone === 'warn' && 'text-amber-800',
-          tone === 'danger' && 'text-rose-800',
-        )}
-      >
-        {icon}
-        {label}
-      </p>
-      <p
-        className={cn(
-          'mt-0.5 text-xl font-semibold tabular-nums',
-          tone === 'calm' && 'text-slate-800',
-          tone === 'warn' && 'text-amber-900',
-          tone === 'danger' && 'text-rose-900',
-        )}
-      >
-        {new Intl.NumberFormat('ms-MY').format(value)}
-      </p>
-    </div>
-  );
+const FIELDS: readonly PolicyField[] = [
+  {
+    key: 'maxFailedLogins',
+    label: 'security.maxFailedLogins',
+    hint: 'security.maxFailedLogins.hint',
+    unit: 'security.unit.attempts',
+    min: 3,
+    max: 50,
+  },
+  {
+    key: 'lockoutMinutes',
+    label: 'security.lockoutMinutes',
+    hint: 'security.lockoutMinutes.hint',
+    unit: 'security.unit.minutes',
+    min: 1,
+    max: 1440,
+  },
+  {
+    key: 'passwordMinLength',
+    label: 'security.passwordMinLength',
+    hint: 'security.passwordMinLength.hint',
+    unit: 'security.unit.characters',
+    min: 8,
+    max: 128,
+  },
+  {
+    key: 'tokenDefaultDays',
+    label: 'security.tokenDefaultDays',
+    hint: 'security.tokenDefaultDays.hint',
+    unit: 'security.unit.days',
+    min: 0,
+    max: 3650,
+  },
+  {
+    key: 'rotationGraceHours',
+    label: 'security.rotationGraceHours',
+    hint: 'security.rotationGraceHours.hint',
+    unit: 'security.unit.hours',
+    min: 1,
+    max: 720,
+  },
+];
+
+function toDraft(policy: SecurityPolicy): Draft {
+  return Object.fromEntries(FIELDS.map(({ key }) => [key, String(policy[key])])) as Draft;
+}
+
+function toPolicy(draft: Draft): SecurityPolicy {
+  return Object.fromEntries(
+    FIELDS.map(({ key }) => [key, Number(draft[key])]),
+  ) as unknown as SecurityPolicy;
 }
