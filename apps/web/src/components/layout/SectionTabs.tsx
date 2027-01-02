@@ -176,8 +176,8 @@ export function SectionTabsProvider({ children }: { children: ReactNode }): Reac
   );
 }
 
-/** For `PanelCard`: the tabs, if this card is the first on the page. Otherwise nothing. */
-export function CardSectionTabs(): ReactNode {
+/** Takes the tabs from the shell, for the first thing on the page to ask. */
+function useClaimedTabs(): boolean {
   const host = useContext(TabHostContext);
   const id = useId();
 
@@ -193,6 +193,17 @@ export function CardSectionTabs(): ReactNode {
     };
   }, [host, id, mine]);
 
-  if (!mine) return null;
+  return mine;
+}
+
+/** For a page that lists the entry's screens among its own tabs: the shell draws none. */
+export function OwnSectionTabs(): ReactNode {
+  useClaimedTabs();
+  return null;
+}
+
+/** For `PanelCard`: the tabs, if this card is the first on the page. Otherwise nothing. */
+export function CardSectionTabs(): ReactNode {
+  if (!useClaimedTabs()) return null;
   return <TabStrip className="border-b border-slate-200 px-5" />;
 }

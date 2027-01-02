@@ -1,11 +1,12 @@
-import { Loader2, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw } from 'lucide-react';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { LabelKey } from '@attendance/shared';
 
 import { cn } from '../lib/cn';
-import { T, useLabels, type LabelVars } from '../lib/translation';
+import { formatTime } from '../lib/operations-api';
+import { intlLocale, T, useLabels, type LabelVars } from '../lib/translation';
 import { InfoTip } from './InfoTip';
 
 /**
@@ -31,9 +32,9 @@ export function SheetPage({
   heading,
   note,
   help,
-  tabsLabel,
-  tabs,
-  active,
+  tabsLabel = '',
+  tabs = [],
+  active = '',
   onTab,
   children,
 }: {
@@ -43,10 +44,11 @@ export function SheetPage({
   /** A line under the heading that says which record this is. */
   note?: ReactNode;
   help?: string;
-  tabsLabel: string;
-  tabs: ReadonlyArray<{ id: string; label: LabelKey; count?: number | undefined }>;
-  active: string;
-  onTab: (id: string) => void;
+  /** The four below are left out by a page with nothing to switch between. */
+  tabsLabel?: string;
+  tabs?: ReadonlyArray<{ id: string; label: LabelKey; count?: number | undefined }>;
+  active?: string;
+  onTab?: (id: string) => void;
   /** Given the place beside the title where the open tab draws its buttons. */
   children: (actions: HTMLElement | null) => ReactNode;
 }): ReactNode {
@@ -66,9 +68,11 @@ export function SheetPage({
       {note !== undefined && <p className="text-[13px] break-words text-slate-500">{note}</p>}
 
       <div
-        role="tablist"
-        aria-label={tabsLabel}
-        className="mt-1 flex gap-6 overflow-x-auto overflow-y-hidden"
+        role={tabs.length > 0 ? 'tablist' : undefined}
+        aria-label={tabs.length > 0 ? tabsLabel : undefined}
+        className={cn(
+          tabs.length > 0 ? 'mt-1 flex gap-6 overflow-x-auto overflow-y-hidden' : 'h-3',
+        )}
       >
         {tabs.map(({ id, label, count }) => (
           <button
@@ -76,7 +80,7 @@ export function SheetPage({
             type="button"
             role="tab"
             aria-selected={active === id}
-            onClick={() => onTab(id)}
+            onClick={() => onTab?.(id)}
             className={cn(
               'shrink-0 border-b-2 py-2.5 text-sm whitespace-nowrap',
               active === id
@@ -153,10 +157,19 @@ export function StateFilter({
   active,
   onChange,
 }: {
-  options: ReadonlyArray<{ id: string; state: SheetState; label: ReactNode; count: number }>;
+  options: ReadonlyArray<{
+    id: string;
+    /** Left out where the choices are kinds of thing rather than how something is doing. */
+    state?: SheetState;
+    label: ReactNode;
+    /** Left out where it is only known once chosen. */
+    count?: number | undefined;
+  }>;
   active: string | undefined;
   onChange: (id: string | undefined) => void;
 }): ReactNode {
+  const { locale } = useLabels();
+  const number = new Intl.NumberFormat(intlLocale(locale));
   return (
     <div className="-ml-2.5 flex flex-wrap gap-1">
       {options.map(({ id, state, label, count }) => (
@@ -172,22 +185,26 @@ export function StateFilter({
               : 'text-slate-600 hover:bg-slate-100',
           )}
         >
-          <Dot state={state} />
+          {state !== undefined && <Dot state={state} />}
           <StateWord>{label}</StateWord>
-          <span className="text-slate-500 tabular-nums">{count}</span>
+          {count !== undefined && (
+            <span className="text-slate-500 tabular-nums">{number.format(count)}</span>
+          )}
         </button>
       ))}
     </div>
   );
 }
 
-export type SheetState = 'ok' | 'attention' | 'bad' | 'off';
+export type SheetState = 'ok' | 'attention' | 'bad' | 'waiting' | 'off';
 
 const DOTS: Record<SheetState, string> = {
   ok: 'bg-emerald-600',
   // Hollow: it still answers. Told from a fault by its shape as well as by the word beside it.
   attention: 'border-2 border-rose-600',
   bad: 'bg-rose-600',
+  // Not started, and nobody here has to do anything about it.
+  waiting: 'border-2 border-slate-400',
   off: 'bg-slate-400',
 };
 
@@ -434,7 +451,7 @@ export function SheetTable({
 }): ReactNode {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[13px] text-slate-800 [&_td]:py-2 [&_td]:pr-4 [&_tbody_tr]:border-t [&_tbody_tr]:border-slate-200 [&_td:last-child]:pr-0">
+      <table className="w-full text-left text-[13px] text-slate-800 [&_td]:py-2 [&_td]:pr-4 [&_tbody>tr]:border-t [&_tbody>tr]:border-slate-200 [&_td:last-child]:pr-0">
         <thead>
           <tr className="text-slate-500">
             {columns.map(({ label, className }) => (
@@ -640,5 +657,173 @@ export function SaveBar({
       </span>
     ),
     slot,
+  );
+}
+
+/** The narrower filters of a long list, on one grid under what narrows it by state. */
+export function FilterBar({
+  dirty,
+  onReset,
+  children,
+}: {
+  dirty: boolean;
+  onReset: () => void;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-4 md:px-6">
+      <div className="grid w-full gap-x-4 gap-y-2 sm:grid-cols-2 lg:w-auto lg:flex-1 lg:grid-flow-col lg:grid-cols-none lg:auto-cols-fr">
+        {children}
+      </div>
+      <button
+        type="button"
+        onClick={onReset}
+        disabled={!dirty}
+        className="h-9 shrink-0 text-sm font-medium text-slate-600 enabled:hover:text-slate-900 disabled:opacity-40"
+      >
+        <T k="panel.reset" />
+      </button>
+    </div>
+  );
+}
+
+/** A filter with a fixed list of values. The first choice is the one that narrows nothing. */
+export function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: ReadonlyArray<{ value: string; label: string }>;
+}): ReactNode {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className={FIELD}
+    >
+      <option value="">{label}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function FilterDate({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}): ReactNode {
+  return (
+    <label className="flex items-center gap-2 text-[13px] text-slate-500">
+      {label}
+      <input
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={cn(FIELD, 'min-w-0')}
+      />
+    </label>
+  );
+}
+
+const PAGE_SIZES = [30, 50, 100, 200];
+
+/** Under a list that is read a page at a time: how much of it this is, and the way to the rest. */
+export function Pager({
+  shown,
+  total,
+  page,
+  pageSize,
+  readAt,
+  onPage,
+  onPageSize,
+}: {
+  shown: number;
+  total: number;
+  page: number;
+  pageSize: number;
+  readAt?: string | null | undefined;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+}): ReactNode {
+  const { t, locale } = useLabels();
+  const number = new Intl.NumberFormat(intlLocale(locale));
+  const last = Math.max(1, Math.ceil(total / pageSize));
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-200 px-4 py-3 text-[13px] text-slate-500 md:px-6">
+      <p className="tabular-nums">
+        {t('panel.footer.showing', { shown: number.format(shown), total: number.format(total) })}
+        {readAt != null && (
+          <>
+            {' · '}
+            <T k="panel.footer.readAt" /> {formatTime(readAt)}
+          </>
+        )}
+      </p>
+      <div className="ml-auto flex items-center gap-x-4">
+        <label className="flex items-center gap-2 whitespace-nowrap">
+          <T k="panel.footer.perPage" />
+          <select
+            value={String(pageSize)}
+            onChange={(event) => onPageSize(Number(event.target.value))}
+            className={cn(FIELD, 'h-8 w-18 text-[13px]')}
+          >
+            {PAGE_SIZES.map((size) => (
+              <option key={size} value={String(size)}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+        <nav aria-label={t('panel.footer.pages')} className="flex items-center gap-1">
+          <IconAction
+            label={t('panel.footer.previous')}
+            disabled={page <= 1}
+            onClick={() => onPage(page - 1)}
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </IconAction>
+          <span className="tabular-nums">
+            {page} / {last}
+          </span>
+          <IconAction
+            label={t('panel.footer.next')}
+            disabled={page >= last}
+            onClick={() => onPage(page + 1)}
+          >
+            <ChevronRight className="size-4" aria-hidden />
+          </IconAction>
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+/** What stands where the rows would be. */
+export function EmptyList({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children: ReactNode;
+}): ReactNode {
+  return loading ? (
+    <div className="flex justify-center border-t border-slate-200 py-10">
+      <Loader2 className="size-5 animate-spin text-slate-400" aria-hidden />
+    </div>
+  ) : (
+    <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">{children}</p>
   );
 }

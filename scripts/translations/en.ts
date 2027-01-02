@@ -694,6 +694,21 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'entity.AttendanceRecord': 'Attendance record',
   'entity.Exception': 'Exception',
   'entity.Device': 'Terminal',
+  'entity.Punch': 'Punch',
+  'entity.RawEvent': 'Terminal scan',
+  'entity.AttendanceException': 'Problem record',
+  'entity.LeaveRequest': 'Leave application',
+  'entity.OvertimeRequest': 'Overtime application',
+  'entity.ClaimRequest': 'Claim application',
+  'entity.ExpenseRequest': 'Expense application',
+  'entity.ApprovalDelegation': 'Approval delegate',
+  'entity.ShiftLeaveSetting': 'Shift leave setting',
+  'entity.KpiAssignment': 'KPI assignment',
+  'entity.JobApplicant': 'Applicant',
+  'entity.AppToken': 'App token',
+  'entity.MobileSettings': 'Phone app settings',
+  'entity.PushProvider': 'Push provider',
+  'entity.SecurityConfig': 'Security settings',
 
   // ---------------------------------------------------------------------------
   // Logs
@@ -704,10 +719,8 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'logs.tab.activity': 'Activity Log',
   'logs.tab.audit': 'Audit Log',
 
-  'logs.activity.count': '{count} activity entries',
   'logs.activity.subtitle':
     'What was done in the system, including sign-ins and reads. What changed on a record is in the Audit Log.',
-  'logs.audit.count': '{count} audit entries',
 
   'logs.activity.error.load': 'Could not load the activity log',
   'logs.activity.search': 'Search messages, users, IP, paths…',
@@ -731,7 +744,6 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'logs.activity.detail.accountId': 'Account ID',
   'logs.activity.detail.system': 'System',
   'logs.activity.detail.fullTime': 'Full timestamp',
-  'logs.activity.detail.message': 'Message',
 
   'logs.audit.error.load': 'Could not load the audit log',
   'logs.audit.search': 'Search actor, record type, reason, IP…',
@@ -756,7 +768,6 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'logs.audit.change.field': 'Field',
   'logs.audit.change.before': 'Before',
   'logs.audit.change.after': 'After',
-  'logs.audit.change.becomes': 'becomes',
   'logs.audit.detail.reason': 'Reason',
   'logs.value.true': 'yes',
   'logs.value.false': 'no',
@@ -784,6 +795,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'logCategory.backup': 'Backup',
   'logCategory.retention': 'Retention',
   'logCategory.system': 'System',
+  'logCategory.integration': 'Integrations',
 
   // ---------------------------------------------------------------------------
   // Report field catalogue — these become CSV column headers
@@ -3460,9 +3472,6 @@ export const EN_LABELS_PERMISSIONS: Partial<Record<LabelKey, string>> = {
 
 /** Batch 5b: role management and the permission matrix editor. */
 export const EN_LABELS_ROLES: Partial<Record<LabelKey, string>> = {
-  'roles.title': 'Roles',
-  'roles.subtitle': 'Manage user roles and their access permissions.',
-  'roles.count': '{count} roles',
   'roles.section.subtitle':
     'Every account holds one role. That role is what decides what can be seen and what can be changed.',
   'roles.action.new': 'New Role',
@@ -3474,7 +3483,6 @@ export const EN_LABELS_ROLES: Partial<Record<LabelKey, string>> = {
   'roles.column.description': 'Description',
   'roles.column.accounts': 'Users',
   'roles.column.permissions': 'Permissions',
-  'roles.badge.system': 'System',
   'roles.row.view': 'View the permission matrix',
   'roles.row.edit': 'Edit the role',
   'roles.row.remove': 'Remove the role',
@@ -3482,30 +3490,18 @@ export const EN_LABELS_ROLES: Partial<Record<LabelKey, string>> = {
   'roles.row.expand': 'permission summary',
   'roles.coverage.aria': '{granted} of {total} permissions granted',
   'roles.detail.systemRole': 'System role',
-  'roles.detail.systemRole.yes': 'Yes',
-  'roles.detail.systemRole.no': 'No',
-  'roles.detail.accounts': 'Accounts holding it',
-  'roles.detail.permissions': 'Permissions',
-  'roles.detail.permissions.value': '{granted} of {total}',
   'roles.detail.updated': 'Updated',
   'roles.detail.id': 'Role ID',
-  'roles.detail.coverage': 'Coverage per section',
   'roles.viewOnly.heading': 'Can view but not change ({count})',
   'roles.remove.title': 'Remove role “{name}”?',
   'roles.remove.safe': 'No accounts use this role, so it is safe to remove.',
 
-  'roles.editor.heading.view': 'Permissions: {name}',
-  'roles.editor.heading.edit': 'Edit Role: {name}',
-  'roles.editor.subtitle.view': 'View only. Use the pencil icon on the list to make changes.',
-  'roles.editor.subtitle.edit': 'Set the role name and its permission matrix.',
   'roles.editor.error.notFound': 'Role not found.',
   'roles.editor.error.load': 'Could not load the matrix',
   'roles.editor.error.save': 'Could not save the role',
-  'roles.editor.back': 'Back',
   'roles.editor.back.aria': 'Back to the role list',
   'roles.editor.clearAll': 'Clear All',
   'roles.editor.selectAll': 'Select All',
-  'roles.editor.save': 'Save Role',
   'roles.editor.details': 'Role details',
   'roles.editor.affected': '{count} accounts affected',
   'roles.editor.name': 'Role name *',
@@ -3529,11 +3525,9 @@ export const EN_LABELS_ROLES: Partial<Record<LabelKey, string>> = {
   'roles.editor.matrix.column.fullRow': 'Whole row',
   'roles.editor.section.clear': 'Clear the section',
   'roles.editor.section.select': 'Select the section',
-  'roles.editor.section.progress': '({granted}/{total})',
   'roles.editor.screen.planned': 'Not built yet',
   'roles.editor.checkbox.aria': '{action} — {screen}',
   'roles.editor.notApplicable': 'Does not apply',
-  'roles.editor.noCustom': 'No specific actions',
   'roles.editor.row.clear': 'Clear',
   'roles.editor.row.all': 'All',
   'roles.editor.fullAccess':
@@ -3552,7 +3546,6 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
 
   'users.title': 'Users',
   'users.subtitle': 'Manage system accounts and the roles given to them.',
-  'users.tabs.label': 'Account type',
   'users.tab.admin': 'Administrators',
   'users.tab.staff': 'Staff',
   'users.tab.apps': 'Apps',
@@ -3562,10 +3555,8 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
   'users.error.update': 'Could not update the account',
   'users.error.password': 'Could not set the password',
 
-  'users.count.admin': '{count} administrator accounts',
   'users.section.admin.subtitle':
     'Admin panel logins. What each one can do comes from the role assigned to it.',
-  'users.count.staff': '{count} staff accounts',
   'users.section.staff.subtitle':
     'Self-service logins for staff. Personal data is managed under Staff › Staff List.',
   'users.action.newAdmin': 'New Administrator',
@@ -3607,9 +3598,6 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
   'users.detail.employeeNo': 'Staff no.',
   'users.detail.department': 'Department',
   'users.detail.role': 'Role',
-  'users.detail.accountType': 'Account type',
-  'users.detail.accountType.admin': 'Administrator',
-  'users.detail.accountType.staff': 'Staff',
   'users.detail.created': 'Created',
   'users.detail.appCheckIn': 'App check-in',
   'users.detail.appCheckIn.allowed': 'Allowed',
@@ -3630,7 +3618,6 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // App clients
   // ---------------------------------------------------------------------------
-  'users.apps.count': '{count} app clients',
   'users.apps.subtitle':
     'An application build, not a person. Its token acts on behalf of one staff member and is limited to that person’s records.',
   'users.apps.action.add': 'New App Client',
@@ -3667,7 +3654,6 @@ export const EN_LABELS_USERS: Partial<Record<LabelKey, string>> = {
   'users.apps.rotate.body':
     'The new secret is shown once. The old one stops being valid as soon as this is confirmed, so builds still holding it need updating with the new one.',
   'users.apps.rotate.submit': 'Rotate secret',
-  'users.apps.detail.clientId': 'Client ID',
   'users.apps.detail.updated': 'Updated',
   'users.apps.detail.secret': 'Secret',
   'users.apps.detail.secret.value': 'Stored as a hash — cannot be shown',
@@ -9144,7 +9130,6 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'mobile.fix.review': 'Review that day\'s punches',
   'mobile.source.app': 'Phone app',
   'mobile.tab': 'Phone App',
-  'mobile.section.settings': 'Settings',
   'mobile.section.devices': 'Bound Phones',
   'mobile.section.punches': 'App Punches',
   'mobile.section.push': 'Push',
@@ -9160,6 +9145,8 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'mobile.settings.selfieEnabled.hint': 'Optional for each punch. No face matching. Deleted automatically after the retention period.',
   'mobile.settings.pushEnabled': 'Push notifications',
   'mobile.settings.pushEnabled.hint': 'A push provider must be on as well. Content is a generic sentence only.',
+  'mobile.group.tokens': 'Sign-in Tokens',
+  'mobile.group.checks': 'Punch Checks',
   'mobile.settings.accessTtlMinutes': 'Access token (minutes)',
   'mobile.settings.refreshTtlDays': 'Refresh token (days)',
   'mobile.settings.minAccuracyM': 'GPS accuracy limit (m)',
@@ -9169,7 +9156,6 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'mobile.settings.maxSpeedKmh': 'Plausible speed (km/h)',
   'mobile.settings.selfieRetentionDays': 'Keep selfies (days)',
   'mobile.settings.range': '{min} to {max}',
-  'mobile.settings.save': 'Save settings',
   'mobile.settings.saved': 'Phone app settings saved.',
   'mobile.devices.subtitle': 'One account, one phone.',
   'mobile.devices.note':
@@ -9205,18 +9191,14 @@ export const EN_LABELS_KPI_PAY_SCREENS: Partial<Record<LabelKey, string>> = {
   'mobile.selfie.action.upload': 'Uploaded',
   'mobile.selfie.action.view': 'Viewed',
   'mobile.selfie.action.purge': 'Deleted',
-  'mobile.push.subtitle': 'Notification providers for Android, iPhone and Huawei.',
   'mobile.push.note':
     'No notification is sent until "Push notifications" is on in Settings and a provider below is on with its credentials. Credentials are stored encrypted and never shown again.',
   'mobile.push.provider.fcm': 'Firebase Cloud Messaging (Android)',
   'mobile.push.provider.apns': 'Apple Push Notification (iPhone)',
   'mobile.push.provider.hms': 'Huawei Push Kit (Huawei)',
   'mobile.push.devices': '{count} phones registered',
-  'mobile.push.on': 'On',
-  'mobile.push.off': 'Off',
   'mobile.push.enable': 'Turn on this provider',
   'mobile.push.secretSet': 'Already set; leave empty to keep',
-  'mobile.push.save': 'Save',
   'mobile.push.saved': '{provider} settings saved.',
   'mobile.push.field.projectId': 'Project ID',
   'mobile.push.field.clientEmail': 'Service account email',

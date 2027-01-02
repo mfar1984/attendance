@@ -58,7 +58,6 @@ import { MyRequestsPage } from './pages/self/MyRequestsPage';
 import { RawScanLogPage } from './pages/RawScanLogPage';
 import { ReportBuilderPage } from './pages/ReportBuilderPage';
 import { RoleEditorPage } from './pages/RoleEditorPage';
-import { RolesPage } from './pages/RolesPage';
 import { StaffDetailPage } from './pages/StaffDetailPage';
 import { RosterPage } from './pages/RosterPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -207,7 +206,7 @@ const router = createBrowserRouter([
       // control is being changed.
       { path: 'tetapan/peranti/:id', element: <DeviceEditorPage /> },
       { path: 'tetapan/integrasi', element: <IntegrationsPage /> },
-      { path: 'tetapan/peranan', element: <RolesPage /> },
+      { path: 'tetapan/peranan', element: <UsersPage tab="roles" /> },
       // The matrix gets its own page: forty screens by nine actions needs the full
       // viewport width, and a dialog would hide the section a row belongs to.
       { path: 'tetapan/peranan/baharu', element: <RoleEditorPage /> },

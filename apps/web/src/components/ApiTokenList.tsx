@@ -529,7 +529,7 @@ function CreateTokenDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4">
+      <div className="space-y-4 [&>.sticky]:-bottom-4">
         <Feedback error={error} />
 
         {/* Identity first: what the token is for, then how long it lives. */}

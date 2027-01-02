@@ -37,7 +37,7 @@ export function StaffPicker<S extends PickedStaff = PickedStaff>({
   onChange: (staff: S | null) => void;
   search: (query: string) => Promise<S[]>;
   /** What choosing somebody loads, or how the list is filtered. Module-specific. */
-  hint: ReactNode;
+  hint?: ReactNode;
   /**
    * What the box opens with.
    *
@@ -116,7 +116,7 @@ export function StaffPicker<S extends PickedStaff = PickedStaff>({
     <div>
       <Field
         label={<T k="leave.new.searchStaff" />}
-        hint={hint}
+        {...(hint === undefined ? {} : { hint })}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={t('leave.new.searchStaff.placeholder')}

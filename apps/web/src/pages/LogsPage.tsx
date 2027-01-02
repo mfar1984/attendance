@@ -1,26 +1,29 @@
-import { ArrowRight, FileClock, ShieldCheck } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import type { LabelKey } from '@attendance/shared';
 
-import { Feedback } from '../components/Dialog';
+import { InfoTip } from '../components/InfoTip';
 import {
-  ChipBar,
-  DateBox,
-  Detail,
-  DetailGrid,
-  ExpandButton,
-  FacetSelect,
-  FilterRow,
-  PanelBody,
-  PanelCard,
-  PanelFooter,
-  PanelSection,
-  PanelTabs,
-  RecordTable,
-  RowActions,
-} from '../components/RecordPanel';
-import { Badge } from '../components/ui';
+  COLUMNS,
+  EmptyList,
+  Fact,
+  FilterBar,
+  FilterDate,
+  FilterSelect,
+  IconAction,
+  Outcome,
+  Pager,
+  SheetActions,
+  SheetPage,
+  SheetTable,
+  StateFilter,
+  StateText,
+  StateWord,
+  Toolbar,
+  type SheetProps,
+  type SheetState,
+} from '../components/SettingsSheet';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/cn';
 import { formatDateTime } from '../lib/operations-api';
@@ -45,9 +48,6 @@ import { T, TEnum, useLabels } from '../lib/translation';
 const ACTIVITY_SCREEN = 'settings.logs.activity';
 const AUDIT_SCREEN = 'settings.logs.audit';
 
-/** Counts read as numbers, not digit strings: "12,480 entri" rather than "12480 entri". */
-const COUNT = new Intl.NumberFormat('ms-MY');
-
 /**
  * Activity and audit logs.
  *
@@ -65,25 +65,9 @@ export function LogsPage(): ReactNode {
 
   const tabs = [
     ...(can(ACTIVITY_SCREEN, 'view')
-      ? [
-          {
-            id: 'activity',
-            label: <T k="logs.tab.activity" />,
-            labelText: t('logs.tab.activity'),
-            icon: <FileClock className="size-4" aria-hidden />,
-          },
-        ]
+      ? ([{ id: 'activity', label: 'logs.tab.activity' }] as const)
       : []),
-    ...(can(AUDIT_SCREEN, 'view')
-      ? [
-          {
-            id: 'audit',
-            label: <T k="logs.tab.audit" />,
-            labelText: t('logs.tab.audit'),
-            icon: <ShieldCheck className="size-4" aria-hidden />,
-          },
-        ]
-      : []),
+    ...(can(AUDIT_SCREEN, 'view') ? ([{ id: 'audit', label: 'logs.tab.audit' }] as const) : []),
   ];
 
   const [chosen, setChosen] = useState<string | null>(null);
@@ -91,11 +75,18 @@ export function LogsPage(): ReactNode {
   const tab = chosen ?? tabs[0]?.id ?? 'activity';
 
   return (
-    <PanelCard title={<T k="logs.title" />} subtitle={<T k="logs.subtitle" />}>
-      <PanelTabs label={t('logs.tabs.aria')} active={tab} onChange={setChosen} tabs={tabs} />
-
-      {tab === 'activity' ? <ActivityPanel /> : <AuditPanel />}
-    </PanelCard>
+    <SheetPage
+      title="logs.title"
+      help={t('logs.subtitle')}
+      tabsLabel={t('logs.tabs.aria')}
+      active={tab}
+      onTab={setChosen}
+      tabs={tabs}
+    >
+      {(actions) =>
+        tab === 'activity' ? <ActivityPanel actions={actions} /> : <AuditPanel actions={actions} />
+      }
+    </SheetPage>
   );
 }
 
@@ -103,43 +94,15 @@ export function LogsPage(): ReactNode {
 // Activity
 // ---------------------------------------------------------------------------
 
-const LEVEL_DOT: Record<LogLevel, string> = {
-  info: 'bg-sky-500',
-  warn: 'bg-amber-500',
-  error: 'bg-rose-500',
-  debug: 'bg-slate-400',
+/** Red is for an error. A warning is the same colour but hollow: it is there to be looked at. */
+const LEVEL_STATES: Record<LogLevel, SheetState> = {
+  info: 'off',
+  warn: 'attention',
+  error: 'bad',
+  debug: 'waiting',
 };
 
-/** Severity, so `danger` and `warning` mean what they mean everywhere else. */
-const LEVEL_TONES: Record<LogLevel, 'info' | 'warning' | 'danger' | 'neutral'> = {
-  info: 'info',
-  warn: 'warning',
-  error: 'danger',
-  debug: 'neutral',
-};
-
-/**
- * Category is a coloured word, not a badge.
- *
- * There is one on every row, and forty stacked pills turn the column into a block
- * of colour that the eye cannot scan. Colour still groups them; weight does not.
- */
-const CATEGORY_TEXT: Record<string, string> = {
-  auth: 'text-indigo-600',
-  attendance: 'text-teal-600',
-  staff: 'text-blue-600',
-  schedule: 'text-cyan-700',
-  reports: 'text-violet-600',
-  devices: 'text-fuchsia-700',
-  users: 'text-blue-600',
-  roles: 'text-purple-600',
-  settings: 'text-amber-700',
-  backup: 'text-emerald-700',
-  retention: 'text-orange-700',
-  system: 'text-slate-500',
-};
-
-function ActivityPanel(): ReactNode {
+function ActivityPanel({ actions }: SheetProps): ReactNode {
   const [filters, setFilters] = useState<ActivityFilters>({ page: 1, pageSize: 30 });
   const [search, setSearch] = useState('');
   const [data, setData] = useState<ActivityLogPage | null>(null);
@@ -151,10 +114,7 @@ function ActivityPanel(): ReactNode {
 
   // Debounced so typing in the search box does not fire a query per keystroke.
   useEffect(() => {
-    const timer = setTimeout(
-      () => setFilters((current) => ({ ...current, search, page: 1 })),
-      300,
-    );
+    const timer = setTimeout(() => setFilters((current) => ({ ...current, search, page: 1 })), 300);
     return () => clearTimeout(timer);
   }, [search]);
 
@@ -189,40 +149,40 @@ function ActivityPanel(): ReactNode {
 
   return (
     <>
-      <PanelSection
-        title={
-          <T k="logs.activity.count" vars={{ count: COUNT.format(data?.total ?? 0) }} />
-        }
-        subtitle={<T k="logs.activity.subtitle" />}
-      />
+      {can(ACTIVITY_SCREEN, 'export') && (
+        <ExportLink slot={actions} href={logsApi.activityExportUrl(filters)} />
+      )}
+      <Outcome error={error} />
 
-      <ChipBar
-        active={filters.level}
-        onChange={(id) => set({ level: id as LogLevel | undefined })}
-        chips={(Object.keys(LEVEL_LABELS) as LogLevel[]).map((level) => ({
-          id: level,
-          label: <T k={LEVEL_LABELS[level]} />,
-          count: data?.levels[level] ?? 0,
-          dot: LEVEL_DOT[level],
-        }))}
-      />
-
-      <FilterRow
+      <Toolbar
         search={search}
         onSearch={setSearch}
         placeholder={t('logs.activity.search')}
+        refreshing={loading}
+        onRefresh={() => void load()}
+      >
+        <StateFilter
+          active={filters.level}
+          onChange={(id) => set({ level: id as LogLevel | undefined })}
+          options={(Object.keys(LEVEL_LABELS) as LogLevel[]).map((level) => ({
+            id: level,
+            state: LEVEL_STATES[level],
+            label: <T k={LEVEL_LABELS[level]} />,
+            count: data?.levels[level] ?? 0,
+          }))}
+        />
+        <InfoTip label={t('logs.tab.activity')} text={t('logs.activity.subtitle')} />
+      </Toolbar>
+
+      <FilterBar
         dirty={dirty}
         onReset={() => {
           setSearch('');
           setFilters({ page: 1, pageSize: filters.pageSize });
         }}
-        // Hidden without the grant: an export that answers 403 reads as a broken report.
-        {...(can(ACTIVITY_SCREEN, 'export')
-          ? { exportUrl: logsApi.activityExportUrl(filters) }
-          : {})}
       >
         {/* `<option>` cannot hold a node, so every facet label resolves to plain text. */}
-        <FacetSelect
+        <FilterSelect
           label={t('logs.filter.allCategories')}
           value={filters.category ?? ''}
           onChange={(value) => set({ category: value === '' ? undefined : value })}
@@ -234,7 +194,7 @@ function ActivityPanel(): ReactNode {
             }),
           }))}
         />
-        <FacetSelect
+        <FilterSelect
           label={t('logs.filter.allSources')}
           value={filters.source ?? ''}
           onChange={(value) => set({ source: value === '' ? undefined : value })}
@@ -248,60 +208,46 @@ function ActivityPanel(): ReactNode {
           value={filters.accountId}
           onChange={(accountId) => set({ accountId })}
         />
-        <DateBox
-          label={t('filter.from')}
-          value={filters.from ?? ''}
-          onChange={(from) => set({ from: from || undefined })}
-        />
-        <DateBox
-          label={t('filter.to')}
-          value={filters.to ?? ''}
-          onChange={(to) => set({ to: to || undefined })}
-        />
-      </FilterRow>
+        <DateRange from={filters.from} to={filters.to} onChange={set} />
+      </FilterBar>
 
-      {error !== null && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} />
-        </PanelBody>
-      )}
+      <div className="px-4 pb-4 md:px-6">
+        {(data?.rows.length ?? 0) === 0 ? (
+          <EmptyList loading={loading}>
+            <T k="logs.activity.empty" />
+          </EmptyList>
+        ) : (
+          <SheetTable
+            columns={[
+              { label: 'logs.activity.column.time', className: 'w-44' },
+              { label: 'logs.activity.column.level', className: 'w-28' },
+              { label: 'logs.activity.column.category', className: 'w-32' },
+              { label: 'logs.activity.column.message' },
+              { label: 'logs.activity.column.actor', className: 'w-48' },
+              { label: 'logs.activity.column.ip', className: 'w-32' },
+              { label: 'panel.column.actions', className: 'w-16 text-right' },
+            ]}
+          >
+            {(data?.rows ?? []).map((row) => (
+              <ActivityRow
+                key={row.id}
+                row={row}
+                expanded={open === row.id}
+                onToggle={() => setOpen(open === row.id ? null : row.id)}
+              />
+            ))}
+          </SheetTable>
+        )}
+      </div>
 
-      <RecordTable
-        framed
-        columns={[
-          { header: <T k="logs.activity.column.time" />, width: 'w-40' },
-          { header: <T k="logs.activity.column.level" />, width: 'w-24' },
-          { header: <T k="logs.activity.column.category" />, width: 'w-36' },
-          { header: <T k="logs.activity.column.message" /> },
-          { header: <T k="logs.activity.column.actor" />, width: 'w-48' },
-          { header: <T k="logs.activity.column.ip" />, width: 'w-32' },
-          // The expander column has no heading: the control names itself.
-          { header: '', width: 'w-12' },
-        ]}
-        loading={loading}
-        empty={<T k="logs.activity.empty" />}
-        rowCount={data?.rows.length ?? 0}
-      >
-        {(data?.rows ?? []).map((row) => (
-          <ActivityRow
-            key={row.id}
-            row={row}
-            expanded={open === row.id}
-            onToggle={() => setOpen(open === row.id ? null : row.id)}
-          />
-        ))}
-      </RecordTable>
-
-      <PanelFooter
+      <Pager
         shown={data?.rows.length ?? 0}
         total={data?.total ?? 0}
         page={filters.page}
         pageSize={filters.pageSize}
-        generatedAt={data?.generatedAt}
-        loading={loading}
+        readAt={data?.generatedAt}
         onPage={(page) => setFilters((current) => ({ ...current, page }))}
         onPageSize={(pageSize) => set({ pageSize })}
-        onRefresh={() => void load()}
       />
     </>
   );
@@ -320,78 +266,49 @@ function ActivityRow({
 
   return (
     <>
-      <tr
-        className={cn(
-          'border-b border-slate-100',
-          expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-          // Tinted by severity, so a failure in a page of logins is found before it is read.
-          !expanded && row.level === 'error' && 'bg-rose-50/40',
-          !expanded && row.level === 'warn' && 'bg-amber-50/40',
-        )}
-      >
-        <td className="px-5 py-2 text-xs whitespace-nowrap tabular-nums text-slate-600">
-          {formatDateTime(row.createdAt)}
-        </td>
-        <td className="px-2 py-2">
-          <Badge tone={LEVEL_TONES[row.level] ?? 'neutral'} className="uppercase">
+      <tr className="align-top">
+        <td className="whitespace-nowrap tabular-nums">{formatDateTime(row.createdAt)}</td>
+        <td>
+          <StateText state={LEVEL_STATES[row.level] ?? 'off'}>
             <T k={LEVEL_LABELS[row.level]} />
-          </Badge>
+          </StateText>
         </td>
-        <td className="px-2 py-2">
-          <span className={cn('text-xs font-medium', CATEGORY_TEXT[row.category] ?? 'text-slate-500')}>
-            <TEnum k={CATEGORY_LABELS[row.category]} fallback={row.category} />
-          </span>
+        <td className="text-slate-600">
+          <TEnum k={CATEGORY_LABELS[row.category]} fallback={row.category} />
         </td>
-        <td className="px-2 py-2 text-slate-700">
-          <span className="line-clamp-1">{row.detail ?? row.action}</span>
+        <td className="min-w-56">
+          <span className={cn(!expanded && 'line-clamp-1')}>{row.detail ?? row.action}</span>
         </td>
         {/* Truncated with the full value in the tooltip: emails are long and the
             column has to stay narrow enough to leave the message room. */}
-        <td className="px-2 py-2 text-xs text-slate-500" title={row.actorLabel}>
+        <td className="text-slate-600" title={row.actorLabel}>
           <span className="block max-w-44 truncate">{row.actorLabel}</span>
         </td>
-        <td className="px-2 py-2 font-mono text-xs text-slate-500">{row.ipAddress ?? '—'}</td>
-        <td className="px-2 py-2 pr-4">
-          <RowActions>
-            <ExpandButton
-              expanded={expanded}
-              onClick={onToggle}
-              label={t('logs.activity.row.expand')}
-            />
-          </RowActions>
+        <td className="text-slate-600 tabular-nums">{row.ipAddress ?? '—'}</td>
+        <td>
+          <Expander label={t('logs.activity.row.expand')} expanded={expanded} onClick={onToggle} />
         </td>
       </tr>
 
       {expanded && (
-        <tr className="border-b border-slate-200 bg-slate-50">
-          <td colSpan={7} className="px-5 py-3">
-            <DetailGrid>
-              <Detail label={<T k="logs.activity.detail.action" />} value={row.action} mono />
-              <Detail
-                label={<T k="logs.activity.detail.source" />}
+        <tr className="bg-slate-50">
+          <td colSpan={7} className="px-4!">
+            <div className={cn(COLUMNS, 'py-2')}>
+              <Fact label="logs.activity.detail.action" value={row.action} />
+              <Fact
+                label="logs.activity.detail.source"
                 value={<TEnum k={SOURCE_LABELS[row.source]} fallback={row.source} />}
               />
-              <Detail label={<T k="logs.activity.detail.path" />} value={row.path ?? '—'} mono />
-              <Detail label={<T k="logs.activity.detail.entryId" />} value={row.id} mono />
-              <Detail
-                label={<T k="logs.activity.detail.accountId" />}
+              <Fact label="logs.activity.detail.path" value={row.path ?? '—'} />
+              <Fact
+                label="logs.activity.detail.accountId"
                 value={
-                  row.accountId === null ? (
-                    <T k="logs.activity.detail.system" />
-                  ) : (
-                    String(row.accountId)
-                  )
+                  row.accountId === null ? t('logs.activity.detail.system') : String(row.accountId)
                 }
               />
-              <Detail label={<T k="logs.activity.detail.fullTime" />} value={row.createdAt} mono />
-            </DetailGrid>
-            {/* The whole message, which the row clamps to one line. Inside a `dl`, as a `dt`
-                and `dd` have to be. */}
-            {row.detail !== null && (
-              <dl className="mt-3 border-t border-slate-200 pt-2 text-sm">
-                <Detail label={<T k="logs.activity.detail.message" />} value={row.detail} />
-              </dl>
-            )}
+              <Fact label="logs.activity.detail.entryId" value={row.id} />
+              <Fact label="logs.activity.detail.fullTime" value={row.createdAt} />
+            </div>
           </td>
         </tr>
       )}
@@ -403,19 +320,7 @@ function ActivityRow({
 // Audit
 // ---------------------------------------------------------------------------
 
-const ACTION_DOT: Record<string, string> = {
-  create: 'bg-emerald-500',
-  update: 'bg-amber-500',
-  delete: 'bg-rose-500',
-};
-
-const ACTION_TONES: Record<string, 'success' | 'warning' | 'danger'> = {
-  create: 'success',
-  update: 'warning',
-  delete: 'danger',
-};
-
-function AuditPanel(): ReactNode {
+function AuditPanel({ actions }: SheetProps): ReactNode {
   const [filters, setFilters] = useState<AuditFilters>({ page: 1, pageSize: 30 });
   const [search, setSearch] = useState('');
   const [data, setData] = useState<AuditLogPage | null>(null);
@@ -426,10 +331,7 @@ function AuditPanel(): ReactNode {
   const { can } = useAuth();
 
   useEffect(() => {
-    const timer = setTimeout(
-      () => setFilters((current) => ({ ...current, search, page: 1 })),
-      300,
-    );
+    const timer = setTimeout(() => setFilters((current) => ({ ...current, search, page: 1 })), 300);
     return () => clearTimeout(timer);
   }, [search]);
 
@@ -463,49 +365,42 @@ function AuditPanel(): ReactNode {
 
   return (
     <>
-      {/*
-        The append-only fact is the tab's description rather than a strip under the filters. It is
-        what this log is, and it explains the `[redacted]` values somebody meets in the expansion.
-      */}
-      <PanelSection
-        title={<T k="logs.audit.count" vars={{ count: COUNT.format(data?.total ?? 0) }} />}
-        subtitle={
-          <T
-            k="logs.audit.appendOnly"
-            vars={{
-              redacted: (
-                <code className="font-mono">
-                  <T k="logs.audit.redacted" />
-                </code>
-              ),
-            }}
-          />
-        }
-      />
+      {can(AUDIT_SCREEN, 'export') && (
+        <ExportLink slot={actions} href={logsApi.auditExportUrl(filters)} />
+      )}
+      <Outcome error={error} />
 
-      <ChipBar
-        active={filters.action}
-        onChange={(id) => set({ action: id })}
-        chips={['create', 'update', 'delete'].map((action) => ({
-          id: action,
-          label: <TEnum k={AUDIT_ACTION_LABELS[action]} fallback={action} />,
-          count: data?.actions[action] ?? 0,
-          dot: ACTION_DOT[action] ?? 'bg-slate-400',
-        }))}
-      />
-
-      <FilterRow
+      <Toolbar
         search={search}
         onSearch={setSearch}
         placeholder={t('logs.audit.search')}
+        refreshing={loading}
+        onRefresh={() => void load()}
+      >
+        <StateFilter
+          active={filters.action}
+          onChange={(id) => set({ action: id })}
+          options={['create', 'update', 'delete'].map((action) => ({
+            id: action,
+            label: <TEnum k={AUDIT_ACTION_LABELS[action]} fallback={action} />,
+            count: data?.actions[action] ?? 0,
+          }))}
+        />
+        {/* What this log is, and why some values in it read `[redacted]`. */}
+        <InfoTip
+          label={t('logs.tab.audit')}
+          text={t('logs.audit.appendOnly', { redacted: t('logs.audit.redacted') })}
+        />
+      </Toolbar>
+
+      <FilterBar
         dirty={dirty}
         onReset={() => {
           setSearch('');
           setFilters({ page: 1, pageSize: filters.pageSize });
         }}
-        {...(can(AUDIT_SCREEN, 'export') ? { exportUrl: logsApi.auditExportUrl(filters) } : {})}
       >
-        <FacetSelect
+        <FilterSelect
           label={t('logs.filter.allEntities')}
           value={filters.entityType ?? ''}
           onChange={(value) => set({ entityType: value === '' ? undefined : value })}
@@ -522,60 +417,46 @@ function AuditPanel(): ReactNode {
           value={filters.accountId}
           onChange={(accountId) => set({ accountId })}
         />
-        <DateBox
-          label={t('filter.from')}
-          value={filters.from ?? ''}
-          onChange={(from) => set({ from: from || undefined })}
-        />
-        <DateBox
-          label={t('filter.to')}
-          value={filters.to ?? ''}
-          onChange={(to) => set({ to: to || undefined })}
-        />
-      </FilterRow>
+        <DateRange from={filters.from} to={filters.to} onChange={set} />
+      </FilterBar>
 
-      {error !== null && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} />
-        </PanelBody>
-      )}
+      <div className="px-4 pb-4 md:px-6">
+        {(data?.rows.length ?? 0) === 0 ? (
+          <EmptyList loading={loading}>
+            <T k="logs.audit.empty" />
+          </EmptyList>
+        ) : (
+          <SheetTable
+            columns={[
+              { label: 'logs.activity.column.time', className: 'w-44' },
+              { label: 'logs.audit.column.action', className: 'w-24' },
+              { label: 'logs.audit.column.record', className: 'w-44' },
+              { label: 'logs.audit.column.changes' },
+              { label: 'logs.audit.column.actor', className: 'w-48' },
+              { label: 'logs.activity.column.ip', className: 'w-32' },
+              { label: 'panel.column.actions', className: 'w-16 text-right' },
+            ]}
+          >
+            {(data?.rows ?? []).map((row) => (
+              <AuditRow
+                key={row.id}
+                row={row}
+                expanded={open === row.id}
+                onToggle={() => setOpen(open === row.id ? null : row.id)}
+              />
+            ))}
+          </SheetTable>
+        )}
+      </div>
 
-      <RecordTable
-        framed
-        columns={[
-          { header: <T k="logs.activity.column.time" />, width: 'w-40' },
-          { header: <T k="logs.audit.column.action" />, width: 'w-28' },
-          { header: <T k="logs.audit.column.record" />, width: 'w-44' },
-          { header: <T k="logs.audit.column.changes" /> },
-          { header: <T k="logs.audit.column.actor" />, width: 'w-48' },
-          { header: <T k="logs.activity.column.ip" />, width: 'w-32' },
-          // The expander column has no heading: the control names itself.
-          { header: '', width: 'w-12' },
-        ]}
-        loading={loading}
-        empty={<T k="logs.audit.empty" />}
-        rowCount={data?.rows.length ?? 0}
-      >
-        {(data?.rows ?? []).map((row) => (
-          <AuditRow
-            key={row.id}
-            row={row}
-            expanded={open === row.id}
-            onToggle={() => setOpen(open === row.id ? null : row.id)}
-          />
-        ))}
-      </RecordTable>
-
-      <PanelFooter
+      <Pager
         shown={data?.rows.length ?? 0}
         total={data?.total ?? 0}
         page={filters.page}
         pageSize={filters.pageSize}
-        generatedAt={data?.generatedAt}
-        loading={loading}
+        readAt={data?.generatedAt}
         onPage={(page) => setFilters((current) => ({ ...current, page }))}
         onPageSize={(pageSize) => set({ pageSize })}
-        onRefresh={() => void load()}
       />
     </>
   );
@@ -595,122 +476,145 @@ function AuditRow({
 
   return (
     <>
-      <tr className={cn('border-b border-slate-100', expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70')}>
-        <td className="px-5 py-2 text-xs whitespace-nowrap tabular-nums text-slate-600">
-          {formatDateTime(row.createdAt)}
-        </td>
-        <td className="px-2 py-2">
-          {/* Upper case comes from the class: `.toUpperCase()` on a translated word is not safe. */}
-          <Badge tone={ACTION_TONES[row.action] ?? 'neutral'} className="uppercase">
+      <tr className="align-top">
+        <td className="whitespace-nowrap tabular-nums">{formatDateTime(row.createdAt)}</td>
+        <td>
+          <StateWord>
             <TEnum k={AUDIT_ACTION_LABELS[row.action]} fallback={row.action} />
-          </Badge>
+          </StateWord>
         </td>
-        <td className="px-2 py-2">
-          <span className="block text-xs font-medium text-slate-700">
-            <TEnum k={ENTITY_LABELS[row.entityType]} fallback={row.entityType} />
-          </span>
-          <span className="block font-mono text-[11px] text-slate-400">#{row.entityId}</span>
+        <td>
+          <TEnum k={ENTITY_LABELS[row.entityType]} fallback={row.entityType} />
+          <span className="text-slate-500"> #{row.entityId}</span>
         </td>
         {/* One line in the row; the full before-and-after grid lives in the
             expansion, where it has the width to be read. */}
-        <td className="px-2 py-2 text-xs text-slate-600">
+        <td className="min-w-56">
           {fields.length === 0 ? (
-            <span className="text-slate-400">—</span>
+            '—'
           ) : (
             <span className="line-clamp-1">
-              {fields.map(([field]) => field).join(', ')}
-              <span className="text-slate-400">
-                {' '}
+              {fields.map(([field]) => field).join(', ')}{' '}
+              <span className="text-slate-500">
                 <T k="logs.audit.fieldCount" vars={{ count: fields.length }} />
               </span>
             </span>
           )}
         </td>
-        <td className="px-2 py-2 text-xs text-slate-500" title={row.actorLabel}>
+        <td className="text-slate-600" title={row.actorLabel}>
           <span className="block max-w-44 truncate">{row.actorLabel}</span>
         </td>
-        <td className="px-2 py-2 font-mono text-xs text-slate-500">{row.ipAddress ?? '—'}</td>
-        <td className="px-2 py-2 pr-4">
-          <RowActions>
-            <ExpandButton expanded={expanded} onClick={onToggle} label={t('logs.audit.row.expand')} />
-          </RowActions>
+        <td className="text-slate-600 tabular-nums">{row.ipAddress ?? '—'}</td>
+        <td>
+          <Expander label={t('logs.audit.row.expand')} expanded={expanded} onClick={onToggle} />
         </td>
       </tr>
 
       {expanded && (
-        <tr className="border-b border-slate-200 bg-slate-50">
-          <td colSpan={7} className="px-5 py-3">
+        <tr className="bg-slate-50">
+          <td colSpan={7} className="px-4!">
             {fields.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="py-2 text-slate-500">
                 <T k="logs.audit.noFields" />
               </p>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-left tracking-wide text-slate-500 uppercase">
-                      <th scope="col" className="px-3 py-1.5 font-medium">
-                        <T k="logs.audit.change.field" />
-                      </th>
-                      <th scope="col" className="px-3 py-1.5 font-medium">
-                        <T k="logs.audit.change.before" />
-                      </th>
-                      <th scope="col" className="w-6 py-1.5">
-                        <span className="sr-only">{t('logs.audit.change.becomes')}</span>
-                      </th>
-                      <th scope="col" className="px-3 py-1.5 font-medium">
-                        <T k="logs.audit.change.after" />
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {fields.map(([field, movement]) => (
-                      <tr key={field} className="border-b border-slate-100 last:border-0">
-                        <th scope="row" className="px-3 py-1.5 text-left font-medium text-slate-600">
-                          {field}
-                        </th>
-                        <td className="px-3 py-1.5">
-                          <code className="rounded bg-rose-50 px-1.5 py-0.5 break-all text-rose-800">
-                            {renderValue(movement.before, t)}
-                          </code>
-                        </td>
-                        <td className="py-1.5 text-center">
-                          <ArrowRight
-                            className="inline size-3 text-slate-400"
-                            aria-label={t('logs.audit.change.becomes')}
-                          />
-                        </td>
-                        <td className="px-3 py-1.5">
-                          <code className="rounded bg-emerald-50 px-1.5 py-0.5 break-all text-emerald-800">
-                            {renderValue(movement.after, t)}
-                          </code>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SheetTable
+                columns={[
+                  { label: 'logs.audit.change.field', className: 'w-56' },
+                  { label: 'logs.audit.change.before' },
+                  { label: 'logs.audit.change.after' },
+                ]}
+              >
+                {fields.map(([field, movement]) => (
+                  <tr key={field} className="align-top">
+                    <td className="break-all text-slate-600">{field}</td>
+                    <td className="w-2/5 break-all text-slate-500">
+                      {renderValue(movement.before, t)}
+                    </td>
+                    <td className="w-2/5 font-medium break-all">
+                      {renderValue(movement.after, t)}
+                    </td>
+                  </tr>
+                ))}
+              </SheetTable>
             )}
 
-            <div className="mt-3">
-              <DetailGrid>
-                <Detail label={<T k="logs.audit.detail.reason" />} value={row.reason ?? '—'} />
-                <Detail label={<T k="logs.activity.detail.entryId" />} value={row.id} mono />
-                <Detail
-                  label={<T k="logs.activity.detail.accountId" />}
-                  value={
-                    row.accountId === null ? (
-                      <T k="logs.activity.detail.system" />
-                    ) : (
-                      String(row.accountId)
-                    )
-                  }
-                />
-              </DetailGrid>
+            <div className={cn(COLUMNS, 'border-t border-slate-200 py-2')}>
+              <Fact label="logs.audit.detail.reason" value={row.reason ?? '—'} />
+              <Fact
+                label="logs.activity.detail.accountId"
+                value={
+                  row.accountId === null ? t('logs.activity.detail.system') : String(row.accountId)
+                }
+              />
+              <Fact label="logs.activity.detail.entryId" value={row.id} />
             </div>
           </td>
         </tr>
       )}
+    </>
+  );
+}
+
+function Expander({
+  label,
+  expanded,
+  onClick,
+}: {
+  label: string;
+  expanded: boolean;
+  onClick: () => void;
+}): ReactNode {
+  const { t } = useLabels();
+  return (
+    <span className="flex justify-end">
+      <IconAction
+        label={t(expanded ? 'panel.expand.close' : 'panel.expand.open', { label })}
+        expanded={expanded}
+        onClick={onClick}
+      >
+        <ChevronDown className={cn('size-4', expanded && 'rotate-180')} aria-hidden />
+      </IconAction>
+    </span>
+  );
+}
+
+/** Drawn only with the grant: an export that answers 403 reads as a broken report. */
+function ExportLink({ slot, href }: { slot: HTMLElement | null; href: string }): ReactNode {
+  return (
+    <SheetActions slot={slot}>
+      <a
+        href={href}
+        className="inline-flex h-9 items-center rounded-[1px] border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      >
+        <T k="panel.export" />
+      </a>
+    </SheetActions>
+  );
+}
+
+function DateRange({
+  from,
+  to,
+  onChange,
+}: {
+  from: string | undefined;
+  to: string | undefined;
+  onChange: (patch: { from?: string | undefined; to?: string | undefined }) => void;
+}): ReactNode {
+  const { t } = useLabels();
+  return (
+    <>
+      <FilterDate
+        label={t('filter.from')}
+        value={from ?? ''}
+        onChange={(value) => onChange({ from: value || undefined })}
+      />
+      <FilterDate
+        label={t('filter.to')}
+        value={to ?? ''}
+        onChange={(value) => onChange({ to: value || undefined })}
+      />
     </>
   );
 }
@@ -728,7 +632,7 @@ function ActorSelect({
   const { t } = useLabels();
 
   return (
-    <FacetSelect
+    <FilterSelect
       label={t('logs.filter.allActors')}
       value={value === undefined ? '' : String(value)}
       onChange={(next) => onChange(next === '' ? undefined : Number(next))}
@@ -737,7 +641,6 @@ function ActorSelect({
         // The actor's own name is data; only the count wrapper is wording.
         label: t('logs.facet.withCount', { label: actor.label, count: actor.count }),
       }))}
-      className="min-w-40"
     />
   );
 }

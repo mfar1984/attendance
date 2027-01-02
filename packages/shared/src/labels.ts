@@ -3819,6 +3819,7 @@ export const LABELS = {
   'logCategory.backup': 'Backup',
   'logCategory.retention': 'Simpanan',
   'logCategory.system': 'Sistem',
+  'logCategory.integration': 'Integrasi',
 
   'logSource.web': 'Web',
   'logSource.terminal': 'Terminal',
@@ -3835,6 +3836,21 @@ export const LABELS = {
   'entity.AttendanceRecord': 'Rekod kehadiran',
   'entity.Exception': 'Pengecualian',
   'entity.Device': 'Terminal',
+  'entity.Punch': 'Punch',
+  'entity.RawEvent': 'Imbasan terminal',
+  'entity.AttendanceException': 'Rekod bermasalah',
+  'entity.LeaveRequest': 'Permohonan cuti',
+  'entity.OvertimeRequest': 'Permohonan OT',
+  'entity.ClaimRequest': 'Permohonan tuntutan',
+  'entity.ExpenseRequest': 'Permohonan perbelanjaan',
+  'entity.ApprovalDelegation': 'Wakil kelulusan',
+  'entity.ShiftLeaveSetting': 'Tetapan cuti syif',
+  'entity.KpiAssignment': 'Penilaian KPI',
+  'entity.JobApplicant': 'Calon',
+  'entity.AppToken': 'Token app',
+  'entity.MobileSettings': 'Tetapan app telefon',
+  'entity.PushProvider': 'Penyedia push',
+  'entity.SecurityConfig': 'Tetapan keselamatan',
 
   'encryption.none': 'Tiada',
   'encryption.tls': 'TLS',
@@ -3861,11 +3877,8 @@ export const LABELS = {
   'logs.tab.activity': 'Log Aktiviti',
   'logs.tab.audit': 'Log Audit',
 
-  /** Each tab's heading is its count; the subtitle says which of the two logs this is. */
-  'logs.activity.count': '{count} entri aktiviti',
   'logs.activity.subtitle':
     'Apa yang dilakukan dalam sistem, termasuk log masuk dan bacaan. Apa yang berubah pada rekod ada dalam Log Audit.',
-  'logs.audit.count': '{count} entri audit',
 
   'logs.activity.error.load': 'Gagal memuatkan log aktiviti',
   'logs.activity.search': 'Cari mesej, pengguna, IP, laluan…',
@@ -3892,7 +3905,6 @@ export const LABELS = {
   'logs.activity.detail.accountId': 'ID akaun',
   'logs.activity.detail.system': 'Sistem',
   'logs.activity.detail.fullTime': 'Masa penuh',
-  'logs.activity.detail.message': 'Mesej',
 
   'logs.audit.error.load': 'Gagal memuatkan log audit',
   'logs.audit.search': 'Cari pelaku, jenis rekod, sebab, IP…',
@@ -3912,7 +3924,6 @@ export const LABELS = {
   'logs.audit.change.field': 'Medan',
   'logs.audit.change.before': 'Sebelum',
   'logs.audit.change.after': 'Selepas',
-  'logs.audit.change.becomes': 'menjadi',
   'logs.audit.detail.reason': 'Sebab',
 
   /** Rendering of a stored JSON value in the before/after grid. */
@@ -5204,9 +5215,6 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Tetapan › Peranan
   // -------------------------------------------------------------------------
-  'roles.title': 'Peranan',
-  'roles.subtitle': 'Urus peranan pengguna dan kebenaran aksesnya.',
-  'roles.count': '{count} peranan',
   'roles.section.subtitle':
     'Setiap akaun memegang satu peranan. Peranan itulah yang menentukan apa boleh dilihat dan apa boleh diubah.',
   'roles.action.new': 'Peranan Baharu',
@@ -5221,7 +5229,6 @@ export const LABELS = {
   'roles.column.accounts': 'Pengguna',
   'roles.column.permissions': 'Kebenaran',
 
-  'roles.badge.system': 'Sistem',
   'roles.row.view': 'Lihat matrix kebenaran',
   'roles.row.edit': 'Ubah peranan',
   'roles.row.remove': 'Buang peranan',
@@ -5230,14 +5237,8 @@ export const LABELS = {
   'roles.coverage.aria': '{granted} daripada {total} kebenaran diberikan',
 
   'roles.detail.systemRole': 'Peranan sistem',
-  'roles.detail.systemRole.yes': 'Ya',
-  'roles.detail.systemRole.no': 'Tidak',
-  'roles.detail.accounts': 'Akaun memegangnya',
-  'roles.detail.permissions': 'Kebenaran',
-  'roles.detail.permissions.value': '{granted} daripada {total}',
   'roles.detail.updated': 'Dikemas kini',
   'roles.detail.id': 'ID peranan',
-  'roles.detail.coverage': 'Liputan per seksyen',
   'roles.viewOnly.heading': 'Boleh lihat tetapi tidak boleh ubah ({count})',
 
   'roles.remove.title': 'Buang peranan "{name}"?',
@@ -5246,19 +5247,13 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   // Tetapan › Peranan › Editor matrix
   // -------------------------------------------------------------------------
-  'roles.editor.heading.view': 'Kebenaran: {name}',
-  'roles.editor.heading.edit': 'Ubah Peranan: {name}',
-  'roles.editor.subtitle.view': 'Paparan sahaja. Gunakan ikon pensel pada senarai untuk mengubah.',
-  'roles.editor.subtitle.edit': 'Tetapkan nama peranan dan matrix kebenarannya.',
   'roles.editor.error.notFound': 'Peranan tidak dijumpai.',
   'roles.editor.error.load': 'Gagal memuatkan matrix',
   'roles.editor.error.save': 'Gagal menyimpan peranan',
-  'roles.editor.back': 'Kembali',
   'roles.editor.back.aria': 'Kembali ke senarai peranan',
 
   'roles.editor.clearAll': 'Kosongkan Semua',
   'roles.editor.selectAll': 'Pilih Semua',
-  'roles.editor.save': 'Simpan Peranan',
 
   'roles.editor.details': 'Butiran peranan',
   'roles.editor.affected': '{count} akaun terjejas',
@@ -5283,12 +5278,10 @@ export const LABELS = {
 
   'roles.editor.section.clear': 'Kosongkan seksyen',
   'roles.editor.section.select': 'Pilih seksyen',
-  'roles.editor.section.progress': '({granted}/{total})',
   'roles.editor.screen.planned': 'Belum dibina',
   /** Ticked by action and by screen, so the checkbox has to name both. */
   'roles.editor.checkbox.aria': '{action} — {screen}',
   'roles.editor.notApplicable': 'Tidak berkenaan',
-  'roles.editor.noCustom': 'Tiada tindakan khusus',
   'roles.editor.row.clear': 'Kosongkan',
   'roles.editor.row.all': 'Semua',
 
@@ -9419,7 +9412,6 @@ export const LABELS = {
   // -------------------------------------------------------------------------
   'users.title': 'Pengguna',
   'users.subtitle': 'Urus akaun sistem dan peranan yang diberikan kepadanya.',
-  'users.tabs.label': 'Jenis akaun',
   'users.tab.admin': 'Administrator',
   'users.tab.staff': 'Staf',
   'users.tab.apps': 'Apps',
@@ -9430,11 +9422,8 @@ export const LABELS = {
   'users.error.update': 'Gagal mengemas kini akaun',
   'users.error.password': 'Gagal menetapkan kata laluan',
 
-  /** The tab's heading is its count, as on every list: what the filters leave, not the tab name again. */
-  'users.count.admin': '{count} akaun administrator',
   'users.section.admin.subtitle':
     'Log masuk panel admin. Apa yang setiap satu boleh buat datang dari peranan yang diberikan.',
-  'users.count.staff': '{count} akaun staf',
   'users.section.staff.subtitle':
     'Log masuk layan-diri untuk staf. Data peribadi diuruskan di bawah Staf › Senarai Staf.',
   'users.action.newAdmin': 'Administrator Baharu',
@@ -9491,10 +9480,6 @@ export const LABELS = {
   'users.detail.employeeNo': 'No. staf',
   'users.detail.department': 'Jabatan',
   'users.detail.role': 'Peranan',
-  'users.detail.accountType': 'Jenis akaun',
-  /** The value, which printed the stored `admin` / `staff` before. */
-  'users.detail.accountType.admin': 'Administrator',
-  'users.detail.accountType.staff': 'Staf',
   'users.detail.created': 'Dicipta',
   'users.detail.appCheckIn': 'Check-in app',
   'users.detail.appCheckIn.allowed': 'Dibenarkan',
@@ -9518,7 +9503,6 @@ export const LABELS = {
     'Akaun ini sudah digantung, jadi ia selamat dibuang. Jejak audit kekal — nama pelaku disimpan sebagai teks pada setiap entri lampau.',
 
   // ── Klien App ──
-  'users.apps.count': '{count} klien app',
   'users.apps.subtitle':
     'Satu binaan aplikasi, bukan seorang pengguna. Tokennya bertindak atas nama satu staf dan terhad pada rekod orang itu.',
   'users.apps.action.add': 'Klien App Baharu',
@@ -9563,7 +9547,6 @@ export const LABELS = {
   'users.apps.rotate.body':
     'Secret baharu dipaparkan sekali sahaja. Secret lama tidak sah sebaik ini disahkan, jadi binaan yang masih memegangnya perlu dikemas kini dengan yang baharu.',
   'users.apps.rotate.submit': 'Putar secret',
-  'users.apps.detail.clientId': 'Client ID',
   'users.apps.detail.updated': 'Dikemas kini',
   'users.apps.detail.secret': 'Secret',
   'users.apps.detail.secret.value': 'Disimpan sebagai hash — tidak boleh dipapar',
@@ -10269,7 +10252,6 @@ export const LABELS = {
   'mobile.source.app': 'Aplikasi telefon',
   // Tetapan › Pengguna › Aplikasi Telefon
   'mobile.tab': 'Aplikasi Telefon',
-  'mobile.section.settings': 'Tetapan',
   'mobile.section.devices': 'Telefon Diikat',
   'mobile.section.punches': 'Punch Aplikasi',
   'mobile.section.push': 'Push',
@@ -10285,6 +10267,8 @@ export const LABELS = {
   'mobile.settings.selfieEnabled.hint': 'Pilihan setiap punch. Tiada padanan muka. Dipadam automatik selepas tempoh simpan.',
   'mobile.settings.pushEnabled': 'Notifikasi push',
   'mobile.settings.pushEnabled.hint': 'Perlu penyedia push dihidupkan juga. Kandungan hanya ayat umum.',
+  'mobile.group.tokens': 'Token Log Masuk',
+  'mobile.group.checks': 'Semakan Punch',
   'mobile.settings.accessTtlMinutes': 'Token akses (minit)',
   'mobile.settings.refreshTtlDays': 'Token segar semula (hari)',
   'mobile.settings.minAccuracyM': 'Had ketepatan GPS (m)',
@@ -10294,7 +10278,6 @@ export const LABELS = {
   'mobile.settings.maxSpeedKmh': 'Kelajuan munasabah (km/j)',
   'mobile.settings.selfieRetentionDays': 'Simpan swafoto (hari)',
   'mobile.settings.range': '{min} hingga {max}',
-  'mobile.settings.save': 'Simpan tetapan',
   'mobile.settings.saved': 'Tetapan aplikasi telefon disimpan.',
   'mobile.devices.subtitle': 'Satu akaun, satu telefon.',
   'mobile.devices.note':
@@ -10331,18 +10314,14 @@ export const LABELS = {
   'mobile.selfie.action.upload': 'Dimuat naik',
   'mobile.selfie.action.view': 'Dilihat',
   'mobile.selfie.action.purge': 'Dipadam',
-  'mobile.push.subtitle': 'Penyedia notifikasi untuk Android, iPhone dan Huawei.',
   'mobile.push.note':
     'Tiada notifikasi dihantar sehingga "Notifikasi push" dihidupkan dalam Tetapan dan penyedia di bawah dihidupkan dengan kelayakannya. Kelayakan disimpan disulitkan dan tidak dipaparkan semula.',
   'mobile.push.provider.fcm': 'Firebase Cloud Messaging (Android)',
   'mobile.push.provider.apns': 'Apple Push Notification (iPhone)',
   'mobile.push.provider.hms': 'Huawei Push Kit (Huawei)',
   'mobile.push.devices': '{count} telefon berdaftar',
-  'mobile.push.on': 'Hidup',
-  'mobile.push.off': 'Mati',
   'mobile.push.enable': 'Hidupkan penyedia ini',
   'mobile.push.secretSet': 'Sudah ditetapkan; biarkan kosong untuk kekal',
-  'mobile.push.save': 'Simpan',
   'mobile.push.saved': 'Tetapan {provider} disimpan.',
   'mobile.push.field.projectId': 'Project ID',
   'mobile.push.field.clientEmail': 'Emel akaun servis',

@@ -1,18 +1,22 @@
-﻿import { ArrowLeft, Loader2, Lock, Save, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { groupByDomain } from '@attendance/shared';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { Feedback } from '../components/Dialog';
+import { InfoTip } from '../components/InfoTip';
 import {
-  FormGrid,
-  PanelActions,
-  PanelBody,
-  PanelNote,
-  PanelSection,
-  TableFrame,
-} from '../components/RecordPanel';
-import { Badge, Button, Field, SelectField } from '../components/ui';
+  COLUMNS,
+  FIELD,
+  Field,
+  Outcome,
+  Row,
+  SaveBar,
+  SheetButton,
+  SheetPage,
+  StateText,
+  StateWord,
+} from '../components/SettingsSheet';
+import { Note, sameSet } from '../components/SheetForm';
 import { useAuth } from '../lib/auth';
 import {
   rolesApi,
@@ -23,6 +27,7 @@ import {
   type ScreenPermission,
 } from '../lib/settings-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { Spinner } from './SettingsPage';
 
 /**
  * Role editor.
@@ -204,379 +209,362 @@ export function RoleEditorPage(): ReactNode {
     }
   }
 
-  if (loadError !== null) {
-    return (
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <PanelBody className="space-y-3">
-          <BackLink />
-          <Feedback error={loadError} />
-        </PanelBody>
-      </section>
-    );
+  const title =
+    roleId === null ? t('roles.action.new') : loadError !== null ? '' : (role?.name ?? '');
+
+  const pristine = {
+    name: role?.name ?? '',
+    description: role?.description ?? '',
+    status: role?.status ?? 'active',
+    permissions: role?.permissions ?? {},
+  };
+  const dirty =
+    name !== pristine.name ||
+    description !== pristine.description ||
+    status !== pristine.status ||
+    !samePermissions(permissions, pristine.permissions);
+
+  function discard(): void {
+    setName(pristine.name);
+    setDescription(pristine.description);
+    setStatus(pristine.status);
+    setPermissions(pristine.permissions);
+    setError(null);
   }
 
-  if (!matrix || (roleId !== null && !role)) {
-    return (
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex min-h-64 items-center justify-center">
-          <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-        </div>
-      </section>
-    );
-  }
-
-  const heading = readOnly ? (
-    <T k="roles.editor.heading.view" vars={{ name: role?.name ?? '' }} />
-  ) : roleId !== null ? (
-    <T k="roles.editor.heading.edit" vars={{ name: role?.name ?? '' }} />
-  ) : (
-    <T k="roles.action.new" />
-  );
+  const ready = matrix !== null && (roleId === null || role !== null);
+  const locked = role?.systemRole === true;
+  const span = (matrix?.standardActions.length ?? 0) + 3;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4">
-        <div className="flex items-start gap-3">
+    <SheetPage
+      heading={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <BackLink />
-          <div>
-            <h1 className="text-lg font-semibold text-slate-800">{heading}</h1>
-            <p className="mt-0.5 text-sm text-slate-500">
-              <T k={readOnly ? 'roles.editor.subtitle.view' : 'roles.editor.subtitle.edit'} />
-            </p>
-          </div>
-        </div>
+          {title}
+          {role !== null && (
+            <span className="text-[13px] font-normal text-slate-700">
+              <StateText state={role.status === 'active' ? 'ok' : 'off'}>
+                <T k={role.status === 'active' ? 'app.status.active' : 'app.status.inactive'} />
+              </StateText>
+            </span>
+          )}
+        </span>
+      }
+      {...(role === null
+        ? {}
+        : {
+            note: [
+              ...(locked ? [t('roles.detail.systemRole')] : []),
+              t('roles.editor.affected', { count: role.accountCount }),
+            ].join(' · '),
+          })}
+    >
+      {(actions) => (
+        <>
+          {ready && !readOnly && (
+            <SaveBar
+              slot={actions}
+              dirty={dirty}
+              busy={busy}
+              incomplete={name.trim().length === 0}
+              onDiscard={discard}
+              onSave={() => void submit()}
+            />
+          )}
+          <Outcome error={loadError ?? error} />
 
-        {!readOnly && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" onClick={() => setAll(false)}>
-              <X className="size-4" aria-hidden />
-              <T k="roles.editor.clearAll" />
-            </Button>
-            <Button variant="ghost" onClick={() => setAll(true)}>
-              <Sparkles className="size-4" aria-hidden />
-              <T k="roles.editor.selectAll" />
-            </Button>
-            <Button onClick={() => void submit()} disabled={busy || name.trim().length === 0}>
-              <Save className="size-4" aria-hidden />
-              <T k="roles.editor.save" />
-            </Button>
-          </div>
-        )}
-      </header>
+          {!ready && loadError === null && <Spinner />}
 
-      <PanelSection
-        title={<T k="roles.editor.details" />}
-        action={
-          role !== null ? (
-            <Badge tone={role.accountCount > 0 ? 'warning' : 'neutral'} className="uppercase">
-              <T k="roles.editor.affected" vars={{ count: role.accountCount }} />
-            </Badge>
-          ) : undefined
-        }
-      />
-
-      <PanelBody className="space-y-4">
-        <Feedback error={error} />
-
-        <FormGrid>
-          <Field
-            label={<T k="roles.editor.name" />}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t('roles.editor.name.placeholder')}
-            disabled={readOnly || role?.systemRole === true}
-            hint={
-              role?.systemRole === true ? <T k="roles.editor.name.locked" /> : undefined
-            }
-          />
-          <Field
-            label={<T k="roles.editor.description" />}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder={t('roles.editor.description.placeholder')}
-            disabled={readOnly}
-          />
-          {/*
-            The consequence rides on the field as its hint, and only while it is true: it is the
-            reason to think twice about this one choice, not a policy for the whole page.
-          */}
-          <SelectField
-            label={<T k="roles.editor.status" />}
-            value={status}
-            onChange={(event) => setStatus(event.target.value as typeof status)}
-            disabled={readOnly || role?.systemRole === true}
-            hint={status === 'inactive' ? <T k="roles.editor.status.warning" /> : undefined}
-          >
-            <option value="active">{t('app.status.active')}</option>
-            <option value="inactive">{t('app.status.inactive')}</option>
-          </SelectField>
-        </FormGrid>
-      </PanelBody>
-
-      <PanelSection
-        title={<T k="roles.editor.matrix.title" />}
-        subtitle={<T k="roles.editor.matrix.subtitle" />}
-        action={
-          <span className="text-xs tabular-nums text-slate-500">
-            <T k="roles.editor.matrix.granted" vars={{ granted, total: matrix.total }} />
-          </span>
-        }
-      />
-
-      {/*
-        Framed like every other table, through the same frame `RecordTable framed` uses. The matrix
-        cannot be a `RecordTable` — it is a `tbody` per section with heading rows inside — so it
-        takes the frame directly, the way the work calendar's grid does.
-      */}
-      <TableFrame>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm [&>tbody:last-child>tr:last-child]:border-0">
-            <caption className="sr-only">
-              <T k="roles.editor.matrix.caption" />
-            </caption>
-            <thead className="bg-slate-50/70">
-              <tr className="border-b border-slate-200 text-left text-[11px] tracking-wide text-slate-500 uppercase">
-                <th scope="col" className="px-5 py-2 font-medium">
-                  <T k="roles.editor.matrix.column.screen" />
-                </th>
-                {matrix.standardActions.map((action) => (
-                  <th key={action} scope="col" className="px-2 py-2 text-center font-medium">
-                    <TEnum k={matrix.actionLabels[action]} fallback={action} />
-                  </th>
-                ))}
-                <th
-                  scope="col"
-                  className="border-l border-slate-300 px-4 py-2 text-left font-medium"
-                >
-                  <T k="roles.editor.matrix.column.others" />
-                </th>
-                <th scope="col" className="w-24 px-3 py-2 text-right font-medium">
-                  <span className="sr-only">
-                    <T k="roles.editor.matrix.column.fullRow" />
-                  </span>
-                </th>
-              </tr>
-            </thead>
-
-            {/*
-              Partitioned by the same shared mapping the sidebar uses.
-
-              The matrix and the rail describe the same structure from two directions — one grants
-              access to the screens the other navigates to — so a role editor whose sections
-              disagreed with the rail would be asking somebody to grant permissions in one
-              arrangement and check the result in another.
-
-              `groupByDomain` also imposes the domain order, so the two cannot present the same
-              partition in two sequences even if the underlying arrays drift apart.
-            */}
-            {orderedSections.map((section) => {
-              const progress = sectionProgress(section, permissions);
-              const complete = progress.granted === progress.total;
-
-              return (
-                <tbody key={section.key}>
-                  {/*
-                    A domain heading, emitted on the first section of each domain.
-
-                    Inside the same `tbody` as that section rather than its own, because a `tbody`
-                    holding only a heading row would let a browser break the page between the
-                    heading and the first row it introduces.
-                  */}
-                  {section.domainLabelKey !== undefined && (
-                    <tr className="border-y border-slate-300 bg-slate-100">
-                      <th
-                        scope="colgroup"
-                        colSpan={matrix.standardActions.length + 3}
-                        className="px-5 py-1.5 text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase"
-                      >
-                        <T k={section.domainLabelKey} />
-                      </th>
-                    </tr>
-                  )}
-
-                  <tr className="bg-brand-100/50 border-y border-slate-200">
-                    <th
-                      scope="colgroup"
-                      colSpan={matrix.standardActions.length + 3}
-                      className="px-5 py-2 text-left"
+          {ready && (
+            <>
+              <Row title="roles.editor.details">
+                <div className={COLUMNS}>
+                  <Field
+                    id="role-name"
+                    label="roles.editor.name"
+                    {...(locked ? { help: t('roles.editor.name.locked') } : {})}
+                  >
+                    <input
+                      id="role-name"
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder={t('roles.editor.name.placeholder')}
+                      disabled={readOnly || locked}
+                      className={FIELD}
+                    />
+                  </Field>
+                  <Field id="role-description" label="roles.editor.description">
+                    <input
+                      id="role-description"
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                      placeholder={t('roles.editor.description.placeholder')}
+                      disabled={readOnly}
+                      className={FIELD}
+                    />
+                  </Field>
+                  <Field id="role-status" label="roles.editor.status">
+                    <select
+                      id="role-status"
+                      value={status}
+                      onChange={(event) => setStatus(event.target.value as typeof status)}
+                      disabled={readOnly || locked}
+                      className={FIELD}
                     >
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-brand-600 text-xs font-semibold tracking-wider uppercase">
-                          <T k={section.labelKey} />
-                        </span>
-                        <span className="text-xs tabular-nums text-slate-500">
-                          <T
-                            k="roles.editor.section.progress"
-                            vars={{ granted: progress.granted, total: progress.total }}
-                          />
-                        </span>
-                        {!readOnly && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              for (const screen of section.screens) setRow(screen, !complete);
-                            }}
-                            className="text-brand-600 text-xs font-medium uppercase hover:underline"
-                          >
-                            <T
-                              k={
-                                complete
-                                  ? 'roles.editor.section.clear'
-                                  : 'roles.editor.section.select'
-                              }
-                            />
-                          </button>
-                        )}
-                      </span>
-                    </th>
-                  </tr>
+                      <option value="active">{t('app.status.active')}</option>
+                      <option value="inactive">{t('app.status.inactive')}</option>
+                    </select>
+                  </Field>
+                  {/* Said only while it is true: everybody holding the role is locked out. */}
+                  {status === 'inactive' && (
+                    <Note tone="danger">
+                      <T k="roles.editor.status.warning" />
+                    </Note>
+                  )}
+                  {!readOnly && granted === matrix.total && (
+                    <Note tone="danger">
+                      <T k="roles.editor.fullAccess" />
+                    </Note>
+                  )}
+                </div>
+              </Row>
 
-                  {section.screens.map((screen) => {
-                    const held = new Set(permissions[screen.key] ?? []);
-                    const available = screenActions(screen);
-                    const full = available.every((action) => held.has(action));
+              <section className="border-t border-slate-200 px-4 py-5 md:px-6">
+                <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <h2 className="flex items-center gap-0.5 text-sm font-semibold text-slate-800">
+                    <T k="roles.editor.matrix.title" />
+                    <InfoTip
+                      label={t('roles.editor.matrix.title')}
+                      text={`${t('roles.editor.matrix.subtitle')} ${t('roles.editor.hint')}`}
+                    />
+                  </h2>
+                  <span className="text-[13px] text-slate-500 tabular-nums">
+                    <T k="roles.editor.matrix.granted" vars={{ granted, total: matrix.total }} />
+                  </span>
+                  {!readOnly && (
+                    <span className="ml-auto flex gap-2">
+                      <SheetButton onClick={() => setAll(false)}>
+                        <T k="roles.editor.clearAll" />
+                      </SheetButton>
+                      <SheetButton onClick={() => setAll(true)}>
+                        <T k="roles.editor.selectAll" />
+                      </SheetButton>
+                    </span>
+                  )}
+                </div>
 
-                    return (
-                      <tr
-                        key={screen.key}
-                        className="border-b border-slate-100 hover:bg-slate-50/70"
-                      >
-                        <th scope="row" className="max-w-80 px-5 py-2 text-left font-normal">
-                          <span className="block font-medium text-slate-700">
-                            <T k={screen.labelKey} />
-                          </span>
-                          {/*
-                            Where the screen is in the sidebar, when the row it sits behind has
-                            a different name. The rail lists jobs and this lists screens, so
-                            without it nobody could tell which menu a tick opens.
-                          */}
-                          {screen.menuKey !== undefined && (
-                            <span className="mt-0.5 block text-xs text-slate-500">
-                              <T k="roles.editor.screen.menu" /> <T k={screen.menuKey} />
-                            </span>
-                          )}
-                          {screen.noteKey !== undefined && (
-                            <span className="mt-0.5 flex items-start gap-1 text-xs text-slate-500">
-                              <Lock className="mt-0.5 size-3 shrink-0" aria-hidden />
-                              <T k={screen.noteKey} />
-                            </span>
-                          )}
-                          {screen.planned === true && (
-                            <span className="mt-1 inline-block">
-                              <Badge tone="warning" className="uppercase">
-                                <T k="roles.editor.screen.planned" />
-                              </Badge>
-                            </span>
-                          )}
+                {/* `relative`, so the hidden column name scrolls with the table and not off the page. */}
+                <div className="relative overflow-x-auto">
+                  <table className="w-full text-[13px] text-slate-800">
+                    <caption className="sr-only">
+                      <T k="roles.editor.matrix.caption" />
+                    </caption>
+                    <thead>
+                      <tr className="text-left text-slate-500">
+                        <th scope="col" className="py-2 pr-4 font-medium">
+                          <T k="roles.editor.matrix.column.screen" />
                         </th>
-
-                        {matrix.standardActions.map((action) => {
-                          const supported = screen.actions.includes(action);
-                          return (
-                            <td key={action} className="px-2 py-2 text-center">
-                              {supported ? (
-                                <input
-                                  type="checkbox"
-                                  checked={held.has(action)}
-                                  disabled={readOnly}
-                                  onChange={() => toggle(screen, action)}
-                                  aria-label={t('roles.editor.checkbox.aria', {
-                                    action: tEnum(matrix.actionLabels[action], action),
-                                    screen: t(screen.labelKey),
-                                  })}
-                                />
-                              ) : (
-                                <span
-                                  className="text-slate-300"
-                                  aria-label={t('roles.editor.notApplicable')}
-                                >
-                                  —
-                                </span>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        <td className="border-l border-slate-200 px-4 py-2">
-                          {screen.custom === undefined || screen.custom.length === 0 ? (
-                            <span
-                              className="text-slate-300"
-                              aria-label={t('roles.editor.noCustom')}
-                            >
-                              —
-                            </span>
-                          ) : (
-                            <div className="flex flex-wrap gap-x-4 gap-y-1">
-                              {screen.custom.map((action) => (
-                                <label
-                                  key={action.id}
-                                  title={
-                                    action.noteKey === undefined ? undefined : t(action.noteKey)
-                                  }
-                                  className="inline-flex items-center gap-1.5 text-xs text-slate-700"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={held.has(action.id)}
-                                    disabled={readOnly}
-                                    onChange={() => toggle(screen, action.id)}
-                                    className="size-3.5"
-                                  />
-                                  <T k={action.labelKey} />
-                                </label>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="px-3 py-2 text-right">
-                          {!readOnly && (
-                            <button
-                              type="button"
-                              onClick={() => setRow(screen, !full)}
-                              className="text-brand-600 text-xs font-medium hover:underline"
-                            >
-                              <T k={full ? 'roles.editor.row.clear' : 'roles.editor.row.all'} />
-                            </button>
-                          )}
-                        </td>
+                        {matrix.standardActions.map((action) => (
+                          <th
+                            key={action}
+                            scope="col"
+                            className="w-16 px-2 py-2 text-center font-medium"
+                          >
+                            <TEnum k={matrix.actionLabels[action]} fallback={action} />
+                          </th>
+                        ))}
+                        <th scope="col" className="py-2 pr-4 pl-6 font-medium">
+                          <T k="roles.editor.matrix.column.others" />
+                        </th>
+                        <th scope="col" className="w-20 py-2">
+                          <span className="sr-only">
+                            <T k="roles.editor.matrix.column.fullRow" />
+                          </span>
+                        </th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              );
-            })}
-          </table>
-        </div>
-      </TableFrame>
+                    </thead>
 
-      {!readOnly && granted === matrix.total && (
-        <PanelBody>
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-            <T k="roles.editor.fullAccess" />
-          </PanelNote>
-        </PanelBody>
+                    {/*
+                      Partitioned by the same shared mapping the sidebar uses, in its order: one
+                      grants access to the screens the other navigates to, and a role editor whose
+                      sections disagreed with the sidebar would be asking somebody to grant in one
+                      arrangement and check the result in another.
+                    */}
+                    {orderedSections.map((section) => {
+                      const progress = sectionProgress(section, permissions);
+                      const complete = progress.granted === progress.total;
+
+                      return (
+                        <tbody key={section.key}>
+                          {/* In the section's own `tbody`, so a page is never broken between the
+                              domain's heading and the first row it introduces. */}
+                          {section.domainLabelKey !== undefined && (
+                            <tr>
+                              <th
+                                scope="colgroup"
+                                colSpan={span}
+                                className="pt-6 pb-2 text-left text-sm font-semibold"
+                              >
+                                <T k={section.domainLabelKey} />
+                              </th>
+                            </tr>
+                          )}
+
+                          <tr className="border-t border-slate-200 bg-slate-100">
+                            <th scope="colgroup" colSpan={span} className="px-3 py-1.5 text-left">
+                              <span className="flex flex-wrap items-center gap-x-3">
+                                <span className="font-semibold">
+                                  <T k={section.labelKey} />
+                                </span>
+                                <span className="font-normal text-slate-500 tabular-nums">
+                                  {progress.granted} / {progress.total}
+                                </span>
+                                {!readOnly && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      for (const screen of section.screens) {
+                                        setRow(screen, !complete);
+                                      }
+                                    }}
+                                    className="ml-auto font-medium text-slate-600 hover:text-slate-900 hover:underline"
+                                  >
+                                    <T
+                                      k={
+                                        complete
+                                          ? 'roles.editor.section.clear'
+                                          : 'roles.editor.section.select'
+                                      }
+                                    />
+                                  </button>
+                                )}
+                              </span>
+                            </th>
+                          </tr>
+
+                          {section.screens.map((screen) => {
+                            const held = new Set(permissions[screen.key] ?? []);
+                            const full = screenActions(screen).every((action) => held.has(action));
+                            /*
+                              Where the screen is in the sidebar, when the row it sits behind has a
+                              different name: the sidebar lists jobs and this lists screens.
+                            */
+                            const about = [
+                              ...(screen.menuKey === undefined
+                                ? []
+                                : [`${t('roles.editor.screen.menu')} ${t(screen.menuKey)}.`]),
+                              ...(screen.noteKey === undefined ? [] : [t(screen.noteKey)]),
+                            ].join(' ');
+
+                            return (
+                              <tr
+                                key={screen.key}
+                                className="border-t border-slate-200 hover:bg-slate-50"
+                              >
+                                <th
+                                  scope="row"
+                                  className="min-w-48 py-1.5 pr-4 pl-3 text-left font-normal"
+                                >
+                                  <span className="flex min-h-6 items-center gap-0.5">
+                                    <T k={screen.labelKey} />
+                                    {about !== '' && (
+                                      <InfoTip label={t(screen.labelKey)} text={about} />
+                                    )}
+                                    {screen.planned === true && (
+                                      <span className="ml-2 text-slate-500">
+                                        <StateWord>
+                                          <T k="roles.editor.screen.planned" />
+                                        </StateWord>
+                                      </span>
+                                    )}
+                                  </span>
+                                </th>
+
+                                {matrix.standardActions.map((action) => (
+                                  <td key={action} className="px-2 py-1.5 text-center">
+                                    {screen.actions.includes(action) ? (
+                                      <input
+                                        type="checkbox"
+                                        checked={held.has(action)}
+                                        disabled={readOnly}
+                                        onChange={() => toggle(screen, action)}
+                                        aria-label={t('roles.editor.checkbox.aria', {
+                                          action: tEnum(matrix.actionLabels[action], action),
+                                          screen: t(screen.labelKey),
+                                        })}
+                                        className="size-4 align-middle"
+                                      />
+                                    ) : (
+                                      <span
+                                        className="text-slate-400"
+                                        aria-label={t('roles.editor.notApplicable')}
+                                      >
+                                        —
+                                      </span>
+                                    )}
+                                  </td>
+                                ))}
+
+                                <td className="py-1.5 pr-4 pl-6">
+                                  <span className="flex flex-wrap gap-x-5 gap-y-1">
+                                    {(screen.custom ?? []).map((action) => (
+                                      <label
+                                        key={action.id}
+                                        title={
+                                          action.noteKey === undefined
+                                            ? undefined
+                                            : t(action.noteKey)
+                                        }
+                                        className="inline-flex items-center gap-2"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={held.has(action.id)}
+                                          disabled={readOnly}
+                                          onChange={() => toggle(screen, action.id)}
+                                          className="size-4 shrink-0"
+                                        />
+                                        <T k={action.labelKey} />
+                                      </label>
+                                    ))}
+                                  </span>
+                                </td>
+
+                                <td className="py-1.5 pr-3 text-right">
+                                  {!readOnly && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setRow(screen, !full)}
+                                      className="font-medium text-slate-600 hover:text-slate-900 hover:underline"
+                                    >
+                                      <T
+                                        k={full ? 'roles.editor.row.clear' : 'roles.editor.row.all'}
+                                      />
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      );
+                    })}
+                  </table>
+                </div>
+              </section>
+            </>
+          )}
+        </>
       )}
+    </SheetPage>
+  );
+}
 
-      {/*
-        Save alone, at the right edge like every other strip that closes a form. The bulk select and
-        clear stay in the header, where they are reached before the ticking starts — a second pair
-        here, as text links beside the commit, was the same two controls drawn twice.
-      */}
-      <PanelActions hint={readOnly ? undefined : <T k="roles.editor.hint" />}>
-        {readOnly ? (
-          <Button variant="ghost" onClick={() => void navigate('/tetapan/peranan')}>
-            <ArrowLeft className="size-4" aria-hidden />
-            <T k="roles.editor.back" />
-          </Button>
-        ) : (
-          <Button onClick={() => void submit()} disabled={busy || name.trim().length === 0}>
-            <Save className="size-4" aria-hidden />
-            <T k="roles.editor.save" />
-          </Button>
-        )}
-      </PanelActions>
-    </section>
+/** The same grants, whatever order they were ticked in. A row with none is no row. */
+function samePermissions(left: Record<string, string[]>, right: Record<string, string[]>): boolean {
+  return [...new Set([...Object.keys(left), ...Object.keys(right)])].every((key) =>
+    sameSet(left[key] ?? [], right[key] ?? []),
   );
 }
 
@@ -588,7 +576,7 @@ function BackLink(): ReactNode {
       type="button"
       onClick={() => void navigate('/tetapan/peranan')}
       aria-label={t('roles.editor.back.aria')}
-      className="mt-0.5 rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
+      className="-ml-1.5 grid size-8 place-items-center rounded-[1px] text-slate-600 hover:bg-slate-200/70"
     >
       <ArrowLeft className="size-4" aria-hidden />
     </button>

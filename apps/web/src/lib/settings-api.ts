@@ -326,12 +326,6 @@ export const USER_STATUS_LABELS: Record<string, LabelKey> = {
   suspended: 'userStatus.suspended',
 };
 
-export const USER_STATUS_TONES: Record<string, 'success' | 'warning' | 'danger'> = {
-  active: 'success',
-  pending: 'warning',
-  suspended: 'danger',
-};
-
 export interface AccountCandidate {
   id: number;
   employeeNo: string;
@@ -498,6 +492,7 @@ export const CATEGORY_LABELS: Record<string, LabelKey> = {
   backup: 'logCategory.backup',
   retention: 'logCategory.retention',
   system: 'logCategory.system',
+  integration: 'logCategory.integration',
 };
 
 export const SOURCE_LABELS: Record<string, LabelKey> = {
@@ -555,6 +550,21 @@ export const ENTITY_LABELS: Record<string, LabelKey> = {
   AttendanceRecord: 'entity.AttendanceRecord',
   Exception: 'entity.Exception',
   Device: 'entity.Device',
+  Punch: 'entity.Punch',
+  RawEvent: 'entity.RawEvent',
+  AttendanceException: 'entity.AttendanceException',
+  LeaveRequest: 'entity.LeaveRequest',
+  OvertimeRequest: 'entity.OvertimeRequest',
+  ClaimRequest: 'entity.ClaimRequest',
+  ExpenseRequest: 'entity.ExpenseRequest',
+  ApprovalDelegation: 'entity.ApprovalDelegation',
+  ShiftLeaveSetting: 'entity.ShiftLeaveSetting',
+  KpiAssignment: 'entity.KpiAssignment',
+  JobApplicant: 'entity.JobApplicant',
+  AppToken: 'entity.AppToken',
+  MobileSettings: 'entity.MobileSettings',
+  PushProvider: 'entity.PushProvider',
+  SecurityConfig: 'entity.SecurityConfig',
 };
 
 /**

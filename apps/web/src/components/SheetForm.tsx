@@ -472,10 +472,12 @@ export function SecretControl({
   onClear,
   clearLabel,
   busy = false,
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
   stored: boolean;
   /** Says, in the empty box, that one is held. */
   storedText: string;
@@ -490,6 +492,7 @@ export function SecretControl({
         label={label}
         type="password"
         autoComplete="new-password"
+        disabled={disabled}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={stored ? storedText : ''}
@@ -536,4 +539,35 @@ export function ChannelEnable({
 /** Same members, whatever the order. */
 export function sameSet(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((entry) => right.includes(entry));
+}
+
+/** One thing to tick, in a dialog. What it means is behind the "i". */
+export function Tick({
+  checked,
+  onChange,
+  label,
+  hint,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+}): ReactNode {
+  return (
+    <div className="flex min-h-9 items-center gap-0.5">
+      <label className="flex items-center gap-2 text-sm text-slate-800">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          className="size-4 shrink-0"
+        />
+        {label}
+      </label>
+      {hint !== undefined && <InfoTip label={label} text={hint} />}
+    </div>
+  );
 }

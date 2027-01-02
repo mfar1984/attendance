@@ -589,7 +589,7 @@ function WebhookDialog({
       width="lg"
       onClose={onClose}
     >
-      <div className="space-y-4">
+      <div className="space-y-4 [&>.sticky]:-bottom-4">
         <Feedback error={error} />
 
         <div className="grid items-start gap-x-6 gap-y-4 sm:grid-cols-2">
