@@ -8,6 +8,11 @@ branch `p6-api-telefon`; the code is the final word (`src/routes/mobile.ts`, `sr
 
 Everything is **off** until an administrator turns it on, in *Tetapan › Pengguna*:
 
+0. The published app (`apps/mobile`, one build for every organisation) needs no client to be created.
+   It sends `pintams-android` or `pintams-ios`, and the organisation gets its own row for it on the
+   **Klien App** tab at the first sign-in, where it can be suspended or given a minimum version.
+   On a server with several organisations, `GET /api/app/config` cannot tell whose app is asking
+   before anybody has signed in, so call it with a bearer token. Step 1 is for a build of your own.
 1. Tab **Klien App**: create a client for the build (name, platform `android` or `ios`, optional
    minimum version). Its **Client ID** is compiled into the app. The client secret shown there is
    *not* used by the phone app: anything built into an app can be read from its installation file.
@@ -309,6 +314,26 @@ kemas kini pada tuntutan anda. Buka aplikasi untuk butiran.", and data `{"trigge
 On tap, open the app and fetch the details over the API. Triggers wired so far:
 `justification.decided`, `claim.approved`, `claim.rejected`, `expense.approved`, `expense.rejected`;
 leave and overtime decisions are to follow.
+
+### `GET /api/saya/jadual?dari=&hingga=` (bearer)
+
+The caller's own duty roster, one row per date, at most 62 days (default: today and 13 more).
+
+```json
+{
+  "today": "2027-01-05", "from": "2027-01-05", "to": "2027-01-05",
+  "rows": [
+    { "workDate": "2027-01-05", "rostered": true, "entryType": "work", "leaveHalf": null,
+      "holidayName": null, "shift": { "code": "MALAM", "name": "Malam", "colour": "#1e3a8a" },
+      "patternName": null,
+      "blocks": [{ "start": "21:00", "end": "07:00", "endsNextDay": true, "breakMinutes": 60 }] }
+  ]
+}
+```
+
+`entryType` is `work`, `rest`, `leave` or `none`. `rostered` is `false` when nobody has written a
+roster for that date and the person's ordinary work pattern is shown instead. The times are wall-clock
+times where the organisation is; do not convert them.
 
 ### Existing self-service endpoints
 

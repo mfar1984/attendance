@@ -15,6 +15,7 @@ import { HttpError, unauthorized } from '../http.js';
 import { logger } from '../logger.js';
 import { recordActivity } from '../logging/activity.js';
 import { mobileSettings, type MobileSettings } from './settings.js';
+import { ensureStoreApp } from './store-app.js';
 import { perTenant } from '../tenant/context.js';
 
 /**
@@ -432,6 +433,7 @@ export async function appLogin(input: AppLoginInput): Promise<AppLoginResult> {
   if (!settings.enabled) throw mobileDisabled();
 
   const prisma = db();
+  await ensureStoreApp(input.clientId);
   const client = await prisma.appClient.findUnique({ where: { clientId: input.clientId } });
   if (client === null || client.status !== 'active') throw clientInactive();
   if (client.platform !== input.platform) throw clientInactive();

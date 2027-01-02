@@ -2,6 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { db, jsonSafe } from '../../db.js';
+import { loadEnv } from '../../env.js';
 import {
   checkClaim,
   checkClaimLine,
@@ -13,7 +14,7 @@ import { toSen } from '../money.js';
 import { REQUEST_PREFIX, highestSequence, nextRequestNo, yearMonthOf } from '../request-number.js';
 import { conflict, notFound, unauthorized } from '../../http.js';
 import { recordActivity } from '../../logging/activity.js';
-import { asDateOnly, dateOnlyKey } from '../../time.js';
+import { asDateOnly, dateOnlyKey, zonedDateOnly } from '../../time.js';
 import type { CancelScope } from './leave.js';
 
 /**
@@ -25,9 +26,9 @@ import type { CancelScope } from './leave.js';
  * session.
  */
 
-/** Today as a calendar key, for the rule library which has no clock of its own. */
+/** Today where the organisation is, as a calendar key, for the rule library which has no clock of its own. */
 export function todayKey(): string {
-  return dateOnlyKey(asDateOnly(new Date()));
+  return dateOnlyKey(zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE));
 }
 
 /** Turns a rule refusal into the sentence the caller reads. */

@@ -10,6 +10,7 @@ import { HttpError } from '../http.js';
 import { ICLOCK_PATH } from '../ingest/iclock.js';
 import { INGEST_PATH } from '../ingest/routes.js';
 import { logger } from '../logger.js';
+import { isStoreApp } from '../mobile/store-app.js';
 import { hashAppToken, readAppBearer } from '../mobile/tokens.js';
 import { countChange, resolveAdministrator, visitingUser, type AdministratorSession } from './administrators.js';
 import { runInTenant, tenancyEnabled, type Tenant } from './context.js';
@@ -192,7 +193,8 @@ async function placeByBody(request: FastifyRequest): Promise<void> {
     if (token !== null) request.tenant = open(await locate('appRefresh', hashAppToken(token)));
   } else if (path === '/api/app/config') {
     const client = (request.query as Record<string, unknown>)['clientId'];
-    if (typeof client === 'string' && client.length <= 64) request.tenant = open(await locate('appClient', client));
+    // The published app's id is in several tenants and names none of them.
+    if (typeof client === 'string' && client.length <= 64 && !isStoreApp(client)) request.tenant = open(await locate('appClient', client));
   } else if (path === `${AGENT_PATH}/enrol`) {
     const token = text('token');
     if (token !== null) request.tenant = (await locate('agentEnrol', hashCredential(token))) ?? undefined;

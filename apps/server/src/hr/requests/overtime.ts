@@ -2,6 +2,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { db } from '../../db.js';
+import { loadEnv } from '../../env.js';
 import {
   claimedMinutesInMonth,
   measuredOvertimeMinutes,
@@ -17,7 +18,7 @@ import {
 import { REQUEST_PREFIX, highestSequence, nextRequestNo } from '../request-number.js';
 import { conflict, notFound, unauthorized } from '../../http.js';
 import { recordActivity } from '../../logging/activity.js';
-import { asDateOnly, dateOnlyKey } from '../../time.js';
+import { asDateOnly, dateOnlyKey, zonedDateOnly } from '../../time.js';
 import type { CancelScope } from './leave.js';
 
 /**
@@ -86,8 +87,9 @@ export async function submitOvertime(
   const workDate = asDateOnly(body.workDate);
 
   // Overtime is claimed for work already done, and the engine clamps its own range
-  // at today, so a future date has nothing measured behind it either way.
-  if (workDate.getTime() > asDateOnly(new Date()).getTime()) {
+  // at today, so a future date has nothing measured behind it either way. Today is the
+  // organisation's: in UTC, a claim filed before 08:00 in Malaysia for the day just begun was refused.
+  if (workDate.getTime() > zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE).getTime()) {
     throw conflict('Tarikh lebih masa tidak boleh pada masa hadapan');
   }
 

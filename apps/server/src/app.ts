@@ -76,6 +76,7 @@ import { staffBulkRoutes } from './routes/staff-bulk.js';
 import { selfRoutes } from './routes/self.js';
 import { selfAppraisalRoutes } from './routes/self-appraisal.js';
 import { selfRequestRoutes, selfUploadRoutes } from './routes/self-requests.js';
+import { selfRosterRoutes } from './routes/self-roster.js';
 import { settingsRoutes } from './routes/settings.js';
 import { streamRoutes } from './routes/stream.js';
 import { staffRoutes } from './staff/routes.js';
@@ -217,6 +218,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Filing, cancelling and own payslips: the same session-only rule, and the same shared rules
   // as the back-office request routes.
   await app.register(selfRequestRoutes);
+  await app.register(selfRosterRoutes);
   await app.register(selfAppraisalRoutes);
   await app.register(payrollRoutes);
   // AGENT 3 — gaji berkanun. `/api/saya/cukai` in statutoryRoutes is session-only, own record.

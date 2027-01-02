@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requirePermission } from '../auth/plugin.js';
 import { can } from '../auth/service.js';
 import { db, jsonSafe } from '../db.js';
+import { loadEnv } from '../env.js';
 import {
   applyApprovalAction,
   checkApproverTurn,
@@ -30,7 +31,7 @@ import { yearMonthOf } from '../hr/request-number.js';
 import { conflict, forbidden, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { notify } from '../notify/dispatch.js';
-import { asDateOnly, dateOnlyKey } from '../time.js';
+import { asDateOnly, dateOnlyKey, zonedDateOnly } from '../time.js';
 
 /**
  * Recruitment: vacancies, candidates, and the hire that turns one into the other.
@@ -53,7 +54,7 @@ const APPLICANT_STATUS_WORDS = {
 } as const;
 
 function todayKey(): string {
-  return dateOnlyKey(asDateOnly(new Date()));
+  return dateOnlyKey(zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE));
 }
 
 function idParam(params: unknown): number {
@@ -545,7 +546,7 @@ export async function recruitmentRoutes(app: FastifyInstance): Promise<void> {
         );
       }
 
-      const yearMonth = yearMonthOf(asDateOnly(new Date()));
+      const yearMonth = yearMonthOf(zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE));
       const row = await db().$transaction(async (tx) => {
         const latest = await tx.jobApplicant.findMany({
           where: { applicantNo: { startsWith: `PMH-${yearMonth}-` } },
