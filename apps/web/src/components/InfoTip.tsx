@@ -23,14 +23,17 @@ export function HoverTip({
   children,
 }: {
   /** What the explanation is about, read before it. */
-  label: string;
-  text: string;
+  label: ReactNode;
+  text: ReactNode;
   className?: string;
   children: ReactNode;
 }): ReactNode {
   const button = useRef<HTMLButtonElement | null>(null);
   const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const open = place !== null;
+  // Words that carry their own markup are read from inside the button instead.
+  const plain =
+    typeof label === 'string' && typeof text === 'string' ? `${label}: ${text}` : undefined;
 
   function show(): void {
     const rect = button.current?.getBoundingClientRect();
@@ -66,7 +69,7 @@ export function HoverTip({
       <button
         ref={button}
         type="button"
-        aria-label={`${label}: ${text}`}
+        aria-label={plain}
         onMouseEnter={show}
         onMouseLeave={() => setPlace(null)}
         onFocus={show}
@@ -74,6 +77,11 @@ export function HoverTip({
         onClick={show}
         className={cn('shrink-0 cursor-help', className)}
       >
+        {plain === undefined && (
+          <span className="sr-only">
+            {label}: {text}
+          </span>
+        )}
         {children}
       </button>
       {place !== null &&
@@ -92,7 +100,7 @@ export function HoverTip({
 }
 
 /** The small "i" beside a heading or a field. Holds what used to be printed under it. */
-export function InfoTip({ label, text }: { label: string; text: string }): ReactNode {
+export function InfoTip({ label, text }: { label: ReactNode; text: ReactNode }): ReactNode {
   return (
     <HoverTip
       label={label}

@@ -28,6 +28,8 @@ export interface SheetProps {
 /** The page itself: its name, its tabs, and the sheet under them. */
 export function SheetPage({
   title,
+  heading,
+  note,
   help,
   tabsLabel,
   tabs,
@@ -35,8 +37,12 @@ export function SheetPage({
   onTab,
   children,
 }: {
-  title: LabelKey;
-  help: string;
+  title?: LabelKey;
+  /** In place of `title`, for a page about one record. */
+  heading?: ReactNode;
+  /** A line under the heading that says which record this is. */
+  note?: ReactNode;
+  help?: string;
   tabsLabel: string;
   tabs: ReadonlyArray<{ id: string; label: LabelKey; count?: number | undefined }>;
   active: string;
@@ -51,11 +57,13 @@ export function SheetPage({
     <div className="sheet-page">
       <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
         <h1 className="flex items-center gap-1 text-xl font-semibold text-slate-800">
-          <T k={title} />
-          <InfoTip label={t(title)} text={help} />
+          {title !== undefined && <T k={title} />}
+          {title !== undefined && help !== undefined && <InfoTip label={t(title)} text={help} />}
+          {heading}
         </h1>
-        <div ref={setActions} className="ml-auto flex items-center gap-2" />
+        <div ref={setActions} className="ml-auto flex flex-wrap items-center justify-end gap-2" />
       </div>
+      {note !== undefined && <p className="text-[13px] break-words text-slate-500">{note}</p>}
 
       <div
         role="tablist"

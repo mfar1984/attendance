@@ -6513,7 +6513,6 @@ export const LABELS = {
     'Tiada tetapan terminal boleh dibaca atau ditulis untuk protokol {protocol}: tiada pemandu dalam sistem ini memandunya, atau kredensial unit ini belum tersimpan. Rekod di bawah masih boleh disunting. Untuk terminal yang perlu diurus dari sini, tambah rekod baharu pada protokol yang disokong dan nyahaktifkan yang ini — protokol tidak boleh ditukar selepas rekod dicipta kerana kunci event padanya dinamaruangkan olehnya.',
 
   // Tab Sambungan
-  'device.editor.connection.title': 'Sambungan',
   'device.editor.connection.subtitle':
     'Disimpan dalam pangkalan data ini, bukan pada terminal. Boleh disunting walaupun unit tidak dapat dihubungi.',
   'device.editor.connection.hint':
@@ -6615,7 +6614,6 @@ export const LABELS = {
   'device.editor.identity.firmware': 'Firmware',
   'device.editor.identity.firmware.caption': 'Versi',
   'device.editor.identity.serial': 'Nombor siri',
-  'device.editor.identity.serial.live': 'Dibaca sekarang',
   'device.editor.identity.serial.hint':
     'Dibandingkan dengan yang tersimpan pada rekod. Setiap pemetaan ID pada rekod ini milik siri yang kami lihat pertama kali.',
   'device.editor.identity.mac': 'Alamat MAC',

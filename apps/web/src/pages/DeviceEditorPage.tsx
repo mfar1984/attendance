@@ -8,51 +8,37 @@ import {
   type LabelKey,
   type UnavailableReason,
 } from '@attendance/shared';
-import {
-  Activity,
-  ArrowLeft,
-  ClipboardList,
-  Clock,
-  DoorOpen,
-  Loader2,
-  Plug,
-  Power,
-  Radio,
-  Satellite,
-  Save,
-  ScanFace,
-  Search,
-  Settings2,
-  ShieldCheck,
-  Stethoscope,
-  TriangleAlert,
-  Unlock,
-} from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
+import { Dialog, DialogFooter } from '../components/Dialog';
+import { InfoTip } from '../components/InfoTip';
+import {
+  IconAction,
+  Outcome,
+  SaveBar,
+  SheetActions,
+  SheetButton,
+  SheetPage,
+  StateText,
+  type SheetProps,
+  type SheetState,
+} from '../components/SettingsSheet';
 import {
   ControlCell,
   ControlGrid,
+  Note,
+  NoteStack,
   RadioControl,
   SelectControl,
   SettingRow,
+  SettingsGroup,
   StaticControl,
   Switch,
   TextControl,
   type RadioOption,
-} from '../components/ChannelForm';
-import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
-import {
-  PanelActions,
-  PanelBody,
-  PanelNote,
-  PanelSection,
-  PanelTabs,
-  SettingsGroup,
-  SettingsStack,
-} from '../components/RecordPanel';
-import { Badge, Button } from '../components/ui';
+} from '../components/SheetForm';
 import { AGENT_STATUS_LABELS, agentsApi, type AgentRow } from '../lib/agents-api';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -64,6 +50,7 @@ import {
   lookupsApi,
 } from '../lib/operations-api';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { Spinner } from './SettingsPage';
 
 /**
  * Per-terminal editor.
@@ -120,23 +107,11 @@ export function DeviceEditorPage(): ReactNode {
     }
   }
 
-  if (loadError !== null && device === null) {
-    return (
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <PanelBody>
-          <Feedback error={loadError} />
-        </PanelBody>
-      </section>
-    );
-  }
-
   if (device === null) {
     return (
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex min-h-64 items-center justify-center">
-          <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-        </div>
-      </section>
+      <div className="rounded-[1px] border border-slate-200 bg-white">
+        {loadError !== null ? <Outcome error={loadError} /> : <Spinner />}
+      </div>
     );
   }
 
@@ -168,79 +143,76 @@ export function DeviceEditorPage(): ReactNode {
   const activeTab = liveTabs.some((entry) => entry.id === tab) ? tab : 'connection';
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4">
-        <div className="flex min-w-0 items-start gap-3">
+    <SheetPage
+      heading={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <BackLink />
-          <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-800">
-              {device.name}
-              <Badge tone={STATUS_TONE[status] ?? 'neutral'}>
+          {device.name}
+          <span className="text-[13px] font-normal text-slate-700">
+            <StateText state={device.active ? (STATUS_STATES[status] ?? 'off') : 'off'}>
+              {device.active ? (
                 <TEnum k={STATUS_LABELS[status]} fallback={status} />
-              </Badge>
-              {!device.active && (
-                <Badge tone="neutral">
-                  <T k="app.status.inactive" />
-                </Badge>
+              ) : (
+                <T k="app.status.inactive" />
               )}
-            </h1>
-            {/*
-              Model, address and serial on one line. This is the strip that answers "am I
-              editing the terminal I think I am" before any control below is touched.
-            */}
-            <p className="mt-0.5 font-mono text-xs text-slate-500">
-              {[
-                device.model ?? t('device.editor.unknownModel'),
-                `${device.host}:${String(device.port)}`,
-                device.serialNumber === null ? null : `#${device.serialNumber}`,
-              ]
-                .filter((part): part is string => part !== null)
-                .join(' · ')}
-            </p>
-          </div>
-        </div>
+            </StateText>
+          </span>
+        </span>
+      }
+      /*
+        Model, address and serial on one line, which answers "am I editing the terminal I think I
+        am" before any control below is touched.
+      */
+      note={[
+        device.model ?? t('device.editor.unknownModel'),
+        usesStoredCredentials(device.protocol)
+          ? `${device.host}:${String(device.port)}`
+          : device.host,
+        device.serialNumber === null ? null : `#${device.serialNumber}`,
+      ]
+        .filter((part): part is string => part !== null)
+        .join(' · ')}
+      tabsLabel={t('device.editor.tabs.aria')}
+      active={activeTab}
+      onTab={setTab}
+      tabs={[
+        /*
+          Connection is never capability-gated. It is the record rather than the terminal, it is
+          the only thing editable on a unit nothing can drive, and it is where the protocol that
+          decided the rest of this strip is shown.
+        */
+        { id: 'connection', label: 'device.editor.tab.connection' },
+        ...liveTabs.map((entry) => ({ id: entry.id, label: entry.labelKey })),
+      ]}
+    >
+      {(actions) => (
+        <>
+          <SheetActions slot={actions}>
+            {/* First in the row whatever the open tab adds, which is drawn into the page later. */}
+            <SheetButton className="order-first" busy={checking} onClick={() => void recheck()}>
+              <T k="device.editor.recheck" />
+            </SheetButton>
+          </SheetActions>
 
-        <Button variant="ghost" onClick={() => void recheck()} disabled={checking}>
-          <Activity className={checking ? 'size-4 animate-pulse' : 'size-4'} aria-hidden />
-          <T k="device.editor.recheck" />
-        </Button>
-      </header>
+          <Outcome error={loadError} />
 
-      <PanelTabs
-        label={t('device.editor.tabs.aria')}
-        active={activeTab}
-        onChange={setTab}
-        tabs={[
-          /*
-            Connection is never capability-gated. It is the record rather than the terminal, it is
-            the only thing editable on a unit nothing can drive, and it is where the protocol that
-            decided the rest of this strip is shown.
-          */
-          {
-            id: 'connection',
-            label: <T k="device.editor.tab.connection" />,
-            labelText: t('device.editor.tab.connection'),
-            icon: <Plug className="size-4" aria-hidden />,
-          },
-          ...liveTabs.map((entry) => ({
-            id: entry.id,
-            label: <T k={entry.labelKey} />,
-            labelText: t(entry.labelKey),
-            icon: entry.icon,
-          })),
-        ]}
-      />
-
-      {activeTab === 'connection' && (
-        <ConnectionTab device={device} hiddenTabs={hiddenTabKeys(liveTabs)} onSaved={loadRecord} />
+          {activeTab === 'connection' && (
+            <ConnectionTab
+              actions={actions}
+              device={device}
+              hiddenTabs={hiddenTabKeys(liveTabs)}
+              onSaved={loadRecord}
+            />
+          )}
+          {activeTab === 'identity' && <IdentityTab device={device} />}
+          {activeTab === 'clock' && <ClockTab actions={actions} device={device} />}
+          {activeTab === 'attendance' && <AttendanceTab actions={actions} device={device} />}
+          {activeTab === 'door' && <DoorTab actions={actions} device={device} />}
+          {activeTab === 'push' && <PushTab actions={actions} device={device} />}
+          {activeTab === 'diagnostics' && <DiagnosticsTab device={device} />}
+        </>
       )}
-      {activeTab === 'identity' && <IdentityTab device={device} />}
-      {activeTab === 'clock' && <ClockTab device={device} />}
-      {activeTab === 'attendance' && <AttendanceTab device={device} />}
-      {activeTab === 'door' && <DoorTab device={device} />}
-      {activeTab === 'push' && <PushTab device={device} />}
-      {activeTab === 'diagnostics' && <DiagnosticsTab device={device} />}
-    </section>
+    </SheetPage>
   );
 }
 
@@ -251,7 +223,6 @@ export function DeviceEditorPage(): ReactNode {
 interface LiveTab {
   id: string;
   labelKey: LabelKey;
-  icon: ReactNode;
   /**
    * The driver operations this tab's controls call.
    *
@@ -273,7 +244,6 @@ const LIVE_TABS: readonly LiveTab[] = [
   {
     id: 'identity',
     labelKey: 'device.editor.tab.identity',
-    icon: <Search className="size-4" aria-hidden />,
     operations: [
       DriverOperation.readIdentity,
       DriverOperation.readCounts,
@@ -284,7 +254,6 @@ const LIVE_TABS: readonly LiveTab[] = [
   {
     id: 'clock',
     labelKey: 'device.editor.tab.clock',
-    icon: <Clock className="size-4" aria-hidden />,
     operations: [
       DriverOperation.readClock,
       DriverOperation.setClockManually,
@@ -294,13 +263,11 @@ const LIVE_TABS: readonly LiveTab[] = [
   {
     id: 'attendance',
     labelKey: 'device.editor.tab.attendance',
-    icon: <ClipboardList className="size-4" aria-hidden />,
     operations: [DriverOperation.readAttendanceMode, DriverOperation.writeAttendanceMode],
   },
   {
     id: 'door',
     labelKey: 'device.editor.tab.door',
-    icon: <DoorOpen className="size-4" aria-hidden />,
     operations: [
       DriverOperation.readDoorSettings,
       DriverOperation.writeDoorSettings,
@@ -312,7 +279,6 @@ const LIVE_TABS: readonly LiveTab[] = [
   {
     id: 'push',
     labelKey: 'device.editor.tab.push',
-    icon: <Radio className="size-4" aria-hidden />,
     operations: [
       DriverOperation.readCallbackTargets,
       DriverOperation.configureCallback,
@@ -322,7 +288,6 @@ const LIVE_TABS: readonly LiveTab[] = [
   {
     id: 'diagnostics',
     labelKey: 'device.editor.tab.diagnostics',
-    icon: <Stethoscope className="size-4" aria-hidden />,
     operations: [DriverOperation.readDiagnostics, DriverOperation.reboot],
   },
 ];
@@ -460,70 +425,29 @@ function useSnapshotAges(deviceId: number, viaAgent: boolean): Record<string, Sn
 }
 
 /**
- * Why this tab is empty, and where the answer actually lives.
+ * Values that have stopped arriving from a connector.
  *
- * One note instead of a red error strip. The distinction the screen has to carry is that nothing
- * is broken: a connector terminal is reached by commands it collects, so live reads have no
- * mechanism, and the values an operator came here for are on the device list — reported by the
- * connector on every heartbeat.
- *
- * Deliberately not `tone="danger"`. Red is for a unit at fault, and using it for a permanent
- * property of the topology teaches operators to ignore red on this screen.
+ * Only the fault is printed. That a connector terminal is read by its connector is how it works, and
+ * that is said behind the "i" beside the time of the reading.
  */
-function ConnectorManagedNote({
-  device,
-  writable = false,
-  age,
-}: {
-  device: DeviceRecord;
-  /** True where the tab also offers a write, so the queueing delay is worth stating. */
-  writable?: boolean;
-  /** This tab's snapshot, so a failed refresh can be named beside the values it did not replace. */
-  age?: SnapshotAge | undefined;
-}): ReactNode {
-  const stale = age?.error ?? null;
-
+function StaleNote({ age }: { age: SnapshotAge | undefined }): ReactNode {
+  const reason = age?.error ?? null;
+  if (reason === null) return null;
   return (
-    <>
-      <PanelNote tone="info" icon={<Satellite className="size-3.5" aria-hidden />}>
-        <T k="device.editor.viaAgent.read" vars={{ agent: device.agent?.name ?? '' }} />
-        {writable && (
-          <>
-            {' '}
-            <T k="device.editor.viaAgent.write" />
-          </>
-        )}
-      </PanelNote>
-
-      {/*
-        Its own strip, and amber where the first is neutral.
-        Values arriving from a connector is how this screen works; values that have stopped
-        arriving is a fault, and collapsing the two into one note would hide the second inside
-        an explanation somebody has already learned to skip.
-      */}
-      {stale !== null && (
-        <PanelNote
-          tone="warn"
-          className="mt-2"
-          icon={<TriangleAlert className="size-3.5" aria-hidden />}
-        >
-          <T k="device.editor.viaAgent.stale" vars={{ reason: stale }} />
-        </PanelNote>
-      )}
-    </>
+    <Note tone="danger">
+      <T k="device.editor.viaAgent.stale" vars={{ reason }} />
+    </Note>
   );
 }
 
 /**
- * The heading every live tab opens with.
- *
- * Carries the read time and the reload control, so no tab has to decide where to put
- * them and they cannot end up in different corners on different tabs.
+ * The line every live tab opens with: when its values were read, and how to read them again.
  */
 function LiveSection({
   titleKey,
   subtitleKey,
-  icon,
+  device,
+  writable = false,
   readAt,
   loading,
   onReload,
@@ -531,7 +455,9 @@ function LiveSection({
 }: {
   titleKey: LabelKey;
   subtitleKey: LabelKey;
-  icon: ReactNode;
+  device: DeviceRecord;
+  /** True where the tab also offers a write, so the queueing delay is worth stating. */
+  writable?: boolean;
   readAt: Date | null;
   loading: boolean;
   onReload: () => void;
@@ -546,46 +472,77 @@ function LiveSection({
    */
   snapshotAt?: string | null;
 }): ReactNode {
+  const { t } = useLabels();
   return (
-    <PanelSection
-      icon={icon}
-      title={<T k={titleKey} />}
-      subtitle={<T k={subtitleKey} />}
-      action={
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-500">
-            {snapshotAt !== undefined && snapshotAt !== null ? (
-              /* Named differently from a live reading, because it is not one. */
-              <T
-                k="device.editor.live.snapshotAt"
-                vars={{ time: formatDateTime(snapshotAt) }}
-              />
-            ) : readAt === null ? (
-              <T k="device.editor.live.reading" />
-            ) : (
-              <T
-                k="device.editor.live.readAt"
-                vars={{ time: formatTime(readAt.toISOString()) }}
-              />
+    <div className="flex items-center gap-0.5 px-4 py-2 text-[13px] text-slate-600 md:px-6">
+      <span>
+        {snapshotAt !== undefined && snapshotAt !== null ? (
+          /* Named differently from a live reading, because it is not one. */
+          <T k="device.editor.live.snapshotAt" vars={{ time: formatDateTime(snapshotAt) }} />
+        ) : readAt !== null ? (
+          <T k="device.editor.live.readAt" vars={{ time: formatTime(readAt.toISOString()) }} />
+        ) : loading ? (
+          <T k="device.editor.live.reading" />
+        ) : (
+          <T k={titleKey} />
+        )}
+      </span>
+      <InfoTip
+        label={<T k={titleKey} />}
+        text={
+          <>
+            <T k={subtitleKey} />
+            {device.agentId !== null && (
+              <>
+                {' '}
+                <T k="device.editor.viaAgent.read" vars={{ agent: device.agent?.name ?? '' }} />
+                {writable && (
+                  <>
+                    {' '}
+                    <T k="device.editor.viaAgent.write" />
+                  </>
+                )}
+              </>
             )}
-          </span>
-          <Button variant="ghost" onClick={onReload} disabled={loading}>
-            <Activity className={loading ? 'size-4 animate-pulse' : 'size-4'} aria-hidden />
-            <T k="device.editor.live.reload" />
-          </Button>
-        </div>
-      }
-    />
+          </>
+        }
+      />
+      <IconAction label={t('device.editor.live.reload')} disabled={loading} onClick={onReload}>
+        <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} aria-hidden />
+      </IconAction>
+    </div>
+  );
+}
+
+/** The button that commits a tab, beside the page title, with what it does behind its "i". */
+function Commit({
+  slot,
+  hint,
+  children,
+  ...button
+}: {
+  slot: HTMLElement | null;
+  hint: LabelKey;
+  children: ReactNode;
+  busy: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}): ReactNode {
+  return (
+    <SheetActions slot={slot}>
+      <span className="flex items-center gap-1">
+        <InfoTip label={children} text={<T k={hint} />} />
+        <SheetButton tone="primary" {...button}>
+          {children}
+        </SheetButton>
+      </span>
+    </SheetActions>
   );
 }
 
 /** Shown in place of controls the firmware does not report. */
 function Unsupported({ children }: { children?: ReactNode }): ReactNode {
-  return (
-    <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-      {children ?? <T k="device.editor.live.unsupported" />}
-    </PanelNote>
-  );
+  return <Note>{children ?? <T k="device.editor.live.unsupported" />}</Note>;
 }
 
 /**
@@ -599,7 +556,7 @@ function Unsupported({ children }: { children?: ReactNode }): ReactNode {
  */
 function ReadOnlyNote({ actionKey }: { actionKey: LabelKey }): ReactNode {
   return (
-    <PanelNote icon={<ShieldCheck className="size-3.5" aria-hidden />}>
+    <Note>
       <T
         k="device.editor.readOnly"
         vars={{
@@ -610,7 +567,7 @@ function ReadOnlyNote({ actionKey }: { actionKey: LabelKey }): ReactNode {
           ),
         }}
       />
-    </PanelNote>
+    </Note>
   );
 }
 
@@ -619,10 +576,11 @@ function ReadOnlyNote({ actionKey }: { actionKey: LabelKey }): ReactNode {
 // ---------------------------------------------------------------------------
 
 function ConnectionTab({
+  actions,
   device,
   hiddenTabs,
   onSaved,
-}: {
+}: SheetProps & {
   device: DeviceRecord;
   /**
    * Tabs this protocol does not have, named here because this one is always present.
@@ -730,6 +688,37 @@ function ConnectionTab({
       .catch(() => undefined);
   }, []);
 
+  /* Against the record as it was last read, which a save reads again. */
+  const dirty =
+    name.trim() !== device.name ||
+    host.trim() !== device.host ||
+    port !== String(device.port) ||
+    useHttps !== device.useHttps ||
+    verifyTls !== device.verifyTls ||
+    username.trim() !== (device.username ?? '') ||
+    password !== '' ||
+    serialNumber.trim() !== (device.serialNumber ?? '') ||
+    doorNo !== String(device.doorNo) ||
+    active !== device.active ||
+    locationId !== (device.locationId === null ? '' : String(device.locationId)) ||
+    agentId !== (device.agentId === null ? '' : String(device.agentId));
+
+  function discard(): void {
+    setName(device.name);
+    setHost(device.host);
+    setPort(String(device.port));
+    setUseHttps(device.useHttps);
+    setVerifyTls(device.verifyTls);
+    setUsername(device.username ?? '');
+    setPassword('');
+    setSerialNumber(device.serialNumber ?? '');
+    setDoorNo(String(device.doorNo));
+    setActive(device.active);
+    setLocationId(device.locationId === null ? '' : String(device.locationId));
+    setAgentId(device.agentId === null ? '' : String(device.agentId));
+    setError(null);
+  }
+
   async function submit(): Promise<void> {
     setBusy(true);
     setError(null);
@@ -802,117 +791,123 @@ function ConnectionTab({
 
   return (
     <>
-      <PanelSection
-        icon={<Plug className="size-4" aria-hidden />}
-        title={<T k="device.editor.connection.title" />}
-        subtitle={<T k="device.editor.connection.subtitle" />}
-      />
+      {editable && (
+        <SaveBar
+          slot={actions}
+          dirty={dirty}
+          busy={busy}
+          invalid={blocked}
+          onDiscard={discard}
+          onSave={() => void submit()}
+        />
+      )}
 
-      <SettingsStack>
-        <Feedback error={error} notice={notice} />
+      <Outcome error={error} notice={notice} />
 
-        {!editable && <ReadOnlyNote actionKey="action.edit" />}
+      {(!editable || device.capabilities === null) && (
+        <NoteStack>
+          {!editable && <ReadOnlyNote actionKey="action.edit" />}
+          {/* A record nothing can drive is one that will never record anything. */}
+          {device.capabilities === null && (
+            <Note>
+              <T k="device.editor.scope.none" vars={{ protocol: device.protocol }} />
+            </Note>
+          )}
+        </NoteStack>
+      )}
+
+      <SettingsGroup
+        title={<T k="device.editor.group.address" />}
+        subtitle={
+          <>
+            <T k="device.editor.connection.subtitle" /> <T k="device.editor.connection.hint" />
+          </>
+        }
+      >
+        <SettingRow label={<T k="device.editor.field.name" />} required>
+          <TextControl
+            label={t('device.editor.field.name')}
+            value={name}
+            disabled={!editable}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={t('device.editor.field.name.placeholder')}
+          />
+        </SettingRow>
 
         {/*
-          What this protocol can be managed with, when it is not all of it.
-
-          Two different facts, so two different tones. A protocol that simply has fewer concepts
-          than Hikvision is information — neutral. A terminal nothing in this system can drive is
-          a record that will never record anything, which is worth amber.
-        */}
-        {device.capabilities === null ? (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-            <T k="device.editor.scope.none" vars={{ protocol: device.protocol }} />
-          </PanelNote>
-        ) : (
-          hiddenTabs.length > 0 && (
-            <PanelNote tone="info" icon={<Satellite className="size-3.5" aria-hidden />}>
-              <T
-                k="device.editor.scope.limited"
-                vars={{
-                  protocol: device.protocol,
-                  // Joined from the same keys the strip renders, so the sentence cannot name a
-                  // tab differently from the tab.
-                  tabs: hiddenTabs.map((key) => t(key)).join(', '),
-                }}
-              />
-            </PanelNote>
-          )
-        )}
-
-        <SettingsGroup
-          title={<T k="device.editor.group.address" />}
-          icon={<Settings2 className="size-3.5" aria-hidden />}
-          action={
-            <span className="font-mono text-[11px] text-slate-500">
-              {useHttps ? 'https' : 'http'}://{host}:{port}
-            </span>
-          }
-        >
-          <SettingRow label={<T k="device.editor.field.name" />} required>
-            <TextControl
-              label={t('device.editor.field.name')}
-              value={name}
-              disabled={!editable}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t('device.editor.field.name.placeholder')}
-            />
-          </SettingRow>
-
-          {/*
             Read only, because the server refuses to change either. Shown rather than omitted:
             it is what decides how every other control on this page behaves, and an operator
             reading a terminal that has no password field needs to see why.
           */}
-          <SettingRow
-            label={<T k="device.editor.field.vendor" />}
-            hint={<T k="device.editor.field.vendor.hint" />}
-          >
-            <ControlGrid columns={2}>
-              <ControlCell caption={<T k="device.dialog.vendor" />}>
-                <StaticControl
-                  value={<TEnum k={VENDOR_LABELS[device.vendor]} fallback={device.vendor} />}
-                />
-              </ControlCell>
-              <ControlCell caption={<T k="device.dialog.protocol" />}>
-                <StaticControl
-                  mono
-                  value={<TEnum k={PROTOCOL_LABELS[device.protocol]} fallback={device.protocol} />}
-                />
-              </ControlCell>
-            </ControlGrid>
-          </SettingRow>
+        <SettingRow
+          label={<T k="device.editor.field.vendor" />}
+          hint={<T k="device.editor.field.vendor.hint" />}
+        >
+          <ControlGrid>
+            <ControlCell caption={<T k="device.dialog.vendor" />}>
+              <StaticControl
+                value={<TEnum k={VENDOR_LABELS[device.vendor]} fallback={device.vendor} />}
+              />
+            </ControlCell>
+            {/* Fewer tabs than another make has is how this protocol is, not a page half loaded. */}
+            <ControlCell
+              caption={<T k="device.dialog.protocol" />}
+              {...(device.capabilities !== null && hiddenTabs.length > 0
+                ? {
+                    hint: (
+                      <T
+                        k="device.editor.scope.limited"
+                        vars={{
+                          protocol: device.protocol,
+                          // Joined from the keys the strip renders, so a tab is never named
+                          // differently from itself.
+                          tabs: hiddenTabs.map((key) => t(key)).join(', '),
+                        }}
+                      />
+                    ),
+                  }
+                : {})}
+            >
+              <StaticControl
+                value={<TEnum k={PROTOCOL_LABELS[device.protocol]} fallback={device.protocol} />}
+              />
+            </ControlCell>
+          </ControlGrid>
+        </SettingRow>
 
-          <SettingRow
-            label={<T k="device.editor.field.host" />}
-            /*
+        <SettingRow
+          label={<T k="device.editor.field.host" />}
+          /*
               The address means two different things, so it is described two different ways.
               On ISAPI it is where the server dials. On a callback protocol nothing dials it — the
               terminal connects outward — so it is a diagnostic note of where the unit was last
               seen, which is what the add dialog already says.
             */
-            hint={
-              <T
-                k={
-                  needsCredentials
-                    ? 'device.editor.field.host.hint'
-                    : 'device.editor.field.host.hint.callback'
-                }
+          hint={
+            <T
+              k={
+                needsCredentials
+                  ? 'device.editor.field.host.hint'
+                  : 'device.editor.field.host.hint.callback'
+              }
+            />
+          }
+          required={needsCredentials}
+        >
+          <ControlGrid>
+            <ControlCell
+              caption={<T k="device.editor.field.host.caption" />}
+              className="lg:col-span-2"
+            >
+              <TextControl
+                label={t('device.editor.field.host')}
+                value={host}
+                disabled={!editable}
+                onChange={(event) => setHost(event.target.value)}
+                placeholder="192.168.1.250"
               />
-            }
-            required={needsCredentials}
-          >
-            <ControlGrid columns={3}>
-              <ControlCell caption={<T k="device.editor.field.host.caption" />} className="sm:col-span-2">
-                <TextControl
-                  label={t('device.editor.field.host')}
-                  value={host}
-                  disabled={!editable}
-                  onChange={(event) => setHost(event.target.value)}
-                  placeholder="192.168.1.250"
-                />
-              </ControlCell>
-              {/*
+            </ControlCell>
+            {/*
                 Port only where something dials the port.
 
                 A callback terminal is never connected to, so this field governed nothing — and it
@@ -921,21 +916,21 @@ function ConnectionTab({
                 decides nothing is worse than its absence, because somebody will change it and
                 then believe the terminal is being reached that way.
               */}
-              {needsCredentials && (
-                <ControlCell caption={<T k="device.editor.field.port" />}>
-                  <TextControl
-                    label={t('device.editor.field.port')}
-                    inputMode="numeric"
-                    value={port}
-                    disabled={!editable}
-                    onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
-                  />
-                </ControlCell>
-              )}
-            </ControlGrid>
-          </SettingRow>
+            {needsCredentials && (
+              <ControlCell caption={<T k="device.editor.field.port" />}>
+                <TextControl
+                  label={t('device.editor.field.port')}
+                  inputMode="numeric"
+                  value={port}
+                  disabled={!editable}
+                  onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
+                />
+              </ControlCell>
+            )}
+          </ControlGrid>
+        </SettingRow>
 
-          {/*
+        {/*
             Transport, for a protocol that has one to configure.
 
             Replaced rather than disabled on a callback terminal, for the same reason the
@@ -943,45 +938,43 @@ function ConnectionTab({
             for, which sends them looking for the permission. What takes their place says the
             terminal decides, which is the fact.
           */}
-          {needsCredentials ? (
-            <SettingRow
-              label={<T k="device.editor.field.tls" />}
-              hint={<T k="device.editor.field.tls.hint" />}
-            >
-              <ControlGrid columns={2}>
-                <ControlCell>
-                  <Switch
-                    checked={useHttps}
-                    disabled={!editable}
-                    onChange={(next) => {
-                      setUseHttps(next);
-                      setPort(next ? '443' : '80');
-                    }}
-                    label={t('device.editor.field.https')}
-                  />
-                </ControlCell>
-                <ControlCell>
-                  <Switch
-                    checked={verifyTls}
-                    disabled={!editable || !useHttps}
-                    onChange={setVerifyTls}
-                    label={t('device.editor.field.verifyTls')}
-                  />
-                </ControlCell>
-              </ControlGrid>
-            </SettingRow>
-          ) : (
-            <SettingRow
-              label={<T k="device.editor.field.tls" />}
-              hint={<T k="device.editor.field.tls.hint.callback" />}
-            >
-              <Unsupported>
-                <T k="device.editor.field.tls.callback" />
-              </Unsupported>
-            </SettingRow>
-          )}
+        {needsCredentials ? (
+          <SettingRow
+            label={<T k="device.editor.field.tls" />}
+            hint={<T k="device.editor.field.tls.hint" />}
+          >
+            <ControlGrid>
+              <ControlCell caption={<T k="device.editor.field.https" />}>
+                <Switch
+                  checked={useHttps}
+                  disabled={!editable}
+                  onChange={(next) => {
+                    setUseHttps(next);
+                    setPort(next ? '443' : '80');
+                  }}
+                  label={t('device.editor.field.https')}
+                />
+              </ControlCell>
+              <ControlCell caption={<T k="device.editor.field.verifyTls" />}>
+                <Switch
+                  checked={verifyTls}
+                  disabled={!editable || !useHttps}
+                  onChange={setVerifyTls}
+                  label={t('device.editor.field.verifyTls')}
+                />
+              </ControlCell>
+            </ControlGrid>
+          </SettingRow>
+        ) : (
+          <SettingRow
+            label={<T k="device.editor.field.tls" />}
+            hint={<T k="device.editor.field.tls.hint.callback" />}
+          >
+            <StaticControl value={<T k="device.editor.field.tls.callback" />} />
+          </SettingRow>
+        )}
 
-          {/*
+        {/*
             Who reaches this terminal. Placed in the address card because that is the question it
             answers — not in placement, which is about where the unit hangs on a wall.
 
@@ -991,30 +984,30 @@ function ConnectionTab({
             across two connectors without a line of code changing, which is the answer when one
             connector for a whole site is too much to lose at once.
           */}
-          <SettingRow
-            label={<T k="device.editor.field.agent" />}
-            hint={<T k="device.editor.field.agent.hint" />}
+        <SettingRow
+          label={<T k="device.editor.field.agent" />}
+          hint={<T k="device.editor.field.agent.hint" />}
+        >
+          <SelectControl
+            label={t('device.editor.field.agent')}
+            value={agentId}
+            disabled={!editable}
+            onChange={(event) => setAgentId(event.target.value)}
           >
-            <SelectControl
-              label={t('device.editor.field.agent')}
-              value={agentId}
-              disabled={!editable}
-              onChange={(event) => setAgentId(event.target.value)}
-            >
-              {/* Not a `FacetSelect`: empty is a real choice here, not the absence of a filter. */}
-              <option value="">{t('device.editor.field.agent.direct')}</option>
-              {agents.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.status === 'active'
-                    ? row.name
-                    : `${row.name} — ${t(AGENT_STATUS_LABELS[row.status] ?? 'agent.status.pending')}`}
-                </option>
-              ))}
-            </SelectControl>
-          </SettingRow>
-        </SettingsGroup>
+            {/* Not a `FacetSelect`: empty is a real choice here, not the absence of a filter. */}
+            <option value="">{t('device.editor.field.agent.direct')}</option>
+            {agents.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.status === 'active'
+                  ? row.name
+                  : `${row.name} — ${t(AGENT_STATUS_LABELS[row.status] ?? 'agent.status.pending')}`}
+              </option>
+            ))}
+          </SelectControl>
+        </SettingRow>
+      </SettingsGroup>
 
-        {/*
+      {/*
           The credentials card exists only for a protocol that authenticates with them.
 
           Replaced rather than disabled on the others. A greyed-out password field reads as a
@@ -1022,51 +1015,42 @@ function ConnectionTab({
           when in fact the protocol has no password to store. The card that takes its place
           says what identifies the unit instead.
         */}
-        {needsCredentials ? (
-          <SettingsGroup
-            title={<T k="device.editor.group.credentials" />}
-            icon={<ShieldCheck className="size-3.5" aria-hidden />}
-            action={
-              <span className="text-[11px] font-semibold tracking-wide text-emerald-700 uppercase">
-                <T k="device.editor.passwordStored" />
-              </span>
-            }
-          >
-            <SettingRow label={<T k="device.editor.field.username" />} required>
-              <TextControl
-                label={t('device.editor.field.username')}
-                value={username}
-                disabled={!editable}
-                onChange={(event) => setUsername(event.target.value)}
-              />
-            </SettingRow>
+      {needsCredentials ? (
+        <SettingsGroup
+          title={<T k="device.editor.group.credentials" />}
+          action={
+            <span>
+              <T k="device.editor.passwordStored" />
+            </span>
+          }
+        >
+          <SettingRow label={<T k="device.editor.field.username" />} required>
+            <TextControl
+              label={t('device.editor.field.username')}
+              value={username}
+              disabled={!editable}
+              onChange={(event) => setUsername(event.target.value)}
+            />
+          </SettingRow>
 
-            <SettingRow
-              label={<T k="device.editor.field.password" />}
-              hint={<T k="device.editor.field.password.hint" />}
-            >
-              <TextControl
-                label={t('device.editor.field.password')}
-                type="password"
-                value={password}
-                disabled={!editable}
-                autoComplete="new-password"
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••"
-              />
-            </SettingRow>
-          </SettingsGroup>
-        ) : (
-          <SettingsGroup
-            title={<T k="device.editor.group.identification" />}
-            icon={<ShieldCheck className="size-3.5" aria-hidden />}
-            action={
-              <span className="font-mono text-[11px] text-slate-500">
-                {device.serialNumber ?? '—'}
-              </span>
-            }
+          <SettingRow
+            label={<T k="device.editor.field.password" />}
+            hint={<T k="device.editor.field.password.hint" />}
           >
-            {/*
+            <TextControl
+              label={t('device.editor.field.password')}
+              type="password"
+              value={password}
+              disabled={!editable}
+              autoComplete="new-password"
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="••••••••"
+            />
+          </SettingRow>
+        </SettingsGroup>
+      ) : (
+        <SettingsGroup title={<T k="device.editor.group.identification" />}>
+          {/*
               Editable, which it was not.
 
               It was a `StaticControl` with a note saying the value would arrive on its own — so a
@@ -1074,37 +1058,33 @@ function ConnectionTab({
               offered no way to enter one. Nothing fills this in: the ingest path looks the
               terminal up by serial and writes nothing back.
             */}
-            <SettingRow
-              label={<T k="device.editor.field.serialIdentity" />}
-              hint={<T k="device.editor.field.serialIdentity.hint" />}
-              required
-            >
-              <TextControl
-                label={t('device.editor.field.serialIdentity')}
-                // An identifier with no spaces, and it gets read back character by character
-                // against a label on the unit.
-                className="font-mono"
-                value={serialNumber}
-                disabled={!editable}
-                onChange={(event) => setSerialNumber(event.target.value)}
-                placeholder={t('device.editor.field.serialIdentity.placeholder')}
-              />
-            </SettingRow>
+          <SettingRow
+            label={<T k="device.editor.field.serialIdentity" />}
+            hint={<T k="device.editor.field.serialIdentity.hint" />}
+            required
+          >
+            <TextControl
+              label={t('device.editor.field.serialIdentity')}
+              value={serialNumber}
+              disabled={!editable}
+              onChange={(event) => setSerialNumber(event.target.value)}
+              placeholder={t('device.editor.field.serialIdentity.placeholder')}
+            />
+          </SettingRow>
 
-            {serialNumber.trim() === '' && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                <T k="device.editor.field.serialIdentity.missing" />
-              </PanelNote>
-            )}
-          </SettingsGroup>
-        )}
+          {serialNumber.trim() === '' && (
+            <Note tone="danger">
+              <T k="device.editor.field.serialIdentity.missing" />
+            </Note>
+          )}
+        </SettingsGroup>
+      )}
 
-        <SettingsGroup
-          title={<T k="device.editor.group.placement" />}
-          icon={<DoorOpen className="size-3.5" aria-hidden />}
-          action={
-            <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-              {/*
+      <SettingsGroup
+        title={<T k="device.editor.group.placement" />}
+        action={
+          <span>
+            {/*
                 `assigned`, not `enrolled`, because these are not the Identity tab's numbers.
 
                 `device.enrolled` counts `device_enrolments` rows and `device.faceCapacity` is a
@@ -1113,77 +1093,57 @@ function ConnectionTab({
                 over two different facts meant that whichever one a translator had in mind, the
                 wording was wrong on the other tab.
               */}
-              <T
-                k="device.editor.assigned"
-                vars={{ enrolled: device.enrolled, capacity: device.faceCapacity }}
-              />
-            </span>
-          }
-        >
-          <SettingRow label={<T k="device.editor.field.location" />}>
-            <ControlGrid columns={2}>
-              <ControlCell caption={<T k="device.editor.field.location.caption" />}>
-                <SelectControl
-                  label={t('device.editor.field.location')}
-                  value={locationId}
-                  disabled={!editable}
-                  onChange={(event) => setLocationId(event.target.value)}
-                >
-                  <option value="">{t('device.editor.field.location.none')}</option>
-                  {locations.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.name}
-                    </option>
-                  ))}
-                </SelectControl>
-              </ControlCell>
-              <ControlCell
-                caption={<T k="device.editor.field.doorNo" />}
-                hint={<T k="device.editor.field.doorNo.hint" />}
-              >
-                <TextControl
-                  label={t('device.editor.field.doorNo')}
-                  inputMode="numeric"
-                  value={doorNo}
-                  disabled={!editable}
-                  onChange={(event) => setDoorNo(event.target.value.replace(/\D/g, ''))}
-                />
-              </ControlCell>
-            </ControlGrid>
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="device.editor.field.active" />}
-            hint={<T k="device.editor.field.active.hint" />}
-          >
-            <Switch
-              checked={active}
-              disabled={!editable}
-              onChange={setActive}
-              label={t('device.editor.field.active')}
+            <T
+              k="device.editor.assigned"
+              vars={{ enrolled: device.enrolled, capacity: device.faceCapacity }}
             />
-          </SettingRow>
-        </SettingsGroup>
-      </SettingsStack>
+          </span>
+        }
+      >
+        <SettingRow label={<T k="device.editor.field.location" />}>
+          <ControlGrid>
+            <ControlCell caption={<T k="device.editor.field.location.caption" />}>
+              <SelectControl
+                label={t('device.editor.field.location')}
+                value={locationId}
+                disabled={!editable}
+                onChange={(event) => setLocationId(event.target.value)}
+              >
+                <option value="">{t('device.editor.field.location.none')}</option>
+                {locations.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </SelectControl>
+            </ControlCell>
+            <ControlCell
+              caption={<T k="device.editor.field.doorNo" />}
+              hint={<T k="device.editor.field.doorNo.hint" />}
+            >
+              <TextControl
+                label={t('device.editor.field.doorNo')}
+                inputMode="numeric"
+                value={doorNo}
+                disabled={!editable}
+                onChange={(event) => setDoorNo(event.target.value.replace(/\D/g, ''))}
+              />
+            </ControlCell>
+          </ControlGrid>
+        </SettingRow>
 
-      <PanelActions hint={<T k="device.editor.connection.hint" />}>
-        <Button
-          onClick={() => void submit()}
-          disabled={busy || !editable || blocked !== null}
-          /*
-            The reason, on the control somebody reaches for.
-
-            Correcting a wrong address on a callback terminal whose serial has never been filled in
-            used to meet a Save that did nothing, with the amber strip about the serial sitting in a
-            card further up the page and reading as unrelated. Naming it here is what connects the
-            two.
-          */
-          {...(blocked === null ? {} : { title: blocked })}
+        <SettingRow
+          label={<T k="device.editor.field.active" />}
+          hint={<T k="device.editor.field.active.hint" />}
         >
-          <Save className="size-4" aria-hidden />
-          <T k="device.editor.save" />
-        </Button>
-      </PanelActions>
+          <Switch
+            checked={active}
+            disabled={!editable}
+            onChange={setActive}
+            label={t('device.editor.field.active')}
+          />
+        </SettingRow>
+      </SettingsGroup>
     </>
   );
 }
@@ -1241,174 +1201,158 @@ function IdentityTab({ device }: { device: DeviceRecord }): ReactNode {
   return (
     <>
       <LiveSection
-        icon={<Search className="size-4" aria-hidden />}
         titleKey="device.editor.identity.title"
         subtitleKey="device.editor.identity.subtitle"
+        device={device}
         readAt={readAt}
         loading={loading}
         onReload={() => void reload()}
         snapshotAt={ages['identity']?.readAt ?? null}
       />
 
-      <SettingsStack>
-        <Feedback error={error} />
+      <Outcome error={error} />
 
-        {viaAgent && <ConnectorManagedNote device={device} age={ages['identity']} />}
+      <NoteStack>
+        <StaleNote age={ages['identity']} />
+      </NoteStack>
 
-        {swapped && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-            <T
-              k="device.editor.identity.serialMismatch"
-              vars={{
-                live: data.info.serialNumber,
-                stored: data.record.serialNumber ?? '',
-              }}
-            />
-          </PanelNote>
-        )}
+      {swapped && (
+        <Note tone="danger">
+          <T
+            k="device.editor.identity.serialMismatch"
+            vars={{
+              live: data.info.serialNumber,
+              stored: data.record.serialNumber ?? '',
+            }}
+          />
+        </Note>
+      )}
 
-        <SettingsGroup
-          title={<T k="device.editor.identity.group.unit" />}
-          icon={<Settings2 className="size-3.5" aria-hidden />}
-          action={
-            <span className="font-mono text-[11px] text-slate-500">
-              {data?.info.firmware ?? '—'}
-            </span>
-          }
-        >
-          <SettingRow label={<T k="device.editor.identity.model" />}>
-            <ControlGrid columns={2}>
-              <ControlCell caption={<T k="device.editor.identity.model.caption" />}>
-                <StaticControl value={data?.info.model ?? '—'} mono />
-              </ControlCell>
-              <ControlCell caption={<T k="device.editor.identity.deviceName" />}>
-                <StaticControl value={data?.info.name ?? '—'} />
-              </ControlCell>
-            </ControlGrid>
-          </SettingRow>
+      <SettingsGroup title={<T k="device.editor.identity.group.unit" />}>
+        <SettingRow label={<T k="device.editor.identity.model" />}>
+          <ControlGrid>
+            <ControlCell caption={<T k="device.editor.identity.model.caption" />}>
+              <StaticControl value={data?.info.model ?? '—'} />
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.identity.deviceName" />}>
+              <StaticControl value={data?.info.name ?? '—'} />
+            </ControlCell>
+          </ControlGrid>
+        </SettingRow>
 
-          <SettingRow label={<T k="device.editor.identity.firmware" />}>
-            <ControlGrid columns={2}>
-              <ControlCell caption={<T k="device.editor.identity.firmware.caption" />}>
-                <StaticControl value={data?.info.firmware ?? '—'} mono />
-              </ControlCell>
-              <ControlCell caption={<T k="device.editor.identity.mac" />}>
-                {/*
+        <SettingRow label={<T k="device.editor.identity.firmware" />}>
+          <ControlGrid>
+            <ControlCell caption={<T k="device.editor.identity.firmware.caption" />}>
+              <StaticControl value={data?.info.firmware ?? '—'} />
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.identity.mac" />}>
+              {/*
                   The firmware release date used to sit here. It was a Hikvision-only field, so
                   the cell would be empty on every other vendor — and the MAC address is both
                   reported by all of them and the more useful thing to see next to a serial
                   number when identifying which box is at an address.
                 */}
-                <StaticControl value={data?.info.macAddress ?? '—'} mono />
-              </ControlCell>
-            </ControlGrid>
-          </SettingRow>
+              <StaticControl value={data?.info.macAddress ?? '—'} />
+            </ControlCell>
+          </ControlGrid>
+        </SettingRow>
 
-          <SettingRow
-            label={<T k="device.editor.identity.serial" />}
-            hint={<T k="device.editor.identity.serial.hint" />}
-          >
-            <ControlGrid columns={2}>
-              <ControlCell caption={<T k="device.editor.identity.serial.live" />}>
-                <StaticControl
-                  value={data?.info.serialNumber ?? '—'}
-                  mono
-                  tone={swapped ? 'danger' : 'neutral'}
-                />
-              </ControlCell>
-              <ControlCell caption={<T k="device.editor.identity.mac" />}>
-                <StaticControl value={data?.info.macAddress ?? '—'} mono />
-              </ControlCell>
-            </ControlGrid>
-          </SettingRow>
-        </SettingsGroup>
+        <SettingRow
+          label={<T k="device.editor.identity.serial" />}
+          hint={<T k="device.editor.identity.serial.hint" />}
+        >
+          <StaticControl
+            value={data?.info.serialNumber ?? '—'}
+            tone={swapped ? 'danger' : 'neutral'}
+          />
+        </SettingRow>
+      </SettingsGroup>
 
-        <SettingsGroup
-          title={<T k="device.editor.identity.group.credentials" />}
-          icon={<ShieldCheck className="size-3.5" aria-hidden />}
-          action={
-            <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-              {/*
+      <SettingsGroup
+        title={<T k="device.editor.identity.group.credentials" />}
+        action={
+          <span>
+            {/*
                 Capacity alone where the enrolled count cannot be read.
 
                 `counts?.people ?? 0` put "0/3000 didaftar" directly above the statement that this
                 protocol has no endpoint which enumerates its users — a number nobody read,
                 asserted in the one place somebody checks before concluding the unit is empty.
               */}
-              {countsUnreadable ? (
-                <T
-                  k="device.editor.capacityOnly"
-                  vars={{ capacity: data?.capacity?.faces ?? device.faceCapacity }}
-                />
-              ) : (
-                <T
-                  k="device.editor.enrolled"
-                  vars={{
-                    enrolled: counts?.people ?? 0,
-                    capacity: data?.capacity?.faces ?? device.faceCapacity,
-                  }}
-                />
-              )}
-            </span>
-          }
-        >
-          {/*
+            {countsUnreadable ? (
+              <T
+                k="device.editor.capacityOnly"
+                vars={{ capacity: data?.capacity?.faces ?? device.faceCapacity }}
+              />
+            ) : (
+              <T
+                k="device.editor.enrolled"
+                vars={{
+                  enrolled: counts?.people ?? 0,
+                  capacity: data?.capacity?.faces ?? device.faceCapacity,
+                }}
+              />
+            )}
+          </span>
+        }
+      >
+        {/*
             The breakdown, or the statement that there is none.
 
             Four em dashes would read as "not measured yet" and invite a reload that can never
             produce a number — this protocol has no endpoint that enumerates its users at all.
           */}
-          {countsUnreadable ? (
-            <Unsupported>
-              <T k="device.editor.identity.noCounts" />
-            </Unsupported>
-          ) : (
-            <SettingRow
-              label={<T k="device.editor.identity.users" />}
-              hint={<T k="device.editor.identity.users.hint" />}
-            >
-              <ControlGrid columns={4}>
-                <ControlCell caption={<T k="device.editor.identity.users.caption" />}>
-                  <StaticControl value={String(counts?.people ?? '—')} mono />
-                </ControlCell>
-                {/*
+        {countsUnreadable ? (
+          <Unsupported>
+            <T k="device.editor.identity.noCounts" />
+          </Unsupported>
+        ) : (
+          <SettingRow
+            label={<T k="device.editor.identity.users" />}
+            hint={<T k="device.editor.identity.users.hint" />}
+          >
+            <ControlGrid>
+              <ControlCell caption={<T k="device.editor.identity.users.caption" />}>
+                <StaticControl value={String(counts?.people ?? '—')} />
+              </ControlCell>
+              {/*
                   An em dash where a protocol reports a total but does not break it down by
                   credential, which is a different statement from zero. Printing 0 would assert
                   that nobody on the unit has a face enrolled.
                 */}
-                <ControlCell caption={<T k="device.editor.identity.withFace" />}>
-                  <StaticControl value={String(counts?.withFace ?? '—')} mono />
-                </ControlCell>
-                <ControlCell caption={<T k="device.editor.identity.withFingerprint" />}>
-                  <StaticControl value={String(counts?.withFingerprint ?? '—')} mono />
-                </ControlCell>
-                <ControlCell caption={<T k="device.editor.identity.withCard" />}>
-                  <StaticControl value={String(counts?.withCard ?? '—')} mono />
-                </ControlCell>
-              </ControlGrid>
-            </SettingRow>
-          )}
+              <ControlCell caption={<T k="device.editor.identity.withFace" />}>
+                <StaticControl value={String(counts?.withFace ?? '—')} />
+              </ControlCell>
+              <ControlCell caption={<T k="device.editor.identity.withFingerprint" />}>
+                <StaticControl value={String(counts?.withFingerprint ?? '—')} />
+              </ControlCell>
+              <ControlCell caption={<T k="device.editor.identity.withCard" />}>
+                <StaticControl value={String(counts?.withCard ?? '—')} />
+              </ControlCell>
+            </ControlGrid>
+          </SettingRow>
+        )}
 
-          {noCredentials && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-              <T k="device.editor.identity.noCredentials" vars={{ count: counts?.people ?? 0 }} />
-            </PanelNote>
-          )}
+        {noCredentials && (
+          <Note tone="danger">
+            <T k="device.editor.identity.noCredentials" vars={{ count: counts?.people ?? 0 }} />
+          </Note>
+        )}
 
-          {/*
+        {/*
             Read here because this is where somebody looks at face counts and concludes they can
             add one. The driver declares the operation and this unit cannot perform it, so the
             reason belongs beside the figure rather than only on the Biometrics screen, where it
             arrives after the attempt has already failed.
           */}
-          {faceReason !== null && (
-            <PanelNote tone="warn" icon={<ScanFace className="size-3.5" aria-hidden />}>
-              <Reason reason={faceReason} />
-            </PanelNote>
-          )}
-        </SettingsGroup>
+        {faceReason !== null && (
+          <Note>
+            <Reason reason={faceReason} />
+          </Note>
+        )}
+      </SettingsGroup>
 
-        {/*
+      {/*
           Omitted where the protocol cannot be asked about face libraries at all.
 
           The note inside says enrolment will fail until the libraries are sorted out, which is
@@ -1417,44 +1361,39 @@ function IdentityTab({ device }: { device: DeviceRecord }): ReactNode {
           fault that does not exist. The reported capacity is still on this tab, in the credentials
           group's own heading.
         */}
-        {!undeclared(device, DriverOperation.readFaceStores) && (
-          <SettingsGroup
-            title={<T k="device.editor.identity.group.library" />}
-            icon={<Search className="size-3.5" aria-hidden />}
-          >
-            {data !== null && data.libraries.length === 0 ? (
-              <Unsupported>
-                <T k="device.editor.identity.noLibrary" />
-              </Unsupported>
-            ) : (
-              <SettingRow
-                label={<T k="device.editor.identity.libraries" />}
-                hint={<T k="device.editor.identity.libraries.hint" />}
-              >
-                <ControlGrid columns={2}>
-                  <ControlCell caption={<T k="device.editor.identity.libraries.caption" />}>
-                    <StaticControl
-                      value={
-                        data === null
-                          ? '—'
-                          : data.libraries
-                              .map((library) =>
-                                library.name === null ? library.id : `${library.id}:${library.name}`,
-                              )
-                              .join(', ')
-                      }
-                      mono
-                    />
-                  </ControlCell>
-                  <ControlCell caption={<T k="device.editor.identity.capacity" />}>
-                    <StaticControl value={String(data?.capacity?.faces ?? '—')} mono />
-                  </ControlCell>
-                </ControlGrid>
-              </SettingRow>
-            )}
-          </SettingsGroup>
-        )}
-      </SettingsStack>
+      {!undeclared(device, DriverOperation.readFaceStores) && (
+        <SettingsGroup title={<T k="device.editor.identity.group.library" />}>
+          {data !== null && data.libraries.length === 0 ? (
+            <Unsupported>
+              <T k="device.editor.identity.noLibrary" />
+            </Unsupported>
+          ) : (
+            <SettingRow
+              label={<T k="device.editor.identity.libraries" />}
+              hint={<T k="device.editor.identity.libraries.hint" />}
+            >
+              <ControlGrid>
+                <ControlCell caption={<T k="device.editor.identity.libraries.caption" />}>
+                  <StaticControl
+                    value={
+                      data === null
+                        ? '—'
+                        : data.libraries
+                            .map((library) =>
+                              library.name === null ? library.id : `${library.id}:${library.name}`,
+                            )
+                            .join(', ')
+                    }
+                  />
+                </ControlCell>
+                <ControlCell caption={<T k="device.editor.identity.capacity" />}>
+                  <StaticControl value={String(data?.capacity?.faces ?? '—')} />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+          )}
+        </SettingsGroup>
+      )}
     </>
   );
 }
@@ -1463,7 +1402,7 @@ function IdentityTab({ device }: { device: DeviceRecord }): ReactNode {
 // Tab 3 — Clock
 // ---------------------------------------------------------------------------
 
-function ClockTab({ device }: { device: DeviceRecord }): ReactNode {
+function ClockTab({ actions, device }: SheetProps & { device: DeviceRecord }): ReactNode {
   /** A connector collects commands and does not serve reads, so none is attempted. */
   const viaAgent = device.agentId !== null;
   /** Empty for a direct terminal, where every read is live and there is no 'as of' to show. */
@@ -1485,7 +1424,6 @@ function ClockTab({ device }: { device: DeviceRecord }): ReactNode {
   );
 
   const [ntpHost, setNtpHost] = useState('');
-  const [ntpPort, setNtpPort] = useState('123');
   const [interval, setInterval] = useState('60');
   const [timeZone, setTimeZone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1504,7 +1442,6 @@ function ClockTab({ device }: { device: DeviceRecord }): ReactNode {
     const slot = data.servers[0];
     if (slot !== undefined) {
       setNtpHost(slot.ipAddress ?? slot.hostName ?? '');
-      setNtpPort(String(slot.portNo));
       setInterval(String(slot.synchronizeInterval));
     }
     // `?? ''` because a protocol that reports no zone leaves this null, and the field is a
@@ -1569,245 +1506,212 @@ function ClockTab({ device }: { device: DeviceRecord }): ReactNode {
   return (
     <>
       <LiveSection
-        icon={<Clock className="size-4" aria-hidden />}
         titleKey="device.editor.clock.title"
         subtitleKey="device.editor.clock.subtitle"
+        device={device}
+        writable
         readAt={readAt}
         loading={loading}
         onReload={() => void reload()}
         snapshotAt={ages['clock']?.readAt ?? null}
       />
 
-      <SettingsStack>
-        <Feedback error={error ?? writeError} notice={notice} />
+      <Outcome error={error ?? writeError} notice={notice} />
 
-        {viaAgent && <ConnectorManagedNote device={device} writable age={ages['clock']} />}
-
+      <NoteStack>
+        <StaleNote age={ages['clock']} />
         {!permitted && <ReadOnlyNote actionKey="perm.action.clock" />}
+      </NoteStack>
 
-        <PanelNote
-          tone={drifting ? 'warn' : 'info'}
-          icon={<Clock className="size-3.5" aria-hidden />}
+      <SettingsGroup
+        title={<T k="device.editor.clock.group.state" />}
+        subtitle={<T k="device.editor.clock.silentNote" />}
+        action={
+          <span className={data?.manualClock === true ? 'text-rose-700' : undefined}>
+            {data?.timeMode ?? '—'}
+          </span>
+        }
+      >
+        <SettingRow
+          label={<T k="device.editor.clock.drift" />}
+          hint={<T k="device.editor.clock.drift.hint" />}
         >
-          <T k="device.editor.clock.silentNote" />
-        </PanelNote>
+          <ControlGrid>
+            <ControlCell caption={<T k="device.editor.clock.drift.caption" />}>
+              <StaticControl
+                tone={drifting ? 'danger' : 'neutral'}
+                value={
+                  data === null
+                    ? '—'
+                    : `${data.driftSeconds > 0 ? '+' : ''}${String(data.driftSeconds)}s`
+                }
+              />
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.clock.deviceTime" />}>
+              <StaticControl value={data === null ? '—' : formatDateTime(data.deviceTime)} />
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.clock.serverTime" />}>
+              <StaticControl value={data === null ? '—' : formatDateTime(data.serverTime)} />
+            </ControlCell>
+          </ControlGrid>
+        </SettingRow>
 
+        <SettingRow
+          wide
+          label={<T k="device.editor.clock.slots" />}
+          hint={<T k="device.editor.clock.slots.hint" />}
+        >
+          {data !== null && data.servers.length === 0 ? (
+            <StaticControl value={t('device.editor.clock.slots.none')} />
+          ) : (
+            <div>
+              {(data?.servers ?? []).map((slot) => (
+                <StaticControl
+                  key={slot.id}
+                  tone={slot.ipAddress === '192.0.0.64' ? 'danger' : 'neutral'}
+                  value={`#${slot.id} · ${slot.ipAddress ?? slot.hostName ?? '—'}:${String(
+                    slot.portNo,
+                  )} · ${String(slot.synchronizeInterval)} min`}
+                />
+              ))}
+            </div>
+          )}
+          {factoryPlaceholder && (
+            <p className="mt-1 text-[13px] text-rose-700">
+              <T k="device.editor.clock.slots.placeholder" />
+            </p>
+          )}
+        </SettingRow>
+      </SettingsGroup>
+
+      {/*
+          Omitted where the protocol has no NTP configuration at all, drawn with the driver's
+          reason where it has one this unit will not perform.
+        */}
+      {!ntpUndeclared && (
         <SettingsGroup
-          title={<T k="device.editor.clock.group.state" />}
-          icon={<Clock className="size-3.5" aria-hidden />}
-          action={
-            <span
-              className={
-                data?.manualClock === true
-                  ? 'text-[11px] font-semibold tracking-wide text-amber-700 uppercase'
-                  : 'text-[11px] font-semibold tracking-wide text-emerald-700 uppercase'
-              }
-            >
-              {data?.timeMode ?? '—'}
-            </span>
-          }
+          title={<T k="device.editor.clock.group.ntp" />}
+          subtitle={<T k="device.editor.clock.group.ntp.subtitle" />}
         >
+          {ntpReason !== null && (
+            <Note>
+              <Reason reason={ntpReason} />
+            </Note>
+          )}
+
           <SettingRow
-            label={<T k="device.editor.clock.drift" />}
-            hint={<T k="device.editor.clock.drift.hint" />}
+            label={<T k="device.editor.clock.ntpHost" />}
+            hint={<T k="device.editor.clock.ntpHost.hint" />}
+            required
           >
-            <ControlGrid columns={3}>
-              <ControlCell caption={<T k="device.editor.clock.drift.caption" />}>
-                <StaticControl
-                  mono
-                  tone={drifting ? 'warn' : 'success'}
-                  value={
-                    data === null
-                      ? '—'
-                      : `${data.driftSeconds > 0 ? '+' : ''}${String(data.driftSeconds)}s`
-                  }
+            <ControlGrid>
+              <ControlCell caption={<T k="device.editor.clock.ntpHost.caption" />}>
+                <TextControl
+                  label={t('device.editor.clock.ntpHost')}
+                  value={ntpHost}
+                  disabled={!allowed}
+                  onChange={(event) => setNtpHost(event.target.value)}
+                  placeholder="192.168.1.1"
                 />
               </ControlCell>
-              <ControlCell caption={<T k="device.editor.clock.deviceTime" />}>
-                <StaticControl
-                  mono
-                  value={data === null ? '—' : formatDateTime(data.deviceTime)}
-                />
+              <ControlCell caption={<T k="device.editor.clock.ntpPort" />}>
+                {/* Always written as this. It was a field whose value never reached the terminal. */}
+                <StaticControl value="123" />
               </ControlCell>
-              <ControlCell caption={<T k="device.editor.clock.serverTime" />}>
-                <StaticControl
-                  mono
-                  value={data === null ? '—' : formatDateTime(data.serverTime)}
+              <ControlCell
+                caption={<T k="device.editor.clock.ntpInterval" />}
+                hint={<T k="device.editor.clock.ntpInterval.hint" />}
+              >
+                <TextControl
+                  label={t('device.editor.clock.ntpInterval')}
+                  inputMode="numeric"
+                  value={interval}
+                  disabled={!allowed}
+                  onChange={(event) => setInterval(event.target.value.replace(/\D/g, ''))}
                 />
               </ControlCell>
             </ControlGrid>
           </SettingRow>
 
           <SettingRow
-            label={<T k="device.editor.clock.slots" />}
-            hint={<T k="device.editor.clock.slots.hint" />}
+            label={<T k="device.editor.clock.timeZone" />}
+            hint={<T k="device.editor.clock.timeZone.hint" />}
+            required
           >
-            {data !== null && data.servers.length === 0 ? (
-              <StaticControl value={t('device.editor.clock.slots.none')} />
-            ) : (
-              <div className="space-y-2">
-                {(data?.servers ?? []).map((slot) => (
-                  <StaticControl
-                    key={slot.id}
-                    mono
-                    tone={slot.ipAddress === '192.0.0.64' ? 'warn' : 'neutral'}
-                    value={`#${slot.id} · ${slot.ipAddress ?? slot.hostName ?? '—'}:${String(
-                      slot.portNo,
-                    )} · ${String(slot.synchronizeInterval)} min`}
-                  />
-                ))}
-              </div>
-            )}
-            {factoryPlaceholder && (
-              <p className="mt-1.5 text-xs text-amber-800">
-                <T k="device.editor.clock.slots.placeholder" />
-              </p>
-            )}
+            <ControlGrid>
+              <ControlCell caption={<T k="device.editor.clock.timeZone.caption" />}>
+                <TextControl
+                  label={t('device.editor.clock.timeZone')}
+                  value={timeZone}
+                  disabled={!allowed}
+                  onChange={(event) => setTimeZone(event.target.value)}
+                  placeholder="CST-8:00:00"
+                />
+              </ControlCell>
+              <ControlCell caption={<T k="device.editor.clock.orgTimeZone" />}>
+                <StaticControl value={data?.orgTimeZone ?? '—'} />
+              </ControlCell>
+            </ControlGrid>
           </SettingRow>
         </SettingsGroup>
+      )}
 
-        {/*
-          Omitted where the protocol has no NTP configuration at all, drawn with the driver's
-          reason where it has one this unit will not perform.
-        */}
-        {!ntpUndeclared && (
-          <SettingsGroup
-            title={<T k="device.editor.clock.group.ntp" />}
-            icon={<Radio className="size-3.5" aria-hidden />}
-            subtitle={<T k="device.editor.clock.group.ntp.subtitle" />}
-          >
-            {ntpReason !== null && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                <Reason reason={ntpReason} />
-              </PanelNote>
-            )}
-
-            <SettingRow
-              label={<T k="device.editor.clock.ntpHost" />}
-              hint={<T k="device.editor.clock.ntpHost.hint" />}
-              required
-            >
-              <ControlGrid columns={3}>
-                <ControlCell caption={<T k="device.editor.clock.ntpHost.caption" />}>
-                  <TextControl
-                    label={t('device.editor.clock.ntpHost')}
-                    value={ntpHost}
-                    disabled={!allowed}
-                    onChange={(event) => setNtpHost(event.target.value)}
-                    placeholder="192.168.1.1"
-                  />
-                </ControlCell>
-                <ControlCell caption={<T k="device.editor.clock.ntpPort" />}>
-                  <TextControl
-                    label={t('device.editor.clock.ntpPort')}
-                    inputMode="numeric"
-                    value={ntpPort}
-                    disabled={!allowed}
-                    onChange={(event) => setNtpPort(event.target.value.replace(/\D/g, ''))}
-                  />
-                </ControlCell>
-                <ControlCell
-                  caption={<T k="device.editor.clock.ntpInterval" />}
-                  hint={<T k="device.editor.clock.ntpInterval.hint" />}
-                >
-                  <TextControl
-                    label={t('device.editor.clock.ntpInterval')}
-                    inputMode="numeric"
-                    value={interval}
-                    disabled={!allowed}
-                    onChange={(event) => setInterval(event.target.value.replace(/\D/g, ''))}
-                  />
-                </ControlCell>
-              </ControlGrid>
-            </SettingRow>
-
-            <SettingRow
-              label={<T k="device.editor.clock.timeZone" />}
-              hint={<T k="device.editor.clock.timeZone.hint" />}
-              required
-            >
-              <ControlGrid columns={2}>
-                <ControlCell caption={<T k="device.editor.clock.timeZone.caption" />}>
-                  <TextControl
-                    label={t('device.editor.clock.timeZone')}
-                    value={timeZone}
-                    disabled={!allowed}
-                    onChange={(event) => setTimeZone(event.target.value)}
-                    placeholder="CST-8:00:00"
-                  />
-                </ControlCell>
-                <ControlCell caption={<T k="device.editor.clock.orgTimeZone" />}>
-                  <StaticControl value={data?.orgTimeZone ?? '—'} mono />
-                </ControlCell>
-              </ControlGrid>
-            </SettingRow>
-          </SettingsGroup>
-        )}
-
-        {/*
+      {/*
           Setting the clock by hand, where that is a thing this terminal can be asked.
 
           Omitted where the protocol has no such write; drawn disabled, with the driver's reason in
           the row's own hint, where it has one it will not perform — which is the connector case,
           and the reason there is that a queued timestamp is stale when it lands.
         */}
-        {!manualUndeclared && (
-          <SettingsGroup
-            title={<T k="device.editor.clock.group.manual" />}
-            icon={<TriangleAlert className="size-3.5" aria-hidden />}
-            subtitle={<T k="device.editor.clock.group.manual.subtitle" />}
-          >
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+      {!manualUndeclared && (
+        <SettingsGroup
+          title={<T k="device.editor.clock.group.manual" />}
+          subtitle={
+            <>
+              <T k="device.editor.clock.group.manual.subtitle" />{' '}
               <T k="device.editor.clock.manual.note" />
-            </PanelNote>
-            <SettingRow
-              label={<T k="device.editor.clock.manual.action" />}
-              hint={
-                manualReason === null ? (
-                  <T k="device.editor.clock.manual.action.hint" />
-                ) : (
-                  <Reason reason={manualReason} />
-                )
+            </>
+          }
+        >
+          <SettingRow
+            label={<T k="device.editor.clock.manual.action" />}
+            hint={<T k="device.editor.clock.manual.action.hint" />}
+            {...(manualReason === null ? {} : { note: <Reason reason={manualReason} /> })}
+          >
+            <SheetButton
+              onClick={() => void applyManual()}
+              disabled={
+                busy ||
+                !allowed ||
+                !canDo(device, DriverOperation.setClockManually) ||
+                timeZone.trim() === ''
               }
             >
-              <Button
-                variant="ghost"
-                onClick={() => void applyManual()}
-                disabled={
-                  busy ||
-                  !allowed ||
-                  !canDo(device, DriverOperation.setClockManually) ||
-                  timeZone.trim() === ''
-                }
-              >
-                <Clock className="size-4" aria-hidden />
-                <T k="device.editor.clock.manual.apply" />
-              </Button>
-            </SettingRow>
-          </SettingsGroup>
-        )}
-      </SettingsStack>
+              <T k="device.editor.clock.manual.apply" />
+            </SheetButton>
+          </SettingRow>
+        </SettingsGroup>
+      )}
 
       {/*
         The save strip goes with the NTP group it commits. A protocol with no NTP write has no use
         for it, and a Save button that is the only thing left on a tab is a button that refuses.
       */}
       {!ntpUndeclared && (
-        <PanelActions hint={<T k="device.editor.clock.hint" />}>
-          <Button
-            onClick={() => void applyNtp()}
-            disabled={
-              busy ||
-              !allowed ||
-              !canDo(device, DriverOperation.configureNtp) ||
-              ntpHost.trim() === '' ||
-              timeZone.trim() === ''
-            }
-          >
-            <Save className="size-4" aria-hidden />
-            <T k="device.editor.clock.apply" />
-          </Button>
-        </PanelActions>
+        <Commit
+          slot={actions}
+          hint="device.editor.clock.hint"
+          busy={busy}
+          onClick={() => void applyNtp()}
+          disabled={
+            !allowed ||
+            !canDo(device, DriverOperation.configureNtp) ||
+            ntpHost.trim() === '' ||
+            timeZone.trim() === ''
+          }
+        >
+          <T k="device.editor.clock.apply" />
+        </Commit>
       )}
     </>
   );
@@ -1817,7 +1721,7 @@ function ClockTab({ device }: { device: DeviceRecord }): ReactNode {
 // Tab 4 — Attendance mode
 // ---------------------------------------------------------------------------
 
-function AttendanceTab({ device }: { device: DeviceRecord }): ReactNode {
+function AttendanceTab({ actions, device }: SheetProps & { device: DeviceRecord }): ReactNode {
   /** A connector collects commands and does not serve reads, so none is attempted. */
   const viaAgent = device.agentId !== null;
   /** Empty for a direct terminal, where every read is live and there is no 'as of' to show. */
@@ -1888,110 +1792,97 @@ function AttendanceTab({ device }: { device: DeviceRecord }): ReactNode {
   return (
     <>
       <LiveSection
-        icon={<ClipboardList className="size-4" aria-hidden />}
         titleKey="device.editor.attendance.title"
         subtitleKey="device.editor.attendance.subtitle"
+        device={device}
+        writable
         readAt={readAt}
         loading={loading}
         onReload={() => void reload()}
         snapshotAt={ages['attendance']?.readAt ?? null}
       />
 
-      <SettingsStack>
-        <Feedback error={error ?? writeError} notice={notice} />
+      <Outcome error={error ?? writeError} notice={notice} />
 
-        {viaAgent && <ConnectorManagedNote device={device} writable age={ages['attendance']} />}
-
+      <NoteStack>
+        <StaleNote age={ages['attendance']} />
         {!permitted && <ReadOnlyNote actionKey="perm.action.terminalConfig" />}
+        {modeReason !== null && (
+          <Note>
+            <Reason reason={modeReason} />
+          </Note>
+        )}
+      </NoteStack>
 
-        <SettingsGroup
-          title={<T k="device.editor.attendance.group.mode" />}
-          icon={<ClipboardList className="size-3.5" aria-hidden />}
-          action={
-            <span className="font-mono text-[11px] tracking-wide text-slate-500 uppercase">
-              {data?.mode ?? '—'}
-            </span>
-          }
+      <SettingsGroup
+        title={<T k="device.editor.attendance.group.mode" />}
+        subtitle={<T k="device.editor.attendance.note" />}
+      >
+        <SettingRow
+          wide
+          label={<T k="device.editor.attendance.mode" />}
+          hint={<T k="device.editor.attendance.mode.hint" />}
         >
-          <SettingRow
-            label={<T k="device.editor.attendance.mode" />}
-            hint={<T k="device.editor.attendance.mode.hint" />}
-          >
-            <RadioControl
-              name="attendance-mode"
-              label={t('device.editor.attendance.mode')}
-              value={mode}
-              /* Locked where the mode cannot be written: a radio that moves and never commits
+          <RadioControl
+            name="attendance-mode"
+            label={t('device.editor.attendance.mode')}
+            value={mode}
+            /* Locked where the mode cannot be written: a radio that moves and never commits
                  reads as a save that failed silently. */
-              disabled={!allowed || loading || !canDo(device, DriverOperation.writeAttendanceMode)}
-              onChange={setMode}
-              options={options}
-            />
-          </SettingRow>
+            disabled={!allowed || loading || !canDo(device, DriverOperation.writeAttendanceMode)}
+            onChange={setMode}
+            options={options}
+          />
+        </SettingRow>
 
-          {/*
+        {/*
             Read and shown, never written. The firmware treats these as part of the mode's
             own definition and nothing in this application consumes them — a control that
             writes a setting nothing reads is a control that appears to work and does
             nothing, which is worse than no control.
           */}
-          <SettingRow
-            label={<T k="device.editor.attendance.derived" />}
-            hint={<T k="device.editor.attendance.derived.hint" />}
-          >
-            <ControlGrid columns={2}>
-              <ControlCell caption={<T k="device.editor.attendance.statusTime" />}>
-                <StaticControl
-                  mono
-                  value={data === null ? '—' : `${String(data.attendanceStatusTime)}s`}
-                />
-              </ControlCell>
-              <ControlCell caption={<T k="device.editor.attendance.reqStatus" />}>
-                <StaticControl
-                  value={
-                    data === null ? (
-                      '—'
-                    ) : (
-                      <T k={data.reqAttendanceStatus ? 'app.status.active' : 'app.status.inactive'} />
-                    )
-                  }
-                />
-              </ControlCell>
-            </ControlGrid>
-          </SettingRow>
-        </SettingsGroup>
-
-        <PanelNote icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-          <T k="device.editor.attendance.note" />
-        </PanelNote>
-      </SettingsStack>
+        <SettingRow
+          label={<T k="device.editor.attendance.derived" />}
+          hint={<T k="device.editor.attendance.derived.hint" />}
+        >
+          <ControlGrid>
+            <ControlCell caption={<T k="device.editor.attendance.statusTime" />}>
+              <StaticControl
+                value={data === null ? '—' : `${String(data.attendanceStatusTime)}s`}
+              />
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.attendance.reqStatus" />}>
+              <StaticControl
+                value={
+                  data === null ? (
+                    '—'
+                  ) : (
+                    <T k={data.reqAttendanceStatus ? 'app.status.active' : 'app.status.inactive'} />
+                  )
+                }
+              />
+            </ControlCell>
+          </ControlGrid>
+        </SettingRow>
+      </SettingsGroup>
 
       {/* Omitted where the protocol cannot be told how to label a scan — the radios above are
           then a read of what the unit chose, which is still worth showing. */}
       {!undeclared(device, DriverOperation.writeAttendanceMode) && (
-        <PanelActions
-          hint={
-            modeReason === null ? (
-              <T k="device.editor.attendance.hint" />
-            ) : (
-              <Reason reason={modeReason} />
-            )
+        <Commit
+          slot={actions}
+          hint="device.editor.attendance.hint"
+          busy={busy}
+          onClick={() => void submit()}
+          disabled={
+            !allowed ||
+            !canDo(device, DriverOperation.writeAttendanceMode) ||
+            mode === '' ||
+            mode === data?.mode
           }
         >
-          <Button
-            onClick={() => void submit()}
-            disabled={
-              busy ||
-              !allowed ||
-              !canDo(device, DriverOperation.writeAttendanceMode) ||
-              mode === '' ||
-              mode === data?.mode
-            }
-          >
-            <Save className="size-4" aria-hidden />
-            <T k="device.editor.attendance.apply" />
-          </Button>
-        </PanelActions>
+          <T k="device.editor.attendance.apply" />
+        </Commit>
       )}
     </>
   );
@@ -2001,7 +1892,7 @@ function AttendanceTab({ device }: { device: DeviceRecord }): ReactNode {
 // Tab 5 — Door and authentication
 // ---------------------------------------------------------------------------
 
-function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
+function DoorTab({ actions, device }: SheetProps & { device: DeviceRecord }): ReactNode {
   /** A connector collects commands and does not serve reads, so none is attempted. */
   const viaAgent = device.agentId !== null;
   /** Empty for a direct terminal, where every read is live and there is no 'as of' to show. */
@@ -2088,7 +1979,14 @@ function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
     const values =
       published.length > 0
         ? published
-        : [...DOCUMENTED_VERIFY_MODES, ...(current !== undefined && current !== null && !DOCUMENTED_VERIFY_MODES.includes(current) ? [current] : [])];
+        : [
+            ...DOCUMENTED_VERIFY_MODES,
+            ...(current !== undefined &&
+            current !== null &&
+            !DOCUMENTED_VERIFY_MODES.includes(current)
+              ? [current]
+              : []),
+          ];
 
     return values.map((value) => ({
       value,
@@ -2144,9 +2042,7 @@ function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
                   ...(disabledOpenDuration === ''
                     ? {}
                     : { disabledOpenDuration: Number(disabledOpenDuration) }),
-                  ...(alarmTimeout === ''
-                    ? {}
-                    : { magneticAlarmTimeout: Number(alarmTimeout) }),
+                  ...(alarmTimeout === '' ? {} : { magneticAlarmTimeout: Number(alarmTimeout) }),
                   ...(magneticType === '' ? {} : { magneticType }),
                 },
               }),
@@ -2158,12 +2054,8 @@ function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
                   ...(fingerprintLevel === ''
                     ? {}
                     : { fingerprintLevel: Number(fingerprintLevel) }),
-                  ...(faceThreshold === ''
-                    ? {}
-                    : { faceMatchThresholdN: Number(faceThreshold) }),
-                  ...(data.reader.livenessEnabled === null
-                    ? {}
-                    : { livingBodyDetect: liveness }),
+                  ...(faceThreshold === '' ? {} : { faceMatchThresholdN: Number(faceThreshold) }),
+                  ...(data.reader.livenessEnabled === null ? {} : { livingBodyDetect: liveness }),
                   ...(livenessLevel === '' ? {} : { liveDetLevel: livenessLevel }),
                 },
               }),
@@ -2211,165 +2103,100 @@ function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
   return (
     <>
       <LiveSection
-        icon={<DoorOpen className="size-4" aria-hidden />}
         titleKey="device.editor.door.title"
         subtitleKey="device.editor.door.subtitle"
+        device={device}
+        writable
         readAt={readAt}
         loading={loading}
         onReload={() => void reload()}
         snapshotAt={ages['door']?.readAt ?? null}
       />
 
-      <SettingsStack>
-        <Feedback error={error ?? writeError} notice={notice} />
+      <Outcome error={error ?? writeError} notice={notice} />
 
-        {viaAgent && <ConnectorManagedNote device={device} writable age={ages['door']} />}
-
+      <NoteStack>
+        <StaleNote age={ages['door']} />
         {!permitted && <ReadOnlyNote actionKey="perm.action.terminalConfig" />}
+      </NoteStack>
 
-        <SettingsGroup
-          title={<T k="device.editor.door.group.verify" />}
-          icon={<ShieldCheck className="size-3.5" aria-hidden />}
-          subtitle={<T k="device.editor.door.group.verify.subtitle" />}
-          action={
-            <span className="font-mono text-[11px] text-slate-500">
-              {data?.reader?.verifyMode ?? '—'}
-            </span>
-          }
-        >
-          {data !== null && data.reader === null ? (
-            <Unsupported>
-              <T k="device.editor.door.reader.unsupported" />
-            </Unsupported>
-          ) : (
-            <>
-              <SettingRow
-                label={<T k="device.editor.door.verifyMode" />}
-                hint={<T k="device.editor.door.verifyMode.hint" />}
-              >
-                <RadioControl
-                  name="verify-mode"
-                  label={t('device.editor.door.verifyMode')}
-                  value={verifyMode}
-                  disabled={!allowed}
-                  onChange={setVerifyMode}
-                  options={verifyOptions}
-                />
-                {!verifyModePublished && (
-                  <p className="mt-1.5 text-xs text-amber-800">
-                    <T k="device.editor.door.verifyMode.unpublished" />
-                  </p>
-                )}
-              </SettingRow>
-
-              <SettingRow
-                label={<T k="device.editor.door.modules" />}
-                hint={<T k="device.editor.door.modules.hint" />}
-              >
-                <StaticControl
-                  mono
-                  value={
-                    data === null || data.reader === null || data.reader.functions.length === 0
-                      ? '—'
-                      : data.reader.functions.join(' + ')
-                  }
-                />
-              </SettingRow>
-
-              <SettingRow
-                label={<T k="device.editor.door.thresholds" />}
-                hint={<T k="device.editor.door.thresholds.hint" />}
-              >
-                <ControlGrid columns={2}>
-                  <ControlCell
-                    caption={<T k="device.editor.door.faceThreshold" />}
-                    hint={<T k="device.editor.door.faceThreshold.hint" />}
-                  >
-                    <TextControl
-                      label={t('device.editor.door.faceThreshold')}
-                      inputMode="numeric"
-                      value={faceThreshold}
-                      disabled={!allowed}
-                      onChange={(event) => setFaceThreshold(event.target.value.replace(/\D/g, ''))}
-                    />
-                  </ControlCell>
-                  <ControlCell
-                    caption={<T k="device.editor.door.fingerprintLevel" />}
-                    hint={<T k="device.editor.door.fingerprintLevel.hint" />}
-                  >
-                    <SelectControl
-                      label={t('device.editor.door.fingerprintLevel')}
-                      value={fingerprintLevel}
-                      disabled={!allowed}
-                      onChange={(event) => setFingerprintLevel(event.target.value)}
-                    >
-                      <option value="">{t('device.editor.door.unchanged')}</option>
-                      {fingerprintLevels.map((level) => (
-                        <option key={level} value={level}>
-                          {level}
-                        </option>
-                      ))}
-                    </SelectControl>
-                  </ControlCell>
-                </ControlGrid>
-              </SettingRow>
-            </>
-          )}
-        </SettingsGroup>
-
-        {/*
-          Anti-spoofing, its own group rather than a row among the thresholds.
-          The probe found it switched off on the test unit, which means a photograph is
-          not being screened out — that is a security state, not a tuning knob.
-        */}
-        {data?.reader != null && (
-          <SettingsGroup
-            title={<T k="device.editor.door.group.liveness" />}
-            icon={<ScanFace className="size-3.5" aria-hidden />}
-            action={
-              <span
-                className={
-                  liveness
-                    ? 'text-[11px] font-semibold tracking-wide text-emerald-700 uppercase'
-                    : 'text-[11px] font-semibold tracking-wide text-rose-700 uppercase'
-                }
-              >
-                <T k={liveness ? 'app.status.active' : 'app.status.inactive'} />
-              </span>
-            }
-          >
-            {!liveness && (
-              <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                <T k="device.editor.door.liveness.offWarning" />
-              </PanelNote>
-            )}
-
+      <SettingsGroup
+        title={<T k="device.editor.door.group.verify" />}
+        subtitle={<T k="device.editor.door.group.verify.subtitle" />}
+      >
+        {data !== null && data.reader === null ? (
+          <Unsupported>
+            <T k="device.editor.door.reader.unsupported" />
+          </Unsupported>
+        ) : (
+          <>
             <SettingRow
-              label={<T k="device.editor.door.liveness" />}
-              hint={<T k="device.editor.door.liveness.hint" />}
+              wide
+              label={<T k="device.editor.door.verifyMode" />}
+              hint={
+                <>
+                  <T k="device.editor.door.verifyMode.hint" />
+                  {!verifyModePublished && (
+                    <>
+                      {' '}
+                      <T k="device.editor.door.verifyMode.unpublished" />
+                    </>
+                  )}
+                </>
+              }
             >
-              <Switch
-                checked={liveness}
-                disabled={!allowed || data.reader.livenessEnabled === null}
-                onChange={setLiveness}
-                label={t('device.editor.door.liveness')}
+              <RadioControl
+                name="verify-mode"
+                label={t('device.editor.door.verifyMode')}
+                value={verifyMode}
+                disabled={!allowed}
+                onChange={setVerifyMode}
+                options={verifyOptions}
               />
             </SettingRow>
 
             <SettingRow
-              label={<T k="device.editor.door.livenessLevel" />}
-              hint={<T k="device.editor.door.livenessLevel.hint" />}
+              label={<T k="device.editor.door.modules" />}
+              hint={<T k="device.editor.door.modules.hint" />}
             >
-              <ControlGrid columns={2}>
-                <ControlCell caption={<T k="device.editor.door.livenessLevel.caption" />}>
+              <StaticControl
+                value={
+                  data === null || data.reader === null || data.reader.functions.length === 0
+                    ? '—'
+                    : data.reader.functions.join(' + ')
+                }
+              />
+            </SettingRow>
+
+            <SettingRow
+              label={<T k="device.editor.door.thresholds" />}
+              hint={<T k="device.editor.door.thresholds.hint" />}
+            >
+              <ControlGrid>
+                <ControlCell
+                  caption={<T k="device.editor.door.faceThreshold" />}
+                  hint={<T k="device.editor.door.faceThreshold.hint" />}
+                >
+                  <TextControl
+                    label={t('device.editor.door.faceThreshold')}
+                    inputMode="numeric"
+                    value={faceThreshold}
+                    disabled={!allowed}
+                    onChange={(event) => setFaceThreshold(event.target.value.replace(/\D/g, ''))}
+                  />
+                </ControlCell>
+                <ControlCell
+                  caption={<T k="device.editor.door.fingerprintLevel" />}
+                  hint={<T k="device.editor.door.fingerprintLevel.hint" />}
+                >
                   <SelectControl
-                    label={t('device.editor.door.livenessLevel')}
-                    value={livenessLevel}
-                    disabled={!allowed || !liveness}
-                    onChange={(event) => setLivenessLevel(event.target.value)}
+                    label={t('device.editor.door.fingerprintLevel')}
+                    value={fingerprintLevel}
+                    disabled={!allowed}
+                    onChange={(event) => setFingerprintLevel(event.target.value)}
                   >
                     <option value="">{t('device.editor.door.unchanged')}</option>
-                    {livenessLevels.map((level) => (
+                    {fingerprintLevels.map((level) => (
                       <option key={level} value={level}>
                         {level}
                       </option>
@@ -2378,10 +2205,68 @@ function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
                 </ControlCell>
               </ControlGrid>
             </SettingRow>
-          </SettingsGroup>
+          </>
         )}
+      </SettingsGroup>
 
-        {/*
+      {/*
+          Anti-spoofing, its own group rather than a row among the thresholds.
+          The probe found it switched off on the test unit, which means a photograph is
+          not being screened out — that is a security state, not a tuning knob.
+        */}
+      {data?.reader != null && (
+        <SettingsGroup
+          title={<T k="device.editor.door.group.liveness" />}
+          action={
+            <span className={liveness ? undefined : 'text-rose-700'}>
+              <T k={liveness ? 'app.status.active' : 'app.status.inactive'} />
+            </span>
+          }
+        >
+          {!liveness && (
+            <Note tone="danger">
+              <T k="device.editor.door.liveness.offWarning" />
+            </Note>
+          )}
+
+          <SettingRow
+            label={<T k="device.editor.door.liveness" />}
+            hint={<T k="device.editor.door.liveness.hint" />}
+          >
+            <Switch
+              checked={liveness}
+              disabled={!allowed || data.reader.livenessEnabled === null}
+              onChange={setLiveness}
+              label={t('device.editor.door.liveness')}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label={<T k="device.editor.door.livenessLevel" />}
+            hint={<T k="device.editor.door.livenessLevel.hint" />}
+          >
+            <ControlGrid>
+              <ControlCell caption={<T k="device.editor.door.livenessLevel.caption" />}>
+                <SelectControl
+                  label={t('device.editor.door.livenessLevel')}
+                  value={livenessLevel}
+                  disabled={!allowed || !liveness}
+                  onChange={(event) => setLivenessLevel(event.target.value)}
+                >
+                  <option value="">{t('device.editor.door.unchanged')}</option>
+                  {livenessLevels.map((level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  ))}
+                </SelectControl>
+              </ControlCell>
+            </ControlGrid>
+          </SettingRow>
+        </SettingsGroup>
+      )}
+
+      {/*
           Both of the groups below are built on `AcsCfg`, and both are guarded on it being null —
           the way the reader and door groups guard on theirs.
 
@@ -2393,286 +2278,263 @@ function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
           it is null, so the switches wrote nothing and said nothing. An invented setting presented
           as current is worse than an empty card.
         */}
-        <SettingsGroup
-          title={<T k="device.editor.door.group.remote" />}
-          icon={<Radio className="size-3.5" aria-hidden />}
-          action={
-            data !== null && data.acs === null ? (
-              <span className="font-mono text-[11px] text-slate-500">—</span>
-            ) : (
-              <span
-                className={
-                  remoteCheck
-                    ? 'text-[11px] font-semibold tracking-wide text-amber-700 uppercase'
-                    : 'text-[11px] font-semibold tracking-wide text-emerald-700 uppercase'
-                }
-              >
-                <T
-                  k={remoteCheck ? 'device.editor.door.remote.on' : 'device.editor.door.remote.off'}
-                />
-              </span>
-            )
-          }
-        >
-          {data !== null && data.acs === null ? (
-            <Unsupported>
-              <T k="device.editor.door.acs.unread" />
-            </Unsupported>
+      <SettingsGroup
+        title={<T k="device.editor.door.group.remote" />}
+        action={
+          data !== null && data.acs === null ? (
+            <span>—</span>
           ) : (
-            <>
-              <SettingRow
-                label={<T k="device.editor.door.remoteCheck" />}
-                hint={<T k="device.editor.door.remoteCheck.hint" />}
-              >
-                <Switch
-                  checked={remoteCheck}
-                  disabled={!allowed}
-                  onChange={setRemoteCheck}
-                  label={t('device.editor.door.remoteCheck')}
-                />
-              </SettingRow>
-
-              <SettingRow label={<T k="device.editor.door.remoteDetail" />}>
-                <ControlGrid columns={2}>
-                  <ControlCell caption={<T k="device.editor.door.channel" />}>
-                    <StaticControl value={String(data?.acs?.checkChannelType ?? '—')} mono />
-                  </ControlCell>
-                  <ControlCell caption={<T k="device.editor.door.timeout" />}>
-                    <StaticControl value={String(data?.acs?.remoteCheckTimeout ?? '—')} mono />
-                  </ControlCell>
-                </ControlGrid>
-              </SettingRow>
-
-              {remoteCheck && (
-                <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                  <T k="device.editor.door.remoteWarning" />
-                </PanelNote>
-              )}
-            </>
-          )}
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="device.editor.door.group.behaviour" />}
-          icon={<DoorOpen className="size-3.5" aria-hidden />}
-          action={
-            <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-              <T k="device.editor.door.doorNo" vars={{ doorNo: data?.doorNo ?? device.doorNo }} />
+            <span className={remoteCheck ? 'text-rose-700' : undefined}>
+              <T
+                k={remoteCheck ? 'device.editor.door.remote.on' : 'device.editor.door.remote.off'}
+              />
             </span>
-          }
-        >
-          {data !== null && data.door === null ? (
-            <Unsupported>
-              <T k="device.editor.door.param.unsupported" />
-            </Unsupported>
-          ) : (
-            <>
-              <SettingRow
-                label={<T k="device.editor.door.timing" />}
-                hint={<T k="device.editor.door.timing.hint" />}
-              >
-                <ControlGrid columns={3}>
-                  <ControlCell
-                    caption={<T k="device.editor.door.openDuration" />}
-                    hint={<T k="device.editor.door.openDuration.hint" />}
-                  >
-                    <TextControl
-                      label={t('device.editor.door.openDuration')}
-                      inputMode="numeric"
-                      value={openDuration}
-                      disabled={!allowed}
-                      onChange={(event) => setOpenDuration(event.target.value.replace(/\D/g, ''))}
-                    />
-                  </ControlCell>
-                  <ControlCell
-                    caption={<T k="device.editor.door.disabledOpenDuration" />}
-                    hint={<T k="device.editor.door.disabledOpenDuration.hint" />}
-                  >
-                    <TextControl
-                      label={t('device.editor.door.disabledOpenDuration')}
-                      inputMode="numeric"
-                      value={disabledOpenDuration}
-                      disabled={!allowed}
-                      onChange={(event) =>
-                        setDisabledOpenDuration(event.target.value.replace(/\D/g, ''))
-                      }
-                    />
-                  </ControlCell>
-                  <ControlCell
-                    caption={<T k="device.editor.door.alarmTimeout" />}
-                    hint={<T k="device.editor.door.alarmTimeout.hint" />}
-                  >
-                    <TextControl
-                      label={t('device.editor.door.alarmTimeout')}
-                      inputMode="numeric"
-                      value={alarmTimeout}
-                      disabled={!allowed}
-                      onChange={(event) => setAlarmTimeout(event.target.value.replace(/\D/g, ''))}
-                    />
-                  </ControlCell>
-                </ControlGrid>
-              </SettingRow>
+          )
+        }
+      >
+        {data !== null && data.acs === null ? (
+          <Unsupported>
+            <T k="device.editor.door.acs.unread" />
+          </Unsupported>
+        ) : (
+          <>
+            <SettingRow
+              label={<T k="device.editor.door.remoteCheck" />}
+              hint={<T k="device.editor.door.remoteCheck.hint" />}
+            >
+              <Switch
+                checked={remoteCheck}
+                disabled={!allowed}
+                onChange={setRemoteCheck}
+                label={t('device.editor.door.remoteCheck')}
+              />
+            </SettingRow>
 
-              <SettingRow
-                label={<T k="device.editor.door.sensors" />}
-                hint={<T k="device.editor.door.sensors.hint" />}
-              >
-                <ControlGrid columns={2}>
-                  <ControlCell caption={<T k="device.editor.door.magneticType" />}>
-                    <SelectControl
-                      label={t('device.editor.door.magneticType')}
-                      value={magneticType}
-                      disabled={!allowed}
-                      onChange={(event) => setMagneticType(event.target.value)}
-                    >
-                      <option value="">{t('device.editor.door.unchanged')}</option>
-                      <option value="alwaysClose">
-                        {t('device.editor.door.magneticType.alwaysClose')}
-                      </option>
-                      <option value="alwaysOpen">
-                        {t('device.editor.door.magneticType.alwaysOpen')}
-                      </option>
-                    </SelectControl>
-                  </ControlCell>
-                  {/*
+            <SettingRow label={<T k="device.editor.door.remoteDetail" />}>
+              <ControlGrid>
+                <ControlCell caption={<T k="device.editor.door.channel" />}>
+                  <StaticControl value={String(data?.acs?.checkChannelType ?? '—')} />
+                </ControlCell>
+                <ControlCell caption={<T k="device.editor.door.timeout" />}>
+                  <StaticControl value={String(data?.acs?.remoteCheckTimeout ?? '—')} />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+
+            {remoteCheck && (
+              <Note tone="danger">
+                <T k="device.editor.door.remoteWarning" />
+              </Note>
+            )}
+          </>
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup
+        title={<T k="device.editor.door.group.behaviour" />}
+        action={
+          <span>
+            <T k="device.editor.door.doorNo" vars={{ doorNo: data?.doorNo ?? device.doorNo }} />
+          </span>
+        }
+      >
+        {data !== null && data.door === null ? (
+          <Unsupported>
+            <T k="device.editor.door.param.unsupported" />
+          </Unsupported>
+        ) : (
+          <>
+            <SettingRow
+              label={<T k="device.editor.door.timing" />}
+              hint={<T k="device.editor.door.timing.hint" />}
+            >
+              <ControlGrid>
+                <ControlCell
+                  caption={<T k="device.editor.door.openDuration" />}
+                  hint={<T k="device.editor.door.openDuration.hint" />}
+                >
+                  <TextControl
+                    label={t('device.editor.door.openDuration')}
+                    inputMode="numeric"
+                    value={openDuration}
+                    disabled={!allowed}
+                    onChange={(event) => setOpenDuration(event.target.value.replace(/\D/g, ''))}
+                  />
+                </ControlCell>
+                <ControlCell
+                  caption={<T k="device.editor.door.disabledOpenDuration" />}
+                  hint={<T k="device.editor.door.disabledOpenDuration.hint" />}
+                >
+                  <TextControl
+                    label={t('device.editor.door.disabledOpenDuration')}
+                    inputMode="numeric"
+                    value={disabledOpenDuration}
+                    disabled={!allowed}
+                    onChange={(event) =>
+                      setDisabledOpenDuration(event.target.value.replace(/\D/g, ''))
+                    }
+                  />
+                </ControlCell>
+                <ControlCell
+                  caption={<T k="device.editor.door.alarmTimeout" />}
+                  hint={<T k="device.editor.door.alarmTimeout.hint" />}
+                >
+                  <TextControl
+                    label={t('device.editor.door.alarmTimeout')}
+                    inputMode="numeric"
+                    value={alarmTimeout}
+                    disabled={!allowed}
+                    onChange={(event) => setAlarmTimeout(event.target.value.replace(/\D/g, ''))}
+                  />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+
+            <SettingRow
+              label={<T k="device.editor.door.sensors" />}
+              hint={<T k="device.editor.door.sensors.hint" />}
+            >
+              <ControlGrid>
+                <ControlCell caption={<T k="device.editor.door.magneticType" />}>
+                  <SelectControl
+                    label={t('device.editor.door.magneticType')}
+                    value={magneticType}
+                    disabled={!allowed}
+                    onChange={(event) => setMagneticType(event.target.value)}
+                  >
+                    <option value="">{t('device.editor.door.unchanged')}</option>
+                    <option value="alwaysClose">
+                      {t('device.editor.door.magneticType.alwaysClose')}
+                    </option>
+                    <option value="alwaysOpen">
+                      {t('device.editor.door.magneticType.alwaysOpen')}
+                    </option>
+                  </SelectControl>
+                </ControlCell>
+                {/*
                     Read only. The exit button's resting state is wired in hardware, and a
                     control that changed it without the wiring changing would leave the
                     door reporting the opposite of what it is doing.
                   */}
-                  <ControlCell caption={<T k="device.editor.door.exitButton" />}>
-                    <StaticControl mono value={data?.door?.exitButtonRestState ?? '—'} />
-                  </ControlCell>
-                </ControlGrid>
-              </SettingRow>
-            </>
-          )}
+                <ControlCell caption={<T k="device.editor.door.exitButton" />}>
+                  <StaticControl value={data?.door?.exitButtonRestState ?? '—'} />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
+          </>
+        )}
 
-          {/*
+        {/*
             Releasing the lock, where that is a thing this terminal can be asked.
 
             Omitted on a protocol that has no such command; drawn disabled with the driver's reason
             where it has one it refuses — a connector would deliver it seconds later, to a door
             nobody is standing at any more.
           */}
-          {!undeclared(device, DriverOperation.openDoor) && (
-            <SettingRow
-              label={<T k="device.editor.door.remoteOpen" />}
-              hint={
-                openReason === null ? (
-                  <T k="device.editor.door.remoteOpen.hint" />
-                ) : (
-                  <Reason reason={openReason} />
-                )
-              }
+        {!undeclared(device, DriverOperation.openDoor) && (
+          <SettingRow
+            label={<T k="device.editor.door.remoteOpen" />}
+            hint={<T k="device.editor.door.remoteOpen.hint" />}
+            {...(openReason === null ? {} : { note: <Reason reason={openReason} /> })}
+          >
+            <SheetButton
+              onClick={() => setConfirmOpen(true)}
+              disabled={busy || !allowed || !canDo(device, DriverOperation.openDoor)}
+              tone="danger"
             >
-              <Button
-                variant="ghost"
-                onClick={() => setConfirmOpen(true)}
-                disabled={busy || !allowed || !canDo(device, DriverOperation.openDoor)}
-                className="border-rose-300 text-rose-700 hover:bg-rose-50"
-              >
-                <Unlock className="size-4" aria-hidden />
-                <T k="device.editor.door.open" />
-              </Button>
+              <T k="device.editor.door.open" />
+            </SheetButton>
+          </SettingRow>
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup title={<T k="device.editor.door.group.display" />}>
+        {data !== null && data.acs === null ? (
+          <Unsupported>
+            <T k="device.editor.door.acs.unread" />
+          </Unsupported>
+        ) : (
+          <>
+            <SettingRow
+              heading
+              label={<T k="device.editor.door.onScreen" />}
+              hint={<T k="device.editor.door.onScreen.hint" />}
+            >
+              <ControlGrid>
+                <ControlCell caption={<T k="device.editor.door.showName" />}>
+                  <Switch
+                    checked={showName}
+                    disabled={!allowed || data?.acs?.showName === null}
+                    onChange={setShowName}
+                    label={t('device.editor.door.showName')}
+                  />
+                </ControlCell>
+                <ControlCell caption={<T k="device.editor.door.showEmployeeNo" />}>
+                  <Switch
+                    checked={showEmployeeNo}
+                    disabled={!allowed || data?.acs?.showEmployeeNo === null}
+                    onChange={setShowEmployeeNo}
+                    label={t('device.editor.door.showEmployeeNo')}
+                  />
+                </ControlCell>
+                <ControlCell caption={<T k="device.editor.door.showPicture" />}>
+                  <Switch
+                    checked={showPicture}
+                    disabled={!allowed || data?.acs?.showPicture === null}
+                    onChange={setShowPicture}
+                    label={t('device.editor.door.showPicture')}
+                  />
+                </ControlCell>
+              </ControlGrid>
             </SettingRow>
-          )}
-        </SettingsGroup>
 
-        <SettingsGroup
-          title={<T k="device.editor.door.group.display" />}
-          icon={<Settings2 className="size-3.5" aria-hidden />}
-        >
-          {data !== null && data.acs === null ? (
-            <Unsupported>
-              <T k="device.editor.door.acs.unread" />
-            </Unsupported>
-          ) : (
-            <>
-              <SettingRow
-                label={<T k="device.editor.door.onScreen" />}
-                hint={<T k="device.editor.door.onScreen.hint" />}
-              >
-                <ControlGrid columns={3}>
-                  <ControlCell caption={<T k="device.editor.door.showName" />}>
-                    <Switch
-                      checked={showName}
-                      disabled={!allowed || data?.acs?.showName === null}
-                      onChange={setShowName}
-                      label={t('device.editor.door.showName')}
-                      showLabel={false}
-                    />
-                  </ControlCell>
-                  <ControlCell caption={<T k="device.editor.door.showEmployeeNo" />}>
-                    <Switch
-                      checked={showEmployeeNo}
-                      disabled={!allowed || data?.acs?.showEmployeeNo === null}
-                      onChange={setShowEmployeeNo}
-                      label={t('device.editor.door.showEmployeeNo')}
-                      showLabel={false}
-                    />
-                  </ControlCell>
-                  <ControlCell caption={<T k="device.editor.door.showPicture" />}>
-                    <Switch
-                      checked={showPicture}
-                      disabled={!allowed || data?.acs?.showPicture === null}
-                      onChange={setShowPicture}
-                      label={t('device.editor.door.showPicture')}
-                      showLabel={false}
-                    />
-                  </ControlCell>
-                </ControlGrid>
-              </SettingRow>
-
-              {/*
+            {/*
                 Masking, read only. Both were on for the test unit. Turning them off puts
                 names and staff numbers on a screen in a public corridor, so it belongs behind
                 a decision somebody records rather than a switch on a settings tab.
               */}
-              <SettingRow
-                label={<T k="device.editor.door.masking" />}
-                hint={<T k="device.editor.door.masking.hint" />}
-              >
-                <ControlGrid columns={2}>
-                  <ControlCell caption={<T k="device.editor.door.showName" />}>
-                    <StaticControl
-                      value={<T k={maskLabel(data?.acs?.desensitiseName)} />}
-                      tone={data?.acs?.desensitiseName === false ? 'warn' : 'neutral'}
-                    />
-                  </ControlCell>
-                  <ControlCell caption={<T k="device.editor.door.showEmployeeNo" />}>
-                    <StaticControl
-                      value={<T k={maskLabel(data?.acs?.desensitiseEmployeeNo)} />}
-                      tone={data?.acs?.desensitiseEmployeeNo === false ? 'warn' : 'neutral'}
-                    />
-                  </ControlCell>
-                </ControlGrid>
-              </SettingRow>
+            <SettingRow
+              heading
+              label={<T k="device.editor.door.masking" />}
+              hint={<T k="device.editor.door.masking.hint" />}
+            >
+              <ControlGrid>
+                <ControlCell caption={<T k="device.editor.door.showName" />}>
+                  <StaticControl value={<T k={maskLabel(data?.acs?.desensitiseName)} />} />
+                </ControlCell>
+                <ControlCell caption={<T k="device.editor.door.showEmployeeNo" />}>
+                  <StaticControl value={<T k={maskLabel(data?.acs?.desensitiseEmployeeNo)} />} />
+                </ControlCell>
+              </ControlGrid>
+            </SettingRow>
 
-              <SettingRow
-                label={<T k="device.editor.door.voicePrompt" />}
-                hint={<T k="device.editor.door.voicePrompt.hint" />}
-              >
-                <Switch
-                  checked={voicePrompt}
-                  disabled={!allowed || data?.acs?.voicePrompt === null}
-                  onChange={setVoicePrompt}
-                  label={t('device.editor.door.voicePrompt')}
-                />
-              </SettingRow>
-            </>
-          )}
-        </SettingsGroup>
-      </SettingsStack>
+            <SettingRow
+              label={<T k="device.editor.door.voicePrompt" />}
+              hint={<T k="device.editor.door.voicePrompt.hint" />}
+            >
+              <Switch
+                checked={voicePrompt}
+                disabled={!allowed || data?.acs?.voicePrompt === null}
+                onChange={setVoicePrompt}
+                label={t('device.editor.door.voicePrompt')}
+              />
+            </SettingRow>
+          </>
+        )}
+      </SettingsGroup>
 
       {/* Omitted where neither the door nor the reader can be written — the tab is then a read of
           how this unit decides to open, which is still worth having. */}
       {writable && (
-        <PanelActions hint={<T k="device.editor.door.hint" />}>
-          <Button onClick={() => void submit()} disabled={busy || !allowed || loading}>
-            <Save className="size-4" aria-hidden />
-            <T k="device.editor.door.apply" />
-          </Button>
-        </PanelActions>
+        <Commit
+          slot={actions}
+          hint="device.editor.door.hint"
+          busy={busy}
+          onClick={() => void submit()}
+          disabled={!allowed || loading}
+        >
+          <T k="device.editor.door.apply" />
+        </Commit>
       )}
 
       {confirmOpen && (
@@ -2685,9 +2547,9 @@ function DoorTab({ device }: { device: DeviceRecord }): ReactNode {
           onClose={() => setConfirmOpen(false)}
         >
           <div className="space-y-4">
-            <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <Note tone="danger">
               <T k="device.editor.door.open.confirm.body" />
-            </PanelNote>
+            </Note>
             <DialogFooter
               onClose={() => setConfirmOpen(false)}
               onSubmit={() => void openDoor()}
@@ -2712,7 +2574,7 @@ const SLOT_PLAN_HINTS: Record<'aimed' | 'free' | 'full', LabelKey> = {
   full: 'device.editor.push.agent.slot.full',
 };
 
-function PushTab({ device }: { device: DeviceRecord }): ReactNode {
+function PushTab({ actions, device }: SheetProps & { device: DeviceRecord }): ReactNode {
   /** A connector collects commands and does not serve reads, so none is attempted. */
   const viaAgent = device.agentId !== null;
   /** Empty for a direct terminal, where every read is live and there is no 'as of' to show. */
@@ -2814,11 +2676,14 @@ function PushTab({ device }: { device: DeviceRecord }): ReactNode {
       connectorHost === null
         ? undefined
         : used.find(
-            (row) => row.url.includes(`//${connectorHost}:`) || row.url.includes(`//${connectorHost}/`),
+            (row) =>
+              row.url.includes(`//${connectorHost}:`) || row.url.includes(`//${connectorHost}/`),
           );
     if (aimed !== undefined) return { slot: String(aimed.slot), reason: 'aimed' };
     const free = [1, 2].find((id) => !used.some((row) => row.slot === id));
-    return free === undefined ? { slot: '1', reason: 'full' } : { slot: String(free), reason: 'free' };
+    return free === undefined
+      ? { slot: '1', reason: 'full' }
+      : { slot: String(free), reason: 'free' };
   }, [data, connectorHost]);
 
   const [agentSlot, setAgentSlot] = useState<string | null>(null);
@@ -2834,7 +2699,10 @@ function PushTab({ device }: { device: DeviceRecord }): ReactNode {
         { slot: Number(chosenSlot) },
       );
       setNotice(
-        t('device.editor.push.agent.queued', { slot: result.slot, agent: device.agent?.name ?? '' }),
+        t('device.editor.push.agent.queued', {
+          slot: result.slot,
+          agent: device.agent?.name ?? '',
+        }),
       );
     } catch (cause) {
       setWriteError(cause instanceof Error ? cause.message : t('app.error.save'));
@@ -2861,242 +2729,227 @@ function PushTab({ device }: { device: DeviceRecord }): ReactNode {
   return (
     <>
       <LiveSection
-        icon={<Radio className="size-4" aria-hidden />}
         titleKey="device.editor.push.title"
         subtitleKey="device.editor.push.subtitle"
+        device={device}
+        writable
         readAt={readAt}
         loading={loading}
         onReload={() => void reload()}
         snapshotAt={ages['push']?.readAt ?? null}
       />
 
-      <SettingsStack>
-        <Feedback error={error ?? writeError} notice={notice} />
+      <Outcome error={error ?? writeError} notice={notice} />
 
-        {viaAgent && <ConnectorManagedNote device={device} writable age={ages['push']} />}
-
+      <NoteStack>
+        <StaleNote age={ages['push']} />
         {!permitted && <ReadOnlyNote actionKey="perm.action.sync.push" />}
+        {configureReason !== null && (
+          <Note>
+            <Reason reason={configureReason} />
+          </Note>
+        )}
+      </NoteStack>
 
-        {slots.map((entry) => (
-          <SettingsGroup
-            key={entry.id}
-            title={<T k="device.editor.push.slot" vars={{ slot: entry.id }} />}
-            icon={<Radio className="size-3.5" aria-hidden />}
-            action={
-              <span
-                className={
-                  entry.host === null
-                    ? 'text-[11px] font-semibold tracking-wide text-slate-400 uppercase'
-                    : 'text-[11px] font-semibold tracking-wide text-emerald-700 uppercase'
-                }
-              >
-                <T k={entry.host === null ? 'device.editor.push.empty' : 'device.editor.push.set'} />
-              </span>
-            }
-          >
-            {entry.host === null ? (
+      {slots.map((entry) => (
+        <SettingsGroup
+          key={entry.id}
+          title={<T k="device.editor.push.slot" vars={{ slot: entry.id }} />}
+          action={
+            <span>
+              <T k={entry.host === null ? 'device.editor.push.empty' : 'device.editor.push.set'} />
+            </span>
+          }
+        >
+          {entry.host === null ? (
+            <SettingRow label={<T k="device.editor.push.target" />}>
+              <StaticControl value={t('device.editor.push.empty.detail')} />
+            </SettingRow>
+          ) : (
+            <>
               <SettingRow label={<T k="device.editor.push.target" />}>
-                <StaticControl value={t('device.editor.push.empty.detail')} />
+                <ControlGrid>
+                  <ControlCell caption={<T k="device.editor.push.url" />}>
+                    <StaticControl value={entry.host.url} />
+                  </ControlCell>
+                  <ControlCell caption={<T k="device.editor.push.format" />}>
+                    <StaticControl value={entry.host.format ?? '—'} />
+                  </ControlCell>
+                </ControlGrid>
               </SettingRow>
-            ) : (
-              <>
-                <SettingRow label={<T k="device.editor.push.target" />}>
-                  <ControlGrid columns={2}>
-                    <ControlCell caption={<T k="device.editor.push.url" />}>
-                      <StaticControl mono value={entry.host.url} />
-                    </ControlCell>
-                    <ControlCell caption={<T k="device.editor.push.format" />}>
-                      <StaticControl mono value={entry.host.format ?? '—'} />
-                    </ControlCell>
-                  </ControlGrid>
-                </SettingRow>
 
-                <SettingRow
-                  label={<T k="device.editor.push.auth" />}
-                  hint={<T k="device.editor.push.auth.hint" />}
-                >
-                  <ControlGrid columns={3}>
-                    <ControlCell caption={<T k="device.editor.push.auth.method" />}>
-                      <StaticControl
-                        mono
-                        tone={entry.host.authMethod === 'none' ? 'danger' : 'success'}
-                        value={entry.host.authMethod}
-                      />
-                    </ControlCell>
-                    <ControlCell caption={<T k="device.editor.push.auth.user" />}>
-                      <StaticControl mono value={entry.host.authUser ?? '—'} />
-                    </ControlCell>
-                    <ControlCell caption={<T k="device.editor.push.heartbeat" />}>
-                      <StaticControl
-                        mono
-                        value={
-                          entry.host.heartbeatSeconds === null
-                            ? '—'
-                            : `${String(entry.host.heartbeatSeconds)}s`
-                        }
-                      />
-                    </ControlCell>
-                  </ControlGrid>
-                </SettingRow>
+              <SettingRow
+                label={<T k="device.editor.push.auth" />}
+                hint={<T k="device.editor.push.auth.hint" />}
+              >
+                <ControlGrid>
+                  <ControlCell caption={<T k="device.editor.push.auth.method" />}>
+                    <StaticControl
+                      tone={entry.host.authMethod === 'none' ? 'danger' : 'neutral'}
+                      value={entry.host.authMethod}
+                    />
+                  </ControlCell>
+                  <ControlCell caption={<T k="device.editor.push.auth.user" />}>
+                    <StaticControl value={entry.host.authUser ?? '—'} />
+                  </ControlCell>
+                  <ControlCell caption={<T k="device.editor.push.heartbeat" />}>
+                    <StaticControl
+                      value={
+                        entry.host.heartbeatSeconds === null
+                          ? '—'
+                          : `${String(entry.host.heartbeatSeconds)}s`
+                      }
+                    />
+                  </ControlCell>
+                </ControlGrid>
+              </SettingRow>
 
-                {entry.host.authMethod === 'none' && (
-                  <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                    <T k="device.editor.push.noAuth" />
-                  </PanelNote>
-                )}
+              {entry.host.authMethod === 'none' && (
+                <Note tone="danger">
+                  <T k="device.editor.push.noAuth" />
+                </Note>
+              )}
 
-                {/* Releasing a slot needs only the slot number, which is why a connector carries
+              {/* Releasing a slot needs only the slot number, which is why a connector carries
                     it while it refuses to set one. Omitted on a protocol that has neither. */}
-                {!undeclared(device, DriverOperation.clearCallback) && (
-                  <SettingRow
-                    label={<T k="device.editor.push.release" />}
-                    hint={
-                      clearReason === null ? (
-                        <T k="device.editor.push.release.hint" />
-                      ) : (
-                        <Reason reason={clearReason} />
-                      )
-                    }
+              {!undeclared(device, DriverOperation.clearCallback) && (
+                <SettingRow
+                  label={<T k="device.editor.push.release" />}
+                  hint={<T k="device.editor.push.release.hint" />}
+                  {...(clearReason === null ? {} : { note: <Reason reason={clearReason} /> })}
+                >
+                  <SheetButton
+                    onClick={() => void clear(entry.id)}
+                    disabled={busy || !allowed || !canDo(device, DriverOperation.clearCallback)}
                   >
-                    <Button
-                      variant="ghost"
-                      onClick={() => void clear(entry.id)}
-                      disabled={busy || !allowed || !canDo(device, DriverOperation.clearCallback)}
-                    >
-                      <T k="device.editor.push.clear" />
-                    </Button>
-                  </SettingRow>
-                )}
-              </>
-            )}
-          </SettingsGroup>
-        ))}
+                    <T k="device.editor.push.clear" />
+                  </SheetButton>
+                </SettingRow>
+              )}
+            </>
+          )}
+        </SettingsGroup>
+      ))}
 
-        {/*
+      {/*
           A connector terminal gets the connector's form instead of this server's. The direct form
           is refused for it, and a form that always fails is worse than none: it teaches the
           operator that pushing is broken rather than that it is set somewhere else.
         */}
-        {viaAgent ? (
-          <SettingsGroup
-            title={<T k="device.editor.push.agent.group" />}
-            icon={<Satellite className="size-3.5" aria-hidden />}
-            subtitle={
-              <T k="device.editor.push.agent.group.subtitle" vars={{ agent: device.agent?.name ?? '' }} />
-            }
-          >
-            <SettingRow
-              label={<T k="device.editor.push.destination" />}
-              hint={<T k="device.editor.push.agent.destination.hint" />}
-            >
-              <StaticControl mono value={connectorTarget ?? t('agent.row.noAddress')} />
-            </SettingRow>
-
-            <SettingRow
-              label={<T k="device.editor.push.slotCaption" />}
-              hint={<T k={SLOT_PLAN_HINTS[slotPlan.reason]} vars={{ slot: slotPlan.slot }} />}
-            >
-              <SelectControl
-                label={t('device.editor.push.slotCaption')}
-                value={chosenSlot}
-                disabled={!allowed}
-                onChange={(event) => setAgentSlot(event.target.value)}
-              >
-                <option value="1">1</option>
-                <option value="2">2</option>
-              </SelectControl>
-            </SettingRow>
-          </SettingsGroup>
-        ) : (
-          <SettingsGroup
-            title={<T k="device.editor.push.group.configure" />}
-            icon={<Settings2 className="size-3.5" aria-hidden />}
-            subtitle={<T k="device.editor.push.group.configure.subtitle" />}
-          >
-            <SettingRow
-              label={<T k="device.editor.push.destination" />}
-              hint={<T k="device.editor.push.destination.hint" />}
-              required
-            >
-              <ControlGrid columns={3}>
-                <ControlCell caption={<T k="device.editor.push.host" />}>
-                  <TextControl
-                    label={t('device.editor.push.host')}
-                    value={host}
-                    disabled={!allowed}
-                    onChange={(event) => setHost(event.target.value)}
-                    placeholder="192.168.1.100"
-                  />
-                </ControlCell>
-                <ControlCell caption={<T k="device.editor.push.port" />}>
-                  <TextControl
-                    label={t('device.editor.push.port')}
-                    inputMode="numeric"
-                    value={port}
-                    disabled={!allowed}
-                    onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
-                  />
-                </ControlCell>
-                <ControlCell caption={<T k="device.editor.push.slotCaption" />}>
-                  <SelectControl
-                    label={t('device.editor.push.slotCaption')}
-                    value={slot}
-                    disabled={!allowed}
-                    onChange={(event) => setSlot(event.target.value)}
-                  >
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                  </SelectControl>
-                </ControlCell>
-              </ControlGrid>
-            </SettingRow>
-
-            <SettingRow
-              label={<T k="device.editor.push.path" />}
-              hint={<T k="device.editor.push.path.hint" />}
-            >
-              <TextControl
-                label={t('device.editor.push.path')}
-                value={path}
-                disabled={!allowed}
-                onChange={(event) => setPath(event.target.value)}
-              />
-            </SettingRow>
-          </SettingsGroup>
-        )}
-      </SettingsStack>
-
       {viaAgent ? (
-        <PanelActions hint={<T k="device.editor.push.agent.hint" />}>
-          <Button onClick={() => void pointAtConnector()} disabled={busy || !allowed}>
-            <Satellite className="size-4" aria-hidden />
-            <T k="device.editor.push.agent.action" />
-          </Button>
-        </PanelActions>
-      ) : (
-        <PanelActions
-          hint={
-            configureReason === null ? (
-              <T k="device.editor.push.hint" />
-            ) : (
-              <Reason reason={configureReason} />
-            )
+        <SettingsGroup
+          title={<T k="device.editor.push.agent.group" />}
+          subtitle={
+            <T
+              k="device.editor.push.agent.group.subtitle"
+              vars={{ agent: device.agent?.name ?? '' }}
+            />
           }
         >
-          <Button
-            onClick={() => void configure()}
-            disabled={
-              busy ||
-              !allowed ||
-              !canDo(device, DriverOperation.configureCallback) ||
-              host.trim() === '' ||
-              path.trim() === ''
-            }
+          <SettingRow
+            label={<T k="device.editor.push.destination" />}
+            hint={<T k="device.editor.push.agent.destination.hint" />}
           >
-            <Save className="size-4" aria-hidden />
-            <T k="device.editor.push.configure" />
-          </Button>
-        </PanelActions>
+            <StaticControl value={connectorTarget ?? t('agent.row.noAddress')} />
+          </SettingRow>
+
+          <SettingRow
+            label={<T k="device.editor.push.slotCaption" />}
+            hint={<T k={SLOT_PLAN_HINTS[slotPlan.reason]} vars={{ slot: slotPlan.slot }} />}
+          >
+            <SelectControl
+              label={t('device.editor.push.slotCaption')}
+              value={chosenSlot}
+              disabled={!allowed}
+              onChange={(event) => setAgentSlot(event.target.value)}
+            >
+              <option value="1">1</option>
+              <option value="2">2</option>
+            </SelectControl>
+          </SettingRow>
+        </SettingsGroup>
+      ) : (
+        <SettingsGroup
+          title={<T k="device.editor.push.group.configure" />}
+          subtitle={<T k="device.editor.push.group.configure.subtitle" />}
+        >
+          <SettingRow
+            label={<T k="device.editor.push.destination" />}
+            hint={<T k="device.editor.push.destination.hint" />}
+            required
+          >
+            <ControlGrid>
+              <ControlCell caption={<T k="device.editor.push.host" />}>
+                <TextControl
+                  label={t('device.editor.push.host')}
+                  value={host}
+                  disabled={!allowed}
+                  onChange={(event) => setHost(event.target.value)}
+                  placeholder="192.168.1.100"
+                />
+              </ControlCell>
+              <ControlCell caption={<T k="device.editor.push.port" />}>
+                <TextControl
+                  label={t('device.editor.push.port')}
+                  inputMode="numeric"
+                  value={port}
+                  disabled={!allowed}
+                  onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
+                />
+              </ControlCell>
+              <ControlCell caption={<T k="device.editor.push.slotCaption" />}>
+                <SelectControl
+                  label={t('device.editor.push.slotCaption')}
+                  value={slot}
+                  disabled={!allowed}
+                  onChange={(event) => setSlot(event.target.value)}
+                >
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                </SelectControl>
+              </ControlCell>
+            </ControlGrid>
+          </SettingRow>
+
+          <SettingRow
+            label={<T k="device.editor.push.path" />}
+            hint={<T k="device.editor.push.path.hint" />}
+          >
+            <TextControl
+              label={t('device.editor.push.path')}
+              value={path}
+              disabled={!allowed}
+              onChange={(event) => setPath(event.target.value)}
+            />
+          </SettingRow>
+        </SettingsGroup>
+      )}
+
+      {viaAgent ? (
+        <Commit
+          slot={actions}
+          hint="device.editor.push.agent.hint"
+          busy={busy}
+          onClick={() => void pointAtConnector()}
+          disabled={!allowed}
+        >
+          <T k="device.editor.push.agent.action" />
+        </Commit>
+      ) : (
+        <Commit
+          slot={actions}
+          hint="device.editor.push.hint"
+          busy={busy}
+          onClick={() => void configure()}
+          disabled={
+            !allowed ||
+            !canDo(device, DriverOperation.configureCallback) ||
+            host.trim() === '' ||
+            path.trim() === ''
+          }
+        >
+          <T k="device.editor.push.configure" />
+        </Commit>
       )}
     </>
   );
@@ -3163,162 +3016,126 @@ function DiagnosticsTab({ device }: { device: DeviceRecord }): ReactNode {
   return (
     <>
       <LiveSection
-        icon={<Stethoscope className="size-4" aria-hidden />}
         titleKey="device.editor.diag.title"
         subtitleKey="device.editor.diag.subtitle"
+        device={device}
         readAt={readAt}
         loading={loading}
         onReload={() => void reload()}
         snapshotAt={ages['diagnostics']?.readAt ?? null}
       />
 
-      <SettingsStack>
-        <Feedback error={error ?? writeError} notice={notice} />
+      <Outcome error={error ?? writeError} notice={notice} />
 
-        {viaAgent && <ConnectorManagedNote device={device} age={ages['diagnostics']} />}
+      <NoteStack>
+        <StaleNote age={ages['diagnostics']} />
+      </NoteStack>
 
-        <SettingsGroup
-          title={<T k="device.editor.diag.group.cursor" />}
-          icon={<Activity className="size-3.5" aria-hidden />}
-          action={
-            <span className="font-mono text-[11px] text-slate-500">
-              {/*
-                A bare em dash, not `#—`. A protocol with no pull has no cursor at all, and a
-                hash in front of nothing reads as a number that failed to load.
-              */}
-              {data?.cursor.lastSerialNo == null ? '—' : `#${data.cursor.lastSerialNo}`}
-            </span>
-          }
+      <SettingsGroup title={<T k="device.editor.diag.group.cursor" />}>
+        <SettingRow
+          label={<T k="device.editor.diag.cursor" />}
+          hint={<T k="device.editor.diag.cursor.hint" />}
         >
-          <SettingRow
-            label={<T k="device.editor.diag.cursor" />}
-            hint={<T k="device.editor.diag.cursor.hint" />}
-          >
-            <ControlGrid columns={4}>
-              <ControlCell caption={<T k="device.editor.diag.lastSerial" />}>
-                <StaticControl mono value={data?.cursor.lastSerialNo ?? '—'} />
-              </ControlCell>
-              <ControlCell caption={<T k="device.editor.diag.lastSync" />}>
-                <StaticControl
-                  mono
-                  value={
-                    data?.cursor.lastSyncAt == null ? '—' : formatDateTime(data.cursor.lastSyncAt)
-                  }
-                />
-              </ControlCell>
-              <ControlCell caption={<T k="device.editor.diag.lastPush" />}>
-                <StaticControl
-                  mono
-                  value={
-                    data?.cursor.lastPushAt == null ? '—' : formatDateTime(data.cursor.lastPushAt)
-                  }
-                />
-              </ControlCell>
-              <ControlCell caption={<T k="device.editor.diag.recovered" />}>
-                <StaticControl
-                  mono
-                  tone={(data?.cursor.recoveredByPull ?? 0) > 0 ? 'warn' : 'neutral'}
-                  value={String(data?.cursor.recoveredByPull ?? 0)}
-                />
-              </ControlCell>
-            </ControlGrid>
-          </SettingRow>
-
-          {(data?.cursor.recoveredByPull ?? 0) > 0 && (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-              <T
-                k="device.editor.diag.recoveredNote"
-                vars={{ count: data?.cursor.recoveredByPull ?? 0 }}
+          <ControlGrid>
+            <ControlCell caption={<T k="device.editor.diag.lastSerial" />}>
+              <StaticControl value={data?.cursor.lastSerialNo ?? '—'} />
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.diag.lastSync" />}>
+              <StaticControl
+                value={
+                  data?.cursor.lastSyncAt == null ? '—' : formatDateTime(data.cursor.lastSyncAt)
+                }
               />
-            </PanelNote>
-          )}
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.diag.lastPush" />}>
+              <StaticControl
+                value={
+                  data?.cursor.lastPushAt == null ? '—' : formatDateTime(data.cursor.lastPushAt)
+                }
+              />
+            </ControlCell>
+            <ControlCell caption={<T k="device.editor.diag.recovered" />}>
+              <StaticControl value={String(data?.cursor.recoveredByPull ?? 0)} />
+            </ControlCell>
+          </ControlGrid>
+        </SettingRow>
 
-          {data?.lastError != null && (
-            <PanelNote tone="danger" className="mt-2">
-              {data.lastError}
-            </PanelNote>
-          )}
-        </SettingsGroup>
+        {(data?.cursor.recoveredByPull ?? 0) > 0 && (
+          <Note>
+            <T
+              k="device.editor.diag.recoveredNote"
+              vars={{ count: data?.cursor.recoveredByPull ?? 0 }}
+            />
+          </Note>
+        )}
 
-        {/*
+        {data?.lastError != null && <Note tone="danger">{data.lastError}</Note>}
+      </SettingsGroup>
+
+      {/*
           The whole AcsCfg object. The health check reads this and keeps one flag out of
           it, so every other field the firmware reports has been invisible — which is the
           state that makes a firmware change impossible to diagnose without a site visit.
         */}
-        <SettingsGroup
-          title={<T k="device.editor.diag.group.acs" />}
-          icon={<Settings2 className="size-3.5" aria-hidden />}
-          subtitle={<T k="device.editor.diag.group.acs.subtitle" />}
-        >
-          <RawDocument value={data?.acsConfig ?? null} emptyLabel={t('device.editor.diag.none')} />
-        </SettingsGroup>
+      <SettingsGroup
+        title={<T k="device.editor.diag.group.acs" />}
+        subtitle={<T k="device.editor.diag.group.acs.subtitle" />}
+      >
+        <RawDocument value={data?.acsConfig ?? null} emptyLabel={t('device.editor.diag.none')} />
+      </SettingsGroup>
 
-        <SettingsGroup
-          title={<T k="device.editor.diag.group.capabilities" />}
-          icon={<ClipboardList className="size-3.5" aria-hidden />}
-          subtitle={<T k="device.editor.diag.group.capabilities.subtitle" />}
-        >
-          {Object.entries(data?.capabilities ?? {}).map(([name, document]) => (
-            <SettingRow key={name} label={<span className="font-mono text-xs">{name}</span>}>
-              <RawDocument
-                value={document}
-                emptyLabel={t('device.editor.diag.unsupported')}
-              />
-            </SettingRow>
-          ))}
-          {/* `?? {}` for the same reason as the read two lines above: most drivers report no
+      <SettingsGroup
+        title={<T k="device.editor.diag.group.capabilities" />}
+        subtitle={<T k="device.editor.diag.group.capabilities.subtitle" />}
+      >
+        {Object.entries(data?.capabilities ?? {}).map(([name, document]) => (
+          <SettingRow key={name} wide label={name}>
+            <RawDocument value={document} emptyLabel={t('device.editor.diag.unsupported')} />
+          </SettingRow>
+        ))}
+        {/* `?? {}` for the same reason as the read two lines above: most drivers report no
               capability documents at all, so the key is absent rather than empty. */}
-          {data !== null && Object.keys(data.capabilities ?? {}).length === 0 && (
-            <Unsupported>
-              <T k="device.editor.diag.noCapabilities" />
-            </Unsupported>
-          )}
-        </SettingsGroup>
+        {data !== null && Object.keys(data.capabilities ?? {}).length === 0 && (
+          <Unsupported>
+            <T k="device.editor.diag.noCapabilities" />
+          </Unsupported>
+        )}
+      </SettingsGroup>
 
-        {/*
+      {/*
           Last group on the last tab, on purpose. This is the only control in the editor
           that takes the door out of service, so it sits where somebody arrives after
           reading everything else rather than beside a field they came to change.
         */}
-        {/* Omitted on a protocol with no restart command. Both drivers have one — a connector
+      {/* Omitted on a protocol with no restart command. Both drivers have one — a connector
             queues it, a callback terminal collects it — so this is the guard, not the case. */}
-        {!undeclared(device, DriverOperation.reboot) && (
-          <SettingsGroup
-            title={<T k="device.editor.reboot.group" />}
-            icon={<Power className="size-3.5" aria-hidden />}
-            subtitle={<T k="device.editor.reboot.group.subtitle" />}
-            className="border-rose-200"
-            action={
-              <span className="text-[11px] font-semibold tracking-wide text-rose-700 uppercase">
-                <T k="device.editor.reboot.disruptive" />
-              </span>
-            }
-          >
-            {!permitted && <ReadOnlyNote actionKey="perm.action.terminalConfig" />}
+      {!undeclared(device, DriverOperation.reboot) && (
+        <SettingsGroup
+          title={<T k="device.editor.reboot.group" />}
+          subtitle={<T k="device.editor.reboot.group.subtitle" />}
+          action={
+            <span className="text-rose-700">
+              <T k="device.editor.reboot.disruptive" />
+            </span>
+          }
+        >
+          {!permitted && <ReadOnlyNote actionKey="perm.action.terminalConfig" />}
 
-            <SettingRow
-              label={<T k="device.editor.reboot.action" />}
-              hint={
-                rebootReason === null ? (
-                  <T k="device.editor.reboot.action.hint" />
-                ) : (
-                  <Reason reason={rebootReason} />
-                )
-              }
+          <SettingRow
+            label={<T k="device.editor.reboot.action" />}
+            hint={<T k="device.editor.reboot.action.hint" />}
+            {...(rebootReason === null ? {} : { note: <Reason reason={rebootReason} /> })}
+          >
+            <SheetButton
+              onClick={() => setConfirmReboot(true)}
+              disabled={busy || !allowed || !canDo(device, DriverOperation.reboot)}
+              tone="danger"
             >
-              <Button
-                variant="ghost"
-                onClick={() => setConfirmReboot(true)}
-                disabled={busy || !allowed || !canDo(device, DriverOperation.reboot)}
-                className="border-rose-300 text-rose-700 hover:bg-rose-50"
-              >
-                <Power className="size-4" aria-hidden />
-                <T k="device.editor.reboot" />
-              </Button>
-            </SettingRow>
-          </SettingsGroup>
-        )}
-      </SettingsStack>
+              <T k="device.editor.reboot" />
+            </SheetButton>
+          </SettingRow>
+        </SettingsGroup>
+      )}
 
       {confirmReboot && (
         <Dialog
@@ -3328,18 +3145,18 @@ function DiagnosticsTab({ device }: { device: DeviceRecord }): ReactNode {
           onClose={() => setConfirmReboot(false)}
         >
           <div className="space-y-4">
-            <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <Note tone="danger">
               <T k="device.editor.reboot.confirm.consequence" />
-            </PanelNote>
+            </Note>
 
             {/*
               The reassuring half, stated as plainly as the warning. The question somebody
               actually has before pressing this is whether attendance is lost, and the
               answer is no — so it belongs here rather than in a comment nobody reads.
             */}
-            <PanelNote tone="info">
+            <Note>
               <T k="device.editor.reboot.confirm.safe" />
-            </PanelNote>
+            </Note>
 
             <DialogFooter
               onClose={() => setConfirmReboot(false)}
@@ -3360,18 +3177,12 @@ function DiagnosticsTab({ device }: { device: DeviceRecord }): ReactNode {
  * Scrollable rather than truncated: the point of showing it is that somebody can read the
  * field a control is missing, and an elided document cannot answer that.
  */
-function RawDocument({
-  value,
-  emptyLabel,
-}: {
-  value: unknown;
-  emptyLabel: string;
-}): ReactNode {
+function RawDocument({ value, emptyLabel }: { value: unknown; emptyLabel: string }): ReactNode {
   if (value === null || value === undefined) {
     return <StaticControl value={emptyLabel} />;
   }
   return (
-    <pre className="max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-700">
+    <pre className="col-span-full max-h-64 overflow-auto rounded-[1px] border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-700">
       {JSON.stringify(value, null, 2)}
     </pre>
   );
@@ -3389,7 +3200,7 @@ function BackLink(): ReactNode {
       type="button"
       onClick={() => void navigate('/tetapan/peranti')}
       aria-label={t('device.editor.back.aria')}
-      className="mt-0.5 rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
+      className="-ml-1.5 grid size-8 place-items-center rounded-[1px] text-slate-600 hover:bg-slate-200/70"
     >
       <ArrowLeft className="size-4" aria-hidden />
     </button>
@@ -3407,11 +3218,11 @@ const STATUS_LABELS: Record<string, LabelKey> = {
   unknown: 'device.status.unknown',
 };
 
-const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
-  online: 'success',
-  degraded: 'warning',
-  offline: 'danger',
-  unknown: 'neutral',
+const STATUS_STATES: Record<string, SheetState> = {
+  online: 'ok',
+  degraded: 'attention',
+  offline: 'bad',
+  unknown: 'off',
 };
 
 /**

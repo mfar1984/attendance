@@ -7005,7 +7005,6 @@ export const EN_LABELS_DEVICE_HEALTH: Partial<Record<LabelKey, string>> = {
   // ---------------------------------------------------------------------------
   // Connection tab
   // ---------------------------------------------------------------------------
-  'device.editor.connection.title': 'Connection',
   'device.editor.connection.subtitle':
     'Stored in this database, not on the terminal. Can be edited even when the unit cannot be reached.',
   'device.editor.connection.hint':
@@ -7082,7 +7081,6 @@ export const EN_LABELS_DEVICE_CLOCK: Partial<Record<LabelKey, string>> = {
   'device.editor.identity.firmware': 'Firmware',
   'device.editor.identity.firmware.caption': 'Version',
   'device.editor.identity.serial': 'Serial number',
-  'device.editor.identity.serial.live': 'Read just now',
   'device.editor.identity.serial.hint':
     'Compared against the one stored on the record. Every ID mapping on this record belongs to the serial we saw first.',
   'device.editor.identity.mac': 'MAC address',
