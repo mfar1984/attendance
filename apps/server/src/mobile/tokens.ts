@@ -15,6 +15,7 @@ import { HttpError, unauthorized } from '../http.js';
 import { logger } from '../logger.js';
 import { recordActivity } from '../logging/activity.js';
 import { mobileSettings, type MobileSettings } from './settings.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * Sign-in for the phone app: short access tokens, rotating refresh tokens, one bound installation.
@@ -151,20 +152,22 @@ interface ClientRow {
   minVersion: string | null;
 }
 
-let clientCache: { at: number; rows: Map<number, ClientRow> } | null = null;
+const memory = perTenant(() => ({
+  clientCache: null as { at: number; rows: Map<number, ClientRow> } | null,
+}));
 
 export function invalidateAppClients(): void {
-  clientCache = null;
+  memory.clientCache = null;
 }
 
 async function appClientById(id: number): Promise<ClientRow | null> {
-  if (clientCache === null || Date.now() - clientCache.at > 2000) {
+  if (memory.clientCache === null || Date.now() - memory.clientCache.at > 2000) {
     const rows = await db().appClient.findMany({
       select: { id: true, status: true, platform: true, minVersion: true },
     });
-    clientCache = { at: Date.now(), rows: new Map(rows.map((row) => [row.id, row])) };
+    memory.clientCache = { at: Date.now(), rows: new Map(rows.map((row) => [row.id, row])) };
   }
-  return clientCache.rows.get(id) ?? null;
+  return memory.clientCache.rows.get(id) ?? null;
 }
 
 // ---------------------------------------------------------------------------

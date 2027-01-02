@@ -5,6 +5,7 @@ import { encryptSecret } from '../crypto.js';
 import { db } from '../db.js';
 import { logger } from '../logger.js';
 import { pushStaffToDevices } from './sync.js';
+import { perTenant } from '../tenant/context.js';
 
 /** Columns accepted in the upload, with the Malay headers an operator will use. */
 /*
@@ -521,7 +522,7 @@ export interface ImportProgress {
  * watching the progress bar. A restart mid-import loses the progress report, not
  * the staff already created, and re-running skips what exists.
  */
-const jobs = new Map<string, ImportProgress>();
+const jobs = perTenant(() => new Map<string, ImportProgress>());
 
 export function getImportJob(jobId: string): ImportProgress | undefined {
   return jobs.get(jobId);

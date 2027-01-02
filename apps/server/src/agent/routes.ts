@@ -38,6 +38,7 @@ import { storeEvents } from '../ingest/store.js';
 import { storeSnapshots } from '../devices/snapshots.js';
 import { logger } from '../logger.js';
 import { clientAddress } from '../net/address.js';
+import { hasTenantContext } from '../tenant/context.js';
 
 /**
  * Endpoints an on-site connector talks to.
@@ -118,6 +119,8 @@ export async function agentRoutes(app: FastifyInstance): Promise<void> {
   app.post(`${AGENT_PATH}/enrol`, async (request, reply) => {
     const body = parseBody(agentEnrolSchema, request.body);
     const address = clientAddress(request);
+    // No tenant issued it. An expired one is still found, so it keeps its own message below.
+    if (!hasTenantContext()) throw unauthorized('Token pendaftaran tidak sah');
 
     const result = await exchangeEnrolToken(body.token, {
       version: body.version,

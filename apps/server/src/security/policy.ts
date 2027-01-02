@@ -1,6 +1,7 @@
 import { db } from '../db.js';
 import { loadEnv } from '../env.js';
 import { conflict } from '../http.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * Authentication policy the operator controls.
@@ -36,11 +37,14 @@ export const DEFAULT_POLICY: SecurityPolicy = {
  * put the policy lookup on the critical path of authentication. Five seconds is short
  * enough that a change takes effect while the operator is still on the screen.
  */
-let cache: { at: number; value: SecurityPolicy } | null = null;
+const memory = perTenant(() => ({
+  cache: null as { at: number; value: SecurityPolicy } | null,
+  twoFactorCache: null as { at: number; value: TwoFactorPolicy } | null,
+}));
 
 export function invalidatePolicy(): void {
-  cache = null;
-  twoFactorCache = null;
+  memory.cache = null;
+  memory.twoFactorCache = null;
 }
 
 /**
@@ -68,10 +72,9 @@ export interface TwoFactorPolicy {
   environmentMode: TwoFactorMode;
 }
 
-let twoFactorCache: { at: number; value: TwoFactorPolicy } | null = null;
 
 export async function twoFactorPolicy(): Promise<TwoFactorPolicy> {
-  if (twoFactorCache !== null && Date.now() - twoFactorCache.at < 5000) return twoFactorCache.value;
+  if (memory.twoFactorCache !== null && Date.now() - memory.twoFactorCache.at < 5000) return memory.twoFactorCache.value;
 
   const environmentMode: TwoFactorMode = loadEnv().REQUIRE_ADMIN_2FA ? 'required' : 'optional';
   const row = await db().setting.findUnique({ where: { key: TWO_FACTOR_SETTING_KEY } });
@@ -81,12 +84,12 @@ export async function twoFactorPolicy(): Promise<TwoFactorPolicy> {
       ? { mode: stored, source: 'setting', environmentMode }
       : { mode: environmentMode, source: 'environment', environmentMode };
 
-  twoFactorCache = { at: Date.now(), value };
+  memory.twoFactorCache = { at: Date.now(), value };
   return value;
 }
 
 export async function securityPolicy(): Promise<SecurityPolicy> {
-  if (cache !== null && Date.now() - cache.at < 5000) return cache.value;
+  if (memory.cache !== null && Date.now() - memory.cache.at < 5000) return memory.cache.value;
 
   const row = await db().securityConfig.findUnique({ where: { id: 1 } });
   const value: SecurityPolicy =
@@ -100,7 +103,7 @@ export async function securityPolicy(): Promise<SecurityPolicy> {
           rotationGraceHours: row.rotationGraceHours,
         };
 
-  cache = { at: Date.now(), value };
+  memory.cache = { at: Date.now(), value };
   return value;
 }
 

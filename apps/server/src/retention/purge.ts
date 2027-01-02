@@ -2,9 +2,10 @@ import { unlink } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 
 import { db } from '../db.js';
-import { loadEnv } from '../env.js';
 import { logger } from '../logger.js';
 import { recordActivity } from '../logging/activity.js';
+import { storagePath } from '../tenant/context.js';
+import { everyTenant } from '../tenant/every.js';
 
 /**
  * Retention purge.
@@ -177,7 +178,7 @@ export async function runPurge(actor: { accountId: number | null; label: string 
   });
 
   let pictureFilesDeleted = 0;
-  const storageRoot = resolve(process.cwd(), loadEnv().STORAGE_DIR);
+  const storageRoot = storagePath();
 
   for (const row of withFiles) {
     const target = safeStoragePath(storageRoot, row.picturePath);
@@ -360,7 +361,7 @@ export function startRetentionWorker(): void {
     }
   };
 
-  timer = setInterval(() => void tick(), 3_600_000);
+  timer = setInterval(() => void everyTenant('retention', tick), 3_600_000);
   logger().info('Retention worker started (hourly check, runs when enabled)');
 }
 

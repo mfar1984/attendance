@@ -2,7 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 
+import { AdminShell } from './components/layout/AdminShell';
 import { AppShell } from './components/layout/AppShell';
+import { AdministratorsPage, NewTenantPage, TenantPage, TenantsPage, VisitsPage } from './pages/AdminPages';
+import { InvitationPage } from './pages/InvitationPage';
 import './index.css';
 import { AuthProvider } from './lib/auth';
 import { TranslationProvider } from './lib/translation';
@@ -91,6 +94,19 @@ import { UsersPage } from './pages/UsersPage';
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <NotFoundPage broken /> },
   // The candidate's answer link: no session and no shell, the token in the address is the credential.
+  { path: '/jemputan/:token', element: <InvitationPage />, errorElement: <NotFoundPage broken /> },
+  {
+    path: '/pusat',
+    element: <AdminShell />,
+    errorElement: <NotFoundPage broken />,
+    children: [
+      { index: true, element: <TenantsPage /> },
+      { path: 'baharu', element: <NewTenantPage /> },
+      { path: 'tenant/:id', element: <TenantPage /> },
+      { path: 'administrator', element: <AdministratorsPage /> },
+      { path: 'log', element: <VisitsPage /> },
+    ],
+  },
   { path: '/tawaran/:token', element: <OfferResponsePage />, errorElement: <NotFoundPage broken /> },
   {
     path: '/',

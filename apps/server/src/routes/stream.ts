@@ -6,6 +6,7 @@ import { db } from '../db.js';
 import { loadEnv } from '../env.js';
 import { liveBus, type LiveDeviceStatus, type LiveScan } from '../events/bus.js';
 import { logger } from '../logger.js';
+import { bindTenant } from '../tenant/context.js';
 import { zonedStartOfDay } from '../time.js';
 
 /** Idle gap after which a proxy may decide the connection is dead. */
@@ -64,11 +65,12 @@ export async function streamRoutes(app: FastifyInstance): Promise<void> {
         if (!reply.raw.writableEnded) reply.raw.write(': keepalive\n\n');
       }, KEEPALIVE_MS);
 
-      const cleanup = (): void => {
+      // Bound: the socket's own events do not run in this request's tenant.
+      const cleanup = bindTenant((): void => {
         clearInterval(keepalive);
         liveBus.off('scan', onScan);
         liveBus.off('deviceStatus', onDeviceStatus);
-      };
+      });
 
       // Both are needed: `close` covers a browser navigating away, `error` covers a
       // dropped network. Leaking a listener per disconnect would eventually exhaust

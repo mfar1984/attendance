@@ -5,6 +5,7 @@ import { HttpError, forbidden, notFound, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { addressMatches, clientAddress } from '../net/address.js';
 import { readTokenFromHeaders, tokenCan, verifyToken, type TokenIdentity } from './tokens.js';
+import { hasTenantContext, perTenant } from '../tenant/context.js';
 
 /*
   `addressMatches` is re-exported because the API settings screen and `verify-public-api` both
@@ -58,14 +59,16 @@ const DEFAULTS: ApiSettings = {
  * second most expensive thing about a request. A second is short enough that switching the
  * API off takes effect while the operator is still looking at the screen.
  */
-let cache: { at: number; value: ApiSettings } | null = null;
+const memory = perTenant(() => ({
+  cache: null as { at: number; value: ApiSettings } | null,
+}));
 
 export function invalidateApiSettings(): void {
-  cache = null;
+  memory.cache = null;
 }
 
 export async function apiSettings(): Promise<ApiSettings> {
-  if (cache !== null && Date.now() - cache.at < 1000) return cache.value;
+  if (memory.cache !== null && Date.now() - memory.cache.at < 1000) return memory.cache.value;
 
   const row = await db().apiConfig.findUnique({ where: { id: 1 } });
   const value: ApiSettings = row === null
@@ -81,7 +84,7 @@ export async function apiSettings(): Promise<ApiSettings> {
         ipWhitelist: stringList(row.ipWhitelist),
       };
 
-  cache = { at: Date.now(), value };
+  memory.cache = { at: Date.now(), value };
   return value;
 }
 
@@ -112,7 +115,7 @@ function addressAllowed(address: string, whitelist: string[]): boolean {
  * rather than sliding, which allows a burst of up to twice the limit across a boundary —
  * acceptable for protecting a read-only feed, and cheap enough to be reliable.
  */
-const counters = new Map<string, { count: number; resetAt: number }>();
+const counters = perTenant(() => new Map<string, { count: number; resetAt: number }>());
 
 function rateLimit(key: string, maxPerMinute: number): { allowed: boolean; retryAfter: number } {
   const now = Date.now();
@@ -195,6 +198,9 @@ export function requireApiAuth() {
 
 function guardWith(need: { screen: string; action: string } | null) {
   return async function guard(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    // No token, or one no tenant issued: the same answer as an API that is switched off.
+    if (!hasTenantContext()) throw notFound();
+
     const settings = await apiSettings();
     const address = clientAddress(request);
 

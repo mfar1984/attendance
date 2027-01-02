@@ -4,11 +4,11 @@ import { resolve } from 'node:path';
 
 import { decryptSecret, encryptSecret } from '../crypto.js';
 import { db } from '../db.js';
-import { loadEnv } from '../env.js';
 import { HttpError } from '../http.js';
 import { logger } from '../logger.js';
 import { UnreadableImage, sniffComplaintFile, stripJpeg, stripPng } from '../hr/complaints.js';
 import type { MobileSettings } from './settings.js';
+import { storagePath } from '../tenant/context.js';
 
 /**
  * The optional photo taken with an app punch.
@@ -31,7 +31,7 @@ const FOLDER = 'selfies';
 const MIME = { jpeg: 'image/jpeg', png: 'image/png' } as const;
 
 export function selfieDirectory(): string {
-  return resolve(process.cwd(), loadEnv().STORAGE_DIR, FOLDER);
+  return storagePath(FOLDER);
 }
 
 /** A stored name is ours only if it is exactly what `storeSelfie` makes; nothing else is opened. */

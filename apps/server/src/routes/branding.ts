@@ -1,15 +1,15 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
-import { extname, join, resolve } from 'node:path';
+import { extname, join } from 'node:path';
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { requirePermission } from '../auth/plugin.js';
 import { db } from '../db.js';
-import { loadEnv } from '../env.js';
 import { conflict, notFound, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
+import { hasTenantContext, storagePath } from '../tenant/context.js';
 
 /**
  * Organisation logo and favicon.
@@ -67,9 +67,6 @@ const SLOTS: Record<Slot, { key: string; label: string }> = {
 };
 
 export async function brandingRoutes(app: FastifyInstance): Promise<void> {
-  const env = loadEnv();
-  const directory = resolve(process.cwd(), env.STORAGE_DIR, 'branding');
-
   /**
    * Serves the stored asset. Deliberately unauthenticated.
    *
@@ -84,6 +81,9 @@ export async function brandingRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/branding/:slot', async (request, reply) => {
     const params = z.object({ slot: z.enum(['logo', 'favicon']) }).safeParse(request.params);
     if (!params.success) throw notFound('Aset tidak dijumpai');
+    // Before sign-in the page belongs to no tenant yet, so it has no logo of its own.
+    if (!hasTenantContext()) throw notFound('Belum dimuat naik');
+    const directory = storagePath('branding');
 
     const row = await db().setting.findUnique({ where: { key: SLOTS[params.data.slot].key } });
     const stored = typeof row?.value === 'string' ? row.value : '';
@@ -117,6 +117,7 @@ export async function brandingRoutes(app: FastifyInstance): Promise<void> {
       // path segment is a missing route, not a server fault.
       const params = z.object({ slot: z.enum(['logo', 'favicon']) }).safeParse(request.params);
       if (!params.success) throw notFound('Slot aset tidak dikenali');
+      const directory = storagePath('branding');
       const { slot } = params.data;
 
       const part = await request.file({ limits: { fileSize: MAX_BYTES, files: 1 } });
@@ -177,6 +178,7 @@ export async function brandingRoutes(app: FastifyInstance): Promise<void> {
       if (!params.success) throw notFound('Slot aset tidak dikenali');
       const { slot } = params.data;
 
+      const directory = storagePath('branding');
       const row = await db().setting.findUnique({ where: { key: SLOTS[slot].key } });
       if (!row) throw notFound('Belum dimuat naik');
 
@@ -220,8 +222,7 @@ export async function brandingStatus(): Promise<{
   logo: { set: boolean; url: string | null; bytes: number | null };
   favicon: { set: boolean; url: string | null; bytes: number | null };
 }> {
-  const env = loadEnv();
-  const directory = resolve(process.cwd(), env.STORAGE_DIR, 'branding');
+  const directory = storagePath('branding');
 
   const rows = await db().setting.findMany({
     where: { key: { in: [SLOTS.logo.key, SLOTS.favicon.key] } },
@@ -251,8 +252,7 @@ export async function brandingStatus(): Promise<{
 
 /** Files in the branding directory that no row references, for the health panel. */
 export async function orphanedBrandingFiles(): Promise<number> {
-  const env = loadEnv();
-  const directory = resolve(process.cwd(), env.STORAGE_DIR, 'branding');
+  const directory = storagePath('branding');
 
   const names = await readdir(directory).catch(() => [] as string[]);
   if (names.length === 0) return 0;

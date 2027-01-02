@@ -8,6 +8,8 @@ import type { DriverCapabilities, TerminalDriver } from '@attendance/terminal-dr
 import { HikvisionDriver } from '@attendance/terminal-drivers';
 import { AgentProxyDriver } from './drivers/agent-proxy.js';
 import { ZktecoTaPushDriver } from './drivers/zkteco/driver.js';
+import { perTenant } from '../tenant/context.js';
+import { everyTenant } from '../tenant/every.js';
 
 /**
  * One long-lived driver per terminal.
@@ -21,7 +23,7 @@ import { ZktecoTaPushDriver } from './drivers/zkteco/driver.js';
  * would discard all four, and losing the lockout gate is how a loop over 5000 staff locks an
  * operator out of their own door controller.
  */
-const drivers = new Map<number, { driver: TerminalDriver; fingerprint: string }>();
+const drivers = perTenant(() => new Map<number, { driver: TerminalDriver; fingerprint: string }>());
 
 /**
  * The driver for a terminal, or a refusal explaining why there is none.
@@ -223,6 +225,11 @@ export async function releaseClient(deviceId: number): Promise<void> {
   if (!entry) return;
   drivers.delete(deviceId);
   await entry.driver.close();
+}
+
+/** For shutdown. `releaseAllClients` is one organisation's. */
+export async function releaseEveryClient(): Promise<void> {
+  await everyTenant('release', releaseAllClients);
 }
 
 export async function releaseAllClients(): Promise<void> {

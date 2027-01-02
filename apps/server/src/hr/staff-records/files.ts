@@ -14,11 +14,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import type { FastifyReply } from 'fastify';
 
-import { loadEnv } from '../../env.js';
 import {
   COMPLAINT_FILE_TYPES,
   UnreadableImage,
@@ -26,6 +25,7 @@ import {
   sniffComplaintFile,
   type ComplaintFileKind,
 } from '../complaints.js';
+import { storagePath } from '../../tenant/context.js';
 
 export type StoredFileKind = ComplaintFileKind;
 export const FILE_TYPES = COMPLAINT_FILE_TYPES;
@@ -41,7 +41,7 @@ export const ATTACHMENT_KINDS: StoredFileKind[] = ['pdf'];
 export type Folder = 'staff-documents' | 'announcements';
 
 export function folderPath(folder: Folder): string {
-  return resolve(process.cwd(), loadEnv().STORAGE_DIR, folder);
+  return storagePath(folder);
 }
 
 export class RefusedFile extends Error {

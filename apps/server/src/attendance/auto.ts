@@ -3,6 +3,7 @@ import { loadEnv } from '../env.js';
 import { logger } from '../logger.js';
 import { addDateOnlyDays, dateOnlyKey, zonedDateOnly } from '../time.js';
 import { recomputeRange } from './engine.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * Keeps attendance records in step with the scans, without anybody pressing a button.
@@ -265,9 +266,11 @@ export async function runAutoRecompute(): Promise<void> {
   }
 }
 
-let pending: NodeJS.Timeout | null = null;
-let running = false;
-let again = false;
+const memory = perTenant(() => ({
+  pending: null as NodeJS.Timeout | null,
+  running: false,
+  again: false,
+}));
 
 /**
  * Asks for a pass shortly, from the process that just stored a punch.
@@ -277,27 +280,27 @@ let again = false;
  * to a restart costs a delay and never a record.
  */
 export function scheduleAutoRecompute(): void {
-  if (running) {
-    again = true;
+  if (memory.running) {
+    memory.again = true;
     return;
   }
-  if (pending) return;
+  if (memory.pending) return;
 
-  pending = setTimeout(() => {
-    pending = null;
-    running = true;
+  memory.pending = setTimeout(() => {
+    memory.pending = null;
+    memory.running = true;
     void recomputeFromNewPunches()
       .catch((error: unknown) => {
         logger().error({ err: error }, 'Rebuilding attendance from new scans failed');
       })
       .finally(() => {
-        running = false;
-        if (again) {
-          again = false;
+        memory.running = false;
+        if (memory.again) {
+          memory.again = false;
           scheduleAutoRecompute();
         }
       });
   }, DEBOUNCE_MS);
   // A pending pass must not hold a one-shot script open after its work is done.
-  pending.unref();
+  memory.pending.unref();
 }

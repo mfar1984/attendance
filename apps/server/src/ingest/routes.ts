@@ -19,6 +19,8 @@ import { loadEnv } from '../env.js';
 import { logger } from '../logger.js';
 import { ICLOCK_PATH, iclockStats } from './iclock.js';
 import { storeEvents } from './store.js';
+import { hasTenantContext, perTenant } from '../tenant/context.js';
+import { ingestLogin } from '../tenant/ingest-login.js';
 
 export const INGEST_PATH = '/hik/events';
 
@@ -32,7 +34,7 @@ export const INGEST_PATH = '/hik/events';
  * Worth surfacing because a terminal that cannot reach us reports nothing at all.
  * Without a counter, a silently broken push looks identical to a quiet morning.
  */
-const stats = {
+const stats = perTenant(() => ({
   heartbeats: 0,
   events: 0,
   rejected: 0,
@@ -49,7 +51,7 @@ const stats = {
   ignored: 0,
   lastContactAt: null as Date | null,
   lastRejectionReason: null as string | null,
-};
+}));
 
 /**
  * Endpoint the terminals push events to.
@@ -60,8 +62,6 @@ const stats = {
  * through the same idempotent store, keyed on (device, serialNo).
  */
 export async function ingestRoutes(app: FastifyInstance): Promise<void> {
-  const env = loadEnv();
-
   /**
    * Bodies arrive as JSON, or as multipart/form-data when a snapshot is
    * attached. A raw parser handles both rather than depending on content-type
@@ -74,12 +74,15 @@ export async function ingestRoutes(app: FastifyInstance): Promise<void> {
   );
 
   app.post(INGEST_PATH, async (request, reply) => {
+    // A username that names no tenant gets the same challenge as a wrong password.
+    if (!hasTenantContext()) {
+      return reply.header('WWW-Authenticate', digestChallenge()).status(401).send({ error: 'Unauthorized' });
+    }
     const verdict = verifyDigest({
       header: request.headers.authorization,
       method: 'POST',
       uri: request.url,
-      username: env.INGEST_USERNAME,
-      password: env.INGEST_PASSWORD,
+      ...ingestLogin(),
     });
 
     if (!verdict.ok) {

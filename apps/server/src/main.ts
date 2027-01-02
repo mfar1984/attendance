@@ -2,11 +2,13 @@ import { buildApp } from './app.js';
 import { assertDemoDatabase, installOutboundGuard } from './demo/guard.js';
 import { loadDotEnvIfNeeded } from './bootstrap.js';
 import { disconnectDb } from './db.js';
-import { releaseAllClients } from './devices/registry.js';
+import { releaseEveryClient } from './devices/registry.js';
 import { loadEnv } from './env.js';
 import { logger } from './logger.js';
 import { startRetentionWorker, stopRetentionWorker } from './retention/purge.js';
 import { startBackupWorker, stopBackupWorker } from './routes/backup.js';
+import { tenancyEnabled } from './tenant/context.js';
+import { closeControl, prepareControl } from './tenant/control.js';
 import { startSyncWorker, stopSyncWorker } from './sync/worker.js';
 
 loadDotEnvIfNeeded();
@@ -25,6 +27,9 @@ if (env.DEMO_MODE) {
   log.warn('DATA DEMO: sambungan keluar disekat; pekerja latar dimatikan');
 }
 const runWorkers = env.RUN_WORKERS && !env.DEMO_MODE;
+
+// Before the first request: a central database that cannot be reached should stop the start.
+if (tenancyEnabled()) await prepareControl();
 
 const app = await buildApp();
 
@@ -76,8 +81,9 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
       stopRetentionWorker();
       stopBackupWorker();
       await app.close();
-      await releaseAllClients();
+      await releaseEveryClient();
       await disconnectDb();
+      await closeControl();
       process.exit(0);
     })();
   });

@@ -8,6 +8,7 @@ import { HttpError } from '../http.js';
 import { logger } from '../logger.js';
 import { addDateOnlyDays, dateOnlyKey, zonedDateOnly } from '../time.js';
 import type { MobileSettings } from './settings.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * A punch from the phone app: when it happened, where it happened, and what about it a person
@@ -613,7 +614,7 @@ async function repeatedCoordinates(staffId: number, current: LocatedPunch, timeZ
 
 /** Punches one account may send per minute. An offline queue of three days fits in one go. */
 export const PUNCHES_PER_MINUTE = 30;
-const paces = new Map<number, { count: number; resetAt: number }>();
+const paces = perTenant(() => new Map<number, { count: number; resetAt: number }>());
 
 /** Counted after authentication, so the key is an account nobody can invent. */
 export function assertPunchPace(accountId: number, now = Date.now()): void {

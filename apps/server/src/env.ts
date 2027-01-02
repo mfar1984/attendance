@@ -12,6 +12,27 @@ const schema = z.object({
 
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
 
+  /**
+   * The central database of a multi-tenant installation: tenants, administrators, and which
+   * tenant each email belongs to.
+   *
+   * Set, it turns multi-tenancy on: every tenant's data is then in a database of its own on this
+   * same server, reached with this same account, and `DATABASE_URL` is no longer read by requests.
+   * Unset, this is a single-organisation installation. See `tenant/context.ts`.
+   */
+  CONTROL_DATABASE_URL: z
+    .string()
+    .optional()
+    .transform((value) => (value === undefined || value.trim() === '' ? undefined : value)),
+
+  /**
+   * The mail server that sends a new tenant's invitation, as `smtps://user:password@host:465`.
+   * A tenant's own mail settings are its own; this one is the administrator's. Without it the
+   * invitation link is shown on the screen, to be passed on by hand.
+   */
+  CONTROL_SMTP_URL: z.string().optional(),
+  CONTROL_MAIL_FROM: z.string().optional(),
+
   /** Chosen at install: `direct` for a LAN server, `agent` for cloud. */
   CONNECTOR_MODE: z.enum(['direct', 'agent']).default('direct'),
 

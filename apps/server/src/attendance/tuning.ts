@@ -2,6 +2,7 @@ import { DEFAULT_DEDUP_WINDOW_SECONDS } from '@attendance/shared';
 
 import { db } from '../db.js';
 import { loadEnv } from '../env.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * The two attendance thresholds an administrator can set on the General settings screen.
@@ -29,7 +30,9 @@ const DRIFT_KEY = 'attendance.driftWarnSeconds';
 const DEDUP_KEY = 'attendance.dedupWindowSeconds';
 const CACHE_MS = 30_000;
 
-let cached: { at: number; value: AttendanceTuning } | null = null;
+const memory = perTenant(() => ({
+  cached: null as { at: number; value: AttendanceTuning } | null,
+}));
 
 /** A stored number, or null when the row is absent or holds something that is not one. */
 function asNumber(value: unknown, minimum: number): number | null {
@@ -39,7 +42,7 @@ function asNumber(value: unknown, minimum: number): number | null {
 }
 
 export async function attendanceTuning(): Promise<AttendanceTuning> {
-  if (cached !== null && Date.now() - cached.at < CACHE_MS) return cached.value;
+  if (memory.cached !== null && Date.now() - memory.cached.at < CACHE_MS) return memory.cached.value;
 
   const rows = await db().setting.findMany({
     where: { key: { in: [DRIFT_KEY, DEDUP_KEY] } },
@@ -54,10 +57,10 @@ export async function attendanceTuning(): Promise<AttendanceTuning> {
     dedupWindowSeconds: asNumber(stored.get(DEDUP_KEY), 0) ?? DEFAULT_DEDUP_WINDOW_SECONDS,
   };
 
-  cached = { at: Date.now(), value };
+  memory.cached = { at: Date.now(), value };
   return value;
 }
 
 export function forgetTuning(): void {
-  cached = null;
+  memory.cached = null;
 }

@@ -2,6 +2,7 @@ import type { FastifyRequest } from 'fastify';
 
 import { db } from '../db.js';
 import { logger } from '../logger.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * Activity log vocabulary and the one way to write to it.
@@ -82,14 +83,16 @@ export interface ActivityInput {
  */
 const LEVEL_ORDER: Record<ActivityLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
-let levelCache: { at: number; value: number } | null = null;
+const memory = perTenant(() => ({
+  levelCache: null as { at: number; value: number } | null,
+}));
 
 export function invalidateLogPolicy(): void {
-  levelCache = null;
+  memory.levelCache = null;
 }
 
 async function minimumLevel(): Promise<number> {
-  if (levelCache !== null && Date.now() - levelCache.at < 30_000) return levelCache.value;
+  if (memory.levelCache !== null && Date.now() - memory.levelCache.at < 30_000) return memory.levelCache.value;
 
   let value = LEVEL_ORDER.info;
   try {
@@ -101,7 +104,7 @@ async function minimumLevel(): Promise<number> {
     value = LEVEL_ORDER.info;
   }
 
-  levelCache = { at: Date.now(), value };
+  memory.levelCache = { at: Date.now(), value };
   return value;
 }
 

@@ -11,6 +11,8 @@ import { driverFor } from '../devices/registry.js';
 import { loadEnv } from '../env.js';
 import { storeEvents } from '../ingest/store.js';
 import { logger } from '../logger.js';
+import { perTenant } from '../tenant/context.js';
+import { everyTenant } from '../tenant/every.js';
 
 export interface SyncResult {
   deviceId: number;
@@ -246,7 +248,7 @@ let timer: NodeJS.Timeout | null = null;
  * worker polling every sixty seconds can lock an operator out of their own door
  * controller while trying to be helpful.
  */
-const backoff = new Map<number, { skipUntil: number; consecutiveFailures: number }>();
+const backoff = perTenant(() => new Map<number, { skipUntil: number; consecutiveFailures: number }>());
 
 const MAX_BACKOFF_MS = 15 * 60_000;
 
@@ -369,7 +371,7 @@ export function startSyncWorker(): void {
 
   // Deliberately not run immediately at boot: the first pass would compete with
   // startup work and, on a cold database, with migrations.
-  timer = setInterval(() => void run(), intervalMs);
+  timer = setInterval(() => void everyTenant('sync', run), intervalMs);
   logger().info({ intervalSeconds: env.SYNC_INTERVAL_SECONDS }, 'Sync worker started');
 }
 

@@ -1,0 +1,67 @@
+/**
+ * What has to be done to a multi-tenant installation from the server itself.
+ *
+ *   node dist/tenant/cli.js administrator <email> <name...>      a new administrator
+ *   node dist/tenant/cli.js administrator-password <email>       a new password for one
+ *   node dist/tenant/cli.js migrate                              every tenant to this version
+ *
+ * Administrators are made here and nowhere else: one can enter every tenant, so the first has to
+ * come from whoever holds the server, and so should the rest.
+ */
+import { randomBytes } from 'node:crypto';
+
+import { loadDotEnvIfNeeded } from '../bootstrap.js';
+
+loadDotEnvIfNeeded();
+
+const { createAdministrator, resetAdministrator } = await import('./administrators.js');
+const { closeControl, listTenants } = await import('./control.js');
+const { migrateTenant } = await import('./provision.js');
+const { disconnectDb } = await import('../db.js');
+
+const [command, email, ...rest] = process.argv.slice(2);
+const newPassword = (): string => randomBytes(12).toString('base64url');
+
+async function run(): Promise<number> {
+  if (command === 'administrator' && email !== undefined && rest.length > 0) {
+    const password = newPassword();
+    const { totpKey } = await createAdministrator({ email, name: rest.join(' '), password, twoFactor: true });
+    console.log(`Email    : ${email}\nPassword : ${password}\nTOTP key : ${totpKey ?? ''}`);
+    console.log('Record these now: the password is not recoverable. Enter the key in an authenticator app.');
+    return 0;
+  }
+  if (command === 'administrator-password' && email !== undefined) {
+    const password = newPassword();
+    if (!(await resetAdministrator(email, password))) {
+      console.error('No administrator has that email.');
+      return 1;
+    }
+    console.log(`Password : ${password}`);
+    return 0;
+  }
+  if (command === 'migrate') {
+    let failed = 0;
+    for (const tenant of await listTenants()) {
+      try {
+        await migrateTenant(tenant);
+        console.log(`${tenant.slug}: up to date`);
+      } catch (error) {
+        failed += 1;
+        console.error(error);
+      }
+    }
+    return failed === 0 ? 0 : 1;
+  }
+  console.error('Usage: administrator <email> <name> | administrator-password <email> | migrate');
+  return 2;
+}
+
+try {
+  process.exitCode = await run();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+} finally {
+  await disconnectDb();
+  await closeControl();
+}

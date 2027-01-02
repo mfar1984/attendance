@@ -19,6 +19,8 @@ import { identityRoutes } from './identity/routes.js';
 import { ICLOCK_PATH, iclockRoutes } from './ingest/iclock.js';
 import { ingestRoutes, INGEST_PATH } from './ingest/routes.js';
 import { loggerOptions } from './logger.js';
+import { registerTenantHooks } from './tenant/hooks.js';
+import { administratorRoutes } from './tenant/routes.js';
 import { registerMaintenanceHook } from './maintenance/mode.js';
 import { backupRoutes } from './routes/backup.js';
 import { brandingRoutes } from './routes/branding.js';
@@ -154,6 +156,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       request.url.startsWith(HEALTH_PATH),
   });
 
+  // First: everything below reads the database, and which one depends on whose request this is.
+  registerTenantHooks(app);
   registerAuthHooks(app);
 
   // After the auth hooks, so the maintenance check can exempt an allowed address and
@@ -178,6 +182,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   }));
 
   await app.register(authRoutes);
+  await app.register(administratorRoutes);
   await app.register(deviceRoutes);
   await app.register(deviceTerminalRoutes);
   await app.register(dashboardRoutes);

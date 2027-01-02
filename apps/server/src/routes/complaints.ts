@@ -18,7 +18,7 @@
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, unlink, utimes, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -51,6 +51,7 @@ import {
 import { conflict, forbidden, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { zonedDateOnly } from '../time.js';
+import { storagePath } from '../tenant/context.js';
 
 const SCREEN = 'staff.complaints';
 const SETTINGS = 'staff.complaintSettings';
@@ -63,7 +64,7 @@ function today(): Date {
 }
 
 function storageDir(): string {
-  return resolve(process.cwd(), loadEnv().STORAGE_DIR, 'complaints');
+  return storagePath('complaints');
 }
 
 function idParam(params: unknown, name = 'id'): number {

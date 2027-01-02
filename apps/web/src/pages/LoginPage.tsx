@@ -41,7 +41,7 @@ const DOTS = [
 ];
 
 export function LoginPage(): ReactNode {
-  const { session, loading, signIn } = useAuth();
+  const { session, loading, signIn, administrator } = useAuth();
   const { t } = useLabels();
   const navigate = useNavigate();
   const location = useLocation();
@@ -65,6 +65,8 @@ export function LoginPage(): ReactNode {
       </div>
     );
   }
+
+  if (administrator !== null && session === null) return <Navigate to="/pusat" replace />;
 
   if (session) {
     const from = (location.state as { from?: string } | null)?.from ?? '/';

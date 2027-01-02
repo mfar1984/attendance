@@ -1,4 +1,5 @@
 import { db } from '../db.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * Organisation settings for the phone app.
@@ -98,20 +99,22 @@ export function parseMobileSettings(rows: Array<{ key: string; value: string }>)
  * dearest part of authenticating. Two seconds is short enough that switching the app off takes
  * effect while the operator is still looking at the screen.
  */
-let cache: { at: number; value: MobileSettings } | null = null;
+const memory = perTenant(() => ({
+  cache: null as { at: number; value: MobileSettings } | null,
+}));
 
 export function invalidateMobileSettings(): void {
-  cache = null;
+  memory.cache = null;
 }
 
 export async function mobileSettings(): Promise<MobileSettings> {
-  if (cache !== null && Date.now() - cache.at < 2000) return cache.value;
+  if (memory.cache !== null && Date.now() - memory.cache.at < 2000) return memory.cache.value;
   const rows = await db().hrModuleSetting.findMany({
     where: { module: MOBILE_MODULE },
     select: { key: true, value: true },
   });
   const value = parseMobileSettings(rows);
-  cache = { at: Date.now(), value };
+  memory.cache = { at: Date.now(), value };
   return value;
 }
 

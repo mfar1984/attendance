@@ -1,13 +1,13 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import { db } from '../../db.js';
-import { loadEnv } from '../../env.js';
 import { conflict, notFound, unauthorized } from '../../http.js';
 import { recordActivity } from '../../logging/activity.js';
+import { storagePath } from '../../tenant/context.js';
 
 /**
  * Receipts and supporting documents, shared by the back office and a person's own applications.
@@ -167,7 +167,7 @@ const RULES: Record<AttachmentKind, KindRules> = {
 };
 
 function directoryFor(rules: KindRules): string {
-  return resolve(process.cwd(), loadEnv().STORAGE_DIR, rules.folder);
+  return storagePath(rules.folder);
 }
 
 /** The request, or "not found" when it does not exist or is outside the scope. */

@@ -4,6 +4,7 @@ import { db } from '../db.js';
 import { ICLOCK_PATH } from '../ingest/iclock.js';
 import { INGEST_PATH } from '../ingest/routes.js';
 import { addressMatches, clientAddress } from '../net/address.js';
+import { hasTenantContext, perTenant } from '../tenant/context.js';
 
 /**
  * Maintenance mode.
@@ -42,14 +43,16 @@ const DEFAULTS: MaintenanceState = { enabled: false, message: DEFAULT_MESSAGE, a
  */
 const CACHE_MS = 15_000;
 
-let cache: { at: number; value: MaintenanceState } | null = null;
+const memory = perTenant(() => ({
+  cache: null as { at: number; value: MaintenanceState } | null,
+}));
 
 export function invalidateMaintenance(): void {
-  cache = null;
+  memory.cache = null;
 }
 
 export async function maintenanceState(): Promise<MaintenanceState> {
-  if (cache !== null && Date.now() - cache.at < CACHE_MS) return cache.value;
+  if (memory.cache !== null && Date.now() - memory.cache.at < CACHE_MS) return memory.cache.value;
 
   const rows = await db().setting.findMany({
     where: { key: { in: ['maintenance.enabled', 'maintenance.message', 'maintenance.allowIps'] } },
@@ -62,7 +65,7 @@ export async function maintenanceState(): Promise<MaintenanceState> {
     allowIps: asText(values.get('maintenance.allowIps')),
   };
 
-  cache = { at: Date.now(), value };
+  memory.cache = { at: Date.now(), value };
   return value;
 }
 
@@ -151,6 +154,9 @@ export function registerMaintenanceHook(app: FastifyInstance): void {
     ) {
       return;
     }
+
+    // Outside every tenant there is no mode to be in; inside one, the administrator is let through.
+    if (!hasTenantContext() || request.administrator !== undefined) return;
 
     const state = await maintenanceState();
     if (!state.enabled) return;

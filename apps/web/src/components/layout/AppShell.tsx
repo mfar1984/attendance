@@ -10,6 +10,7 @@ import { HoverTip } from '../InfoTip';
 import { SectionTabsProvider } from './SectionTabs';
 import { T, useLabels } from '../../lib/translation';
 import { HeaderMenu } from './HeaderMenu';
+import { ManagingBar } from './ManagingBar';
 import { Sidebar } from './Sidebar';
 
 /**
@@ -45,7 +46,7 @@ function isStaffPath(pathname: string): boolean {
 }
 
 export function AppShell(): ReactNode {
-  const { session, loading: authLoading } = useAuth();
+  const { session, administrator, managing, loading: authLoading } = useAuth();
   const { t } = useLabels();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -94,6 +95,9 @@ export function AppShell(): ReactNode {
       </div>
     );
   }
+
+  // An administrator outside every tenant has nothing here to look at.
+  if (!session && administrator !== null) return <Navigate to="/pusat" replace />;
 
   if (!session) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
@@ -149,6 +153,7 @@ export function AppShell(): ReactNode {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {managing !== null && <ManagingBar name={managing.name} />}
         <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 md:px-6">
           <button
             type="button"

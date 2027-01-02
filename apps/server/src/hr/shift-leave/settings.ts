@@ -11,6 +11,7 @@
 import { db } from '../../db.js';
 import { loadEnv } from '../../env.js';
 import { dateOnlyFromKey, zonedDateOnly } from '../../time.js';
+import { perTenant } from '../../tenant/context.js';
 
 export const SHIFT_LEAVE_MODULE = 'shiftLeave';
 
@@ -41,22 +42,25 @@ export const SHIFT_LEAVE_KEYS = Object.keys(SHIFT_LEAVE_DEFAULTS) as ShiftLeaveS
 export type ShiftLeaveSettings = Record<ShiftLeaveSettingKey, string>;
 
 const CACHE_MS = 30_000;
-let cached: { at: number; value: ShiftLeaveSettings } | null = null;
+const memory = perTenant(() => ({
+  cached: null as { at: number; value: ShiftLeaveSettings } | null,
+  ruleCache: null as { at: number; value: Map<number, StoredFlexiRule> } | null,
+}));
 
 export async function shiftLeaveSettings(): Promise<ShiftLeaveSettings> {
-  if (cached !== null && Date.now() - cached.at < CACHE_MS) return cached.value;
+  if (memory.cached !== null && Date.now() - memory.cached.at < CACHE_MS) return memory.cached.value;
   const rows = await db().hrModuleSetting.findMany({ where: { module: SHIFT_LEAVE_MODULE } });
   const value: ShiftLeaveSettings = { ...SHIFT_LEAVE_DEFAULTS };
   for (const row of rows) {
     if ((SHIFT_LEAVE_KEYS as string[]).includes(row.key)) value[row.key as ShiftLeaveSettingKey] = row.value;
   }
-  cached = { at: Date.now(), value };
+  memory.cached = { at: Date.now(), value };
   return value;
 }
 
 export function forgetShiftLeaveSettings(): void {
-  cached = null;
-  ruleCache = null;
+  memory.cached = null;
+  memory.ruleCache = null;
 }
 
 export async function saveShiftLeaveSettings(
@@ -138,12 +142,11 @@ export interface StoredFlexiRule {
   requiredMinutes: number;
 }
 
-let ruleCache: { at: number; value: Map<number, StoredFlexiRule> } | null = null;
 
 export async function flexiRules(): Promise<Map<number, StoredFlexiRule>> {
-  if (ruleCache !== null && Date.now() - ruleCache.at < CACHE_MS) return ruleCache.value;
+  if (memory.ruleCache !== null && Date.now() - memory.ruleCache.at < CACHE_MS) return memory.ruleCache.value;
   const rows = await db().shiftFlexiRule.findMany();
   const value = new Map(rows.map((row) => [row.workPatternId, row]));
-  ruleCache = { at: Date.now(), value };
+  memory.ruleCache = { at: Date.now(), value };
   return value;
 }

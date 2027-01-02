@@ -5,6 +5,8 @@ import { requireAuth, requirePermission } from '../auth/plugin.js';
 import { db, jsonSafe } from '../db.js';
 import { conflict, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
+import { hasTenantContext } from '../tenant/context.js';
+import { sharedDictionary } from '../tenant/assets.js';
 import { LABEL_GROUPS, labelEntries } from '@attendance/shared';
 
 /**
@@ -18,86 +20,86 @@ import { LABEL_GROUPS, labelEntries } from '@attendance/shared';
 /** The source language, created on first read so the list is never empty. */
 const SOURCE = { code: 'ms', name: 'Bahasa Melayu' };
 
-export async function translationRoutes(app: FastifyInstance): Promise<void> {
+/**
+ * Registers the code registry into the database, assigning ids.
+ *
+ * Idempotent, and run on read rather than in the seed so a label added in code appears
+ * without anybody remembering to re-seed. Ids come from the autoincrement, so they are
+ * assigned once per key and survive every later change to this list.
+ */
+export async function syncLabels(): Promise<void> {
+  const registry = labelEntries();
+  const existing = await db().translationLabel.findMany({
+    select: { id: true, key: true, sourceText: true, retiredAt: true },
+  });
+  const byKey = new Map(existing.map((row) => [row.key, row]));
+  const inCode = new Set(registry.map((label) => label.key));
+
   /**
-   * Registers the code registry into the database, assigning ids.
-   *
-   * Idempotent, and run on read rather than in the seed so a label added in code appears
-   * without anybody remembering to re-seed. Ids come from the autoincrement, so they are
-   * assigned once per key and survive every later change to this list.
+   * Inserted in registry order in one batch, so the numbers a reader sees follow the order
+   * the labels are written in the registry rather than whatever order the rows happen to
+   * come back in. `createMany` keeps that order and skips keys already present.
    */
-  async function sync(): Promise<void> {
-    const registry = labelEntries();
-    const existing = await db().translationLabel.findMany({
-      select: { id: true, key: true, sourceText: true, retiredAt: true },
-    });
-    const byKey = new Map(existing.map((row) => [row.key, row]));
-    const inCode = new Set(registry.map((label) => label.key));
+  const missing = registry.filter((label) => !byKey.has(label.key));
+  if (missing.length > 0) {
+    await db().translationLabel.createMany({ data: missing, skipDuplicates: true });
+  }
 
-    /**
-     * Inserted in registry order in one batch, so the numbers a reader sees follow the order
-     * the labels are written in the registry rather than whatever order the rows happen to
-     * come back in. `createMany` keeps that order and skips keys already present.
-     */
-    const missing = registry.filter((label) => !byKey.has(label.key));
-    if (missing.length > 0) {
-      await db().translationLabel.createMany({ data: missing, skipDuplicates: true });
-    }
+  for (const label of registry) {
+    const row = byKey.get(label.key);
+    if (row === undefined) continue;
 
-    for (const label of registry) {
-      const row = byKey.get(label.key);
-      if (row === undefined) continue;
-
-      // The Malay wording may have been corrected in the registry. Updated so the screen
-      // shows what the label says now, and un-retired if the key came back.
-      if (row.sourceText !== label.sourceText || row.retiredAt !== null) {
-        await db().translationLabel.update({
-          where: { id: row.id },
-          data: { groupKey: label.groupKey, sourceText: label.sourceText, retiredAt: null },
-        });
-      }
-    }
-
-    /**
-     * A key that has left the code is marked, not deleted.
-     *
-     * Its id may already have been written down, and deleting the row would take the
-     * translations somebody wrote with it — which is exactly what you want back if the
-     * label returns.
-     */
-    const gone = existing.filter((row) => !inCode.has(row.key) && row.retiredAt === null);
-    if (gone.length > 0) {
-      await db().translationLabel.updateMany({
-        where: { id: { in: gone.map((row) => row.id) } },
-        data: { retiredAt: new Date() },
+    // The Malay wording may have been corrected in the registry. Updated so the screen
+    // shows what the label says now, and un-retired if the key came back.
+    if (row.sourceText !== label.sourceText || row.retiredAt !== null) {
+      await db().translationLabel.update({
+        where: { id: row.id },
+        data: { groupKey: label.groupKey, sourceText: label.sourceText, retiredAt: null },
       });
     }
   }
 
   /**
-   * Creates the source language if it is missing, and makes sure exactly one default
-   * exists.
+   * A key that has left the code is marked, not deleted.
    *
-   * There is always a default, because "no default" would mean the interface has no
-   * language to open in and every screen would have to invent a fallback of its own. When
-   * none is set the source language takes it: that is what the interface is written in.
+   * Its id may already have been written down, and deleting the row would take the
+   * translations somebody wrote with it — which is exactly what you want back if the
+   * label returns.
    */
-  async function ensureSource(): Promise<void> {
-    await db().translationLocale.upsert({
-      where: { code: SOURCE.code },
-      create: { ...SOURCE, isSource: true, active: true, isDefault: true },
-      update: { isSource: true, active: true },
+  const gone = existing.filter((row) => !inCode.has(row.key) && row.retiredAt === null);
+  if (gone.length > 0) {
+    await db().translationLabel.updateMany({
+      where: { id: { in: gone.map((row) => row.id) } },
+      data: { retiredAt: new Date() },
     });
-
-    const defaults = await db().translationLocale.count({ where: { isDefault: true } });
-    if (defaults === 1) return;
-
-    // Either none is set, or an old row left more than one. Both are repaired by handing
-    // it to the source, which is the only language guaranteed to be complete.
-    await db().translationLocale.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
-    await db().translationLocale.update({ where: { code: SOURCE.code }, data: { isDefault: true } });
   }
+}
 
+/**
+ * Creates the source language if it is missing, and makes sure exactly one default
+ * exists.
+ *
+ * There is always a default, because "no default" would mean the interface has no
+ * language to open in and every screen would have to invent a fallback of its own. When
+ * none is set the source language takes it: that is what the interface is written in.
+ */
+export async function ensureSource(): Promise<void> {
+  await db().translationLocale.upsert({
+    where: { code: SOURCE.code },
+    create: { ...SOURCE, isSource: true, active: true, isDefault: true },
+    update: { isSource: true, active: true },
+  });
+
+  const defaults = await db().translationLocale.count({ where: { isDefault: true } });
+  if (defaults === 1) return;
+
+  // Either none is set, or an old row left more than one. Both are repaired by handing
+  // it to the source, which is the only language guaranteed to be complete.
+  await db().translationLocale.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
+  await db().translationLocale.update({ where: { code: SOURCE.code }, data: { isDefault: true } });
+}
+
+export async function translationRoutes(app: FastifyInstance): Promise<void> {
   /** Moves the default, clearing the previous holder in the same transaction. */
   async function setDefault(code: string): Promise<void> {
     await db().$transaction([
@@ -115,7 +117,7 @@ export async function translationRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: requirePermission('settings.translation', 'view') },
     async () => {
       await ensureSource();
-      await sync();
+      await syncLabels();
 
       const [locales, labelCount, valueCounts] = await Promise.all([
         db().translationLocale.findMany({ orderBy: [{ isSource: 'desc' }, { name: 'asc' }] }),
@@ -348,8 +350,12 @@ export async function translationRoutes(app: FastifyInstance): Promise<void> {
       .object({ locale: z.string().trim().max(8).optional() })
       .safeParse(request.query);
 
+    if (!hasTenantContext()) {
+      return sharedDictionary(query.success ? query.data.locale : undefined, request.administrator !== undefined);
+    }
+
     await ensureSource();
-    await sync();
+    await syncLabels();
 
     const wanted = query.success ? query.data.locale : undefined;
     const locale =
@@ -368,6 +374,7 @@ export async function translationRoutes(app: FastifyInstance): Promise<void> {
         OR: [
           { key: { startsWith: 'login.' } },
           { key: { startsWith: 'offerPublic.' } },
+          { key: { startsWith: 'invite.' } },
           { key: { in: ['app.brand', 'app.loading'] } },
         ],
       },
@@ -414,7 +421,7 @@ export async function translationRoutes(app: FastifyInstance): Promise<void> {
       .safeParse(request.query);
 
     await ensureSource();
-    await sync();
+    await syncLabels();
 
     const wanted = query.success ? query.data.locale : undefined;
     const locale =
@@ -465,7 +472,7 @@ export async function translationRoutes(app: FastifyInstance): Promise<void> {
       const params = z.object({ code: z.string().trim().max(8) }).safeParse(request.params);
       if (!params.success) throw notFound('Bahasa tidak dijumpai');
 
-      await sync();
+      await syncLabels();
 
       const locale = await db().translationLocale.findUnique({ where: { code: params.data.code } });
       if (!locale) throw notFound('Bahasa tidak dijumpai');

@@ -1,11 +1,15 @@
+import { LABELS } from '@attendance/shared';
 import { isSelfServiceOnly } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { db } from '../db.js';
-import { clientIp, parseBody, unauthorized, userAgent } from '../http.js';
-import { SESSION_COOKIE, requireAuth, sessionCookieOptions } from './plugin.js';
-import { login, revokeSession } from './service.js';
+import { HttpError, clientIp, parseBody, unauthorized, userAgent } from '../http.js';
+import { administratorLogin, endAdministratorSession, findAdministrator, type Administrator } from '../tenant/administrators.js';
+import { hasTenantContext, runInTenant, tenancyEnabled } from '../tenant/context.js';
+import { tenantForEmail } from '../tenant/control.js';
+import { SESSION_COOKIE, sessionCookieOptions, sessionToken } from './plugin.js';
+import { login, revokeSession, type AuthenticatedUser } from './service.js';
 
 const loginSchema = z.object({
   email: z.email('Emel tidak sah'),
@@ -21,7 +25,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/auth/login', async (request, reply) => {
     const body = parseBody(loginSchema, request.body);
 
-    const result = await login({
+    const result = await signIn({
       email: body.email,
       password: body.password,
       ...(body.totp ? { totp: body.totp } : {}),
@@ -30,31 +34,86 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     });
 
     reply.setCookie(SESSION_COOKIE, result.token, sessionCookieOptions(result.expiresAt));
+    if (result.user === null) {
+      return { user: null, administrator: result.administrator, managing: null, display: CONSOLE_DISPLAY };
+    }
     return {
       user: result.user,
       /** The staff menu rather than the back office. See `isSelfServiceOnly`. */
       selfServiceOnly: isSelfServiceOnly(result.user.permissions),
       expiresAt: result.expiresAt,
-      display: await displayPreferences(result.user.locale),
+      display: result.display,
     };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
-    const token = request.cookies[SESSION_COOKIE];
-    if (token) await revokeSession(token);
+    const token = sessionToken(request);
+    if (request.administrator !== undefined) await endAdministratorSession(request.administrator);
+    else if (token && hasTenantContext()) await revokeSession(token);
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };
   });
 
   /** Lets the web client restore state on reload without storing anything itself. */
-  app.get('/api/auth/me', { preHandler: requireAuth }, async (request) => {
+  app.get('/api/auth/me', async (request) => {
+    const administrator = request.administrator?.administrator;
+    if (administrator !== undefined && !request.user) {
+      return { user: null, administrator, managing: null, display: CONSOLE_DISPLAY };
+    }
     if (!request.user) throw unauthorized();
     return {
+      ...(administrator === undefined
+        ? {}
+        : { administrator, managing: { id: request.tenant?.id, name: request.tenant?.name } }),
       user: request.user,
       selfServiceOnly: isSelfServiceOnly(request.user.permissions),
       display: await displayPreferences(request.user.locale),
     };
   });
+}
+
+type DisplayPreferences = Awaited<ReturnType<typeof displayPreferences>>;
+
+/** The administrator's own screens belong to no organisation, so they follow the product's defaults. */
+const CONSOLE_DISPLAY: Omit<DisplayPreferences, 'locale'> & { locale: string | null } = {
+  dateFormat: 'DD/MM/YYYY',
+  timeFormat: '12',
+  weekStart: '1',
+  organisationName: null,
+  logoUrl: null,
+  // Null: the browser keeps the language it last used.
+  locale: null,
+};
+
+type SignedIn = { token: string; expiresAt: Date } & (
+  | { user: AuthenticatedUser; display: DisplayPreferences }
+  | { user: null; administrator: Administrator }
+);
+
+/**
+ * One sign-in page for everybody: the email says whether this is an administrator or whose tenant.
+ *
+ * An email nobody has is refused in the words a wrong password is, as it always was.
+ */
+async function signIn(input: Parameters<typeof login>[0]): Promise<SignedIn> {
+  const here = async (): Promise<Extract<SignedIn, { user: AuthenticatedUser }>> => {
+    const result = await login(input);
+    return { ...result, display: await displayPreferences(result.user.locale) };
+  };
+  if (!tenancyEnabled()) return here();
+
+  const row = await findAdministrator(input.email);
+  if (row !== null) {
+    const result = await administratorLogin(row, input);
+    return { ...result, token: `a.${result.token}`, user: null };
+  }
+  const tenant = await tenantForEmail(input.email);
+  if (tenant === null) throw unauthorized('Emel atau kata laluan tidak betul');
+  if (tenant.status === 'suspended') {
+    throw new HttpError(403, LABELS['error.tenant.suspended'], 'tenant_suspended', 'error.tenant.suspended');
+  };
+  const result = await runInTenant(tenant, here);
+  return { ...result, token: `t${String(tenant.id)}.${result.token}` };
 }
 
 /**

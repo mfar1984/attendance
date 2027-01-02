@@ -2,6 +2,7 @@ import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { PrismaClient } from '@prisma/client';
 
 import { loadEnv, parseDatabaseUrl } from './env.js';
+import { currentTenant } from './tenant/context.js';
 
 /**
  * Prisma client.
@@ -9,8 +10,11 @@ import { loadEnv, parseDatabaseUrl } from './env.js';
  * Prisma 7 requires a driver adapter rather than a connection URL in the schema.
  * The MariaDB adapter speaks the MySQL protocol and is the supported path for
  * MySQL 8 on this version.
+ *
+ * One client per database. A single-organisation installation has one, under its own name; a
+ * multi-tenant one opens each tenant's the first time that tenant is used.
  */
-let client: PrismaClient | null = null;
+const clients = new Map<string, PrismaClient>();
 
 /**
  * Whether the database is on this machine.
@@ -18,7 +22,7 @@ let client: PrismaClient | null = null;
  * Decides one thing: whether the driver may fetch the server's RSA public key over an
  * unencrypted connection. See `db()` below for why that matters.
  */
-function isLoopback(host: string): boolean {
+export function isLoopback(host: string): boolean {
   const lower = host.toLowerCase();
   return (
     lower === 'localhost' ||
@@ -28,11 +32,22 @@ function isLoopback(host: string): boolean {
   );
 }
 
-export function db(): PrismaClient {
-  if (client) return client;
-
+/** Where the current work's data is: the tenant's database, or the installation's only one. */
+export function databaseConnection(): ReturnType<typeof parseDatabaseUrl> {
   const env = loadEnv();
-  const connection = parseDatabaseUrl(env.DATABASE_URL);
+  const tenant = currentTenant();
+  if (tenant === null) return parseDatabaseUrl(env.DATABASE_URL);
+  return { ...parseDatabaseUrl(env.CONTROL_DATABASE_URL ?? ''), database: tenant.databaseName };
+}
+
+export function db(): PrismaClient {
+  // Throws when multi-tenancy is on and nobody has said which tenant this is. Before anything else.
+  const tenant = currentTenant();
+  const key = tenant?.databaseName ?? '';
+  const open = clients.get(key);
+  if (open) return open;
+
+  const connection = databaseConnection();
 
   /*
    * MySQL 8 defaults to `caching_sha2_password`, and that plugin has two handshake paths.
@@ -64,22 +79,29 @@ export function db(): PrismaClient {
     user: connection.user,
     password: connection.password,
     database: connection.database,
-    connectionLimit: 10,
+    /*
+     * Smaller per tenant, and given back when idle: a pool keeps its connections open otherwise,
+     * and the server's own limit is shared by every tenant. One is kept: at zero the driver never
+     * opens the first, and every query waits out its timeout.
+     */
+    ...(tenant === null
+      ? { connectionLimit: 10 }
+      : { connectionLimit: 5, minimumIdle: 1, idleTimeout: 60 }),
     allowPublicKeyRetrieval: local,
     // Attendance maths is done in minutes; returning DECIMAL as a JS number
     // avoids scattering string coercion through the engine.
     decimalAsNumber: true,
   });
 
-  client = new PrismaClient({ adapter });
+  const client = new PrismaClient({ adapter });
+  clients.set(key, client);
   return client;
 }
 
 export async function disconnectDb(): Promise<void> {
-  if (client) {
-    await client.$disconnect();
-    client = null;
-  }
+  const open = [...clients.values()];
+  clients.clear();
+  await Promise.all(open.map((client) => client.$disconnect()));
 }
 
 /**

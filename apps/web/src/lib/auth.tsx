@@ -8,11 +8,15 @@ import {
   type ReactNode,
 } from 'react';
 
-import { ApiError, authApi, type DisplayPreferences, type SessionUser } from './api';
+import { ApiError, authApi, type Administrator, type DisplayPreferences, type SessionUser, type SignedIn } from './api';
 import { setClockFormat } from './operations-api';
 
 interface AuthContextValue {
   session: SessionUser | null;
+  /** Signed in over every tenant rather than in one. Null for everybody else. */
+  administrator: Administrator | null;
+  /** The tenant that administrator is inside, where `session` is the account the visit acts through. */
+  managing: { id: number; name: string } | null;
   /** How this deployment writes dates, times and the organisation's own name. */
   display: DisplayPreferences | null;
   /** True until the initial session probe finishes. */
@@ -28,6 +32,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
   const [session, setSession] = useState<SessionUser | null>(null);
+  const [administrator, setAdministrator] = useState<Administrator | null>(null);
+  const [managing, setManaging] = useState<AuthContextValue['managing']>(null);
   const [display, setDisplayState] = useState<DisplayPreferences | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,6 +50,16 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     setDisplayState(value);
   }, []);
 
+  const accept = useCallback(
+    (result: SignedIn) => {
+      setSession(result.user);
+      setAdministrator(result.administrator ?? null);
+      setManaging(result.managing ?? null);
+      setDisplay(result.display);
+    },
+    [setDisplay],
+  );
+
   /**
    * Restores the session on load.
    *
@@ -57,10 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     void (async () => {
       try {
         const result = await authApi.me();
-        if (!cancelled) {
-          setSession(result.user);
-          setDisplay(result.display);
-        }
+        if (!cancelled) accept(result);
       } catch (error) {
         if (!cancelled && !(error instanceof ApiError && error.status === 401)) {
           console.error('Session probe failed', error);
@@ -78,10 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
   const signIn = useCallback(
     async (input: { email: string; password: string; totp?: string }) => {
       const result = await authApi.login(input);
-      setSession(result.user);
-      setDisplay(result.display);
+      accept(result);
     },
-    [],
+    [accept],
   );
 
   const signOut = useCallback(async () => {
@@ -91,6 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
       // Cleared regardless: if the call failed the cookie may still be gone, and
       // leaving a stale session on screen is worse than an extra login.
       setSession(null);
+      setAdministrator(null);
+      setManaging(null);
     }
   }, []);
 
@@ -111,8 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
   }, [setDisplay]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, display, loading, signIn, signOut, can, refreshDisplay }),
-    [session, display, loading, signIn, signOut, can, refreshDisplay],
+    () => ({ session, administrator, managing, display, loading, signIn, signOut, can, refreshDisplay }),
+    [session, administrator, managing, display, loading, signIn, signOut, can, refreshDisplay],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

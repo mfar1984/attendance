@@ -4,9 +4,11 @@ import { loadEnv } from '../env.js';
 import { HttpError, unauthorized } from '../http.js';
 import { actionLabel, actionLabelKey, screenLabel, screenLabelKey } from './permissions.js';
 import { attachAppUser } from '../mobile/tokens.js';
+import { hasTenantContext } from '../tenant/context.js';
+import { sessionToken } from './cookie.js';
 import { can, resolveSession, type AuthenticatedUser } from './service.js';
 
-export const SESSION_COOKIE = 'attendance_session';
+export { SESSION_COOKIE, sessionToken } from './cookie.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -49,7 +51,10 @@ export function sessionCookieOptions(expiresAt: Date): {
  * `request.user`. See `mobile/tokens.ts`.
  */
 export async function attachUser(request: FastifyRequest): Promise<void> {
-  const token = request.cookies[SESSION_COOKIE];
+  // Belongs to no tenant, or already resolved as an administrator's visit. See `tenant/hooks.ts`.
+  if (!hasTenantContext() || request.administrator !== undefined) return;
+
+  const token = sessionToken(request);
   if (!token) {
     await attachAppUser(request);
     return;

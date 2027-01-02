@@ -1,5 +1,5 @@
 import { access, constants, mkdir, writeFile, unlink } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { LABELS, type LabelKey } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
@@ -9,13 +9,13 @@ import { invalidateApiSettings } from '../api/guard.js';
 import { requirePermission } from '../auth/plugin.js';
 import { db } from '../db.js';
 import { releaseAllClients } from '../devices/registry.js';
-import { loadEnv } from '../env.js';
 import { unauthorized } from '../http.js';
 import { invalidateLogPolicy, recordActivity } from '../logging/activity.js';
 import { invalidateMaintenance, maintenanceState } from '../maintenance/mode.js';
 import { invalidatePolicy } from '../security/policy.js';
 import { listBackups, loadBackupPolicy } from './backup.js';
 import { orphanedBrandingFiles } from './branding.js';
+import { storagePath } from '../tenant/context.js';
 
 /**
  * Operational actions for the Maintenance tab.
@@ -30,8 +30,6 @@ import { orphanedBrandingFiles } from './branding.js';
 const DEFAULT_LOG_RETENTION_DAYS = 90;
 
 export async function maintenanceRoutes(app: FastifyInstance): Promise<void> {
-  const env = loadEnv();
-
   /**
    * Clears the in-memory caches.
    *
@@ -143,7 +141,7 @@ export async function maintenanceRoutes(app: FastifyInstance): Promise<void> {
     async () => {
       const [database, storage, mode, backups, backupPolicy] = await Promise.all([
         checkDatabase(),
-        checkStorage(resolve(process.cwd(), env.STORAGE_DIR)),
+        checkStorage(storagePath()),
         maintenanceState(),
         listBackups().catch(() => []),
         loadBackupPolicy(),

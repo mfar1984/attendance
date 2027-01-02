@@ -39,6 +39,8 @@ import { ICLOCK_PATH, invalidateIngestAllowList } from '../ingest/iclock.js';
 import { MINIMUM_RAW_EVENT_MONTHS, previewPurge, runPurge } from '../retention/purge.js';
 import { brandingStatus } from './branding.js';
 import { assertPasswordAcceptable, securityPolicy, twoFactorPolicy } from '../security/policy.js';
+import { SUPPORT_EMAIL, SUPPORT_EMPLOYEE_NO } from '../tenant/administrators.js';
+import { releaseLogin, reserveLogin } from '../tenant/login-email.js';
 
 /**
  * How each registered terminal brand reaches this server.
@@ -696,8 +698,11 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
         }
       : {};
     const role = query.roleId !== undefined ? { roleId: query.roleId } : {};
+    // The row an administrator's visit acts through is not somebody's account.
+    const notSupport = { NOT: { staff: { employeeNo: SUPPORT_EMPLOYEE_NO } } };
 
     const where = {
+      ...notSupport,
       accountType: query.accountType,
       ...(query.status ? { status: query.status } : {}),
       ...role,
@@ -743,7 +748,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       // apply: they are other filters, and the chips count what those leave.
       db().userAccount.groupBy({
         by: ['status'],
-        where: { accountType: query.accountType, ...role, ...search },
+        where: { ...notSupport, accountType: query.accountType, ...role, ...search },
         _count: { _all: true },
       }),
       securityPolicy(),
@@ -792,7 +797,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       where: { id },
       include: { staff: { select: { fullName: true } } },
     });
-    if (!existing) throw notFound('Akaun tidak dijumpai');
+    if (!existing || existing.email === SUPPORT_EMAIL) throw notFound('Akaun tidak dijumpai');
 
     assertCan(request.user, userScreen(existing.accountType), 'delete');
 
@@ -810,6 +815,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     }
 
     await db().userAccount.delete({ where: { id } });
+    await releaseLogin(existing.email);
 
     await db().auditLog.create({
       data: {
@@ -963,6 +969,9 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     });
     if (emailClash) throw conflict('Emel ini sudah digunakan');
 
+    // Before the row: with several tenants an email may sign in to one of them only.
+    await reserveLogin(body.email);
+
     const account = await db().userAccount.create({
       data: {
         staffId: body.staffId,
@@ -1023,7 +1032,7 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
       where: { id },
       include: { role: true, staff: { select: { fullName: true } } },
     });
-    if (!existing) throw notFound('Akaun tidak dijumpai');
+    if (!existing || existing.email === SUPPORT_EMAIL) throw notFound('Akaun tidak dijumpai');
 
     /**
      * Each field carries its own permission.

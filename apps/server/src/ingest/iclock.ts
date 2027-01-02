@@ -14,6 +14,7 @@ import { logger } from '../logger.js';
 import { addressAllowedByList } from '../maintenance/mode.js';
 import { isPrivateAddress, resolveClientAddress } from '../net/address.js';
 import { storeEvents } from './store.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * ZKTeco TA Push (ADMS) endpoint.
@@ -58,7 +59,7 @@ const MAX_RECORD_FUTURE_MS = 24 * 60 * 60 * 1000;
 /** Commands handed over per poll. One at a time is the documented shape; a few is kinder. */
 const COMMANDS_PER_POLL = 5;
 
-const stats = {
+const stats = perTenant(() => ({
   handshakes: 0,
   records: 0,
   duplicates: 0,
@@ -98,10 +99,10 @@ const stats = {
   /** Rows the decoder could not read at all. */
   undecodable: 0,
   lastContactAt: null as Date | null,
-};
+}));
 
 export function iclockStats(): Readonly<typeof stats> {
-  return stats;
+  return { ...stats };
 }
 
 export async function iclockRoutes(app: FastifyInstance): Promise<void> {
@@ -423,10 +424,12 @@ async function resolveBySerial(
  * read on the critical path of every poll. Five seconds is short enough that an operator editing
  * the list sees it take effect while still on the screen.
  */
-let allowCache: { at: number; value: string } | null = null;
+const memory = perTenant(() => ({
+  allowCache: null as { at: number; value: string } | null,
+}));
 
 export function invalidateIngestAllowList(): void {
-  allowCache = null;
+  memory.allowCache = null;
 }
 
 async function sourceAllowed(request: FastifyRequest): Promise<boolean> {
@@ -446,14 +449,14 @@ async function sourceAllowed(request: FastifyRequest): Promise<boolean> {
   */
   if (!source.forwarded && isPrivateAddress(source.address)) return true;
 
-  if (allowCache === null || Date.now() - allowCache.at >= 5000) {
+  if (memory.allowCache === null || Date.now() - memory.allowCache.at >= 5000) {
     const row = await db().setting.findUnique({ where: { key: 'ingest.callbackAllowIps' } });
-    allowCache = { at: Date.now(), value: typeof row?.value === 'string' ? row.value : '' };
+    memory.allowCache = { at: Date.now(), value: typeof row?.value === 'string' ? row.value : '' };
   }
 
   // An empty list allows nothing beyond the LAN, which is the safe reading of "not configured
   // yet" for an endpoint with no credential.
-  return addressAllowedByList(source.address, allowCache.value);
+  return addressAllowedByList(source.address, memory.allowCache.value);
 }
 
 /**
@@ -462,7 +465,7 @@ async function sourceAllowed(request: FastifyRequest): Promise<boolean> {
  * A callback terminal contacts us every thirty seconds. Logging on each one would bury the thing
  * it is trying to report under its own repetition.
  */
-const warnedAgentAssigned = new Set<number>();
+const warnedAgentAssigned = perTenant(() => new Set<number>());
 
 /**
  * Whether an address could belong to a terminal.

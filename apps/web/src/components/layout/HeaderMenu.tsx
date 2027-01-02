@@ -208,7 +208,7 @@ function AlertBell(): ReactNode {
 }
 
 function UserMenu(): ReactNode {
-  const { session, signOut } = useAuth();
+  const { session, managing, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
 
@@ -238,7 +238,9 @@ function UserMenu(): ReactNode {
     here rather than in the sidebar, which is the back office. On the staff menu they are
     already in the sidebar, so only the profile stays.
   */
-  const ownPages = isSelfServiceOnly(session.permissions)
+  // On a visit there is no such person: neither a profile nor pages of their own.
+  const visiting = managing !== null;
+  const ownPages = visiting || isSelfServiceOnly(session.permissions)
     ? []
     : ([
         { to: '/saya/kehadiran', icon: Clock, labelKey: 'nav.self.attendance' },
@@ -283,15 +285,17 @@ function UserMenu(): ReactNode {
             </div>
           </div>
 
-          <Link
-            to="/profil"
-            role="menuitem"
-            onClick={close}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
-          >
-            <User className="size-4 text-slate-400" aria-hidden />
-            <T k="shell.user.profile" />
-          </Link>
+          {!visiting && (
+            <Link
+              to="/profil"
+              role="menuitem"
+              onClick={close}
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
+            >
+              <User className="size-4 text-slate-400" aria-hidden />
+              <T k="shell.user.profile" />
+            </Link>
+          )}
 
           {ownPages.map((page) => (
             <Link

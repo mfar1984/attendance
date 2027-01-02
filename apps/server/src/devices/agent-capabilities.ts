@@ -1,3 +1,4 @@
+import { perTenant } from '../tenant/context.js';
 /**
  * What each connector's build says it can drive.
  *
@@ -35,7 +36,7 @@
  */
 
 /** Keyed by `device_agents.id`. Replaced wholesale on each heartbeat that carries the field. */
-const reported = new Map<number, { protocols: string[]; at: Date }>();
+const reported = perTenant(() => new Map<number, { protocols: string[]; at: Date }>());
 
 /**
  * Records what a connector just said it can drive.
@@ -75,7 +76,7 @@ export function forgetAgentProtocols(agentId: number): void {
  * minute ago, and a stored copy would go on showing a backlog long after the connector that
  * reported it had gone quiet. `at` is returned so the screen can say how old the figure is.
  */
-const backlog = new Map<number, { spooled: number; oldestSeconds: number | null; at: Date }>();
+const backlog = perTenant(() => new Map<number, { spooled: number; oldestSeconds: number | null; at: Date }>());
 
 export function noteAgentBacklog(
   agentId: number,

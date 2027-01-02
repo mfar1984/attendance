@@ -40,6 +40,7 @@ import {
   revokeAccountTokens,
 } from '../mobile/tokens.js';
 import { addDateOnlyDays, dateOnlyKey, timeOnDateOnly, zonedDateOnly } from '../time.js';
+import { hasTenantContext } from '../tenant/context.js';
 
 export const MOBILE_SCREEN = 'settings.users.mobile';
 
@@ -164,6 +165,7 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
     { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
     async (request) => {
       const query = z.object({ clientId: z.string().trim().max(64).optional() }).parse(request.query);
+      if (!hasTenantContext()) throw notFound('Aplikasi ini tidak dikenali.');
       const settings = await mobileSettings();
       const client =
         query.clientId === undefined
@@ -208,6 +210,8 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
         }),
         request.body,
       );
+      // An email no tenant has: the words of a wrong password.
+      if (!hasTenantContext()) throw unauthorized('Emel atau kata laluan tidak betul');
       return jsonSafe(
         await appLogin({
           clientId: body.clientId,
@@ -234,6 +238,7 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
         }),
         request.body,
       );
+      if (!hasTenantContext()) throw unauthorized();
       return jsonSafe(
         await refreshAppTokens({
           refreshToken: body.refreshToken,
@@ -255,6 +260,7 @@ export async function mobileRoutes(app: FastifyInstance): Promise<void> {
     '/api/app/logout',
     { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
     async (request) => {
+      if (!hasTenantContext()) return { ok: true, revoked: 0 };
       const body = z
         .object({ refreshToken: z.string().max(200).optional() })
         .catch({})

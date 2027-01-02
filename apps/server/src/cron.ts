@@ -27,6 +27,8 @@ loadDotEnvIfNeeded();
 
 const { disconnectDb } = await import('./db.js');
 const { logger } = await import('./logger.js');
+const { everyTenant } = await import('./tenant/every.js');
+const { closeControl } = await import('./tenant/control.js');
 
 const log = logger();
 const job = process.argv[2];
@@ -114,8 +116,10 @@ if (run === undefined) {
 }
 
 try {
-  await run();
+  const failure = await everyTenant(job ?? '', run);
+  if (failure !== null) throw failure;
   await disconnectDb();
+  await closeControl();
   process.exit(0);
 } catch (error) {
   log.error({ err: error, job }, 'Cron job failed');

@@ -40,6 +40,8 @@ import { HttpError, badRequest, conflict, notFound, parseBody, unauthorized } fr
 import { recordActivity } from '../logging/activity.js';
 import { sendMail } from '../notify/email.js';
 import { zonedDateOnly } from '../time.js';
+import { publicOrigin } from '../net/public-origin.js';
+import { hasTenantContext } from '../tenant/context.js';
 
 function today(): Date {
   return zonedDateOnly(new Date(), loadEnv().ORG_TIMEZONE);
@@ -56,28 +58,6 @@ function idParam(params: unknown): number {
 async function organisationName(): Promise<string> {
   const row = await db().setting.findUnique({ where: { key: 'organisation.name' } });
   return typeof row?.value === 'string' ? row.value : '';
-}
-
-/**
- * The address the candidate's link points at.
- *
- * `PUBLIC_URL` when set. Otherwise the origin of the browser that pressed send: in development
- * that is the Vite page (the API's own `Host` is rewritten by the proxy), and in production it is
- * the same origin the server serves the bundle from.
- */
-function publicOrigin(request: FastifyRequest): string {
-  const configured = loadEnv().PUBLIC_URL;
-  const candidates = [configured, request.headers.origin];
-  for (const value of candidates) {
-    if (typeof value !== 'string' || value.trim() === '') continue;
-    try {
-      return new URL(value.includes('://') ? value : `https://${value}`).origin;
-    } catch {
-      // try the next one
-    }
-  }
-  const host = request.headers['x-forwarded-host'] ?? request.headers.host;
-  return `${request.protocol}://${String(host)}`;
 }
 
 const REFUSAL_WORDS: Record<OfferRefusal, string> = {
@@ -603,7 +583,7 @@ export async function offerLetterRoutes(app: FastifyInstance): Promise<void> {
   const publicLimit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
 
   async function letterForToken(token: string) {
-    if (!plausibleToken(token)) throw notFound('Pautan tidak sah.');
+    if (!plausibleToken(token) || !hasTenantContext()) throw notFound('Pautan tidak sah.');
     const letter = await db().offerLetter.findUnique({
       where: { tokenHash: hashAnswerToken(token) },
       include: {

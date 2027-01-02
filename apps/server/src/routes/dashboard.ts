@@ -9,6 +9,7 @@ import { attendanceTuning } from '../attendance/tuning.js';
 import { loadEnv } from '../env.js';
 import { forbidden, parseBody, unauthorized } from '../http.js';
 import { asDateOnly, timeOnDateOnly, zonedDateOnly } from '../time.js';
+import { SUPPORT_EMPLOYEE_NO } from '../tenant/administrators.js';
 
 type SetupState = 'todo' | 'partial' | 'done';
 
@@ -233,6 +234,8 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
      * would have shown look like they vanished.
      */
     const facets = {
+      // The record an administrator's visit acts through is not a member of staff.
+      NOT: { employeeNo: SUPPORT_EMPLOYEE_NO },
       ...(query.departmentId !== undefined ? { departmentId: query.departmentId } : {}),
       ...(query.locationId !== undefined ? { locationId: query.locationId } : {}),
       ...(query.search

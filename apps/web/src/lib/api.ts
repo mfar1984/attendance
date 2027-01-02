@@ -170,13 +170,26 @@ export interface DashboardPayload {
   connectorMode: 'direct' | 'agent';
 }
 
+/** Who is signed in. An administrator has no account of their own inside a tenant. */
+export interface SignedIn {
+  /** Null on the administrator's own screens. */
+  user: SessionUser | null;
+  administrator?: Administrator;
+  /** The tenant an administrator is inside. */
+  managing?: { id: number; name: string } | null;
+  display: DisplayPreferences;
+}
+
+export interface Administrator {
+  id: number;
+  name: string;
+  email: string;
+}
+
 export const authApi = {
   login: (input: { email: string; password: string; totp?: string }) =>
-    api.post<{ user: SessionUser; expiresAt: string; display: DisplayPreferences }>(
-      '/api/auth/login',
-      input,
-    ),
-  me: () => api.get<{ user: SessionUser; display: DisplayPreferences }>('/api/auth/me'),
+    api.post<SignedIn>('/api/auth/login', input),
+  me: () => api.get<SignedIn>('/api/auth/me'),
   logout: () => api.post<{ ok: boolean }>('/api/auth/logout'),
 };
 

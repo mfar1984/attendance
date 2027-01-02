@@ -75,6 +75,15 @@ function remembered(): string | null {
   }
 }
 
+/** The language this browser shows before anybody has signed in. */
+export function rememberLocale(locale: string): void {
+  try {
+    window.localStorage.setItem(LOCALE_KEY, locale);
+  } catch {
+    // Not being able to remember the language is not worth failing over.
+  }
+}
+
 export function TranslationProvider({ children }: { children: ReactNode }): ReactNode {
   /**
    * The language comes from the session, not from here.
@@ -86,7 +95,7 @@ export function TranslationProvider({ children }: { children: ReactNode }): Reac
    * their phone, and an administrator could not see what language a person is actually
    * reading when they report a wording problem.
    */
-  const { display, session, loading: sessionLoading } = useAuth();
+  const { display, session, administrator, loading: sessionLoading } = useAuth();
   const signedIn = session !== null && session !== undefined;
   const wanted = display?.locale ?? null;
 
@@ -119,16 +128,13 @@ export function TranslationProvider({ children }: { children: ReactNode }): Reac
       const loaded = await api.get<DictionaryPayload>(`/api/translations/dictionary${query}`);
       setDateLocale(intlLocale(loaded.locale));
       setPayload(loaded);
-      try {
-        window.localStorage.setItem(LOCALE_KEY, loaded.locale);
-      } catch {
-        // Not being able to remember the language is not worth failing over.
-      }
+      rememberLocale(loaded.locale);
     } catch {
       // A dictionary that cannot be read leaves `<T>` on its fallback, which is the source
       // wording passed in at the call site. The interface still renders.
     }
-  }, [wanted, signedIn]);
+    // `administrator`: they have no account's language, but are shown more than the sign-in page's words.
+  }, [wanted, signedIn, administrator]);
 
   /**
    * Held until the session probe lands, then re-run whenever the language changes.

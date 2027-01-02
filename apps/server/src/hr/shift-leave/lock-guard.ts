@@ -16,36 +16,39 @@
  */
 import { db } from '../../db.js';
 import { LOCKED_PAYROLL } from './settings.js';
+import { perTenant } from '../../tenant/context.js';
 
 const CACHE_MS = 30_000;
 
-let configured: { at: number; value: boolean } | null = null;
-let locked: { at: number; value: Array<{ from: number; to: number }> } | null = null;
+const memory = perTenant(() => ({
+  configured: null as { at: number; value: boolean } | null,
+  locked: null as { at: number; value: Array<{ from: number; to: number }> } | null,
+}));
 
 /** Whether either Wave 1 attendance feature has ever been set up here. Cached for thirty seconds. */
 async function shiftRulesConfigured(): Promise<boolean> {
-  if (configured !== null && Date.now() - configured.at < CACHE_MS) return configured.value;
+  if (memory.configured !== null && Date.now() - memory.configured.at < CACHE_MS) return memory.configured.value;
   const prisma = db();
   const [rules, groups] = await Promise.all([prisma.shiftFlexiRule.count(), prisma.shiftDetectGroup.count()]);
-  configured = { at: Date.now(), value: rules > 0 || groups > 0 };
-  return configured.value;
+  memory.configured = { at: Date.now(), value: rules > 0 || groups > 0 };
+  return memory.configured.value;
 }
 
 /** Date ranges of approved, paid and closed payroll periods. Cached for thirty seconds. */
 async function lockedRanges(): Promise<Array<{ from: number; to: number }>> {
-  if (locked !== null && Date.now() - locked.at < CACHE_MS) return locked.value;
+  if (memory.locked !== null && Date.now() - memory.locked.at < CACHE_MS) return memory.locked.value;
   const rows = await db().payrollPeriod.findMany({
     where: { status: { in: LOCKED_PAYROLL } },
     select: { fromDate: true, toDate: true },
   });
-  locked = { at: Date.now(), value: rows.map((row) => ({ from: row.fromDate.getTime(), to: row.toDate.getTime() })) };
-  return locked.value;
+  memory.locked = { at: Date.now(), value: rows.map((row) => ({ from: row.fromDate.getTime(), to: row.toDate.getTime() })) };
+  return memory.locked.value;
 }
 
 /** Clears both caches: for tests, and for a route that has just locked or reopened a period. */
 export function forgetLockGuard(): void {
-  configured = null;
-  locked = null;
+  memory.configured = null;
+  memory.locked = null;
 }
 
 /**

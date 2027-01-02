@@ -25,6 +25,8 @@ import { checkAllDevices, checkDevice } from './health.js';
 import { CommandKind, enqueueReplacing } from './driver/commands.js';
 import { capabilitiesFor, clientFor, driverFor, releaseClient } from './registry.js';
 import { assertRemovable, removalForAll, removeDevice } from './removal.js';
+import { serialUsedElsewhere } from '../tenant/control.js';
+import { ingestLogin } from '../tenant/ingest-login.js';
 
 const deviceInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -182,6 +184,13 @@ async function assertSerialFree(serialNumber: string, exceptId?: number): Promis
         'menuntut scan yang sama.',
       'serialNumber',
     );
+  }
+  /*
+   * Across tenants too. A terminal that calls in is placed by its serial alone, so one registered
+   * twice would be refused by both: a tenant could silence another's terminal by typing its number.
+   */
+  if (await serialUsedElsewhere(serialNumber)) {
+    throw conflict(`Nombor siri ${serialNumber} sudah didaftarkan dalam sistem ini.`, 'serialNumber');
   }
 }
 
@@ -664,7 +673,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
 
       await driverFor(device).lifecycle.configureCallback({
         ...body,
-        auth: { username: env.INGEST_USERNAME, password: env.INGEST_PASSWORD },
+        auth: ingestLogin(),
         heartbeatSeconds: 30,
       });
 

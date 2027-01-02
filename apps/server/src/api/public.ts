@@ -6,6 +6,8 @@ import { db, jsonSafe } from '../db.js';
 import { conflict } from '../http.js';
 import { dateOnlyFromKey, dateOnlyKey, dateOnlySpan } from '../time.js';
 import { apiSettings, applyCors, requireApiAuth, requireApiScope } from './guard.js';
+import { SUPPORT_EMPLOYEE_NO } from '../tenant/administrators.js';
+import { hasTenantContext } from '../tenant/context.js';
 
 /**
  * The public API.
@@ -29,6 +31,8 @@ export async function publicApiRoutes(app: FastifyInstance): Promise<void> {
    * it, so requiring one here would make every browser caller fail before it started.
    */
   app.options('/api/public/*', async (request, reply) => {
+    // A preflight carries no token, so with several tenants there is no telling whose policy applies.
+    if (!hasTenantContext()) return reply.status(404).send();
     const settings = await apiSettings();
     if (!settings.enabled) return reply.status(404).send();
     applyCors(reply, request.headers.origin, settings);
@@ -79,6 +83,7 @@ export async function publicApiRoutes(app: FastifyInstance): Promise<void> {
         .parse(request.query);
 
       const where = {
+        NOT: { employeeNo: SUPPORT_EMPLOYEE_NO },
         ...(query.active === undefined ? { active: true } : { active: query.active }),
         ...(query.department === undefined
           ? {}

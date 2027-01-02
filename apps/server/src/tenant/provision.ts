@@ -1,0 +1,275 @@
+import { LABELS, type StateCode } from '@attendance/shared';
+import { createConnection, type Connection } from 'mariadb';
+import { createTransport } from 'nodemailer';
+import type { PrismaClient } from '@prisma/client';
+
+import { hashPassword } from '../auth/service.js';
+import { db, isLoopback } from '../db.js';
+import { loadEnv, parseDatabaseUrl } from '../env.js';
+import { HttpError, conflict, notFound } from '../http.js';
+import { logger } from '../logger.js';
+import { ensureSource, syncLabels } from '../routes/translations.js';
+import { gazettedHolidays } from '../schedule/gazette.js';
+import { TWO_FACTOR_SETTING_KEY, assertPasswordAcceptable, securityPolicy } from '../security/policy.js';
+import { installDefaultPattern, installLeaveTypes, installStartingData } from '../starting-data.js';
+import { ensureSupportAccount } from './administrators.js';
+import { englishLabels, migrations, schemaSql } from './assets.js';
+import { runInTenant, type Tenant } from './context.js';
+import {
+  controlPool,
+  controlRows,
+  controlRun,
+  controlTransaction,
+  emailUsed,
+  hashToken,
+  invalidateTenants,
+  isDuplicate,
+  newToken,
+  quoteName,
+  tenantOrFail,
+  type TenantRecord,
+  type TenantType,
+} from './control.js';
+
+export interface NewTenant {
+  name: string;
+  type: TenantType;
+  registrationNo: string | null;
+  locale: 'ms' | 'en';
+  ownerName: string;
+  ownerEmail: string;
+  leaveTypes: boolean;
+  /** The state whose public holidays to start with. Null for none. */
+  holidayState: StateCode | null;
+}
+
+/**
+ * Creates a tenant: its row, its database, the rows every organisation starts with, and its owner.
+ *
+ * The row comes first and is marked ready last, so a tenant that is half made is never served. If
+ * any step fails, everything this call created is removed and nothing else is touched.
+ */
+export async function createTenant(input: NewTenant): Promise<TenantRecord> {
+  const email = input.ownerEmail.trim().toLowerCase();
+  // Found out before a database is created rather than after.
+  await schemaSql();
+  await englishLabels();
+
+  const id = await reserveTenant(input, email);
+  const database = `${parseDatabaseUrl(loadEnv().CONTROL_DATABASE_URL ?? '').database}_t${String(id)}`;
+  const tenant: Tenant = { id, slug: slugOf(id, input.name), name: input.name, status: 'pending', databaseName: database };
+  let created = false;
+
+  try {
+    await controlRun('UPDATE tenants SET database_name = ?, slug = ? WHERE id = ?', [database, tenant.slug, id]);
+    // No IF NOT EXISTS: a database already there is somebody's, and must not be built over.
+    await controlPool().query(
+      `CREATE DATABASE ${quoteName(database)} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+    created = true;
+    await withDatabase(database, async (connection) => {
+      await connection.query(await schemaSql());
+      for (const { sql } of await migrations()) await connection.query(sql);
+    });
+    await runInTenant(tenant, () => fill(input, email));
+    await controlRun('UPDATE tenants SET ready = 1 WHERE id = ?', [id]);
+  } catch (error) {
+    logger().error({ err: error, tenant: id }, 'Creating a tenant failed; removing what was made');
+    if (created) await controlPool().query(`DROP DATABASE ${quoteName(database)}`).catch(() => undefined);
+    await controlRun('DELETE FROM tenant_emails WHERE tenant_id = ?', [id]);
+    await controlRun('DELETE FROM tenants WHERE id = ? AND ready = 0', [id]);
+    throw error;
+  }
+  invalidateTenants();
+  return tenantOrFail(id);
+}
+
+const nameUsed = (): HttpError =>
+  new HttpError(409, LABELS['error.tenant.name'], 'name_used', 'error.tenant.name');
+
+async function reserveTenant(input: NewTenant, email: string): Promise<number> {
+  const [administrator] = await controlRows('SELECT id FROM administrators WHERE email = ?', [email]);
+  const [used] = await controlRows('SELECT email FROM tenant_emails WHERE email = ?', [email]);
+  if (administrator !== undefined || used !== undefined) throw emailUsed();
+  const [named] = await controlRows('SELECT id FROM tenants WHERE name = ?', [input.name]);
+  if (named !== undefined) throw nameUsed();
+  try {
+    return await controlTransaction(async (connection) => {
+      const row = await connection.query<{ insertId: number }>(
+        `INSERT INTO tenants (slug, name, type, registration_no, locale, owner_name, owner_email, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newToken(), input.name, input.type, input.registrationNo, input.locale, input.ownerName, email, new Date()],
+      );
+      await connection.query('INSERT INTO tenant_emails (email, tenant_id) VALUES (?, ?)', [email, row.insertId]);
+      return row.insertId;
+    });
+  } catch (error) {
+    // Two administrators at the same moment; the checks above answer everybody else.
+    if (isDuplicate(error)) throw nameUsed();
+    throw error;
+  }
+}
+
+/** Names the tenant's folder. The number keeps it unique and the name keeps it readable. */
+function slugOf(id: number, name: string): string {
+  const words = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32);
+  return `t${String(id)}${words === '' ? '' : `-${words}`}`;
+}
+
+async function withDatabase(database: string, work: (connection: Connection) => Promise<void>): Promise<void> {
+  const server = parseDatabaseUrl(loadEnv().CONTROL_DATABASE_URL ?? '');
+  const connection = await createConnection({
+    ...server,
+    database,
+    allowPublicKeyRetrieval: isLoopback(server.host),
+    multipleStatements: true,
+    charset: 'utf8mb4',
+  });
+  try {
+    await work(connection);
+  } finally {
+    await connection.end();
+  }
+}
+
+/** Brings one tenant's database up to this version. Every migration is safe to run again. */
+export async function migrateTenant(tenant: Tenant): Promise<void> {
+  await withDatabase(tenant.databaseName, async (connection) => {
+    for (const { name, sql } of await migrations()) {
+      await connection.query(sql).catch((error: unknown) => {
+        throw new Error(`${tenant.slug}: ${name} failed`, { cause: error });
+      });
+    }
+  });
+}
+
+async function fill(input: NewTenant, email: string): Promise<void> {
+  const prisma = db();
+  await installStartingData();
+  if (input.leaveTypes) await installLeaveTypes();
+  const workPatternId = await installDefaultPattern();
+  await installWording(prisma, input.locale);
+
+  const settings: Record<string, string | string[]> = {
+    'organisation.name': input.name,
+    // There is no screen to set a second factor up on, so requiring one would lock the owner out.
+    [TWO_FACTOR_SETTING_KEY]: 'optional',
+    ...(input.holidayState === null ? {} : { 'integration.holidays.includeStates': [input.holidayState] }),
+  };
+  await prisma.setting.createMany({
+    data: Object.entries(settings).map(([key, value]) => ({ key, value, secret: false })),
+  });
+  if (input.holidayState !== null) {
+    const year = new Date().getFullYear();
+    const days = [year, year + 1].flatMap((each) => gazettedHolidays(each, [input.holidayState as StateCode]));
+    await prisma.holiday.createMany({
+      data: days.map((day) => ({ ...day, companyDeclared: false })),
+      skipDuplicates: true,
+    });
+  }
+
+  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'Super Admin' } });
+  await prisma.staff.create({
+    data: {
+      employeeNo: '1',
+      fullName: input.ownerName,
+      email,
+      workPatternId,
+      active: true,
+      // No password until the invitation is accepted, and a pending account cannot sign in.
+      account: { create: { email, accountType: 'admin', status: 'pending', roleId: role.id } },
+    },
+  });
+  await ensureSupportAccount();
+}
+
+async function installWording(prisma: PrismaClient, locale: 'ms' | 'en'): Promise<void> {
+  await ensureSource();
+  await syncLabels();
+  await prisma.translationLocale.create({ data: { code: 'en', name: 'English', active: true } });
+  const words = await englishLabels();
+  const labels = await prisma.translationLabel.findMany({ select: { id: true, key: true } });
+  await prisma.translationValue.createMany({
+    data: labels.flatMap(({ id, key }) => {
+      const text = words[key]?.trim();
+      return text ? [{ labelId: id, locale: 'en', text }] : [];
+    }),
+  });
+  if (locale === 'en') {
+    await prisma.translationLocale.updateMany({ data: { isDefault: false } });
+    await prisma.translationLocale.update({ where: { code: 'en' }, data: { isDefault: true } });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The owner's invitation
+// ---------------------------------------------------------------------------
+
+const INVITATION_DAYS = 7;
+
+/** Makes a new link, which ends any earlier one. Sent by mail where the server has mail set up. */
+export async function inviteOwner(tenant: TenantRecord, origin: string): Promise<{ link: string; sent: boolean }> {
+  if (tenant.status !== 'pending') throw conflict('Pemilik tenant ini sudah menerima jemputan.');
+  const token = newToken();
+  await controlTransaction(async (connection) => {
+    await connection.query('DELETE FROM tenant_invitations WHERE tenant_id = ?', [tenant.id]);
+    await connection.query(
+      'INSERT INTO tenant_invitations (token_hash, tenant_id, email, expires_at) VALUES (?, ?, ?, ?)',
+      [hashToken(token), tenant.id, tenant.ownerEmail, new Date(Date.now() + INVITATION_DAYS * 86_400_000)],
+    );
+  });
+  const link = `${origin}/jemputan/${token}`;
+  return { link, sent: await sendInvitation(tenant, link) };
+}
+
+async function sendInvitation(tenant: TenantRecord, link: string): Promise<boolean> {
+  const { CONTROL_SMTP_URL: url, CONTROL_MAIL_FROM: from } = loadEnv();
+  if (!url || !from) return false;
+  const malay = tenant.locale === 'ms';
+  try {
+    await createTransport(url).sendMail({
+      from,
+      to: { name: tenant.ownerName, address: tenant.ownerEmail },
+      subject: malay ? `Jemputan ke Pin TAMs: ${tenant.name}` : `Your Pin TAMs invitation: ${tenant.name}`,
+      text: malay
+        ? `Akaun ${tenant.name} dalam Pin TAMs telah dibuka untuk anda.\n\nTetapkan kata laluan anda di sini:\n${link}\n\nPautan ini sah selama ${String(INVITATION_DAYS)} hari.`
+        : `A Pin TAMs account for ${tenant.name} has been opened for you.\n\nSet your password here:\n${link}\n\nThis link works for ${String(INVITATION_DAYS)} days.`,
+    });
+    return true;
+  } catch (error) {
+    logger().error({ err: error, tenant: tenant.id }, 'The invitation could not be sent');
+    return false;
+  }
+}
+
+interface Invitation {
+  tenant: TenantRecord;
+  email: string;
+  passwordMinLength: number;
+}
+
+export async function findInvitation(token: string): Promise<Invitation> {
+  const [row] = await controlRows<{ tenant_id: number; email: string }>(
+    'SELECT tenant_id, email FROM tenant_invitations WHERE token_hash = ? AND expires_at > ?',
+    [hashToken(token), new Date()],
+  );
+  if (row === undefined) throw notFound('Pautan ini tidak sah atau telah tamat.');
+  const tenant = await tenantOrFail(row.tenant_id);
+  const { passwordMinLength } = await runInTenant(tenant, securityPolicy);
+  return { tenant, email: row.email, passwordMinLength };
+}
+
+export async function acceptInvitation(token: string, password: string): Promise<void> {
+  const { tenant, email } = await findInvitation(token);
+  await runInTenant(tenant, () => assertPasswordAcceptable(password));
+  const passwordHash = await hashPassword(password);
+  // Taken before the password is set: of two people holding the link, one succeeds.
+  const taken = await controlRun('DELETE FROM tenant_invitations WHERE token_hash = ?', [hashToken(token)]);
+  if (taken.affectedRows !== 1) throw notFound('Pautan ini tidak sah atau telah tamat.');
+  await runInTenant(tenant, () =>
+    db().userAccount.update({ where: { email }, data: { passwordHash, status: 'active' } }),
+  );
+  // Only from pending: accepting does not lift a suspension made in the meantime.
+  await controlRun("UPDATE tenants SET status = 'active' WHERE id = ? AND status = 'pending'", [tenant.id]);
+  invalidateTenants();
+}

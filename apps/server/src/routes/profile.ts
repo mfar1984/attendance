@@ -1,20 +1,20 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, stat, unlink, writeFile } from 'node:fs/promises';
-import { extname, join, resolve } from 'node:path';
+import { extname, join } from 'node:path';
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { LABELS, isSelfServiceOnly } from '@attendance/shared';
 
-import { SESSION_COOKIE, requireAuth } from '../auth/plugin.js';
+import { requireAuth, sessionToken } from '../auth/plugin.js';
 import { hashPassword, registerFailedLogin, verifyPassword } from '../auth/service.js';
 import { hashSessionToken } from '../crypto.js';
 import { db, jsonSafe } from '../db.js';
-import { loadEnv } from '../env.js';
 import { HttpError, conflict, notFound, parseBody, unauthorized } from '../http.js';
 import { recordActivity } from '../logging/activity.js';
 import { assertPasswordAcceptable, twoFactorPolicy } from '../security/policy.js';
+import { storagePath } from '../tenant/context.js';
 
 /**
  * A person's own record.
@@ -63,10 +63,9 @@ const SIGNATURES: Array<{ ext: string; mime: string; test: (head: Buffer) => boo
 
 const MAX_BYTES = 512 * 1024;
 
-export async function profileRoutes(app: FastifyInstance): Promise<void> {
-  const env = loadEnv();
-  const directory = resolve(process.cwd(), env.STORAGE_DIR, 'avatars');
+const avatarDirectory = (): string => storagePath('avatars');
 
+export async function profileRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/profile', { preHandler: requireAuth }, async (request) => {
     if (!request.user) throw unauthorized();
 
@@ -80,7 +79,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     if (!account) throw notFound('Akaun tidak dijumpai');
 
     const staff = account.staff;
-    const photo = await avatarStatus(directory, staff.photoPath);
+    const photo = await avatarStatus(avatarDirectory(), staff.photoPath);
 
     return jsonSafe({
       /** Editable by the person this record belongs to. */
@@ -299,7 +298,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     // The same floor the administrator path enforces, read from the Security policy.
     await assertPasswordAcceptable(body.newPassword);
 
-    const token = request.cookies[SESSION_COOKIE];
+    const token = sessionToken(request);
 
     await db().$transaction([
       db().userAccount.update({
@@ -442,8 +441,8 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     const stored = staff?.photoPath ?? '';
     if (stored.length === 0) throw notFound('Tiada foto');
 
-    const target = join(directory, stored);
-    if (!target.startsWith(directory)) throw notFound('Foto tidak dijumpai');
+    const target = join(avatarDirectory(), stored);
+    if (!target.startsWith(avatarDirectory())) throw notFound('Foto tidak dijumpai');
 
     const info = await stat(target).catch(() => null);
     if (!info) throw notFound('Fail foto hilang dari cakera');
@@ -478,10 +477,10 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
       );
     }
 
-    await mkdir(directory, { recursive: true });
+    await mkdir(avatarDirectory(), { recursive: true });
 
     const name = `staff-${String(request.user.staffId)}-${String(Date.now())}${match.ext}`;
-    await writeFile(join(directory, name), bytes);
+    await writeFile(join(avatarDirectory(), name), bytes);
 
     const previous = await db().staff.findUnique({
       where: { id: request.user.staffId },
@@ -496,7 +495,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     // Removed after the row points elsewhere, so a failed write never leaves the column
     // naming a file that is already gone.
     if (previous?.photoPath && previous.photoPath !== name) {
-      await unlink(join(directory, previous.photoPath)).catch(() => undefined);
+      await unlink(join(avatarDirectory(), previous.photoPath)).catch(() => undefined);
     }
 
     await recordActivity({
@@ -523,7 +522,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
     if (!staff?.photoPath) throw notFound('Tiada foto');
 
     await db().staff.update({ where: { id: request.user.staffId }, data: { photoPath: null } });
-    await unlink(join(directory, staff.photoPath)).catch(() => undefined);
+    await unlink(join(avatarDirectory(), staff.photoPath)).catch(() => undefined);
 
     await recordActivity({
       request,

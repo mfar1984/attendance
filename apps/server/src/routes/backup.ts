@@ -1,18 +1,20 @@
 import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import type { LabelKey } from '@attendance/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { requirePermission } from '../auth/plugin.js';
-import { db } from '../db.js';
-import { loadEnv, parseDatabaseUrl } from '../env.js';
+import { databaseConnection, db } from '../db.js';
+import type { parseDatabaseUrl } from '../env.js';
 import { conflict, notFound, unauthorized } from '../http.js';
 import { logger } from '../logger.js';
 import { recordActivity } from '../logging/activity.js';
+import { backupPath } from '../tenant/context.js';
+import { everyTenant } from '../tenant/every.js';
 
 /**
  * Database backup.
@@ -45,10 +47,9 @@ const FILE_PATTERN = /^[a-z0-9_-]+-\d{8}-\d{6}\.sql$/;
  * exists to say why.
  */
 function target(): { directory: string; connection: ReturnType<typeof parseDatabaseUrl> } {
-  const env = loadEnv();
   return {
-    directory: resolve(process.cwd(), env.BACKUP_DIR),
-    connection: parseDatabaseUrl(env.DATABASE_URL),
+    directory: backupPath(),
+    connection: databaseConnection(),
   };
 }
 
@@ -167,9 +168,8 @@ export async function pruneBackups(keepCount: number): Promise<string[]> {
 }
 
 export async function backupRoutes(app: FastifyInstance): Promise<void> {
-  const { directory, connection } = target();
-
   app.get('/api/backup', { preHandler: requirePermission('settings.backup', 'view') }, async () => {
+    const { directory, connection } = target();
     const files = await listBackups();
     const policy = await loadBackupPolicy();
     const totalBytes = files.reduce((sum, file) => sum + file.bytes, 0);
@@ -231,8 +231,8 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       const params = z.object({ name: z.string() }).parse(request.params);
       if (!FILE_PATTERN.test(params.name)) throw notFound('Fail backup tidak dijumpai');
 
-      const target = join(directory, params.name);
-      const info = await stat(target).catch(() => null);
+      const path = join(target().directory, params.name);
+      const info = await stat(path).catch(() => null);
       if (!info) throw notFound('Fail backup tidak dijumpai');
 
       /**
@@ -254,7 +254,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       reply.header('content-type', 'application/sql');
       reply.header('content-length', String(info.size));
       reply.header('content-disposition', `attachment; filename="${params.name}"`);
-      return reply.send(createReadStream(target));
+      return reply.send(createReadStream(path));
     },
   );
 
@@ -265,6 +265,7 @@ export async function backupRoutes(app: FastifyInstance): Promise<void> {
       const params = z.object({ name: z.string() }).parse(request.params);
       if (!FILE_PATTERN.test(params.name)) throw notFound('Fail backup tidak dijumpai');
 
+      const { directory } = target();
       const files = (await readdir(directory).catch(() => [])).filter((entry) =>
         FILE_PATTERN.test(entry),
       );
@@ -427,7 +428,7 @@ export function startBackupWorker(): void {
     }
   };
 
-  timer = setInterval(() => void tick(), 3_600_000);
+  timer = setInterval(() => void everyTenant('backup', tick), 3_600_000);
   logger().info('Backup worker started (hourly check, runs when enabled)');
 }
 

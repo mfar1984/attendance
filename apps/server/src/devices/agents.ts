@@ -53,7 +53,7 @@ export const ENROL_TOKEN_TTL_MS = 60 * 60_000;
  * add latency to a request that arrives every few seconds from every site and buy nothing.
  * Storing the hash also keeps verification a single indexed lookup.
  */
-function hashCredential(value: string): string {
+export function hashCredential(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 

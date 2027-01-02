@@ -8,6 +8,7 @@ import { db } from '../db.js';
 import { HttpError } from '../http.js';
 import { logger } from '../logger.js';
 import { mobileSettings } from './settings.js';
+import { perTenant } from '../tenant/context.js';
 
 /**
  * Push notifications to the phone app: the foundation, switched off.
@@ -274,7 +275,7 @@ export function signJwt(header: Record<string, unknown>, claims: Record<string, 
   return `${input}.${base64url(signature)}`;
 }
 
-const accessTokens = new Map<PushProviderKey, { token: string; expiresAt: number }>();
+const accessTokens = perTenant(() => new Map<PushProviderKey, { token: string; expiresAt: number }>());
 
 function forgetAccessTokens(provider?: PushProviderKey): void {
   if (provider === undefined) accessTokens.clear();
@@ -358,13 +359,15 @@ async function sendFcm(config: FcmConfig, token: string, message: PushMessage): 
   throw new ProviderFailure(`fcm: HTTP ${String(response.status)}${unregistered ? ' UNREGISTERED' : ''}`, unregistered);
 }
 
-let apnsJwt: { key: string; token: string; at: number } | null = null;
+const memory = perTenant(() => ({
+  apnsJwt: null as { key: string; token: string; at: number } | null,
+}));
 
 async function sendApns(config: ApnsConfig, token: string, message: PushMessage): Promise<void> {
   // Apple refuses a provider token older than an hour and too many new ones: reuse for 50 minutes.
   const cacheKey = `${config.teamId}:${config.keyId}`;
-  if (apnsJwt === null || apnsJwt.key !== cacheKey || Date.now() - apnsJwt.at > 50 * 60_000) {
-    apnsJwt = {
+  if (memory.apnsJwt === null || memory.apnsJwt.key !== cacheKey || Date.now() - memory.apnsJwt.at > 50 * 60_000) {
+    memory.apnsJwt = {
       key: cacheKey,
       at: Date.now(),
       token: signJwt({ alg: 'ES256', kid: config.keyId }, { iss: config.teamId, iat: Math.floor(Date.now() / 1000) }, config.privateKey),
@@ -375,7 +378,7 @@ async function sendApns(config: ApnsConfig, token: string, message: PushMessage)
     url: `${host}/3/device/${encodeURIComponent(token)}`,
     method: 'POST',
     headers: {
-      authorization: `bearer ${apnsJwt.token}`,
+      authorization: `bearer ${memory.apnsJwt.token}`,
       'apns-topic': config.bundleId,
       'apns-push-type': 'alert',
       'apns-priority': '10',
@@ -391,7 +394,7 @@ async function sendApns(config: ApnsConfig, token: string, message: PushMessage)
   } catch {
     // An empty or unreadable body has no reason to report.
   }
-  if (response.status === 403 && reason === 'ExpiredProviderToken') apnsJwt = null;
+  if (response.status === 403 && reason === 'ExpiredProviderToken') memory.apnsJwt = null;
   const gone = response.status === 410 || reason === 'BadDeviceToken' || reason === 'DeviceTokenNotForTopic';
   throw new ProviderFailure(`apns: HTTP ${String(response.status)} ${reason}`.trim(), gone);
 }

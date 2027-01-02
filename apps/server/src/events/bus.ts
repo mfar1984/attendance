@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
 
+import { perTenant } from '../tenant/context.js';
+
 /**
  * In-process fan-out for live updates.
  *
@@ -67,4 +69,5 @@ class LiveBus extends EventEmitter<Events> {
   }
 }
 
-export const liveBus = new LiveBus();
+/** One bus per tenant: a scan reaches only the monitors of the organisation it happened in. */
+export const liveBus = perTenant(() => new LiveBus());
