@@ -1,22 +1,3 @@
-import {
-  Activity,
-  CircleCheck,
-  CircleX,
-  Cpu,
-  Database,
-  Eraser,
-  FileClock,
-  HeartPulse,
-  Loader2,
-  Lock,
-  Power,
-  RefreshCw,
-  Save,
-  ScrollText,
-  Trash2,
-  TriangleAlert,
-  Wrench,
-} from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import type { LabelKey } from '@attendance/shared';
@@ -31,569 +12,413 @@ import {
   retentionApi,
   type ActivityLogRow,
   type RetentionPreview,
+  type SettingsPayload,
   type SystemHealth,
 } from '../lib/settings-api';
 import { T, useLabels, type LabelVars } from '../lib/translation';
-import { SELECT, Spinner, formatBytes, useSettings } from '../pages/SettingsPage';
-import { CONTROL, ChannelHint, SettingRow, Switch } from './ChannelForm';
-import { Dialog, DialogFooter, Feedback } from './Dialog';
+import { Spinner, formatBytes, useSettings } from '../pages/SettingsPage';
+import { Switch } from './ChannelForm';
+import { Dialog, DialogFooter } from './Dialog';
+import { PanelNote } from './RecordPanel';
 import {
-  KeyValue,
-  KeyValueList,
-  PanelActions,
-  PanelBody,
-  PanelNote,
-  PanelSection,
-  SettingsGroup,
-  SettingsStack,
-} from './RecordPanel';
-import { Button, Field } from './ui';
+  COLUMNS,
+  FIELD,
+  Fact,
+  Field,
+  HourSelect,
+  NumberInput,
+  Outcome,
+  Row,
+  SaveBar,
+  SheetButton,
+  SheetTable,
+  type SheetProps,
+} from './SettingsSheet';
+
+interface Form {
+  'maintenance.enabled': boolean;
+  'maintenance.message': string;
+  'maintenance.allowIps': string;
+  'logging.level': string;
+  'logging.retentionDays': string;
+  'retention.rawEventMonths': string;
+  'retention.pictureMonths': string;
+  'retention.autoPurgeEnabled': boolean;
+  'retention.purgeHour': string;
+}
+
+const NUMBERS: ReadonlySet<string> = new Set([
+  'logging.retentionDays',
+  'retention.rawEventMonths',
+  'retention.pictureMonths',
+  'retention.purgeHour',
+]);
+
+function formFrom({ values }: SettingsPayload): Form {
+  return {
+    'maintenance.enabled': values['maintenance.enabled'] === true,
+    'maintenance.message': asText(values['maintenance.message']),
+    'maintenance.allowIps': asText(values['maintenance.allowIps']),
+    'logging.level': asText(values['logging.level'], 'info'),
+    'logging.retentionDays': asText(values['logging.retentionDays'], '90'),
+    'retention.rawEventMonths': asText(values['retention.rawEventMonths'], '24'),
+    'retention.pictureMonths': asText(values['retention.pictureMonths'], '6'),
+    'retention.autoPurgeEnabled': values['retention.autoPurgeEnabled'] === true,
+    'retention.purgeHour': asText(values['retention.purgeHour'], '3'),
+  };
+}
+
+/** What a button that does one thing has to say about how it went. */
+interface Result {
+  error?: string;
+  notice?: string;
+}
 
 /**
- * Maintenance, logging, cache and health.
+ * Maintenance, logging, retention, cache and health.
  *
- * Everything on this tab either stops the system doing something or removes data, so each
- * control states its consequence next to itself rather than in a tooltip.
+ * Everything that is stored is one form with one Save beside the page title. Everything that acts
+ * at once — purge, trim, clear, recompute — is a button in its own row, and answers in that row.
  */
-export function MaintenanceTab(): ReactNode {
+export function MaintenanceTab({ actions }: SheetProps): ReactNode {
   const { can } = useAuth();
   const { t } = useLabels();
-  const { data, error, notice, busy, save } = useSettings();
-
-  const [enabled, setEnabled] = useState(false);
-  const [message, setMessage] = useState('');
-  const [allowIps, setAllowIps] = useState('');
-  const [level, setLevel] = useState('info');
-  const [logDays, setLogDays] = useState('90');
-  const [rawMonths, setRawMonths] = useState('24');
-  const [pictureMonths, setPictureMonths] = useState('6');
+  const { data, error, busy, save } = useSettings();
+  const [form, setForm] = useState<Form | null>(null);
+  const [preview, setPreview] = useState<RetentionPreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!data) return;
-    setEnabled(data.values['maintenance.enabled'] === true);
-    setMessage(asText(data.values['maintenance.message']));
-    setAllowIps(asText(data.values['maintenance.allowIps']));
-    setLevel(asText(data.values['logging.level'], 'info'));
-    setLogDays(asText(data.values['logging.retentionDays'], '90'));
-    setRawMonths(asText(data.values['retention.rawEventMonths'], '24'));
-    setPictureMonths(asText(data.values['retention.pictureMonths'], '6'));
+    if (data) setForm(formFrom(data));
   }, [data]);
 
-  if (!data) return <Spinner />;
-
-  const editable = can('settings.maintenance', 'edit');
-  const live = data.values['maintenance.enabled'] === true;
-
-  return (
-    <>
-      <PanelSection
-        icon={<Wrench className="size-4" aria-hidden />}
-        title={<T k="settings.tab.maintenance" />}
-        subtitle={<T k="maintenance.subtitle" />}
-        action={
-          <span
-            className={cn(
-              'rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase',
-              live ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700',
-            )}
-          >
-            <T k={live ? 'maintenance.state.under' : 'maintenance.state.operating'} />
-          </span>
-        }
-      />
-
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="maintenance.mode.group" />}
-          icon={<Power className="size-3.5" aria-hidden />}
-          subtitle={<T k="maintenance.mode.subtitle" />}
-          action={
-            <span
-              className={cn(
-                'rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase',
-                enabled ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600',
-              )}
-            >
-              <T k={enabled ? 'maintenance.mode.on' : 'maintenance.mode.off'} />
-            </span>
-          }
-        >
-          {/*
-            The single most important thing on this tab. A scan the terminal cannot deliver
-            is not retried in any form this application can rely on — it leaves the device's
-            ring buffer and is gone, and the whole system is built on the raw log being
-            complete.
-          */}
-          <ChannelHint>
-            <T
-              k="maintenance.mode.ingestNote"
-              vars={{
-                never: (
-                  <strong className="font-medium">
-                    <T k="maintenance.mode.ingestNote.never" />
-                  </strong>
-                ),
-              }}
-            />
-          </ChannelHint>
-
-          <SettingRow
-            label={<T k="maintenance.mode.enable" />}
-            hint={<T k="maintenance.mode.enable.hint" />}
-          >
-            <Switch
-              checked={enabled}
-              onChange={setEnabled}
-              label={t('maintenance.mode.enable.switch')}
-              disabled={!editable}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="maintenance.mode.message" />}
-            hint={<T k="maintenance.mode.message.hint" />}
-          >
-            <textarea
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              rows={2}
-              disabled={!editable}
-              placeholder={t('maintenance.mode.message.placeholder')}
-              aria-label={t('maintenance.mode.message')}
-              className={cn(CONTROL, 'disabled:bg-slate-50')}
-            />
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="maintenance.mode.allowIps" />}
-            hint={<T k="maintenance.mode.allowIps.hint" />}
-          >
-            <div className="space-y-1.5">
-              <input
-                value={allowIps}
-                onChange={(event) => setAllowIps(event.target.value)}
-                disabled={!editable}
-                placeholder="127.0.0.1, 192.168.1.*"
-                aria-label={t('maintenance.mode.allowIps')}
-                className={cn(CONTROL, 'font-mono disabled:bg-slate-50')}
-              />
-              <p className="text-xs text-slate-500">
-                <T
-                  k="maintenance.mode.allowIps.loopback"
-                  vars={{
-                    ipv4: <code className="font-mono text-[11px]">127.0.0.1</code>,
-                    ipv6: <code className="font-mono text-[11px]">::1</code>,
-                  }}
-                />
-              </p>
-            </div>
-          </SettingRow>
-
-          {/*
-            The guard that stops this being a one-way switch. The server refuses the save
-            outright, but saying so here means the operator does not have to discover it
-            from a 409.
-          */}
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />} className="my-2">
-            <T k="maintenance.mode.lockoutWarning" />
-          </PanelNote>
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="maintenance.log.group" />}
-          icon={<FileClock className="size-3.5" aria-hidden />}
-          subtitle={<T k="maintenance.log.subtitle" />}
-          action={
-            <span className="text-[11px] text-slate-400 uppercase">
-              <T k="maintenance.log.summary" vars={{ level, days: logDays }} />
-            </span>
-          }
-        >
-          <SettingRow
-            label={<T k="maintenance.log.level" />}
-            hint={<T k="maintenance.log.level.hint" />}
-          >
-            <select
-              value={level}
-              onChange={(event) => setLevel(event.target.value)}
-              disabled={!editable}
-              aria-label={t('maintenance.log.level.aria')}
-              className={cn(SELECT, 'max-w-56 disabled:bg-slate-50')}
-            >
-              <option value="debug">{t('maintenance.log.level.debug')}</option>
-              <option value="info">{t('maintenance.log.level.info')}</option>
-              <option value="warn">{t('maintenance.log.level.warn')}</option>
-            </select>
-          </SettingRow>
-
-          {/*
-            Why the list stops at WARN. A verbosity control that can discard the entry
-            recording a purge is not a verbosity control.
-          */}
-          <PanelNote className="my-2">
-            <T
-              k="maintenance.log.floorNote"
-              vars={{
-                warn: <strong className="font-medium">{t('logLevel.warn')}</strong>,
-                error: <strong className="font-medium">{t('logLevel.error')}</strong>,
-              }}
-            />
-          </PanelNote>
-
-          <SettingRow
-            label={<T k="maintenance.log.retention" />}
-            hint={<T k="maintenance.log.retention.hint" />}
-          >
-            <div className="flex items-center gap-2">
-              <input
-                inputMode="numeric"
-                value={logDays}
-                onChange={(event) => setLogDays(event.target.value.replace(/\D/g, ''))}
-                disabled={!editable}
-                aria-label={t('maintenance.log.retention')}
-                className={cn(CONTROL, 'max-w-24 disabled:bg-slate-50')}
-              />
-              <span className="text-sm text-slate-500">
-                <T k="maintenance.log.retention.unit" />
-              </span>
-              {Number(logDays) < 7 && (
-                <span className="text-xs text-rose-700">
-                  <T k="maintenance.log.retention.minimum" />
-                </span>
-              )}
-            </div>
-          </SettingRow>
-
-          <PanelNote className="my-2">
-            <T
-              k="maintenance.log.auditNote"
-              vars={{
-                emphasis: (
-                  <strong className="font-medium">
-                    <T k="maintenance.log.auditNote.emphasis" />
-                  </strong>
-                ),
-              }}
-            />
-          </PanelNote>
-        </SettingsGroup>
-      </SettingsStack>
-
-      {editable && (
-        <PanelActions hint={enabled ? <T k="maintenance.save.hint" /> : undefined}>
-          <Button
-            onClick={() =>
-              void save({
-                'maintenance.enabled': enabled,
-                'maintenance.message': message.trim(),
-                'maintenance.allowIps': allowIps.trim(),
-                'logging.level': level,
-                'logging.retentionDays': Number(logDays),
-              })
-            }
-            disabled={busy || Number(logDays) < 7}
-          >
-            {busy ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <Save className="size-4" aria-hidden />
-            )}
-            <T k="maintenance.save" />
-          </Button>
-        </PanelActions>
-      )}
-
-      <CacheSection />
-
-      <RecomputeSection />
-
-      <RetentionSection
-        rawMonths={rawMonths}
-        pictureMonths={pictureMonths}
-        onRawMonths={setRawMonths}
-        onPictureMonths={setPictureMonths}
-        onSave={save}
-        busy={busy}
-      />
-
-      <RecentLogs />
-
-      <HealthSection />
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Cache
-// ---------------------------------------------------------------------------
-
-function CacheSection(): ReactNode {
-  const { can } = useAuth();
-  const { t } = useLabels();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  async function clear(scope: 'config' | 'devices' | 'all'): Promise<void> {
-    setBusy(scope);
-    setError(null);
-    setNotice(null);
+  const reloadPreview = useCallback(async () => {
     try {
-      const outcome = await maintenanceApi.clearCache(scope);
-      setNotice(
-        [
-          t('maintenance.cache.result', {
-            items: outcome.cleared.map((key) => t(key)).join(', '),
-          }),
-          t(outcome.noteKey),
-        ].join(' '),
+      setPreview(await retentionApi.preview());
+      setPreviewError(null);
+    } catch (cause) {
+      setPreviewError(
+        cause instanceof Error ? cause.message : t('maintenance.retention.error.load'),
       );
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('maintenance.cache.error'));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  if (!can('settings.maintenance', 'clearCache')) return null;
-
-  const rows: Array<{
-    scope: 'config' | 'devices' | 'all';
-    titleKey: LabelKey;
-    detailKey: LabelKey;
-  }> = [
-    {
-      scope: 'config',
-      titleKey: 'maintenance.cache.config',
-      detailKey: 'maintenance.cache.config.detail',
-    },
-    {
-      scope: 'devices',
-      titleKey: 'maintenance.cache.devices',
-      detailKey: 'maintenance.cache.devices.detail',
-    },
-    {
-      scope: 'all',
-      titleKey: 'maintenance.cache.all',
-      detailKey: 'maintenance.cache.all.detail',
-    },
-  ];
-
-  return (
-    <>
-      <PanelSection
-        icon={<Eraser className="size-4" aria-hidden />}
-        title={<T k="maintenance.cache.title" />}
-        subtitle={<T k="maintenance.cache.subtitle" />}
-      />
-
-      <PanelBody className="space-y-3">
-        <Feedback error={error} notice={notice} />
-
-        {/*
-          Said plainly. The alternative is an operator clicking "clear cache" for twenty
-          minutes while the real fault is elsewhere.
-        */}
-        <PanelNote>
-          <T k="maintenance.cache.leftAlone" />
-        </PanelNote>
-
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
-          {rows.map((row) => (
-            <div
-              key={row.scope}
-              className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-700">
-                  <T k={row.titleKey} />
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  <T k={row.detailKey} />
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                onClick={() => void clear(row.scope)}
-                disabled={busy !== null}
-              >
-                {busy === row.scope ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                ) : (
-                  <Trash2 className="size-4" aria-hidden />
-                )}
-                <T k="maintenance.cache.action" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      </PanelBody>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Recompute
-// ---------------------------------------------------------------------------
-
-function RecomputeSection(): ReactNode {
-  const { can } = useAuth();
-  const { t } = useLabels();
-  const [from, setFrom] = useState(daysAgoIso(30));
-  const [to, setTo] = useState(todayIso());
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function recompute(): Promise<void> {
-    setRunning(true);
-    setError(null);
-    setResult(null);
-    try {
-      const outcome = await attendanceApi.recompute(from, to);
-      setResult(
-        t('maintenance.recompute.result', {
-          records: outcome.recordsWritten,
-          staff: outcome.staffProcessed,
-          exceptions: outcome.exceptionsRaised,
-        }),
-      );
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('maintenance.recompute.error'));
-    } finally {
-      setRunning(false);
-    }
-  }
-
-  if (!can('settings.maintenance', 'recompute')) return null;
-
-  return (
-    <>
-      <PanelSection
-        icon={<RefreshCw className="size-4" aria-hidden />}
-        title={<T k="maintenance.recompute.title" />}
-        subtitle={<T k="maintenance.recompute.subtitle" />}
-      />
-
-      <PanelBody className="space-y-4">
-        <Feedback error={error} notice={result} />
-
-        <PanelNote icon={<RefreshCw className="size-3.5" aria-hidden />}>
-          <T k="maintenance.recompute.note" />
-        </PanelNote>
-
-        <div className="flex flex-wrap items-end gap-3">
-          <Field
-            label={<T k="filter.from" />}
-            type="date"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-          />
-          <Field
-            label={<T k="filter.to" />}
-            type="date"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-          />
-          <Button onClick={() => void recompute()} disabled={running}>
-            <RefreshCw className={running ? 'size-4 animate-spin' : 'size-4'} aria-hidden />
-            <T k="maintenance.recompute.action" />
-          </Button>
-        </div>
-
-        <PanelNote>
-          <T k="maintenance.recompute.futureNote" />
-        </PanelNote>
-      </PanelBody>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Retention
-// ---------------------------------------------------------------------------
-
-/**
- * Retention policy and the purge it drives.
- *
- * The figures are shown before the switch, not after. "Delete anything older than 24
- * months" is an abstraction until you can see it means 180,000 rows and that the oldest
- * record you hold is from last year.
- */
-function RetentionSection({
-  rawMonths,
-  pictureMonths,
-  onRawMonths,
-  onPictureMonths,
-  onSave,
-  busy,
-}: {
-  rawMonths: string;
-  pictureMonths: string;
-  onRawMonths: (value: string) => void;
-  onPictureMonths: (value: string) => void;
-  onSave: (values: Record<string, string | number | boolean | null>) => Promise<void>;
-  busy: boolean;
-}): ReactNode {
-  const { can } = useAuth();
-  const { t } = useLabels();
-  const [preview, setPreview] = useState<RetentionPreview | null>(null);
-  const [enabled, setEnabled] = useState(false);
-  const [hour, setHour] = useState('3');
-  const [running, setRunning] = useState(false);
-  const [trimming, setTrimming] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<string | null>(null);
-
-  const reload = useCallback(async () => {
-    try {
-      const data = await retentionApi.preview();
-      setPreview(data);
-      setEnabled(data.policy.enabled);
-      setHour(String(data.policy.purgeHour));
-      setError(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('maintenance.retention.error.load'));
     }
   }, [t]);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void reloadPreview();
+  }, [reloadPreview]);
 
-  async function save(): Promise<void> {
-    setError(null);
-    setResult(null);
+  if (!data || form === null) return error !== null ? <Outcome error={error} /> : <Spinner />;
+
+  const editable = can('settings.maintenance', 'edit');
+  const saved = formFrom(data);
+  const changed = (Object.keys(saved) as Array<keyof Form>).filter((key) => saved[key] !== form[key]);
+  const change = (patch: Partial<Form>): void => setForm({ ...form, ...patch });
+
+  const minimumMonths = preview?.minimumRawEventMonths ?? 1;
+  const logDaysLow = Number(form['logging.retentionDays']) < 7;
+  const monthsLow = Number(form['retention.rawEventMonths']) < minimumMonths;
+  const picturesLow = Number(form['retention.pictureMonths']) < 1;
+  const turningOn = form['maintenance.enabled'] && !saved['maintenance.enabled'];
+
+  return (
+    <>
+      {editable && (
+        <SaveBar
+          slot={actions}
+          dirty={changed.length > 0}
+          busy={busy}
+          invalid={logDaysLow || monthsLow || picturesLow ? t('settings.state.check') : null}
+          onDiscard={() => setForm(saved)}
+          onSave={() => {
+            const values: Record<string, string | number | boolean> = {};
+            for (const key of changed) {
+              const value = form[key];
+              values[key] =
+                typeof value === 'boolean' ? value : NUMBERS.has(key) ? Number(value) : value.trim();
+            }
+            void save(values).then(reloadPreview);
+          }}
+        />
+      )}
+
+      <Outcome error={error} />
+
+      <Row
+        title="maintenance.mode.group"
+        help={`${t('maintenance.mode.subtitle')} ${t('maintenance.mode.ingestNote', {
+          never: t('maintenance.mode.ingestNote.never'),
+        })}`}
+      >
+        <div className={COLUMNS}>
+          <Field label="maintenance.mode.enable" help={t('maintenance.mode.enable.hint')}>
+            <div className="flex h-9 items-center">
+              <Switch
+                checked={form['maintenance.enabled']}
+                onChange={(value) => change({ 'maintenance.enabled': value })}
+                label={t('maintenance.mode.enable.switch')}
+                disabled={!editable}
+              />
+            </div>
+          </Field>
+          <Field
+            id="allow-ips"
+            label="maintenance.mode.allowIps"
+            help={[
+              t('maintenance.mode.allowIps.hint'),
+              t('maintenance.mode.lockoutWarning'),
+              t('maintenance.mode.allowIps.loopback', { ipv4: '127.0.0.1', ipv6: '::1' }),
+            ].join(' ')}
+            span={2}
+          >
+            <input
+              id="allow-ips"
+              value={form['maintenance.allowIps']}
+              onChange={(event) => change({ 'maintenance.allowIps': event.target.value })}
+              disabled={!editable}
+              placeholder="127.0.0.1, 192.168.1.*"
+              className={FIELD}
+            />
+          </Field>
+          <Field
+            id="maintenance-message"
+            label="maintenance.mode.message"
+            help={t('maintenance.mode.message.hint')}
+            span={3}
+          >
+            <input
+              id="maintenance-message"
+              value={form['maintenance.message']}
+              onChange={(event) => change({ 'maintenance.message': event.target.value })}
+              disabled={!editable}
+              placeholder={t('maintenance.mode.message.placeholder')}
+              className={FIELD}
+            />
+          </Field>
+        </div>
+        {/* Printed, not behind the "i": pressing Save with this on stops everybody else working. */}
+        {(turningOn || saved['maintenance.enabled']) && (
+          <p role="status" className="mt-3 text-[13px] font-medium text-rose-700">
+            <T k={turningOn ? 'maintenance.save.hint' : 'maintenance.state.under'} />
+          </p>
+        )}
+      </Row>
+
+      <Row
+        title="maintenance.log.group"
+        help={`${t('maintenance.log.subtitle')} ${t('maintenance.log.auditNote', {
+          emphasis: t('maintenance.log.auditNote.emphasis'),
+        })}`}
+      >
+        <LogSettings form={form} change={change} editable={editable} daysLow={logDaysLow} />
+      </Row>
+
+      <Row title="maintenance.retention.title" help={t('maintenance.retention.subtitle')}>
+        <div className={COLUMNS}>
+          <Field
+            id="raw-months"
+            label="maintenance.retention.raw"
+            help={t('maintenance.retention.raw.hint')}
+          >
+            <NumberInput
+              id="raw-months"
+              value={form['retention.rawEventMonths']}
+              onChange={(value) => change({ 'retention.rawEventMonths': value })}
+              unit="maintenance.retention.months"
+              invalid={
+                monthsLow ? t('maintenance.retention.raw.floor', { months: minimumMonths }) : null
+              }
+              disabled={!editable}
+            />
+          </Field>
+          <Field
+            id="picture-months"
+            label="maintenance.retention.pictures"
+            help={t('maintenance.retention.pictures.hint')}
+          >
+            <NumberInput
+              id="picture-months"
+              value={form['retention.pictureMonths']}
+              onChange={(value) => change({ 'retention.pictureMonths': value })}
+              unit="maintenance.retention.months"
+              invalid={
+                picturesLow ? t('maintenance.retention.pictures.minimum') : null
+              }
+              disabled={!editable}
+            />
+          </Field>
+          {/*
+            Opt-in. A system that begins deleting payroll evidence because a default value said
+            twenty-four months is a system nobody should trust with the evidence.
+          */}
+          <Field
+            label="maintenance.retention.auto"
+            help={`${t('maintenance.retention.auto.hint')} ${t('maintenance.retention.hour.hint')}`}
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex h-9 items-center">
+                <Switch
+                  checked={form['retention.autoPurgeEnabled']}
+                  onChange={(value) => change({ 'retention.autoPurgeEnabled': value })}
+                  label={t('maintenance.retention.auto.switch')}
+                  disabled={!editable}
+                />
+              </div>
+              {form['retention.autoPurgeEnabled'] && (
+                <div className="flex items-center gap-2">
+                  <label htmlFor="purge-hour" className="whitespace-nowrap text-[13px] text-slate-500">
+                    <T k="maintenance.retention.hour" />
+                  </label>
+                  <HourSelect
+                    id="purge-hour"
+                    value={form['retention.purgeHour']}
+                    onChange={(value) => change({ 'retention.purgeHour': value })}
+                    disabled={!editable}
+                  />
+                </div>
+              )}
+            </div>
+          </Field>
+        </div>
+      </Row>
+
+      <PurgeRow preview={preview} error={previewError} reload={reloadPreview} />
+      <RecomputeRow />
+      <CacheRow />
+      <HealthRow />
+      <RecentLogs />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Activity log
+// ---------------------------------------------------------------------------
+
+function LogSettings({
+  form,
+  change,
+  editable,
+  daysLow,
+}: {
+  form: Form;
+  change: (patch: Partial<Form>) => void;
+  editable: boolean;
+  daysLow: boolean;
+}): ReactNode {
+  const { can } = useAuth();
+  const { t } = useLabels();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Result>({});
+
+  async function trim(): Promise<void> {
+    setBusy(true);
+    setResult({});
     try {
-      await onSave({
-        'retention.rawEventMonths': Number(rawMonths),
-        'retention.pictureMonths': Number(pictureMonths),
-        'retention.autoPurgeEnabled': enabled,
-        'retention.purgeHour': Number(hour),
+      const outcome = await maintenanceApi.trimLogs();
+      setResult({
+        notice: [
+          t('maintenance.retention.trim.result', {
+            count: outcome.deleted.toLocaleString('ms-MY'),
+            cutoff: formatDateTime(outcome.cutoff),
+          }),
+          t(outcome.noteKey),
+        ].join(' '),
       });
-      await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('app.error.save'));
+      setResult({
+        error: cause instanceof Error ? cause.message : t('maintenance.retention.error.trim'),
+      });
+    } finally {
+      setBusy(false);
     }
   }
+
+  return (
+    <>
+      <div className={COLUMNS}>
+        {/* The list stops at WARN: a control that can discard the record of a purge is not a
+            verbosity control. */}
+        <Field
+          id="log-level"
+          label="maintenance.log.level"
+          help={`${t('maintenance.log.level.hint')} ${t('maintenance.log.floorNote', {
+            warn: t('logLevel.warn'),
+            error: t('logLevel.error'),
+          })}`}
+        >
+          <select
+            id="log-level"
+            value={form['logging.level']}
+            onChange={(event) => change({ 'logging.level': event.target.value })}
+            disabled={!editable}
+            className={FIELD}
+          >
+            <option value="debug">{t('maintenance.log.level.debug')}</option>
+            <option value="info">{t('maintenance.log.level.info')}</option>
+            <option value="warn">{t('maintenance.log.level.warn')}</option>
+          </select>
+        </Field>
+        <Field
+          id="log-days"
+          label="maintenance.log.retention"
+          help={t('maintenance.log.retention.hint')}
+        >
+          <NumberInput
+            id="log-days"
+            value={form['logging.retentionDays']}
+            onChange={(value) => change({ 'logging.retentionDays': value })}
+            unit="maintenance.log.retention.unit"
+            invalid={daysLow ? t('maintenance.log.retention.minimum') : null}
+            disabled={!editable}
+          />
+        </Field>
+        {can('settings.maintenance', 'purge') && (
+          <Field label="maintenance.health.logs" help={t('maintenance.retention.trim.hint')}>
+            <SheetButton busy={busy} onClick={() => void trim()}>
+              <T k="maintenance.retention.trim" />
+            </SheetButton>
+          </Field>
+        )}
+      </div>
+      <Outcome {...result} flush />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Purge
+// ---------------------------------------------------------------------------
+
+/**
+ * What the saved policy would remove, and the button that removes it.
+ *
+ * The figures are printed beside the button. "Older than 24 months" is an abstraction until it
+ * reads as 180,000 rows.
+ */
+function PurgeRow({
+  preview,
+  error,
+  reload,
+}: {
+  preview: RetentionPreview | null;
+  error: string | null;
+  reload: () => Promise<void>;
+}): ReactNode {
+  const { can } = useAuth();
+  const { t } = useLabels();
+  const [running, setRunning] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState<Result>({});
 
   async function run(): Promise<void> {
     setConfirming(false);
     setRunning(true);
-    setError(null);
-    setResult(null);
+    setResult({});
     try {
       const outcome = await retentionApi.run();
       // The "ran out of time" clause is a sentence of its own, so it can be absent.
-      setResult(
-        [
+      setResult({
+        notice: [
           t('maintenance.retention.purge.result', {
             scans: outcome.rawEventsDeleted.toLocaleString('ms-MY'),
             pictures: outcome.picturesCleared.toLocaleString('ms-MY'),
@@ -604,290 +429,87 @@ function RetentionSection({
         ]
           .filter((part): part is string => part !== null)
           .join(' '),
-      );
+      });
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('maintenance.retention.error.purge'));
+      setResult({
+        error: cause instanceof Error ? cause.message : t('maintenance.retention.error.purge'),
+      });
     } finally {
       setRunning(false);
     }
   }
 
-  async function trimLogs(): Promise<void> {
-    setTrimming(true);
-    setError(null);
-    setResult(null);
-    try {
-      const outcome = await maintenanceApi.trimLogs();
-      setResult(
-        [
-          t('maintenance.retention.trim.result', {
-            count: outcome.deleted.toLocaleString('ms-MY'),
-            cutoff: formatDateTime(outcome.cutoff),
-          }),
-          t(outcome.noteKey),
-        ].join(' '),
-      );
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('maintenance.retention.error.trim'));
-    } finally {
-      setTrimming(false);
-    }
-  }
-
-  if (!preview) {
-    return (
-      <>
-        <PanelSection title={<T k="maintenance.retention.title" />} />
-        <Spinner />
-      </>
-    );
-  }
-
-  const belowFloor = Number(rawMonths) < preview.minimumRawEventMonths;
   const number = new Intl.NumberFormat('ms-MY');
-  const due = preview.rawEventsDue > 0 || preview.picturesDue > 0;
-  const editable = can('settings.maintenance', 'edit');
+  const due = preview !== null && (preview.rawEventsDue > 0 || preview.picturesDue > 0);
 
   return (
-    <>
-      <PanelSection
-        icon={<Database className="size-4" aria-hidden />}
-        title={<T k="maintenance.retention.title" />}
-        subtitle={<T k="maintenance.retention.subtitle" />}
-        action={
-          due && can('settings.maintenance', 'purge') ? (
-            <Button
-              variant="ghost"
-              onClick={() => setConfirming(true)}
-              disabled={running}
-              className="border-rose-300 text-rose-700 hover:bg-rose-50"
-            >
-              <Trash2 className={running ? 'size-4 animate-pulse' : 'size-4'} aria-hidden />
+    <Row
+      title="maintenance.retention.preview.group"
+      help={`${t('maintenance.retention.preview.subtitle')} ${t('maintenance.retention.auditNote')}`}
+      {...(due && can('settings.maintenance', 'purge')
+        ? {
+            action: (
+              <SheetButton tone="danger" busy={running} onClick={() => setConfirming(true)}>
+                <T k={running ? 'maintenance.retention.purge.busy' : 'maintenance.retention.purge'} />
+              </SheetButton>
+            ),
+          }
+        : {})}
+    >
+      {preview === null ? (
+        error === null && <Spinner />
+      ) : (
+        <>
+          <div className={COLUMNS}>
+            <Fact
+              label="maintenance.retention.preview.total"
+              value={number.format(preview.totalRawEvents)}
+            />
+            <Fact
+              label="maintenance.retention.preview.oldest"
+              value={preview.oldestEventAt === null ? '—' : formatDateTime(preview.oldestEventAt)}
+            />
+            <Fact
+              label="maintenance.retention.preview.cutoff"
+              value={formatDateTime(preview.rawCutoff)}
+            />
+            <Fact
+              label="maintenance.retention.preview.lastPurge"
+              value={
+                preview.policy.lastPurgeAt === null
+                  ? t('maintenance.retention.preview.never')
+                  : formatDateTime(preview.policy.lastPurgeAt)
+              }
+            />
+          </div>
+          <p className={cn('mt-3 text-[13px]', due ? 'text-rose-700' : 'text-slate-500')}>
+            {due ? (
               <T
-                k={
-                  running
-                    ? 'maintenance.retention.purge.busy'
-                    : 'maintenance.retention.purge'
-                }
-              />
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <PanelBody className="pb-0">
-        <Feedback error={error} notice={result} />
-      </PanelBody>
-
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="maintenance.retention.policy.group" />}
-          icon={<Database className="size-3.5" aria-hidden />}
-          action={
-            <span className="text-[11px] text-slate-400">
-              <T
-                k="maintenance.retention.policy.summary"
+                k="maintenance.retention.due"
                 vars={{
-                  months: rawMonths,
-                  schedule: enabled
-                    ? t('maintenance.retention.policy.summary.auto', {
-                        time: `${hour.padStart(2, '0')}:00`,
-                      })
-                    : t('maintenance.retention.policy.summary.manual'),
+                  scans: t('maintenance.retention.due.scans', {
+                    count: number.format(preview.rawEventsDue),
+                  }),
+                  pictures: number.format(preview.picturesDue),
+                  // The space is added here: the seed trims stored translations.
+                  punches:
+                    preview.punchesAffected > 0
+                      ? ` ${t('maintenance.retention.due.punches', {
+                          count: number.format(preview.punchesAffected),
+                        }).trim()}`
+                      : '',
                 }}
               />
-            </span>
-          }
-        >
-          <SettingRow
-            label={<T k="maintenance.retention.raw" />}
-            hint={<T k="maintenance.retention.raw.hint" />}
-          >
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <input
-                  inputMode="numeric"
-                  value={rawMonths}
-                  onChange={(event) => onRawMonths(event.target.value.replace(/\D/g, ''))}
-                  disabled={!editable}
-                  aria-label={t('maintenance.retention.raw')}
-                  className={cn(CONTROL, 'max-w-24 disabled:bg-slate-50')}
-                />
-                <span className="text-sm text-slate-500">
-                  <T k="maintenance.retention.months" />
-                </span>
-              </div>
-              {belowFloor && (
-                <p className="text-xs text-rose-700">
-                  <T
-                    k="maintenance.retention.raw.floor"
-                    vars={{ months: preview.minimumRawEventMonths }}
-                  />
-                </p>
-              )}
-            </div>
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="maintenance.retention.pictures" />}
-            hint={<T k="maintenance.retention.pictures.hint" />}
-          >
-            <div className="flex items-center gap-2">
-              <input
-                inputMode="numeric"
-                value={pictureMonths}
-                onChange={(event) => onPictureMonths(event.target.value.replace(/\D/g, ''))}
-                disabled={!editable}
-                aria-label={t('maintenance.retention.pictures')}
-                className={cn(CONTROL, 'max-w-24 disabled:bg-slate-50')}
-              />
-              <span className="text-sm text-slate-500">
-                <T k="maintenance.retention.months" />
-              </span>
-            </div>
-          </SettingRow>
-
-          {/*
-            Opt-in, and stated as such. A system that begins deleting payroll evidence
-            because a default value said twenty-four months is a system nobody should trust
-            with the evidence.
-          */}
-          <SettingRow
-            label={<T k="maintenance.retention.auto" />}
-            hint={<T k="maintenance.retention.auto.hint" />}
-          >
-            <Switch
-              checked={enabled}
-              onChange={setEnabled}
-              label={t('maintenance.retention.auto.switch')}
-              disabled={!editable}
-            />
-          </SettingRow>
-
-          {enabled && (
-            <SettingRow
-              label={<T k="maintenance.retention.hour" />}
-              hint={<T k="maintenance.retention.hour.hint" />}
-            >
-              <select
-                value={hour}
-                onChange={(event) => setHour(event.target.value)}
-                disabled={!editable}
-                aria-label={t('maintenance.retention.hour.aria')}
-                className={cn(SELECT, 'max-w-32 disabled:bg-slate-50')}
-              >
-                {Array.from({ length: 24 }, (_, index) => (
-                  <option key={index} value={String(index)}>
-                    {String(index).padStart(2, '0')}:00
-                  </option>
-                ))}
-              </select>
-            </SettingRow>
-          )}
-
-          {editable && (
-            <div className="my-2">
-              <Button variant="ghost" onClick={() => void save()} disabled={busy || belowFloor}>
-                {busy ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                ) : (
-                  <Save className="size-4" aria-hidden />
-                )}
-                <T k="maintenance.retention.policy.save" />
-              </Button>
-            </div>
-          )}
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="maintenance.retention.preview.group" />}
-          icon={<TriangleAlert className="size-3.5" aria-hidden />}
-          subtitle={<T k="maintenance.retention.preview.subtitle" />}
-        >
-          <div className="my-2 space-y-3">
-            <KeyValueList>
-              <KeyValue
-                label={<T k="maintenance.retention.preview.total" />}
-                value={number.format(preview.totalRawEvents)}
-                mono={false}
-              />
-              <KeyValue
-                label={<T k="maintenance.retention.preview.oldest" />}
-                value={preview.oldestEventAt === null ? '—' : formatDateTime(preview.oldestEventAt)}
-              />
-              <KeyValue
-                label={<T k="maintenance.retention.preview.cutoff" />}
-                value={formatDateTime(preview.rawCutoff)}
-              />
-              <KeyValue
-                label={<T k="maintenance.retention.preview.lastPurge" />}
-                value={
-                  preview.policy.lastPurgeAt === null
-                    ? t('maintenance.retention.preview.never')
-                    : formatDateTime(preview.policy.lastPurgeAt)
-                }
-              />
-            </KeyValueList>
-
-            {due ? (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                {/*
-                  The punch clause carries its own leading space and full stop, so the
-                  sentence closes cleanly when nothing is affected.
-                */}
-                <T
-                  k="maintenance.retention.due"
-                  vars={{
-                    scans: (
-                      <strong className="font-medium">
-                        <T
-                          k="maintenance.retention.due.scans"
-                          vars={{ count: number.format(preview.rawEventsDue) }}
-                        />
-                      </strong>
-                    ),
-                    pictures: number.format(preview.picturesDue),
-                    punches:
-                      preview.punchesAffected > 0
-                        ? // The space is added here: the seed trims stored translations.
-                          ` ${t('maintenance.retention.due.punches', {
-                            count: number.format(preview.punchesAffected),
-                          }).trim()}`
-                        : '',
-                  }}
-                />
-              </PanelNote>
             ) : (
-              <PanelNote tone="success">
-                <T k="maintenance.retention.nothingDue" />
-              </PanelNote>
+              <T k="maintenance.retention.nothingDue" />
             )}
+          </p>
+        </>
+      )}
+      <Outcome error={result.error ?? error} notice={result.notice ?? null} flush />
 
-            <PanelNote>
-              <T k="maintenance.retention.auditNote" />
-            </PanelNote>
-
-            {can('settings.maintenance', 'purge') && (
-              <div className="flex flex-wrap items-center gap-3">
-                <Button variant="ghost" onClick={() => void trimLogs()} disabled={trimming}>
-                  {trimming ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden />
-                  ) : (
-                    <ScrollText className="size-4" aria-hidden />
-                  )}
-                  <T k="maintenance.retention.trim" />
-                </Button>
-                <p className="text-xs text-slate-500">
-                  <T k="maintenance.retention.trim.hint" />
-                </p>
-              </div>
-            )}
-          </div>
-        </SettingsGroup>
-      </SettingsStack>
-
-      {confirming && (
+      {confirming && preview !== null && (
         <Dialog
           title={<T k="maintenance.retention.confirm.title" />}
           titleText={t('maintenance.retention.confirm.title')}
@@ -914,92 +536,151 @@ function RetentionSection({
           </div>
         </Dialog>
       )}
-    </>
+    </Row>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Recent logs
+// Recompute
 // ---------------------------------------------------------------------------
 
-const LEVEL_TONES: Record<string, string> = {
-  info: 'bg-sky-500/20 text-sky-300',
-  warn: 'bg-amber-500/20 text-amber-300',
-  error: 'bg-rose-500/20 text-rose-300',
-  debug: 'bg-slate-500/20 text-slate-300',
-};
-
-/** The last few entries, so this tab can be judged without leaving it. */
-function RecentLogs(): ReactNode {
+function RecomputeRow(): ReactNode {
   const { can } = useAuth();
-  const [rows, setRows] = useState<ActivityLogRow[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { t } = useLabels();
+  const [from, setFrom] = useState(daysAgoIso(30));
+  const [to, setTo] = useState(todayIso());
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<Result>({});
 
-  const reload = useCallback(async () => {
-    setLoading(true);
+  async function recompute(): Promise<void> {
+    setRunning(true);
+    setResult({});
     try {
-      const page = await logsApi.activity({ page: 1, pageSize: 25 });
-      setRows(page.rows);
-    } catch {
-      setRows([]);
+      const outcome = await attendanceApi.recompute(from, to);
+      setResult({
+        notice: t('maintenance.recompute.result', {
+          records: outcome.recordsWritten,
+          staff: outcome.staffProcessed,
+          exceptions: outcome.exceptionsRaised,
+        }),
+      });
+    } catch (cause) {
+      setResult({ error: cause instanceof Error ? cause.message : t('maintenance.recompute.error') });
     } finally {
-      setLoading(false);
+      setRunning(false);
     }
-  }, []);
+  }
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  if (!can('settings.logs.activity', 'view')) return null;
+  if (!can('settings.maintenance', 'recompute')) return null;
 
   return (
-    <>
-      <PanelSection
-        icon={<ScrollText className="size-4" aria-hidden />}
-        title={<T k="maintenance.recentLogs.title" />}
-        subtitle={<T k="maintenance.recentLogs.subtitle" />}
-        action={
-          <Button variant="ghost" onClick={() => void reload()} disabled={loading}>
-            <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} aria-hidden />
-            <T k="app.refresh" />
-          </Button>
-        }
-      />
-
-      <PanelBody>
-        <div className="max-h-72 overflow-y-auto rounded-lg bg-slate-900 p-3 font-mono text-[11px] leading-relaxed">
-          {rows === null ? (
-            <p className="text-slate-500">
-              <T k="app.loading" />
-            </p>
-          ) : rows.length === 0 ? (
-            <p className="text-slate-500">
-              <T k="maintenance.recentLogs.empty" />
-            </p>
-          ) : (
-            rows.map((row) => (
-              <div key={row.id} className="flex flex-wrap items-baseline gap-2 py-0.5">
-                <span className="text-slate-500">{formatDateTime(row.createdAt)}</span>
-                <span
-                  className={cn(
-                    'rounded px-1 text-[10px] font-semibold uppercase',
-                    LEVEL_TONES[row.level] ?? LEVEL_TONES['info'],
-                  )}
-                >
-                  {row.level}
-                </span>
-                <span className="text-slate-400">{row.actorLabel}</span>
-                <span className="text-slate-200">{row.action}</span>
-                {row.detail !== null && (
-                  <span className="min-w-0 break-all text-slate-400">{row.detail}</span>
-                )}
-              </div>
-            ))
-          )}
+    <Row
+      title="maintenance.recompute.title"
+      help={[
+        t('maintenance.recompute.subtitle'),
+        t('maintenance.recompute.note'),
+        t('maintenance.recompute.futureNote'),
+      ].join(' ')}
+    >
+      <div className={cn(COLUMNS, 'items-end')}>
+        <Field id="recompute-from" label="filter.from">
+          <input
+            id="recompute-from"
+            type="date"
+            value={from}
+            onChange={(event) => setFrom(event.target.value)}
+            className={FIELD}
+          />
+        </Field>
+        <Field id="recompute-to" label="filter.to">
+          <input
+            id="recompute-to"
+            type="date"
+            value={to}
+            onChange={(event) => setTo(event.target.value)}
+            className={FIELD}
+          />
+        </Field>
+        <div>
+          <SheetButton busy={running} onClick={() => void recompute()}>
+            <T k="maintenance.recompute.action" />
+          </SheetButton>
         </div>
-      </PanelBody>
-    </>
+      </div>
+      <Outcome {...result} flush />
+    </Row>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cache
+// ---------------------------------------------------------------------------
+
+type CacheScope = 'config' | 'devices' | 'all';
+
+const CACHES: ReadonlyArray<{ scope: CacheScope; label: LabelKey; detail: LabelKey }> = [
+  {
+    scope: 'config',
+    label: 'maintenance.cache.config',
+    detail: 'maintenance.cache.config.detail',
+  },
+  {
+    scope: 'devices',
+    label: 'maintenance.cache.devices',
+    detail: 'maintenance.cache.devices.detail',
+  },
+  { scope: 'all', label: 'maintenance.cache.all', detail: 'maintenance.cache.all.detail' },
+];
+
+function CacheRow(): ReactNode {
+  const { can } = useAuth();
+  const { t } = useLabels();
+  const [busy, setBusy] = useState<CacheScope | null>(null);
+  const [result, setResult] = useState<Result>({});
+
+  async function clear(scope: CacheScope): Promise<void> {
+    setBusy(scope);
+    setResult({});
+    try {
+      const outcome = await maintenanceApi.clearCache(scope);
+      setResult({
+        notice: [
+          t('maintenance.cache.result', {
+            items: outcome.cleared.map((key) => t(key)).join(', '),
+          }),
+          t(outcome.noteKey),
+        ].join(' '),
+      });
+    } catch (cause) {
+      setResult({ error: cause instanceof Error ? cause.message : t('maintenance.cache.error') });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!can('settings.maintenance', 'clearCache')) return null;
+
+  return (
+    <Row
+      title="maintenance.cache.title"
+      help={`${t('maintenance.cache.subtitle')} ${t('maintenance.cache.leftAlone')}`}
+    >
+      <div className={COLUMNS}>
+        {CACHES.map(({ scope, label, detail }) => (
+          <Field key={scope} label={label} help={t(detail)}>
+            <SheetButton
+              busy={busy === scope}
+              disabled={busy !== null}
+              onClick={() => void clear(scope)}
+              aria-label={`${t('maintenance.cache.action')}: ${t(label)}`}
+            >
+              <T k="maintenance.cache.action" />
+            </SheetButton>
+          </Field>
+        ))}
+      </div>
+      <Outcome {...result} flush />
+    </Row>
   );
 }
 
@@ -1010,11 +691,11 @@ function RecentLogs(): ReactNode {
 /**
  * What the system believes about itself.
  *
- * Each line is measured rather than read from configuration: the database with a query,
- * the storage directory with a real write, the backup from the file's own timestamp. A
- * health panel that reports what the settings say stays green through an outage.
+ * Each line is measured rather than read from configuration: the database with a query, the
+ * storage directory with a real write, the backup from the file's own timestamp. A health panel
+ * that reports what the settings say stays green through an outage.
  */
-function HealthSection(): ReactNode {
+function HealthRow(): ReactNode {
   const { t } = useLabels();
   const [data, setData] = useState<SystemHealth | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1037,168 +718,187 @@ function HealthSection(): ReactNode {
   }, [reload]);
 
   return (
-    <>
-      <PanelSection
-        icon={<HeartPulse className="size-4" aria-hidden />}
-        title={<T k="maintenance.health.title" />}
-        subtitle={<T k="maintenance.health.subtitle" />}
-        action={
-          <Button variant="ghost" onClick={() => void reload()} disabled={loading}>
-            <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} aria-hidden />
-            <T k="app.refresh" />
-          </Button>
-        }
-      />
-
-      <PanelBody className="space-y-3">
-        <Feedback error={error} />
-
-        {data === null ? (
-          <Spinner />
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            <HealthTile
-              icon={<Database className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.database" />}
-              value={
-                data.database.ok
-                  ? t('maintenance.health.database.ok', { latency: data.database.latencyMs ?? 0 })
-                  : t('maintenance.health.database.fail')
-              }
-              detail={data.database.ok ? undefined : data.database.detail}
-              ok={data.database.ok}
-            />
-            <HealthTile
-              icon={<Activity className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.storage" />}
-              value={t(
-                data.storage.ok
-                  ? 'maintenance.health.storage.ok'
-                  : 'maintenance.health.storage.fail',
-              )}
-              detail={data.storage.ok ? undefined : data.storage.detail}
-              ok={data.storage.ok}
-            />
-            <HealthTile
-              icon={<Lock className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.mode" />}
-              value={t(
-                data.maintenanceMode.active ? 'maintenance.mode.on' : 'maintenance.mode.off',
-              )}
-              ok={!data.maintenanceMode.active}
-            />
-            <HealthTile
-              icon={<Database className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.backup" />}
-              value={
-                data.backup.lastAt === null
-                  ? t('maintenance.retention.preview.never')
-                  : t('maintenance.health.backup.value', {
-                      count: data.backup.count,
-                      days: data.backup.staleDays ?? 0,
-                    })
-              }
-              detail={t(
-                data.backup.scheduled
-                  ? 'maintenance.health.backup.scheduled'
-                  : 'maintenance.health.backup.unscheduled',
-              )}
-              // A schedule switched on is not evidence it ran, so the age is what decides.
-              ok={data.backup.lastAt !== null && (data.backup.staleDays ?? 99) <= 7}
-            />
-            <HealthTile
-              icon={<Activity className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.email" />}
-              value={t('maintenance.health.email.value', { count: data.email.activeProfiles })}
-              ok={data.email.activeProfiles > 0}
-            />
-            <HealthTile
-              icon={<ScrollText className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.logs" />}
-              value={t('maintenance.health.logs.value', {
-                count: data.logs.activityRows.toLocaleString('ms-MY'),
-              })}
-              detail={t('maintenance.health.logs.detail', {
-                audit: data.logs.auditRows.toLocaleString('ms-MY'),
-                days: data.logs.retentionDays,
-              })}
-              ok
-            />
-            <HealthTile
-              icon={<Cpu className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.memory" />}
-              value={t('maintenance.health.memory.value', {
-                used: formatBytes(data.process.heapUsedBytes),
-                total: formatBytes(data.process.heapTotalBytes),
-              })}
-              detail={t('maintenance.health.memory.detail', {
-                rss: formatBytes(data.process.rssBytes),
-                version: data.process.nodeVersion,
-              })}
-              ok
-            />
-            <HealthTile
-              icon={<Activity className="size-3.5" aria-hidden />}
-              label={<T k="maintenance.health.uptime" />}
-              value={formatUptime(data.process.uptimeSeconds, t)}
-              ok
-            />
-            {data.branding.orphanedFiles > 0 && (
-              <HealthTile
-                icon={<TriangleAlert className="size-3.5" aria-hidden />}
-                label={<T k="maintenance.health.orphans" />}
-                value={String(data.branding.orphanedFiles)}
-                detail={t('maintenance.health.orphans.detail')}
-                ok={false}
-              />
+    <Row
+      title="maintenance.health.title"
+      help={t('maintenance.health.subtitle')}
+      refresh={{ busy: loading, run: () => void reload() }}
+    >
+      {data === null ? (
+        error === null && <Spinner />
+      ) : (
+        <div className={COLUMNS}>
+          <Fact
+            label="maintenance.health.database"
+            value={
+              data.database.ok
+                ? t('maintenance.health.database.ok', { latency: data.database.latencyMs ?? 0 })
+                : t('maintenance.health.database.fail')
+            }
+            detail={data.database.ok ? undefined : data.database.detail}
+            state={data.database.ok ? 'ok' : 'bad'}
+          />
+          <Fact
+            label="maintenance.health.storage"
+            value={t(
+              data.storage.ok
+                ? 'maintenance.health.storage.ok'
+                : 'maintenance.health.storage.fail',
             )}
-          </div>
-        )}
-      </PanelBody>
-    </>
+            detail={data.storage.ok ? undefined : data.storage.detail}
+            state={data.storage.ok ? 'ok' : 'bad'}
+          />
+          <Fact
+            label="maintenance.health.mode"
+            value={t(data.maintenanceMode.active ? 'maintenance.mode.on' : 'maintenance.mode.off')}
+            state={data.maintenanceMode.active ? 'bad' : 'ok'}
+          />
+          <Fact
+            label="maintenance.health.backup"
+            help={t(
+              data.backup.scheduled
+                ? 'maintenance.health.backup.scheduled'
+                : 'maintenance.health.backup.unscheduled',
+            )}
+            value={
+              data.backup.lastAt === null
+                ? t('maintenance.retention.preview.never')
+                : t('maintenance.health.backup.value', {
+                    count: data.backup.count,
+                    days: data.backup.staleDays ?? 0,
+                  })
+            }
+            // A schedule switched on is not evidence it ran, so the age is what decides.
+            state={data.backup.lastAt !== null && (data.backup.staleDays ?? 99) <= 7 ? 'ok' : 'bad'}
+          />
+          <Fact
+            label="maintenance.health.email"
+            value={t('maintenance.health.email.value', { count: data.email.activeProfiles })}
+            state={data.email.activeProfiles > 0 ? 'ok' : 'bad'}
+          />
+          <Fact
+            label="maintenance.health.logs"
+            help={t('maintenance.health.logs.detail', {
+              audit: data.logs.auditRows.toLocaleString('ms-MY'),
+              days: data.logs.retentionDays,
+            })}
+            value={t('maintenance.health.logs.value', {
+              count: data.logs.activityRows.toLocaleString('ms-MY'),
+            })}
+            state="ok"
+          />
+          <Fact
+            label="maintenance.health.memory"
+            help={t('maintenance.health.memory.detail', {
+              rss: formatBytes(data.process.rssBytes),
+              version: data.process.nodeVersion,
+            })}
+            value={t('maintenance.health.memory.value', {
+              used: formatBytes(data.process.heapUsedBytes),
+              total: formatBytes(data.process.heapTotalBytes),
+            })}
+            state="ok"
+          />
+          <Fact
+            label="maintenance.health.uptime"
+            value={formatUptime(data.process.uptimeSeconds, t)}
+            state="ok"
+          />
+          {data.branding.orphanedFiles > 0 && (
+            <Fact
+              label="maintenance.health.orphans"
+              help={t('maintenance.health.orphans.detail')}
+              value={String(data.branding.orphanedFiles)}
+              state="bad"
+            />
+          )}
+        </div>
+      )}
+      <Outcome error={error} flush />
+    </Row>
   );
 }
 
-function HealthTile({
-  icon,
-  label,
-  value,
-  detail,
-  ok,
-}: {
-  icon: ReactNode;
-  /** A node so the label can carry its registry number when those are switched on. */
-  label: ReactNode;
-  value: string;
-  detail?: string;
-  ok: boolean;
-}): ReactNode {
+// ---------------------------------------------------------------------------
+// Recent logs
+// ---------------------------------------------------------------------------
+
+/** The last few entries, so this tab can be judged without leaving it. */
+function RecentLogs(): ReactNode {
+  const { can } = useAuth();
+  const { t } = useLabels();
+  const [rows, setRows] = useState<ActivityLogRow[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const allowed = can('settings.logs.activity', 'view');
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await logsApi.activity({ page: 1, pageSize: 25 });
+      setRows(page.rows);
+    } catch {
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (allowed) void reload();
+  }, [allowed, reload]);
+
+  if (!allowed) return null;
+
   return (
-    <div
-      className={cn(
-        'rounded-lg border px-3 py-2',
-        ok ? 'border-slate-200 bg-slate-50' : 'border-amber-300 bg-amber-50',
-      )}
+    <Row
+      title="maintenance.recentLogs.title"
+      help={t('maintenance.recentLogs.subtitle')}
+      refresh={{ busy: loading, run: () => void reload() }}
     >
-      <p
-        className={cn(
-          'flex items-center gap-1.5 text-[11px] font-medium tracking-wide uppercase',
-          ok ? 'text-slate-500' : 'text-amber-800',
-        )}
-      >
-        {icon}
-        {label}
-      </p>
-      <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-slate-800">
-        {ok ? (
-          <CircleCheck className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
-        ) : (
-          <CircleX className="size-3.5 shrink-0 text-amber-600" aria-hidden />
-        )}
-        {value}
-      </p>
-      {detail !== undefined && <p className="mt-0.5 text-[11px] text-slate-500">{detail}</p>}
-    </div>
+      {rows === null ? (
+        <Spinner />
+      ) : rows.length === 0 ? (
+        <p className="text-[13px] leading-6 text-slate-500">
+          <T k="maintenance.recentLogs.empty" />
+        </p>
+      ) : (
+        // Focusable so the keyboard can scroll it.
+        <div tabIndex={0} className="max-h-80 overflow-y-auto pr-2">
+          <SheetTable
+            columns={[
+              { label: 'logs.activity.column.time', className: 'w-40' },
+              { label: 'logs.activity.column.level', className: 'w-20' },
+              { label: 'logs.activity.column.message' },
+              { label: 'logs.activity.column.actor', className: 'w-44' },
+            ]}
+          >
+            {rows.map((row) => (
+              <tr key={row.id} className="align-top">
+                <td className="whitespace-nowrap text-slate-500 tabular-nums">
+                  {formatDateTime(row.createdAt)}
+                </td>
+                <td
+                  className={cn(
+                    'uppercase',
+                    row.level === 'error' || row.level === 'warn'
+                      ? 'font-medium text-rose-700'
+                      : 'text-slate-500',
+                  )}
+                >
+                  {row.level}
+                </td>
+                <td className="min-w-60">
+                  <span className="break-all">{row.action}</span>
+                  {row.detail !== null && (
+                    <span className="block break-words text-slate-500">{row.detail}</span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap">{row.actorLabel}</td>
+              </tr>
+            ))}
+          </SheetTable>
+        </div>
+      )}
+    </Row>
   );
 }
 

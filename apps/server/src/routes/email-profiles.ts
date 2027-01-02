@@ -284,9 +284,9 @@ export async function emailProfileRoutes(app: FastifyInstance): Promise<void> {
       try {
         const outcome = await sendThroughProfile(profile, {
           to: recipient,
-          subject: `Ujian profil emel "${profile.name}" — Sistem Kehadiran`,
+          subject: `Ujian profil emel "${profile.name}" — Pin TAMs`,
           text: [
-            `Ini emel ujian dari Sistem Kehadiran Hospital Sibu.`,
+            `Ini emel ujian dari Pin TAMs, Hospital Sibu.`,
             ``,
             `Profil   : ${profile.name} (${profile.key})`,
             `Pengirim : ${profile.fromName} <${profile.fromEmail}>`,

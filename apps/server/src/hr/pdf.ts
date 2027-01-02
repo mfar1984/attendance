@@ -169,7 +169,7 @@ export function renderPdf(blocks: PdfBlock[], options: { title: string; footer?:
   objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${String(id)} 0 R`).join(' ')}] /Count ${String(total)} >>`;
   objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-  objects[5] = `<< /Title (${escapePdf(toWinAnsi(options.title))}) /Producer (Sistem Kehadiran) >>`;
+  objects[5] = `<< /Title (${escapePdf(toWinAnsi(options.title))}) /Producer (Pin TAMs) >>`;
   streams.forEach((stream, index) => {
     const pageId = pageIds[index]!;
     objects[pageId] =

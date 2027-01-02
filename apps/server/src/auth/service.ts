@@ -300,7 +300,7 @@ export async function revokeSession(token: string): Promise<void> {
 /** Generates a TOTP secret and the URI an authenticator app can scan. */
 export function createTotpSecret(
   email: string,
-  issuer = 'Sistem Kehadiran',
+  issuer = 'Pin TAMs',
 ): { secret: string; encrypted: string; otpauthUrl: string } {
   const secret = generateSecret();
   return {

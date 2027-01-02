@@ -2,12 +2,8 @@ import {
   ArrowLeft,
   Ban,
   CircleCheck,
-  Eye,
   Languages,
-  Loader2,
   Pencil,
-  Plus,
-  Save,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -23,21 +19,23 @@ import {
   type TranslationLocale,
   type TranslationLocalesPayload,
 } from '../lib/settings-api';
-import { CONTROL, ChannelHint, SettingRow, Switch } from './ChannelForm';
+import { Spinner } from '../pages/SettingsPage';
+import { Switch } from './ChannelForm';
 import { Dialog, DialogFooter, Feedback } from './Dialog';
-import {
-  PanelActions,
-  PanelBody,
-  PanelFooter,
-  PanelSection,
-  RecordTable,
-  RowAction,
-  RowActions,
-  SettingsGroup,
-  SettingsStack,
-} from './RecordPanel';
+import { InfoTip } from './InfoTip';
 import { RemoveDialog } from './RemoveDialog';
-import { Badge, Button, Field } from './ui';
+import {
+  FIELD,
+  Field,
+  IconAction,
+  Outcome,
+  Row,
+  SaveBar,
+  SheetButton,
+  SheetTable,
+  type SheetProps,
+} from './SettingsSheet';
+import { Field as DialogField } from './ui';
 
 /**
  * Interface wording.
@@ -50,13 +48,13 @@ import { Badge, Button, Field } from './ui';
  * refuses to open for it: a stored Malay copy would be a second place the wording is defined, and
  * it would win over any later correction made in the source.
  */
-export function TranslationTab(): ReactNode {
+export function TranslationTab({ actions }: SheetProps): ReactNode {
   const [editing, setEditing] = useState<string | null>(null);
 
   return editing === null ? (
     <LocaleList onOpen={setEditing} />
   ) : (
-    <LabelEditor code={editing} onBack={() => setEditing(null)} />
+    <LabelEditor actions={actions} code={editing} onBack={() => setEditing(null)} />
   );
 }
 
@@ -69,8 +67,6 @@ function LocaleList({ onOpen }: { onOpen: (code: string) => void }): ReactNode {
   const { t } = useLabels();
   const { showNumbers, setShowNumbers } = useTranslation();
   const [data, setData] = useState<TranslationLocalesPayload | null>(null);
-  const [loadedAt, setLoadedAt] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -78,15 +74,11 @@ function LocaleList({ onOpen }: { onOpen: (code: string) => void }): ReactNode {
   const [removing, setRemoving] = useState<TranslationLocale | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       setData(await translationApi.locales());
-      setLoadedAt(new Date().toISOString());
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('translation.error.load'));
-    } finally {
-      setLoading(false);
     }
   }, [t]);
 
@@ -125,301 +117,81 @@ function LocaleList({ onOpen }: { onOpen: (code: string) => void }): ReactNode {
     }
   }
 
-  if (data === null) {
-    return loading ? (
-      <div className="flex min-h-48 items-center justify-center">
-        <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-      </div>
-    ) : (
-      <PanelBody>
-        <Feedback error={error} />
-      </PanelBody>
-    );
-  }
+  if (data === null) return error !== null ? <Outcome error={error} /> : <Spinner />;
 
   const editable = can('settings.translation', 'edit');
 
   return (
     <>
-      <PanelSection
-        icon={<Languages className="size-4" aria-hidden />}
-        title={<T k="settings.translation.title" />}
-        subtitle={<T k="translation.subtitle" />}
-        action={
-          editable ? (
-            <Button onClick={() => setAdding(true)}>
-              <Plus className="size-4" aria-hidden />
-              <T k="translation.action.add" />
-            </Button>
-          ) : undefined
-        }
-      />
+      <Outcome error={error} notice={notice} />
 
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      {/*
-        The diagnostic is a setting of this browser tab, so it is drawn as one: a switch with what it
-        does as its hint, and the key to the badge colours once it is on.
-      */}
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="translation.numbers.group" />}
-          icon={<Eye className="size-3.5" aria-hidden />}
-          action={
-            <span
-              className={cn(
-                'rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase',
-                showNumbers ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600',
-              )}
-            >
-              <T k={showNumbers ? 'translation.numbers.state.on' : 'translation.numbers.state.off'} />
-            </span>
-          }
-        >
-          <SettingRow
-            label={<T k="translation.numbers.label" />}
-            hint={
-              showNumbers ? (
-                /*
-                  The three badges are specimens, so they travel as nodes inside one sentence.
-                  Split into fragments, a translator could not reorder the clauses around them.
-                */
-                <T
-                  k="translation.numbers.legend"
-                  vars={{
-                    source: <LabelBadge tone="source">#1</LabelBadge>,
-                    translated: <LabelBadge tone="translated">#1</LabelBadge>,
-                    unregistered: <LabelBadge tone="unregistered">#–</LabelBadge>,
-                  }}
-                />
-              ) : (
-                <T k="translation.numbers.hint" />
-              )
+      <Row
+        title="translation.count"
+        vars={{ count: data.locales.length }}
+        help={`${t('translation.subtitle')} ${t('translation.note.fallback')}`}
+        {...(editable
+          ? {
+              action: (
+                <SheetButton onClick={() => setAdding(true)}>
+                  <T k="translation.action.add" />
+                </SheetButton>
+              ),
             }
-          >
+          : {})}
+      >
+        <SheetTable
+          columns={[
+            { label: 'translation.column.language' },
+            { label: 'translation.column.code', className: 'w-20' },
+            { label: 'translation.column.translated', className: 'w-44' },
+            { label: 'panel.column.status', className: 'w-36' },
+            { label: 'panel.column.actions', className: 'w-44 text-right' },
+          ]}
+        >
+          {data.locales.map((locale) => (
+            <LocaleRow
+              key={locale.code}
+              locale={locale}
+              total={data.labelCount}
+              editable={editable}
+              onOpen={() => onOpen(locale.code)}
+              onDefault={() => void makeDefault(locale)}
+              onRename={() => setRenaming(locale)}
+              onActive={(active) => void setActive(locale, active)}
+              onRemove={() => setRemoving(locale)}
+            />
+          ))}
+        </SheetTable>
+      </Row>
+
+      {/* A setting of this browser tab, not of the installation, so it has nothing to save. */}
+      <Row title="translation.numbers.group">
+        <Field label="translation.numbers.label" help={t('translation.numbers.hint')}>
+          <div className="flex min-h-9 flex-wrap items-center gap-x-6 gap-y-2">
             <Switch
               checked={showNumbers}
               onChange={setShowNumbers}
-              label={t('translation.numbers.label')}
+              label={t(showNumbers ? 'translation.numbers.state.on' : 'translation.numbers.state.off')}
             />
-          </SettingRow>
-        </SettingsGroup>
-      </SettingsStack>
-
-      <PanelSection
-        title={<T k="translation.count" vars={{ count: data.locales.length }} />}
-        subtitle={<T k="translation.note.fallback" />}
-      />
-
-      <RecordTable
-        framed
-        loading={loading}
-        rowCount={data.locales.length}
-        empty={<T k="translation.empty" />}
-        columns={[
-          { header: <T k="translation.column.language" /> },
-          { header: <T k="translation.column.code" />, width: 'w-20' },
-          { header: <T k="translation.column.translated" />, width: 'w-44' },
-          { header: <T k="translation.column.default" />, width: 'w-28' },
-          { header: <T k="panel.column.status" />, width: 'w-32' },
-          // No "Ditambah": when a language row was created answers nothing anybody asks of this
-          // table, and it was taking the width the action icons needed.
-          { header: <T k="panel.column.actions" />, width: 'w-44', align: 'right' },
-        ]}
-      >
-        {data.locales.map((locale) => {
-          const complete = locale.translated >= data.labelCount;
-          const partial = locale.translated > 0 && !complete;
-
-          return (
-            <tr
-              key={locale.code}
-              className={cn(
-                'border-b border-slate-100 hover:bg-slate-50/70',
-                // Tinted before the status column is read: a language switched on while still
-                // incomplete shows a screen that is half one language, half another.
-                !locale.isSource && locale.active && !complete && 'bg-amber-50/40',
-              )}
-            >
-              <td className="px-5 py-2.5">
-                <button
-                  type="button"
-                  onClick={() => onOpen(locale.code)}
-                  className="hover:text-brand-700 text-left font-medium text-slate-800 hover:underline"
-                >
-                  {locale.name}
-                </button>
-                {locale.isSource && (
-                  <span className="mt-0.5 block text-[11px] text-slate-500">
-                    <T k="translation.row.isSource" />
-                  </span>
-                )}
-              </td>
-
-              <td className="px-2 py-2.5 font-mono text-xs text-slate-600">{locale.code}</td>
-
-              <td className="px-2 py-2.5">
-                {locale.isSource ? (
-                  <span className="text-xs text-slate-500">
-                    <T k="translation.row.all" vars={{ count: data.labelCount }} />
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <span className="text-xs text-slate-600 tabular-nums">
-                      <T
-                        k="translation.row.progress"
-                        vars={{ translated: locale.translated, total: data.labelCount }}
-                      />
-                    </span>
-                    <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
-                      <span
-                        className={cn(
-                          'block h-full rounded-full',
-                          complete ? 'bg-emerald-500' : 'bg-amber-500',
-                        )}
-                        style={{
-                          width: `${String(
-                            data.labelCount === 0
-                              ? 0
-                              : Math.round((locale.translated / data.labelCount) * 100),
-                          )}%`,
-                        }}
-                      />
-                    </span>
-                  </span>
-                )}
-              </td>
-
-              <td className="px-2 py-2.5">
-                {locale.isDefault ? (
-                  <Badge tone="info" className="uppercase">
-                    <Star className="size-3 fill-current" aria-hidden />
-                    <T k="translation.row.default" />
-                  </Badge>
-                ) : (
-                  <span className="text-xs text-slate-300">—</span>
-                )}
-              </td>
-
-              <td className="px-2 py-2.5">
-                <Badge tone={locale.active ? 'success' : 'neutral'} className="uppercase">
-                  <T k={locale.active ? 'app.status.active' : 'app.status.inactive'} />
-                </Badge>
-                {partial && locale.active && (
-                  <span className="mt-0.5 block text-[11px] text-amber-700">
-                    <T k="translation.row.incomplete" />
-                  </span>
-                )}
-              </td>
-
-              <td className="px-2 py-2.5 pr-4">
-                <RowActions>
-                  <RowAction
-                    icon={<Languages className="size-4" aria-hidden />}
-                    label={
-                      locale.isSource
-                        ? t('translation.row.viewSource')
-                        : t('translation.row.edit', { name: locale.name })
-                    }
-                    tone="view"
-                    onClick={() => onOpen(locale.code)}
-                  />
-                  {editable && (
-                    /*
-                      One click makes it the default. Disabled with the reason in the tooltip
-                      rather than enabled and answering 409: an inactive language cannot be the
-                      default, because the default is what every user opens.
-                    */
-                    <RowAction
-                      icon={
-                        <Star className={cn('size-4', locale.isDefault && 'fill-current')} aria-hidden />
-                      }
-                      label={
-                        locale.isDefault
-                          ? t('translation.row.alreadyDefault', { name: locale.name })
-                          : !locale.active
-                            ? t('translation.row.needsActive')
-                            : t('translation.row.makeDefault', { name: locale.name })
-                      }
-                      tone="warn"
-                      disabled={locale.isDefault || !locale.active}
-                      onClick={() => void makeDefault(locale)}
-                    />
-                  )}
-                  {editable && (
-                    <RowAction
-                      icon={<Pencil className="size-4" aria-hidden />}
-                      label={
-                        locale.isSource
-                          ? t('translation.row.sourceNameLocked')
-                          : t('translation.row.rename')
-                      }
-                      tone="edit"
-                      disabled={locale.isSource}
-                      onClick={() => setRenaming(locale)}
-                    />
-                  )}
-                  {editable && (
-                    <RowAction
-                      icon={
-                        locale.active ? (
-                          <Ban className="size-4" aria-hidden />
-                        ) : (
-                          <CircleCheck className="size-4" aria-hidden />
-                        )
-                      }
-                      label={
-                        locale.isSource
-                          ? t('translation.row.sourceAlwaysActive')
-                          : locale.isDefault
-                            ? t('translation.row.defaultLocked')
-                            : locale.active
-                              ? t('translation.row.disable')
-                              : t('translation.row.enable')
-                      }
-                      tone="warn"
-                      disabled={locale.isSource || (locale.isDefault && locale.active)}
-                      onClick={() => void setActive(locale, !locale.active)}
-                    />
-                  )}
-                  {editable && (
-                    <RowAction
-                      icon={<Trash2 className="size-4" aria-hidden />}
-                      label={
-                        locale.isSource
-                          ? t('translation.row.sourceUndeletable')
-                          : locale.isDefault
-                            ? t('translation.row.defaultLocked')
-                            : t('translation.row.remove', { name: locale.name })
-                      }
-                      tone="danger"
-                      disabled={locale.isSource || locale.isDefault}
-                      onClick={() => setRemoving(locale)}
-                    />
-                  )}
-                </RowActions>
-              </td>
-            </tr>
-          );
-        })}
-      </RecordTable>
-
-      <PanelFooter
-        shown={data.locales.length}
-        total={data.locales.length}
-        page={1}
-        pageSize={Math.max(1, data.locales.length)}
-        pageSizes={[Math.max(1, data.locales.length)]}
-        generatedAt={loadedAt}
-        loading={loading}
-        onPage={() => undefined}
-        onPageSize={() => undefined}
-        onRefresh={() => void load()}
-      />
+          </div>
+        </Field>
+        {showNumbers && (
+          /*
+            The three badges are specimens, so they travel as nodes inside one sentence. Split into
+            fragments, a translator could not reorder the clauses around them.
+          */
+          <p className="mt-2 max-w-3xl text-[13px] text-slate-500">
+            <T
+              k="translation.numbers.legend"
+              vars={{
+                source: <LabelBadge tone="source">#1</LabelBadge>,
+                translated: <LabelBadge tone="translated">#1</LabelBadge>,
+                unregistered: <LabelBadge tone="unregistered">#–</LabelBadge>,
+              }}
+            />
+          </p>
+        )}
+      </Row>
 
       {adding && (
         <LocaleDialog
@@ -478,6 +250,139 @@ function LocaleList({ onOpen }: { onOpen: (code: string) => void }): ReactNode {
   );
 }
 
+/**
+ * One language. Every action stays in its place whichever row it is: one that cannot be taken is
+ * greyed, and its tooltip says why, rather than being left out and moving the others along.
+ */
+function LocaleRow({
+  locale,
+  total,
+  editable,
+  onOpen,
+  onDefault,
+  onRename,
+  onActive,
+  onRemove,
+}: {
+  locale: TranslationLocale;
+  total: number;
+  editable: boolean;
+  onOpen: () => void;
+  onDefault: () => void;
+  onRename: () => void;
+  onActive: (active: boolean) => void;
+  onRemove: () => void;
+}): ReactNode {
+  const { t } = useLabels();
+  const complete = locale.isSource || locale.translated >= total;
+
+  return (
+    <tr>
+      <td className="whitespace-nowrap">
+        <button type="button" onClick={onOpen} className="hover:text-brand-700 font-medium hover:underline">
+          {locale.name}
+        </button>
+        {locale.isDefault && (
+          <span className="ml-2 text-slate-500">
+            <T k="translation.row.default" />
+          </span>
+        )}
+      </td>
+      <td>{locale.code}</td>
+      <td className="whitespace-nowrap tabular-nums">
+        {locale.isSource ? (
+          <T k="translation.row.all" vars={{ count: total }} />
+        ) : (
+          <T k="translation.row.progress" vars={{ translated: locale.translated, total }} />
+        )}
+      </td>
+      <td className="whitespace-nowrap">
+        <span className={locale.active ? undefined : 'text-slate-500'}>
+          <T k={locale.active ? 'app.status.active' : 'app.status.inactive'} />
+        </span>
+        {/* Switched on while incomplete: the screen is half one language, half another. */}
+        {locale.active && !complete && (
+          <span className="ml-2 text-rose-700">
+            <T k="translation.row.incomplete" />
+          </span>
+        )}
+      </td>
+      <td>
+        <span className="flex justify-end">
+          <IconAction
+            label={
+              locale.isSource
+                ? t('translation.row.viewSource')
+                : t('translation.row.edit', { name: locale.name })
+            }
+            onClick={onOpen}
+          >
+            <Languages className="size-4" aria-hidden />
+          </IconAction>
+          {editable && (
+            <>
+              {/* An inactive language cannot be the default: the default is what every user opens. */}
+              <IconAction
+                label={
+                  locale.isDefault
+                    ? t('translation.row.alreadyDefault', { name: locale.name })
+                    : !locale.active
+                      ? t('translation.row.needsActive')
+                      : t('translation.row.makeDefault', { name: locale.name })
+                }
+                disabled={locale.isDefault || !locale.active}
+                onClick={onDefault}
+              >
+                <Star className={cn('size-4', locale.isDefault && 'fill-current')} aria-hidden />
+              </IconAction>
+              <IconAction
+                label={t(
+                  locale.isSource ? 'translation.row.sourceNameLocked' : 'translation.row.rename',
+                )}
+                disabled={locale.isSource}
+                onClick={onRename}
+              >
+                <Pencil className="size-4" aria-hidden />
+              </IconAction>
+              <IconAction
+                label={
+                  locale.isSource
+                    ? t('translation.row.sourceAlwaysActive')
+                    : locale.isDefault
+                      ? t('translation.row.defaultLocked')
+                      : t(locale.active ? 'translation.row.disable' : 'translation.row.enable')
+                }
+                disabled={locale.isSource || (locale.isDefault && locale.active)}
+                onClick={() => onActive(!locale.active)}
+              >
+                {locale.active ? (
+                  <Ban className="size-4" aria-hidden />
+                ) : (
+                  <CircleCheck className="size-4" aria-hidden />
+                )}
+              </IconAction>
+              <IconAction
+                danger
+                label={
+                  locale.isSource
+                    ? t('translation.row.sourceUndeletable')
+                    : locale.isDefault
+                      ? t('translation.row.defaultLocked')
+                      : t('translation.row.remove', { name: locale.name })
+                }
+                disabled={locale.isSource || locale.isDefault}
+                onClick={onRemove}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </IconAction>
+            </>
+          )}
+        </span>
+      </td>
+    </tr>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
 function LocaleDialog({
@@ -519,7 +424,7 @@ function LocaleDialog({
 
         {/* The last block before the footer, so it carries the `pb-2`. Name first, then its code. */}
         <div className="grid items-start gap-4 pb-2 sm:grid-cols-[1fr_9rem]">
-          <Field
+          <DialogField
             label={<T k="translation.field.name" />}
             hint={<T k="translation.field.name.hint" />}
             value={name}
@@ -527,7 +432,7 @@ function LocaleDialog({
             placeholder={t('translation.field.name.placeholder')}
             autoFocus
           />
-          <Field
+          <DialogField
             label={<T k="translation.field.code" />}
             hint={<T k="translation.field.code.hint" />}
             value={code}
@@ -587,13 +492,13 @@ function RenameDialog({
         {/* The last block before the footer, so it carries the `pb-2`. The code is the key and part
             of the URL, so it is shown but not editable. */}
         <div className="grid items-start gap-4 pb-2 sm:grid-cols-[1fr_9rem]">
-          <Field
+          <DialogField
             label={<T k="translation.field.name" />}
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoFocus
           />
-          <Field
+          <DialogField
             label={<T k="translation.field.code.short" />}
             hint={<T k="translation.field.code.locked" />}
             value={locale.code}
@@ -625,7 +530,11 @@ function RenameDialog({
  * and it is assigned once per label key and never reused, so it stays the same when labels are
  * added.
  */
-function LabelEditor({ code, onBack }: { code: string; onBack: () => void }): ReactNode {
+function LabelEditor({
+  actions,
+  code,
+  onBack,
+}: SheetProps & { code: string; onBack: () => void }): ReactNode {
   const { can } = useAuth();
   const { t } = useLabels();
   const [data, setData] = useState<TranslationLabelsPayload | null>(null);
@@ -657,7 +566,10 @@ function LabelEditor({ code, onBack }: { code: string; onBack: () => void }): Re
     try {
       const outcome = await translationApi.saveLabels(
         code,
-        data.labels.map((label) => ({ id: label.id, text: draft[label.id] ?? '' })),
+        // Only what changed. There are thousands of labels and the server takes two thousand at once.
+        data.labels
+          .filter((label) => (draft[label.id] ?? '') !== label.text)
+          .map((label) => ({ id: label.id, text: draft[label.id] ?? '' })),
       );
       setNotice(
         outcome.cleared > 0
@@ -675,17 +587,7 @@ function LabelEditor({ code, onBack }: { code: string; onBack: () => void }): Re
     }
   }
 
-  if (data === null) {
-    return error !== null ? (
-      <PanelBody>
-        <Feedback error={error} />
-      </PanelBody>
-    ) : (
-      <div className="flex min-h-48 items-center justify-center">
-        <Loader2 className="size-5 animate-spin text-slate-400" aria-label={t('app.loading')} />
-      </div>
-    );
-  }
+  if (data === null) return error !== null ? <Outcome error={error} /> : <Spinner />;
 
   const editable = can('settings.translation', 'edit') && !data.locale.isSource;
   const dirty = data.labels.some((label) => (draft[label.id] ?? '') !== label.text);
@@ -693,89 +595,56 @@ function LabelEditor({ code, onBack }: { code: string; onBack: () => void }): Re
 
   return (
     <>
-      <PanelSection
-        icon={<Languages className="size-4" aria-hidden />}
-        title={data.locale.name}
-        subtitle={
-          <T
-            k={
-              data.locale.isSource
-                ? 'translation.editor.subtitle.source'
-                : 'translation.editor.subtitle'
-            }
-          />
-        }
-        action={
-          <Button variant="ghost" onClick={onBack}>
+      {editable && (
+        <SaveBar
+          slot={actions}
+          dirty={dirty}
+          busy={busy}
+          onDiscard={() =>
+            setDraft(Object.fromEntries(data.labels.map((entry) => [entry.id, entry.text])))
+          }
+          onSave={() => void save()}
+        />
+      )}
+
+      <Outcome error={error} notice={notice} />
+
+      <section className="px-4 py-5 md:px-6">
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <SheetButton onClick={onBack}>
             <ArrowLeft className="size-4" aria-hidden />
             <T k="translation.editor.back" />
-          </Button>
-        }
-      />
-
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      <SettingsStack>
-        <SettingsGroup
-          /*
-            The group heading comes from `LABEL_GROUPS`, which is not itself registered: it is the
-            index of the table being edited, and a heading read from that table would change under
-            the translator as they worked.
-          */
-          title={data.groups[data.labels[0]?.groupKey ?? ''] ?? t('translation.editor.group')}
-          icon={<Languages className="size-3.5" aria-hidden />}
-          subtitle={<T k="translation.editor.group.subtitle" />}
-          // The live summary: how much of this group is written, read without scrolling it.
-          action={
-            <span className="text-[11px] text-slate-400 tabular-nums">
-              <T k="translation.editor.progress" vars={{ done, total: data.labels.length }} />
-            </span>
-          }
-        >
-          <ChannelHint>
-            <T k="translation.editor.hint" />
-          </ChannelHint>
-
-          {data.labels.map((label) => (
-            <LabelRow
-              key={label.id}
-              label={label}
-              value={draft[label.id] ?? ''}
-              editable={editable}
-              onChange={(text) => setDraft((current) => ({ ...current, [label.id]: text }))}
+          </SheetButton>
+          <h2 className="flex items-center gap-0.5 text-sm font-semibold text-slate-800">
+            {data.locale.name}
+            <InfoTip
+              label={data.locale.name}
+              text={
+                data.locale.isSource
+                  ? t('translation.editor.subtitle.source')
+                  : [
+                      t('translation.editor.subtitle'),
+                      t('translation.editor.group.subtitle'),
+                      t('translation.editor.hint'),
+                    ].join(' ')
+              }
             />
-          ))}
-        </SettingsGroup>
-      </SettingsStack>
+          </h2>
+          <span className="text-[13px] text-slate-500 tabular-nums">
+            <T k="translation.editor.progress" vars={{ done, total: data.labels.length }} />
+          </span>
+        </div>
 
-      {editable && (
-        <PanelActions
-          hint={<T k={dirty ? 'translation.editor.dirty' : 'translation.editor.clean'} />}
-        >
-          {/* Discard first and save last, so the commit sits at the right edge as in every dialog. */}
-          <Button
-            variant="ghost"
-            onClick={() =>
-              setDraft(Object.fromEntries(data.labels.map((entry) => [entry.id, entry.text])))
-            }
-            disabled={busy || !dirty}
-          >
-            <T k="dialog.cancel" />
-          </Button>
-          <Button onClick={() => void save()} disabled={busy || !dirty}>
-            {busy ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <Save className="size-4" aria-hidden />
-            )}
-            <T k="translation.editor.save" />
-          </Button>
-        </PanelActions>
-      )}
+        {data.labels.map((label) => (
+          <LabelRow
+            key={label.id}
+            label={label}
+            value={draft[label.id] ?? ''}
+            editable={editable}
+            onChange={(text) => setDraft((current) => ({ ...current, [label.id]: text }))}
+          />
+        ))}
+      </section>
     </>
   );
 }
@@ -793,33 +662,29 @@ function LabelRow({
 }): ReactNode {
   const { t } = useLabels();
   return (
-    <SettingRow
-      /*
-        Number, then the source wording, on one line. Nothing else.
-
-        The row used to carry the label's location as a second line — `Tetapan › Konfigurasi Umum ›
-        tajuk tab`. It is off the row now: with a column of these, the breadcrumbs become the bulk of
-        what is on screen while the two things somebody is comparing, the source and their
-        translation, sit further apart for it. The location is still on the badge's tooltip, one
-        hover away, for when it is actually the question.
-      */
-      label={
-        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <LabelBadge tone="plain" title={label.context ?? undefined}>
-            #{label.id}
-          </LabelBadge>
-          {label.sourceText}
+    /*
+      Number, then the source wording, then its translation, on one line. Nothing else. Where the
+      label sits in the application is on the number's tooltip: with a column of these, printing it
+      would push apart the two things being compared.
+    */
+    <div className="grid items-center gap-x-6 gap-y-1.5 border-t border-slate-200 py-2 lg:grid-cols-2">
+      <p className="flex min-w-0 items-baseline gap-3 text-[13px] text-slate-800">
+        <span
+          title={label.context ?? undefined}
+          className="w-11 shrink-0 text-right text-slate-500 tabular-nums"
+        >
+          {label.id}
         </span>
-      }
-    >
+        <span className="min-w-0 break-words">{label.sourceText}</span>
+      </p>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={!editable}
         placeholder={label.sourceText}
         aria-label={t('translation.editor.row.aria', { source: label.sourceText })}
-        className={cn(CONTROL, 'disabled:bg-slate-50 disabled:text-slate-500')}
+        className={FIELD}
       />
-    </SettingRow>
+    </div>
   );
 }

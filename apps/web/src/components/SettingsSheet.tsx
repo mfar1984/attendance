@@ -1,0 +1,425 @@
+import { Loader2, RefreshCw } from 'lucide-react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+import type { LabelKey } from '@attendance/shared';
+
+import { cn } from '../lib/cn';
+import { T, useLabels, type LabelVars } from '../lib/translation';
+import { InfoTip } from './InfoTip';
+
+/**
+ * The sheet every tab of Tetapan › Umum is drawn on.
+ *
+ * The name of a group on the left, its contents on the right in three columns that line up from
+ * the first row to the last. Explanations go behind the "i" beside a label; only something that
+ * has gone wrong, or cannot be undone, is printed.
+ */
+
+export const FIELD =
+  'h-9 w-full rounded-[1px] border border-slate-300 bg-white px-2.5 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500 aria-invalid:border-rose-500';
+export const COLUMNS = 'grid gap-x-6 gap-y-4 lg:grid-cols-3';
+
+/** Where the open tab puts its save controls: level with the page title. */
+export interface SheetProps {
+  actions: HTMLElement | null;
+}
+
+export function Row({
+  title,
+  vars,
+  help,
+  refresh,
+  action,
+  children,
+}: {
+  title: LabelKey;
+  vars?: LabelVars;
+  help?: string;
+  /** For a group that is measured rather than stored. */
+  refresh?: { busy: boolean; run: () => void };
+  /** What can be done to the whole group, under its name. */
+  action?: ReactNode;
+  children: ReactNode;
+}): ReactNode {
+  const { t } = useLabels();
+  return (
+    <section className="grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 first:border-t-0 md:px-6 xl:grid-cols-[200px_minmax(0,1fr)]">
+      <div>
+        <h2 className="text-sm leading-6 font-semibold text-slate-800">
+          <T k={title} {...(vars === undefined ? {} : { vars })} />
+          {(help !== undefined || refresh !== undefined) && (
+            // Kept on one line, so a long name wraps before its icons rather than between them.
+            <span className="ml-0.5 inline-flex h-6 items-center align-top">
+              {help !== undefined && <InfoTip label={t(title, vars)} text={help} />}
+              {refresh !== undefined && (
+                <IconAction label={t('app.refresh')} onClick={refresh.run} disabled={refresh.busy}>
+                  <RefreshCw className={cn('size-3.5', refresh.busy && 'animate-spin')} aria-hidden />
+                </IconAction>
+              )}
+            </span>
+          )}
+        </h2>
+        {action !== undefined && <div className="mt-3">{action}</div>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+export function Field({
+  id,
+  label,
+  help,
+  span,
+  children,
+}: {
+  /** Omitted for a control that names itself, such as a switch or a picture. */
+  id?: string;
+  label: LabelKey;
+  help?: string;
+  /** Columns taken, out of three. */
+  span?: 2 | 3;
+  children: ReactNode;
+}): ReactNode {
+  const { t } = useLabels();
+  return (
+    <div className={cn('min-w-0', span === 2 && 'lg:col-span-2', span === 3 && 'lg:col-span-3')}>
+      <div className="mb-1 flex min-h-6 items-center gap-0.5 text-[13px] font-medium text-slate-700">
+        {id !== undefined ? (
+          <label htmlFor={id}>
+            <T k={label} />
+          </label>
+        ) : (
+          <span>
+            <T k={label} />
+          </span>
+        )}
+        {help !== undefined && <InfoTip label={t(label)} text={help} />}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A whole number with its unit beside it. */
+export function NumberInput({
+  id,
+  value,
+  onChange,
+  unit,
+  invalid,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  unit: LabelKey;
+  /** What is wrong with it, or null. */
+  invalid?: string | null;
+  disabled: boolean;
+}): ReactNode {
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          inputMode="numeric"
+          value={value}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, ''))}
+          disabled={disabled}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={invalid ? `${id}-error` : undefined}
+          className={cn(FIELD, 'max-w-20')}
+        />
+        <span className="text-[13px] text-slate-500">
+          <T k={unit} />
+        </span>
+      </div>
+      {invalid && (
+        <p id={`${id}-error`} role="alert" className="mt-1 text-[13px] text-rose-700">
+          {invalid}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** One hour of the day, for a job that runs once every night. */
+export function HourSelect({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}): ReactNode {
+  return (
+    <select
+      id={id}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      disabled={disabled}
+      className={cn(FIELD, 'max-w-32')}
+    >
+      {Array.from({ length: 24 }, (_, index) => (
+        <option key={index} value={String(index)}>
+          {String(index).padStart(2, '0')}:00
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function Fact({
+  label,
+  help,
+  value,
+  state,
+  detail,
+  span,
+}: {
+  label: LabelKey;
+  help?: string | undefined;
+  value: ReactNode;
+  /** Only for something measured: a dot says whether it is as it should be. */
+  state?: 'ok' | 'bad';
+  /** Printed under the value. For a fault, not for an explanation. */
+  detail?: string | undefined;
+  span?: 2;
+}): ReactNode {
+  const { t } = useLabels();
+  return (
+    <div className={cn('min-w-0', span === 2 && 'lg:col-span-2')}>
+      <p className="flex min-h-6 items-center gap-0.5 text-[13px] text-slate-500">
+        <T k={label} />
+        {help !== undefined && <InfoTip label={t(label)} text={help} />}
+      </p>
+      <p
+        className={cn(
+          'flex items-baseline gap-2 text-sm',
+          state === 'bad' ? 'font-medium text-rose-700' : 'text-slate-800',
+        )}
+      >
+        {state !== undefined && (
+          <span
+            aria-hidden
+            className={cn(
+              'size-2 shrink-0 self-center rounded-full',
+              state === 'ok' ? 'bg-emerald-600' : 'bg-rose-600',
+            )}
+          />
+        )}
+        <span className="min-w-0 break-words">{value}</span>
+      </p>
+      {detail !== undefined && <p className="mt-0.5 text-[13px] break-words text-rose-700">{detail}</p>}
+    </div>
+  );
+}
+
+/** A plain table: no box of its own, because the sheet is the box. */
+export function SheetTable({
+  columns,
+  children,
+}: {
+  columns: Array<{ label: LabelKey; className?: string }>;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-[13px] text-slate-800 [&_td]:py-2 [&_td]:pr-4 [&_tbody_tr]:border-t [&_tbody_tr]:border-slate-200 [&_td:last-child]:pr-0">
+        <thead>
+          <tr className="text-slate-500">
+            {columns.map(({ label, className }) => (
+              <th
+                key={label}
+                scope="col"
+                className={cn('pr-4 pb-2 font-medium whitespace-nowrap last:pr-0', className)}
+              >
+                <T k={label} />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+const ACTION_TONES = {
+  primary: 'bg-brand-700 text-white enabled:hover:opacity-90',
+  plain: 'border border-slate-300 bg-white text-slate-700 enabled:hover:bg-slate-50',
+  danger: 'border border-rose-300 bg-white text-rose-700 enabled:hover:bg-rose-50',
+} as const;
+
+export function SheetButton({
+  tone = 'plain',
+  busy = false,
+  disabled,
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  tone?: keyof typeof ACTION_TONES;
+  busy?: boolean;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      disabled={busy || disabled === true}
+      className={cn(
+        'inline-flex h-9 items-center gap-2 rounded-[1px] px-3.5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50',
+        ACTION_TONES[tone],
+        className,
+      )}
+      {...rest}
+    >
+      {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
+const ICON =
+  'grid size-7 shrink-0 place-items-center rounded-[1px] text-slate-500 disabled:cursor-not-allowed disabled:opacity-35';
+
+/** An icon that does something. When it is disabled, its label says why. */
+export function IconAction({
+  label,
+  danger = false,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={cn(
+        ICON,
+        danger
+          ? 'enabled:hover:bg-rose-50 enabled:hover:text-rose-700'
+          : 'enabled:hover:bg-slate-100 enabled:hover:text-slate-900',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The same icon as a link, for a download the browser should handle itself. */
+export function IconLink({
+  label,
+  href,
+  children,
+}: {
+  label: string;
+  href: string;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <a
+      href={href}
+      aria-label={label}
+      title={label}
+      className={cn(ICON, 'hover:bg-slate-100 hover:text-slate-900')}
+    >
+      {children}
+    </a>
+  );
+}
+
+/** What just happened, above the rows it happened to. */
+export function Outcome({
+  error,
+  notice,
+  flush = false,
+}: {
+  error?: string | null;
+  notice?: string | null;
+  /** Inside a row, which already has its padding. */
+  flush?: boolean;
+}): ReactNode {
+  if (!error && !notice) return null;
+  return (
+    <div className={cn('space-y-1 text-[13px]', flush ? 'mt-3' : 'px-4 py-4 md:px-6')}>
+      {error && (
+        <p role="alert" className="border-l-2 border-rose-600 pl-2.5 text-rose-700">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="border-l-2 border-slate-400 pl-2.5 text-slate-700">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Save and discard, drawn beside the page title. Nothing to save, nothing to press: the buttons
+ * appear with the first change.
+ */
+export function SaveBar({
+  slot,
+  dirty,
+  busy,
+  invalid = null,
+  warning = null,
+  onDiscard,
+  onSave,
+}: {
+  slot: HTMLElement | null;
+  dirty: boolean;
+  busy: boolean;
+  /** Why it cannot be saved yet. */
+  invalid?: string | null;
+  /** What saving will do that somebody has to know before pressing it. */
+  warning?: string | null;
+  onDiscard: () => void;
+  onSave: () => void;
+}): ReactNode {
+  if (slot === null) return null;
+  const note = invalid ?? warning;
+  return createPortal(
+    dirty ? (
+      <>
+        {note !== null && (
+          <span role="status" className="text-[13px] text-rose-700">
+            {note}
+          </span>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onDiscard}
+          className="h-9 shrink-0 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
+        >
+          <T k="settings.discard" />
+        </button>
+        <SheetButton tone="primary" busy={busy} disabled={invalid !== null} onClick={onSave}>
+          <T k="settings.save" />
+        </SheetButton>
+      </>
+    ) : (
+      <span role="status" className="text-[13px] text-slate-500">
+        <T k="settings.state.saved" />
+      </span>
+    ),
+    slot,
+  );
+}

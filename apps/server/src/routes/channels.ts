@@ -368,7 +368,7 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
         body.text !== undefined && body.text.length > 0
           ? body.text
           : [
-              'Ujian Sistem Kehadiran Hospital Sibu.',
+              'Ujian Pin TAMs, Hospital Sibu.',
               '',
               `Channel: ${config.chatId}`,
               `Bot: ${config.botUsername === null ? '(belum disahkan)' : `@${config.botUsername}`}`,

@@ -127,7 +127,7 @@ export const LABELS = {
   // sidebar that disagrees with the login screen about what the product is called reads as
   // two applications.
   // -------------------------------------------------------------------------
-  'app.brand': 'Sistem Kehadiran',
+  'app.brand': 'Pin TAMs',
   'app.loading': 'Memuatkan',
   /** The header control and the panel footer control are the same act, so one label. */
   'app.refresh': 'Muat semula',
@@ -5386,6 +5386,7 @@ export const LABELS = {
   'settings.discard': 'Batal perubahan',
   'settings.state.saved': 'Semua perubahan disimpan',
   'settings.state.invalid': 'Isi tempoh scan berulang dahulu',
+  'settings.state.check': 'Betulkan medan bertanda merah dahulu',
   'settings.datetime.example': 'Laporan akan memaparkan {sample}',
   'settings.upload.hint': 'Klik kotak untuk memilih gambar. Ia disimpan serta-merta.',
   'settings.upload.pick': 'Pilih gambar: {label}',
@@ -5617,6 +5618,7 @@ export const LABELS = {
   'maintenance.retention.months': 'bulan',
   'maintenance.retention.raw.floor':
     'Minimum {months} bulan — bulan yang dibuang tidak boleh dikira semula',
+  'maintenance.retention.pictures.minimum': 'Minimum 1',
   'maintenance.retention.pictures': 'Kosongkan rujukan gambar selepas',
   'maintenance.retention.pictures.hint':
     'Gambar tinggal pada terminal, bukan pada pelayan ini. Terminal menulis gantinya sendiri, jadi ini hanya membuang pautan yang sudah pasti gagal.',
@@ -8846,7 +8848,7 @@ export const LABELS = {
   'sms.test.phone.aria': 'Nombor telefon ujian',
   'sms.test.message': 'Mesej',
   'sms.test.message.aria': 'Mesej ujian',
-  'sms.test.default': 'Ini SMS ujian dari Sistem Kehadiran Hospital Sibu.',
+  'sms.test.default': 'Ini SMS ujian dari Pin TAMs, Hospital Sibu.',
   'sms.test.submit': 'Hantar ujian',
   /**
    * Segments, not characters.

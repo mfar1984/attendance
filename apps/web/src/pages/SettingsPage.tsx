@@ -76,9 +76,9 @@ export function SettingsPage(): ReactNode {
 
       <div className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
         {tab === 'general' && can('settings.general', 'view') && <GeneralSettings actions={actions} />}
-        {tab === 'translation' && can('settings.translation', 'view') && <TranslationTab />}
-        {tab === 'backup' && can('settings.backup', 'view') && <BackupTab />}
-        {tab === 'maintenance' && can('settings.maintenance', 'view') && <MaintenanceTab />}
+        {tab === 'translation' && can('settings.translation', 'view') && <TranslationTab actions={actions} />}
+        {tab === 'backup' && can('settings.backup', 'view') && <BackupTab actions={actions} />}
+        {tab === 'maintenance' && can('settings.maintenance', 'view') && <MaintenanceTab actions={actions} />}
       </div>
     </div>
   );

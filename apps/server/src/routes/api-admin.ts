@@ -567,7 +567,7 @@ export async function apiAdminRoutes(app: FastifyInstance): Promise<void> {
       const outcome = await deliver(id, {
         trigger: 'webhook.test',
         data: {
-          message: 'Ujian dari Sistem Kehadiran Hospital Sibu.',
+          message: 'Ujian dari Pin TAMs, Hospital Sibu.',
           webhook: existing.name,
           sentAt: new Date().toISOString(),
         },

@@ -38,7 +38,7 @@ export const EN_LABELS: Partial<Record<LabelKey, string>> = {
   'action.activate': 'Activate',
   'action.export': 'Export',
 
-  'app.brand': 'Attendance System',
+  'app.brand': 'Pin TAMs',
   'app.loading': 'Loading',
   'app.refresh': 'Refresh',
   'app.month': 'Month',
@@ -3831,6 +3831,7 @@ export const EN_LABELS_SETTINGS: Partial<Record<LabelKey, string>> = {
   'settings.discard': 'Discard',
   'settings.state.saved': 'All changes saved',
   'settings.state.invalid': 'Enter the repeat scan window first',
+  'settings.state.check': 'Fix the fields marked in red first',
   'settings.datetime.example': 'Reports will show {sample}',
   'settings.upload.hint': 'Click the box to choose a picture. It is saved straight away.',
   'settings.upload.pick': 'Choose a picture: {label}',
@@ -4221,6 +4222,7 @@ export const EN_LABELS_MAINTENANCE: Partial<Record<LabelKey, string>> = {
   'maintenance.retention.months': 'months',
   'maintenance.retention.raw.floor':
     'Minimum {months} months — a month that has been purged cannot be recomputed',
+  'maintenance.retention.pictures.minimum': 'Minimum 1',
   'maintenance.retention.pictures': 'Clear picture references after',
   'maintenance.retention.pictures.hint':
     'Pictures live on the terminal, not on this server. The terminal overwrites them itself, so this only removes links that were already going to fail.',
@@ -4514,7 +4516,7 @@ export const EN_LABELS_CHANNELS: Partial<Record<LabelKey, string>> = {
   'sms.test.phone.aria': 'Test phone number',
   'sms.test.message': 'Message',
   'sms.test.message.aria': 'Test message',
-  'sms.test.default': 'This is a test SMS from the Hospital Sibu Attendance System.',
+  'sms.test.default': 'This is a test SMS from Pin TAMs, Hospital Sibu.',
   'sms.test.submit': 'Send test',
   'sms.segments.characters': '{count}/{limit} characters',
   'sms.segments.billed': '{count} segments billed',

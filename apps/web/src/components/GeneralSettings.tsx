@@ -1,6 +1,5 @@
 import { Loader2, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 
 import type { LabelKey } from '@attendance/shared';
 
@@ -10,8 +9,7 @@ import { VENDOR_LABELS, formatterLocale } from '../lib/operations-api';
 import { asText, settingsApi, type BrandingSlot, type SettingsPayload } from '../lib/settings-api';
 import { T, TEnum, useLabels } from '../lib/translation';
 import { Spinner, formatBytes, useSettings } from '../pages/SettingsPage';
-import { Feedback } from './Dialog';
-import { InfoTip } from './InfoTip';
+import { COLUMNS, FIELD, Fact, Field, Outcome, Row, SaveBar } from './SettingsSheet';
 
 /**
  * Tetapan › Umum.
@@ -20,10 +18,6 @@ import { InfoTip } from './InfoTip';
  * line up from the first row to the last. Explanations live behind the "i" beside a label rather
  * than under it — the page had grown more explanation than settings.
  */
-
-const FIELD =
-  'h-9 w-full rounded-[1px] border border-slate-300 bg-white px-2.5 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500';
-const COLUMNS = 'grid gap-x-6 gap-y-4 lg:grid-cols-3';
 
 const DATE_PATTERNS = ['DD/MM/YYYY', 'YYYY-MM-DD', 'DD MMM YYYY'] as const;
 
@@ -73,9 +67,7 @@ export function GeneralSettings({ actions }: { actions: HTMLElement | null }): R
 
   if (!data || form === null) {
     return error !== null ? (
-      <div className="p-6">
-        <Feedback error={error} />
-      </div>
+      <Outcome error={error} />
     ) : (
       <Spinner />
     );
@@ -91,59 +83,30 @@ export function GeneralSettings({ actions }: { actions: HTMLElement | null }): R
 
   return (
     <>
-      {actions !== null &&
-        editable &&
-        createPortal(
-          dirty ? (
-            <>
-              {!complete && (
-                <span role="status" className="text-[13px] text-rose-700">
-                  <T k="settings.state.invalid" />
-                </span>
-              )}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setForm(saved)}
-                className="h-9 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50"
-              >
-                <T k="settings.discard" />
-              </button>
-              <button
-                type="button"
-                disabled={busy || !complete}
-                onClick={() =>
-                  void save({
-                    'organisation.name': form.name,
-                    'organisation.dateFormat': form.dateFormat,
-                    'organisation.timeFormat': form.timeFormat,
-                    'organisation.weekStart': form.weekStart,
-                    'attendance.dedupWindowSeconds': Number(form.dedupSeconds),
-                  })
-                }
-                className="bg-brand-700 inline-flex h-9 items-center gap-2 rounded-[1px] px-4 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                <T k="settings.save" />
-              </button>
-            </>
-          ) : (
-            <span role="status" className="text-[13px] text-slate-500">
-              <T k="settings.state.saved" />
-            </span>
-          ),
-          actions,
-        )}
-
-      {error !== null && (
-        <div className="px-6 pt-4">
-          <Feedback error={error} />
-        </div>
+      {editable && (
+        <SaveBar
+          slot={actions}
+          dirty={dirty}
+          busy={busy}
+          invalid={complete ? null : t('settings.state.invalid')}
+          onDiscard={() => setForm(saved)}
+          onSave={() =>
+            void save({
+              'organisation.name': form.name,
+              'organisation.dateFormat': form.dateFormat,
+              'organisation.timeFormat': form.timeFormat,
+              'organisation.weekStart': form.weekStart,
+              'attendance.dedupWindowSeconds': Number(form.dedupSeconds),
+            })
+          }
+        />
       )}
+
+      <Outcome error={error} />
 
       <Row title="settings.org.group">
         <div className={COLUMNS}>
-          <Field id="org-name" label="settings.org.name" help={t('settings.org.name.hint')} wide>
+          <Field id="org-name" label="settings.org.name" help={t('settings.org.name.hint')} span={2}>
             <input
               id="org-name"
               value={form.name}
@@ -258,7 +221,7 @@ export function GeneralSettings({ actions }: { actions: HTMLElement | null }): R
           <Field
             label="settings.branding.logo"
             help={`${t('settings.branding.logo.hint')} ${pictureRules}`}
-            wide
+            span={2}
           >
             <Picture
               slot="logo"
@@ -314,74 +277,6 @@ export function GeneralSettings({ actions }: { actions: HTMLElement | null }): R
 }
 
 // ---------------------------------------------------------------------------
-
-function Row({
-  title,
-  help,
-  children,
-}: {
-  title: LabelKey;
-  help?: string;
-  children: ReactNode;
-}): ReactNode {
-  const { t } = useLabels();
-  return (
-    <section className="grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 first:border-t-0 md:px-6 xl:grid-cols-[180px_minmax(0,1fr)]">
-      <h2 className="flex h-6 items-center gap-0.5 text-sm font-semibold text-slate-800">
-        <T k={title} />
-        {help !== undefined && <InfoTip label={t(title)} text={help} />}
-      </h2>
-      <div className="min-w-0">{children}</div>
-    </section>
-  );
-}
-
-function Field({
-  id,
-  label,
-  help,
-  wide,
-  children,
-}: {
-  /** Omitted for a control that names itself, such as a button group or a picture. */
-  id?: string;
-  label: LabelKey;
-  help?: string;
-  wide?: boolean;
-  children: ReactNode;
-}): ReactNode {
-  const { t } = useLabels();
-  return (
-    <div className={cn('min-w-0', wide === true && 'lg:col-span-2')}>
-      <div className="mb-1 flex min-h-6 items-center gap-0.5 text-[13px] font-medium text-slate-700">
-        {id !== undefined ? (
-          <label htmlFor={id}>
-            <T k={label} />
-          </label>
-        ) : (
-          <span>
-            <T k={label} />
-          </span>
-        )}
-        {help !== undefined && <InfoTip label={t(label)} text={help} />}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Fact({ label, help, value }: { label: LabelKey; help?: string | undefined; value: string }): ReactNode {
-  const { t } = useLabels();
-  return (
-    <div className="min-w-0">
-      <p className="flex min-h-6 items-center gap-0.5 text-[13px] text-slate-500">
-        <T k={label} />
-        {help !== undefined && <InfoTip label={t(label)} text={help} />}
-      </p>
-      <p className="text-sm break-words text-slate-800">{value}</p>
-    </div>
-  );
-}
 
 function Brands({ rows }: { rows: SettingsPayload['environment']['brands'] }): ReactNode {
   const { t } = useLabels();

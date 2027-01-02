@@ -1,109 +1,85 @@
-import {
-  CalendarClock,
-  Database,
-  Download,
-  HardDriveDownload,
-  Loader2,
-  Save,
-  Terminal,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { useAuth } from '../lib/auth';
-import { cn } from '../lib/cn';
 import { formatDateTime } from '../lib/operations-api';
 import { backupApi, type BackupPayload } from '../lib/settings-api';
 import { T, useLabels } from '../lib/translation';
-import { SELECT, Spinner, formatBytes, useSettings } from '../pages/SettingsPage';
-import { CONTROL, ChannelHint, SettingRow, Switch } from './ChannelForm';
-import { Feedback } from './Dialog';
-import {
-  KeyValue,
-  KeyValueList,
-  PanelActions,
-  PanelBody,
-  PanelFooter,
-  PanelNote,
-  PanelSection,
-  RecordTable,
-  RowAction,
-  RowActions,
-  SettingsGroup,
-  SettingsStack,
-} from './RecordPanel';
+import { Spinner, formatBytes, useSettings } from '../pages/SettingsPage';
+import { Switch } from './ChannelForm';
 import { RemoveDialog } from './RemoveDialog';
-import { Badge, Button } from './ui';
+import {
+  COLUMNS,
+  Fact,
+  Field,
+  HourSelect,
+  IconAction,
+  IconLink,
+  NumberInput,
+  Outcome,
+  Row,
+  SaveBar,
+  SheetButton,
+  SheetTable,
+  type SheetProps,
+} from './SettingsSheet';
+
+interface Policy {
+  enabled: boolean;
+  hour: string;
+  keepCount: string;
+}
+
+function policyFrom(data: BackupPayload): Policy {
+  return {
+    enabled: data.policy.enabled,
+    hour: String(data.policy.hour),
+    keepCount: String(data.policy.keepCount),
+  };
+}
 
 /**
  * Database backup.
  *
  * The terminal is not a fallback copy of anything. Its internal log is capped and overwrites the
  * oldest records once full, so this database is the only place the attendance history exists, and
- * it is what payroll is computed from.
+ * it is what payroll is computed from. That is why a missing or old backup is printed in red here
+ * rather than left to the "i".
  *
  * What this screen does not have, and why: there is no push to FTP, SFTP or object storage. A dump
  * holds every attendance record and every password hash in the system, and shipping it to a remote
  * host unattended means storing credentials for that host and adding a new way for the 2 a.m. job
  * to fail. Until that is built properly, the honest arrangement is a scheduled local dump plus a
- * download the operator takes off the machine — and this screen says so rather than implying
- * otherwise.
+ * download the operator takes off the machine.
  */
-export function BackupTab(): ReactNode {
+export function BackupTab({ actions }: SheetProps): ReactNode {
   const { can } = useAuth();
   const { t } = useLabels();
   // Only for writing the `backup.*` keys; the file list has its own endpoint.
-  const { save, busy: savingPolicy } = useSettings();
+  const { save, error: saveError, busy: savingPolicy } = useSettings();
 
   const [data, setData] = useState<BackupPayload | null>(null);
-  const [loadedAt, setLoadedAt] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [policy, setPolicy] = useState<Policy | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
 
-  const [enabled, setEnabled] = useState(false);
-  const [hour, setHour] = useState('2');
-  const [keepCount, setKeepCount] = useState('14');
-
+  /** The files alone, so a backup taken halfway through a change does not undo the change. */
   const reload = useCallback(async () => {
-    setLoading(true);
     try {
       const payload = await backupApi.load();
       setData(payload);
-      setLoadedAt(new Date().toISOString());
-      setEnabled(payload.policy.enabled);
-      setHour(String(payload.policy.hour));
-      setKeepCount(String(payload.policy.keepCount));
+      setPolicy((current) => current ?? policyFrom(payload));
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('backup.error.load'));
-    } finally {
-      setLoading(false);
     }
   }, [t]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
-
-  async function savePolicy(): Promise<void> {
-    setError(null);
-    setNotice(null);
-    try {
-      await save({
-        'backup.autoEnabled': enabled,
-        'backup.hour': Number(hour),
-        'backup.keepCount': Number(keepCount),
-      });
-      setNotice(t('backup.policy.saved'));
-      await reload();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('backup.error.savePolicy'));
-    }
-  }
 
   async function run(): Promise<void> {
     setRunning(true);
@@ -136,330 +112,208 @@ export function BackupTab(): ReactNode {
     }
   }
 
-  if (!data) return <Spinner />;
+  if (data === null || policy === null) return error !== null ? <Outcome error={error} /> : <Spinner />;
 
   const editable = can('settings.backup', 'edit');
+  const saved = policyFrom(data);
+  const dirty =
+    saved.enabled !== policy.enabled ||
+    saved.hour !== policy.hour ||
+    saved.keepCount !== policy.keepCount;
+  const keepTooLow = Number(policy.keepCount) < 2;
+
   const newest = data.files[0];
   const staleDays =
     newest === undefined
       ? null
       : Math.floor((Date.now() - new Date(newest.createdAt).getTime()) / 86_400_000);
-  const keepTooLow = Number(keepCount) < 2;
-  const policyDirty =
-    data.policy.enabled !== enabled ||
-    String(data.policy.hour) !== hour ||
-    String(data.policy.keepCount) !== keepCount;
+  const overdue = staleDays === null || staleDays > 7;
+  const onlyOne = data.files.length <= 1;
 
   return (
     <>
-      <PanelSection
-        icon={<Database className="size-4" aria-hidden />}
-        title={<T k="settings.tab.backup" />}
-        subtitle={<T k="backup.subtitle" />}
-        action={
-          can('settings.backup', 'create') ? (
-            <Button
-              onClick={() => void run()}
-              disabled={running || !data.toolAvailable}
-              {...(data.toolAvailable ? {} : { title: t('backup.run.unavailable') })}
-            >
-              {running ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-              ) : (
-                <HardDriveDownload className="size-4" aria-hidden />
-              )}
-              <T k={running ? 'backup.run.busy' : 'backup.run.action'} />
-            </Button>
-          ) : undefined
-        }
-      />
-
-      {/*
-        One note, the most serious that applies: no dump tool means no backup of any kind, which
-        also explains why the button above is grey; after that, how old the newest copy is.
-      */}
-      {(error !== null ||
-        notice !== null ||
-        !data.toolAvailable ||
-        data.files.length === 0 ||
-        (staleDays !== null && staleDays > 7)) && (
-        <PanelBody className="space-y-2 pb-0">
-          <Feedback error={error} notice={notice} />
-          {!data.toolAvailable ? (
-            <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-              <T
-                k="backup.tool.missing"
-                vars={{ tool: <code className="font-mono">mysqldump</code> }}
-              />
-            </PanelNote>
-          ) : data.files.length === 0 ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-              <T k="backup.empty.warning" />
-            </PanelNote>
-          ) : staleDays !== null && staleDays > 7 ? (
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-              <T k="backup.stale.warning" vars={{ days: staleDays }} />
-            </PanelNote>
-          ) : null}
-        </PanelBody>
+      {editable && (
+        <SaveBar
+          slot={actions}
+          dirty={dirty}
+          busy={savingPolicy}
+          invalid={keepTooLow ? t('settings.state.check') : null}
+          onDiscard={() => setPolicy(saved)}
+          onSave={() => {
+            setNotice(null);
+            void save({
+              'backup.autoEnabled': policy.enabled,
+              'backup.hour': Number(policy.hour),
+              'backup.keepCount': Number(policy.keepCount),
+            }).then(reload);
+          }}
+        />
       )}
 
-      <SettingsStack>
-        <SettingsGroup
-          title={<T k="backup.auto.group" />}
-          icon={<CalendarClock className="size-3.5" aria-hidden />}
-          subtitle={<T k="backup.auto.subtitle" />}
-          action={
-            <span
-              className={cn(
-                'rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase',
-                data.policy.enabled
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-slate-100 text-slate-600',
-              )}
-            >
-              {/* What is saved, not what is ticked: the summary answers "what will happen tonight". */}
-              {data.policy.enabled ? (
-                <T
-                  k="backup.auto.summary.on"
-                  vars={{ time: `${String(data.policy.hour).padStart(2, '0')}:00` }}
-                />
-              ) : (
-                <T k="backup.auto.summary.off" />
-              )}
-            </span>
-          }
-        >
-          <ChannelHint>
-            <T k="backup.auto.note" />
-          </ChannelHint>
+      {/* No dump tool means no backup of any kind, which also explains why the button is grey. */}
+      <Outcome
+        error={
+          saveError ?? error ?? (data.toolAvailable ? null : t('backup.tool.missing', { tool: 'mysqldump' }))
+        }
+        notice={notice}
+      />
 
-          <SettingRow
-            label={<T k="backup.schedule.label" />}
-            hint={<T k="backup.schedule.hint" />}
+      <Row title="backup.auto.group" help={`${t('backup.auto.note')} ${t('backup.schedule.hint')}`}>
+        <div className={COLUMNS}>
+          <Field label="backup.schedule.label">
+            <div className="flex h-9 items-center">
+              <Switch
+                checked={policy.enabled}
+                onChange={(enabled) => setPolicy({ ...policy, enabled })}
+                label={t('backup.schedule.switch')}
+                disabled={!editable}
+              />
+            </div>
+          </Field>
+          <Field id="backup-hour" label="backup.hour.label" help={t('backup.hour.hint')}>
+            <HourSelect
+              id="backup-hour"
+              value={policy.hour}
+              onChange={(hour) => setPolicy({ ...policy, hour })}
+              disabled={!policy.enabled || !editable}
+            />
+          </Field>
+          <Field
+            id="backup-keep"
+            label="backup.keep.label"
+            help={`${t('backup.keep.hint')} ${t('backup.policy.hint')}`}
           >
-            <Switch
-              checked={enabled}
-              onChange={setEnabled}
-              label={t('backup.schedule.switch')}
+            <NumberInput
+              id="backup-keep"
+              value={policy.keepCount}
+              onChange={(keepCount) => setPolicy({ ...policy, keepCount })}
+              unit="backup.keep.unit"
+              invalid={keepTooLow ? t('backup.keep.minimum') : null}
               disabled={!editable}
             />
-          </SettingRow>
+          </Field>
+        </div>
+      </Row>
 
-          <SettingRow label={<T k="backup.hour.label" />} hint={<T k="backup.hour.hint" />}>
-            <select
-              value={hour}
-              onChange={(event) => setHour(event.target.value)}
-              disabled={!enabled || !editable}
-              aria-label={t('backup.hour.aria')}
-              className={cn(SELECT, 'max-w-32 disabled:bg-slate-50 disabled:text-slate-400')}
-            >
-              {Array.from({ length: 24 }, (_, index) => (
-                <option key={index} value={String(index)}>
-                  {String(index).padStart(2, '0')}:00
-                </option>
-              ))}
-            </select>
-          </SettingRow>
-
-          <SettingRow
-            label={<T k="backup.keep.label" />}
-            hint={keepTooLow ? <T k="backup.keep.minimum" /> : <T k="backup.keep.hint" />}
-          >
-            <div className="flex items-center gap-2">
-              <input
-                inputMode="numeric"
-                value={keepCount}
-                onChange={(event) => setKeepCount(event.target.value.replace(/\D/g, ''))}
-                disabled={!editable}
-                aria-label={t('backup.keep.aria')}
-                aria-invalid={keepTooLow ? true : undefined}
-                className={cn(
-                  CONTROL,
-                  'max-w-24 disabled:bg-slate-50',
-                  keepTooLow && 'border-rose-400',
-                )}
-              />
-              <span className="text-sm text-slate-500">
-                <T k="backup.keep.unit" />
-              </span>
-            </div>
-          </SettingRow>
-        </SettingsGroup>
-
-        <SettingsGroup
-          title={<T k="backup.destination.group" />}
-          icon={<Database className="size-3.5" aria-hidden />}
-          action={
-            <span className="text-[11px] text-slate-400">
-              <T k="backup.destination.summary" />
-            </span>
-          }
-        >
-          {/*
-            Stated rather than implied by an empty tab. An operator who expects a nightly copy to be
-            leaving the building should find that out here, not after the disk fails.
-          */}
-          <ChannelHint>
-            <T
-              k="backup.destination.warning"
-              vars={{
-                sameDisk: (
-                  <strong className="font-medium">
-                    <T k="backup.destination.warning.sameDisk" />
-                  </strong>
-                ),
-              }}
-            />
-          </ChannelHint>
-          <div className="my-2">
-            <KeyValueList>
-              <KeyValue label={<T k="backup.destination.directory" />} value={data.directory} />
-              <KeyValue
-                label={<T k="backup.destination.fileCount" />}
-                value={String(data.files.length)}
-                mono={false}
-              />
-              <KeyValue
-                label={<T k="backup.destination.spaceUsed" />}
-                value={formatBytes(data.totalBytes)}
-                mono={false}
-              />
-              <KeyValue
-                label={<T k="backup.destination.last" />}
-                value={
-                  newest === undefined
-                    ? t('backup.destination.never')
-                    : formatDateTime(newest.createdAt)
-                }
-              />
-            </KeyValueList>
-          </div>
-        </SettingsGroup>
-      </SettingsStack>
-
-      {editable && (
-        <PanelActions hint={<T k="backup.policy.hint" />}>
-          <Button
-            onClick={() => void savePolicy()}
-            disabled={savingPolicy || keepTooLow || !policyDirty}
-            {...(keepTooLow ? { title: t('backup.keep.minimum') } : {})}
-          >
-            {savingPolicy ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <Save className="size-4" aria-hidden />
-            )}
-            <T k="backup.policy.save" />
-          </Button>
-        </PanelActions>
-      )}
-
-      <PanelSection
-        title={<T k="backup.files.count" vars={{ count: data.files.length }} />}
-        subtitle={<T k="backup.files.subtitle" />}
-      />
-
-      <RecordTable
-        framed
-        loading={loading}
-        rowCount={data.files.length}
-        empty={<T k="backup.files.empty" />}
-        columns={[
-          { header: <T k="backup.column.file" /> },
-          { header: <T k="backup.column.size" />, width: 'w-28', align: 'right' },
-          { header: <T k="panel.column.created" />, width: 'w-48' },
-          { header: <T k="panel.column.actions" />, width: 'w-28', align: 'right' },
-        ]}
+      <Row
+        title="backup.destination.group"
+        help={t('backup.destination.warning', { sameDisk: t('backup.destination.warning.sameDisk') })}
       >
-        {data.files.map((file, index) => (
-          <tr key={file.name} className="border-b border-slate-100 hover:bg-slate-50/70">
-            <td className="px-5 py-2.5">
-              <span className="flex items-center gap-2">
-                <Database className="size-3.5 shrink-0 text-slate-400" aria-hidden />
-                <span className="truncate font-mono text-xs text-slate-700">{file.name}</span>
-                {index === 0 && (
-                  <Badge tone="success" className="uppercase">
-                    <T k="backup.row.newest" />
-                  </Badge>
-                )}
-              </span>
-            </td>
-            <td className="px-2 py-2.5 text-right text-xs text-slate-600 tabular-nums">
-              {formatBytes(file.bytes)}
-            </td>
-            <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-500">
-              {formatDateTime(file.createdAt)}
-            </td>
-            <td className="px-2 py-2.5 pr-4">
-              <RowActions>
-                {can('settings.backup', 'download') && (
-                  // A plain link: the browser handles the download and the filename from
-                  // content-disposition, which a fetch would have to redo for a file that should
-                  // never sit in a tab's memory. Drawn exactly as a reading `RowAction`.
-                  <a
-                    href={backupApi.downloadUrl(file.name)}
-                    title={t('backup.row.download', { name: file.name })}
-                    aria-label={t('backup.row.download', { name: file.name })}
-                    className="rounded-md border border-transparent p-1.5 text-sky-500 transition-colors hover:bg-sky-50 hover:text-sky-700"
-                  >
-                    <Download className="size-4" aria-hidden />
-                  </a>
-                )}
-                {can('settings.backup', 'delete') && (
-                  <RowAction
-                    icon={<Trash2 className="size-4" aria-hidden />}
-                    label={
-                      data.files.length <= 1
-                        ? t('backup.row.onlyCopy')
-                        : t('backup.row.remove', { name: file.name })
-                    }
-                    tone="danger"
-                    disabled={data.files.length <= 1}
-                    onClick={() => setRemoving(file.name)}
-                  />
-                )}
-              </RowActions>
-            </td>
-          </tr>
-        ))}
-      </RecordTable>
+        <div className={COLUMNS}>
+          <Fact
+            label="backup.destination.last"
+            value={
+              newest === undefined ? t('backup.destination.never') : formatDateTime(newest.createdAt)
+            }
+            state={overdue ? 'bad' : 'ok'}
+            help={
+              staleDays === null
+                ? t('backup.empty.warning')
+                : overdue
+                  ? t('backup.stale.warning', { days: staleDays })
+                  : undefined
+            }
+          />
+          <Fact label="backup.destination.spaceUsed" value={formatBytes(data.totalBytes)} />
+          <Fact label="backup.destination.directory" value={data.directory} />
+        </div>
+      </Row>
 
-      <PanelFooter
-        shown={data.files.length}
-        total={data.files.length}
-        page={1}
-        pageSize={Math.max(1, data.files.length)}
-        pageSizes={[Math.max(1, data.files.length)]}
-        generatedAt={loadedAt}
-        loading={loading}
-        onPage={() => undefined}
-        onPageSize={() => undefined}
-        onRefresh={() => void reload()}
-      />
+      <Row
+        title="backup.files.count"
+        vars={{ count: data.files.length }}
+        help={t('backup.files.subtitle')}
+        {...(can('settings.backup', 'create')
+          ? {
+              action: (
+                <SheetButton
+                  busy={running}
+                  onClick={() => void run()}
+                  disabled={!data.toolAvailable}
+                  {...(data.toolAvailable ? {} : { title: t('backup.run.unavailable') })}
+                >
+                  <T k={running ? 'backup.run.busy' : 'backup.run.action'} />
+                </SheetButton>
+              ),
+            }
+          : {})}
+      >
+        {data.files.length === 0 ? (
+          <p className="text-[13px] leading-6 text-slate-500">
+            <T k="backup.files.empty" />
+          </p>
+        ) : (
+          <SheetTable
+            columns={[
+              { label: 'backup.column.file' },
+              { label: 'backup.column.size', className: 'w-28' },
+              { label: 'panel.column.created', className: 'w-48' },
+              { label: 'panel.column.actions', className: 'w-20 text-right' },
+            ]}
+          >
+            {data.files.map((file, index) => (
+              <tr key={file.name}>
+                <td className="whitespace-nowrap">
+                  {file.name}
+                  {index === 0 && (
+                    <span className="ml-2 text-slate-500">
+                      <T k="backup.row.newest" />
+                    </span>
+                  )}
+                </td>
+                <td className="whitespace-nowrap tabular-nums">{formatBytes(file.bytes)}</td>
+                <td className="whitespace-nowrap tabular-nums">{formatDateTime(file.createdAt)}</td>
+                <td>
+                  <span className="flex justify-end">
+                    {can('settings.backup', 'download') && (
+                      // A plain link: the browser handles the download and the filename from
+                      // content-disposition, which a fetch would have to redo for a file that
+                      // should never sit in a tab's memory.
+                      <IconLink
+                        href={backupApi.downloadUrl(file.name)}
+                        label={t('backup.row.download', { name: file.name })}
+                      >
+                        <Download className="size-4" aria-hidden />
+                      </IconLink>
+                    )}
+                    {can('settings.backup', 'delete') && (
+                      <IconAction
+                        danger
+                        label={
+                          onlyOne
+                            ? t('backup.row.onlyCopy')
+                            : t('backup.row.remove', { name: file.name })
+                        }
+                        disabled={onlyOne}
+                        onClick={() => setRemoving(file.name)}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </IconAction>
+                    )}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </SheetTable>
+        )}
+      </Row>
 
       {/*
         Restore is shown as a command rather than a button. It overwrites every attendance record in
         one action, and the right moment to run it is with the server stopped, which a web request
-        cannot arrange for itself.
+        cannot arrange for itself. Its warning is printed: it is the one thing here with no way back.
       */}
-      <PanelSection
-        icon={<Terminal className="size-4" aria-hidden />}
-        title={<T k="backup.restore.title" />}
-        subtitle={<T k="backup.restore.subtitle" />}
-      />
-
-      <PanelBody className="space-y-3">
-        <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+      <Row
+        title="backup.restore.title"
+        help={`${t('backup.restore.subtitle')} ${t('backup.restore.lead')}`}
+      >
+        <p className="text-[13px] leading-6 text-rose-700">
           <T k={data.restoreWarningKey} />
-        </PanelNote>
-        <p className="text-sm text-slate-600">
-          <T k="backup.restore.lead" />
         </p>
-        <pre className="overflow-x-auto rounded-lg bg-slate-900 px-3 py-2.5 text-xs text-slate-100">
+        <pre className="mt-2 overflow-x-auto rounded-[1px] border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-800">
           <code>{data.restoreHint}</code>
         </pre>
-      </PanelBody>
+      </Row>
 
       {removing !== null && (
         <RemoveDialog
