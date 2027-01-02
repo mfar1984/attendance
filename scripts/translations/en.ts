@@ -6754,8 +6754,8 @@ export const EN_LABELS_DEVICE: Partial<Record<LabelKey, string>> = {
   'device.detail.recoveredNote':
     '{count} events were found by the periodic pull that push never sent. A number that keeps climbing means push cannot be relied on for this terminal — attendance is still correct, it just arrives late.',
   // Names the tab, so it matches `device.tab.health`.
-  'device.detail.driftWarning':
-    'The clock has drifted {drift}. Every scan recorded now inherits this error. Fix it under the Health & Clock tab.',
+  'device.detail.drifted':
+    'The clock is off by {drift}. Every scan recorded now carries that error.',
 
   'device.dialog.add': 'Add terminal',
   'device.dialog.description': 'The terminal is probed immediately after it is saved.',
@@ -6931,7 +6931,7 @@ export const EN_LABELS_DEVICE_HEALTH: Partial<Record<LabelKey, string>> = {
   'device.health.column.capacity': 'Read from the unit',
   'device.health.column.warnings': 'Warnings',
   'device.health.noWarnings': 'No warnings',
-  'device.health.warningCount': '{count} warnings — open to see them',
+  'device.health.warnings': 'Warnings: {count}',
   'device.health.row.fixClock': 'Fix the clock through NTP',
   'device.health.row.disableRemote': 'Turn off remote verification',
   'device.health.row.expand': 'health details',

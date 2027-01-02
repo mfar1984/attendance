@@ -6054,8 +6054,8 @@ export const LABELS = {
   'device.detail.recovered': 'Dipulihkan oleh pull',
   'device.detail.recoveredNote':
     '{count} event ditemui oleh tarikan berkala yang push tidak pernah hantar. Angka yang terus menaik bermaksud push tidak boleh diharap pada terminal ini — kehadiran masih betul, cuma lambat sampai.',
-  'device.detail.driftWarning':
-    'Jam tersasar {drift}. Setiap scan yang direkod sekarang mewarisi kesilapan ini. Betulkan di tab Kesihatan & Jam.',
+  'device.detail.drifted':
+    'Jam tersasar {drift}. Setiap scan yang direkod sekarang mewarisi kesilapan ini.',
 
   /**
    * Adding only.
@@ -6333,7 +6333,7 @@ export const LABELS = {
   'device.health.column.capacity': 'Dibaca dari unit',
   'device.health.column.warnings': 'Amaran',
   'device.health.noWarnings': 'Tiada amaran',
-  'device.health.warningCount': '{count} amaran — buka untuk melihat',
+  'device.health.warnings': 'Amaran: {count}',
   'device.health.row.fixClock': 'Betulkan jam melalui NTP',
   'device.health.row.disableRemote': 'Matikan pengesahan jauh',
   'device.health.row.expand': 'butiran kesihatan',

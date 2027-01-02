@@ -238,3 +238,9 @@
     display: none;
   }
 }
+
+/* Dialogs opened from a settings sheet take its corners. They are shared, so it is asked for here. */
+.sheet-page [role='dialog'],
+.sheet-page [role='dialog'] :is(input, select, textarea, button, div, p, span, code, pre, label) {
+  border-radius: 1px;
+}

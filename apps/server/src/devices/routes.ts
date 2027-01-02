@@ -77,7 +77,7 @@ const deviceInputSchema = z.object({
    * from here. Without the distinction there would be no way to undo an assignment.
    */
   agentId: z.number().int().positive().nullable().optional(),
-  locationId: z.number().int().positive().optional(),
+  locationId: z.number().int().positive().nullable().optional(),
   doorNo: z.coerce.number().int().min(1).default(1),
   /**
    * Whether the scheduled health sweep and the roster push consider this terminal.

@@ -31,7 +31,7 @@ export function RevealSecret({
   title: string;
   label: string;
   value: string;
-  /** What breaks if this is lost. Stated in the amber strip. */
+  /** What breaks if this is lost. Stated first. */
   note: string;
   /** How to use it, shown under the value. */
   hint?: ReactNode;
@@ -50,7 +50,7 @@ export function RevealSecret({
   return (
     <Dialog title={title} onClose={onClose}>
       <div className="space-y-3">
-        <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+        <PanelNote icon={<TriangleAlert className="size-3.5" aria-hidden />}>
           {note}
         </PanelNote>
 

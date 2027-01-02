@@ -1,5 +1,5 @@
 import { Loader2, RefreshCw } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { LabelKey } from '@attendance/shared';
@@ -25,6 +25,155 @@ export interface SheetProps {
   actions: HTMLElement | null;
 }
 
+/** The page itself: its name, its tabs, and the sheet under them. */
+export function SheetPage({
+  title,
+  help,
+  tabsLabel,
+  tabs,
+  active,
+  onTab,
+  children,
+}: {
+  title: LabelKey;
+  help: string;
+  tabsLabel: string;
+  tabs: ReadonlyArray<{ id: string; label: LabelKey; count?: number | undefined }>;
+  active: string;
+  onTab: (id: string) => void;
+  /** Given the place beside the title where the open tab draws its buttons. */
+  children: (actions: HTMLElement | null) => ReactNode;
+}): ReactNode {
+  const { t } = useLabels();
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+
+  return (
+    <div className="sheet-page">
+      <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1">
+        <h1 className="flex items-center gap-1 text-xl font-semibold text-slate-800">
+          <T k={title} />
+          <InfoTip label={t(title)} text={help} />
+        </h1>
+        <div ref={setActions} className="ml-auto flex items-center gap-2" />
+      </div>
+
+      <div
+        role="tablist"
+        aria-label={tabsLabel}
+        className="mt-1 flex gap-6 overflow-x-auto overflow-y-hidden"
+      >
+        {tabs.map(({ id, label, count }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={active === id}
+            onClick={() => onTab(id)}
+            className={cn(
+              'shrink-0 border-b-2 py-2.5 text-sm whitespace-nowrap',
+              active === id
+                ? 'border-brand-700 font-semibold text-slate-800'
+                : 'border-transparent text-slate-500 hover:text-slate-800',
+            )}
+          >
+            <T k={label} />
+            {count !== undefined && (
+              <span className="ml-1.5 font-normal text-slate-500 tabular-nums">{count}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="overflow-hidden rounded-[1px] border border-slate-200 bg-white">
+        {children(actions)}
+      </div>
+    </div>
+  );
+}
+
+/** Buttons drawn beside the page title. */
+export function SheetActions({
+  slot,
+  children,
+}: {
+  slot: HTMLElement | null;
+  children: ReactNode;
+}): ReactNode {
+  return slot === null ? null : createPortal(children, slot);
+}
+
+/** What stands over a list: what narrows it, and how to read it again. */
+export function Toolbar({
+  search,
+  onSearch,
+  placeholder,
+  refreshing,
+  onRefresh,
+  children,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+  placeholder: string;
+  refreshing: boolean;
+  onRefresh: () => void;
+  children?: ReactNode;
+}): ReactNode {
+  const { t } = useLabels();
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 pt-4 pb-3 md:px-6">
+      {children}
+      <div className="flex w-full items-center gap-1 sm:ml-auto sm:w-80">
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          className={FIELD}
+        />
+        <IconAction label={t('app.refresh')} disabled={refreshing} onClick={onRefresh}>
+          <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} aria-hidden />
+        </IconAction>
+      </div>
+    </div>
+  );
+}
+
+export type SheetState = 'ok' | 'attention' | 'bad' | 'off';
+
+const DOTS: Record<SheetState, string> = {
+  ok: 'bg-emerald-600',
+  // Hollow: it still answers. Told from a fault by its shape as well as by the word beside it.
+  attention: 'border-2 border-rose-600',
+  bad: 'bg-rose-600',
+  off: 'bg-slate-400',
+};
+
+export function Dot({ state }: { state: SheetState }): ReactNode {
+  return <span aria-hidden className={cn('inline-block size-2 shrink-0 rounded-full', DOTS[state])} />;
+}
+
+/** A dot and its word. Red only where somebody has to do something. */
+export function StateText({ state, children }: { state: SheetState; children: ReactNode }): ReactNode {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-2 whitespace-nowrap',
+        state === 'bad' && 'font-medium text-rose-700',
+        state === 'off' && 'text-slate-500',
+      )}
+    >
+      <Dot state={state} />
+      <StateWord>{children}</StateWord>
+    </span>
+  );
+}
+
+/** The stored words are in capitals for the badges other screens still draw them in. */
+export function StateWord({ children }: { children: ReactNode }): ReactNode {
+  return <span className="inline-block lowercase first-letter:uppercase">{children}</span>;
+}
+
 export function Row({
   title,
   vars,
@@ -44,7 +193,7 @@ export function Row({
 }): ReactNode {
   const { t } = useLabels();
   return (
-    <section className="grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 first:border-t-0 md:px-6 xl:grid-cols-[200px_minmax(0,1fr)]">
+    <section className="grid gap-x-6 gap-y-3 border-t border-slate-200 px-4 py-5 first:border-t-0 md:px-6 xl:grid-cols-[216px_minmax(0,1fr)]">
       <div>
         <h2 className="text-sm leading-6 font-semibold text-slate-800">
           <T k={title} {...(vars === undefined ? {} : { vars })} />
@@ -186,7 +335,7 @@ export function Fact({
   help?: string | undefined;
   value: ReactNode;
   /** Only for something measured: a dot says whether it is as it should be. */
-  state?: 'ok' | 'bad';
+  state?: 'ok' | 'bad' | undefined;
   /** Printed under the value. For a fault, not for an explanation. */
   detail?: string | undefined;
   span?: 2;
@@ -292,12 +441,15 @@ export function IconAction({
   label,
   danger = false,
   disabled,
+  expanded,
   onClick,
   children,
 }: {
   label: string;
   danger?: boolean;
   disabled?: boolean;
+  /** For one that opens and closes something. */
+  expanded?: boolean;
   onClick: () => void;
   children: ReactNode;
 }): ReactNode {
@@ -307,6 +459,7 @@ export function IconAction({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
+      aria-expanded={expanded}
       title={label}
       className={cn(
         ICON,

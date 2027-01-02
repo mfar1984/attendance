@@ -1,18 +1,10 @@
 import {
-  Activity,
-  Clock,
+  ChevronDown,
   Download,
   Eye,
   KeyRound,
-  Lock,
   Pencil,
-  Plus,
   RefreshCw,
-  Router,
-  Satellite,
-  Save,
-  Server,
-  ShieldCheck,
   ShieldOff,
   Trash2,
   TriangleAlert,
@@ -23,32 +15,31 @@ import { useNavigate, useOutletContext } from 'react-router';
 import type { ShellContext } from '../components/layout/AppShell';
 
 import { Dialog, DialogFooter, Feedback } from '../components/Dialog';
-import { SettingRow, TextControl } from '../components/ChannelForm';
-import {
-  ChipBar,
-  Detail,
-  DetailGrid,
-  ExpandButton,
-  FilterRow,
-  FormGrid,
-  KeyValue,
-  KeyValueList,
-  PanelActions,
-  PanelBody,
-  PanelCard,
-  PanelFooter,
-  PanelNote,
-  PanelSection,
-  PanelTabs,
-  RecordTable,
-  RowAction,
-  RowActions,
-  SettingsGroup,
-  SettingsStack,
-} from '../components/RecordPanel';
+import { InfoTip } from '../components/InfoTip';
+import { KeyValue, KeyValueList, PanelNote } from '../components/RecordPanel';
 import { RemoveDialog } from '../components/RemoveDialog';
 import { RevealSecret } from '../components/RevealSecret';
-import { Badge, Button, CheckCard, Field, SelectField, StatTile } from '../components/ui';
+import {
+  COLUMNS,
+  Dot,
+  FIELD,
+  Fact,
+  Field as SheetField,
+  IconAction,
+  Outcome,
+  Row,
+  SaveBar,
+  SheetActions,
+  SheetButton,
+  SheetPage,
+  SheetTable,
+  StateText,
+  StateWord,
+  Toolbar,
+  type SheetProps,
+  type SheetState,
+} from '../components/SettingsSheet';
+import { Badge, Field } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import {
   AGENT_BUILD_LABELS,
@@ -63,6 +54,7 @@ import { api } from '../lib/api';
 import { settingsApi } from '../lib/settings-api';
 import { cn } from '../lib/cn';
 import { T, TEnum, useLabels } from '../lib/translation';
+import { Spinner } from './SettingsPage';
 import {
   PROTOCOL_LABELS,
   REACHABILITY_LABELS,
@@ -309,21 +301,13 @@ const STATUS_LABELS: Record<string, LabelKey> = {
   inactive: 'app.status.inactive',
 };
 
-const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
-  online: 'success',
-  degraded: 'warning',
-  offline: 'danger',
-  unknown: 'neutral',
-  // Neutral on purpose. Switched off is a decision somebody made, not a fault to chase.
-  inactive: 'neutral',
-};
-
-const STATUS_DOT: Record<string, string> = {
-  online: 'bg-emerald-500',
-  degraded: 'bg-amber-500',
-  offline: 'bg-rose-500',
-  unknown: 'bg-slate-400',
-  inactive: 'bg-slate-300',
+const STATUS_STATES: Record<string, SheetState> = {
+  online: 'ok',
+  degraded: 'attention',
+  offline: 'bad',
+  unknown: 'off',
+  // Not a fault. Switched off is a decision somebody made, not something to chase.
+  inactive: 'off',
 };
 
 /**
@@ -355,7 +339,7 @@ function effectiveStatus(device: { status: string; active: boolean }): string {
  * stopped sending. The per-terminal serial is in the list below; this is the summary across all.
  *
  * Read from the shell's dashboard load rather than fetched again, so it is the same reading the
- * offline banner and the drift banner above the page are drawn from.
+ * alerts in the bar above the page are drawn from.
  */
 function ConnectionSummary(): ReactNode {
   const { t } = useLabels();
@@ -381,9 +365,9 @@ function ConnectionSummary(): ReactNode {
         : String(data.connectorMode);
 
   return (
-    <span
+    <p
       aria-label={t('device.summary.aria')}
-      className="mt-1 block font-mono text-[11px] text-slate-500"
+      className="border-t border-slate-200 px-4 py-3 text-[13px] text-slate-500 md:px-6"
     >
       {t('device.summary.mode', { mode })}
       {' · '}
@@ -392,7 +376,7 @@ function ConnectionSummary(): ReactNode {
         : t('device.summary.sync.at', { time: formatTime(lastSync) })}
       {' · '}
       {t('device.summary.serial', { serial })}
-    </span>
+    </p>
   );
 }
 
@@ -414,52 +398,32 @@ export function DevicesPage(): ReactNode {
   useEffect(reloadCount, [reloadCount]);
 
   return (
-    <PanelCard
-      title={<T k="device.title" />}
-      subtitle={
-        <>
-          <T k="device.subtitle" />
-          <ConnectionSummary />
-        </>
-      }
+    <SheetPage
+      title="device.title"
+      help={t('device.subtitle')}
+      tabsLabel={t('device.tabs.aria')}
+      active={tab}
+      onTab={setTab}
+      tabs={[
+        { id: 'list', label: 'device.tab.list', count: count ?? undefined },
+        /*
+         * Connectors sit on the device screen rather than under Integrations, because whoever
+         * may add a terminal is whoever may add the machine that reaches it — which is also why
+         * the routes reuse `settings.devices` instead of inventing a permission no role holds.
+         */
+        { id: 'connector', label: 'agent.tab' },
+        /* Last: it is set up once per site and rarely opened again. */
+        { id: 'connection', label: 'device.tab.connection' },
+      ]}
     >
-      <PanelTabs
-        label={t('device.tabs.aria')}
-        active={tab}
-        onChange={setTab}
-        tabs={[
-          {
-            id: 'list',
-            label: <T k="device.tab.list" />,
-            labelText: t('device.tab.list'),
-            icon: <Router className="size-4" aria-hidden />,
-            count: count ?? undefined,
-          },
-          /*
-           * Connectors sit on the device screen rather than under Integrations, because whoever
-           * may add a terminal is whoever may add the machine that reaches it — which is also why
-           * the routes reuse `settings.devices` instead of inventing a permission no role holds.
-           */
-          {
-            id: 'connector',
-            label: <T k="agent.tab" />,
-            labelText: t('agent.tab'),
-            icon: <Server className="size-4" aria-hidden />,
-          },
-          /* Last: it is set up once per site and rarely opened again. */
-          {
-            id: 'connection',
-            label: <T k="device.tab.connection" />,
-            labelText: t('device.tab.connection'),
-            icon: <Satellite className="size-4" aria-hidden />,
-          },
-        ]}
-      />
-
-      {tab === 'list' && <ListPanel onChanged={reloadCount} />}
-      {tab === 'connection' && <ConnectionPanel />}
-      {tab === 'connector' && <ConnectorPanel />}
-    </PanelCard>
+      {(actions) => (
+        <>
+          {tab === 'list' && <ListPanel actions={actions} onChanged={reloadCount} />}
+          {tab === 'connector' && <ConnectorPanel actions={actions} />}
+          {tab === 'connection' && <ConnectionPanel actions={actions} />}
+        </>
+      )}
+    </SheetPage>
   );
 }
 
@@ -495,12 +459,11 @@ function ProblemText({ message }: { message: string }): ReactNode {
   );
 }
 
-function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
+function ListPanel({ actions, onChanged }: SheetProps & { onChanged: () => void }): ReactNode {
   const { t } = useLabels();
   const { can } = useAuth();
   const navigate = useNavigate();
   const [rows, setRows] = useState<DeviceRow[]>([]);
-  const [loadedAt, setLoadedAt] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -541,7 +504,6 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
     setLoading(true);
     try {
       setRows(await api.get<DeviceRow[]>('/api/devices'));
-      setLoadedAt(new Date().toISOString());
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('device.error.load'));
@@ -624,16 +586,20 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
       const result = await api.post<{ stored: number; duplicates: number; error?: string }>(
         `/api/devices/${String(row.id)}/sync`,
       );
-      setNotice(
-        result.error !== undefined
-          ? t('device.sync.failed', { name: row.name, error: result.error })
-          : t('device.sync.done', {
-              name: row.name,
-              stored: result.stored,
-              duplicates: result.duplicates,
-            }),
-      );
+      if (result.error === undefined) {
+        setNotice(
+          t('device.sync.done', {
+            name: row.name,
+            stored: result.stored,
+            duplicates: result.duplicates,
+          }),
+        );
+      }
       await load();
+      // After the reload, which clears whatever was reported before it.
+      if (result.error !== undefined) {
+        setError(t('device.sync.failed', { name: row.name, error: result.error }));
+      }
       onChanged();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('device.error.sync'));
@@ -689,525 +655,230 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
 
   return (
     <>
-      <PanelSection
-        title={<T k="device.list.count" vars={{ count: rows.length }} />}
-        subtitle={<T k="device.list.subtitle" />}
-        action={
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={() => void recheck()} disabled={checking || loading}>
-              <Activity className={checking ? 'size-4 animate-pulse' : 'size-4'} aria-hidden />
-              <T k={checking ? 'device.live.checking' : 'device.health.recheck'} />
-            </Button>
-            {can('settings.devices', 'create') && (
-              <Button onClick={() => setAdding(true)}>
-                <Plus className="size-4" aria-hidden />
-                <T k="device.list.add" />
-              </Button>
-            )}
-          </div>
-        }
-      />
+      <SheetActions slot={actions}>
+        <SheetButton busy={checking} disabled={loading} onClick={() => void recheck()}>
+          <T k={checking ? 'device.live.checking' : 'device.health.recheck'} />
+        </SheetButton>
+        {can('settings.devices', 'create') && (
+          <SheetButton tone="primary" onClick={() => setAdding(true)}>
+            <T k="device.list.add" />
+          </SheetButton>
+        )}
+      </SheetActions>
 
-      <ChipBar
-        active={statusFilter}
-        onChange={setStatusFilter}
-        chips={STATUS_CHIPS.map((status) => ({
-          id: status,
-          label: <TEnum k={STATUS_LABELS[status]} fallback={status} />,
-          count: counts[status] ?? 0,
-          dot: STATUS_DOT[status] ?? 'bg-slate-400',
-        }))}
-      />
+      <Outcome error={error} notice={notice} />
 
-      <FilterRow
+      <Toolbar
         search={search}
         onSearch={setSearch}
         placeholder={t('device.list.search')}
-        dirty={search.length > 0 || statusFilter !== undefined}
-        onReset={() => {
-          setSearch('');
-          setStatusFilter(undefined);
-        }}
-      />
-
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      <RecordTable
-        framed
-        loading={loading}
-        rowCount={filtered.length}
-        empty={<T k="device.list.empty" />}
-        columns={[
-          { header: <T k="device.column.name" /> },
-          { header: <T k="device.column.address" />, width: 'w-52' },
-          { header: <T k="device.column.clock" />, width: 'w-20', align: 'right' },
-          { header: <T k="device.column.enrolled" />, width: 'w-24', align: 'right' },
-          { header: <T k="device.column.serial" />, width: 'w-28' },
-          { header: <T k="device.column.seen" />, width: 'w-40' },
-          { header: <T k="panel.column.status" />, width: 'w-32' },
-          { header: <T k="panel.column.actions" />, width: 'w-32', align: 'right' },
-        ]}
-      >
-        {filtered.map((row) => {
-          const expanded = open === row.id;
-          const drift = row.clockDriftS;
-          const drifting = drift !== null && Math.abs(drift) > 30;
-          const state = effectiveStatus(row);
-          /*
-            The first reason removal is refused, which is both the tooltip and the disabled test.
-            Reading the absence of a blocker rather than the `removable` flag beside it keeps one
-            rule on this side too — two tests for one question are two that can disagree.
-          */
-          const removeBlocker = row.removal.blockers[0];
-          const check = health.get(row.id);
-          const warnings = check?.warnings ?? [];
-          const remoteCheckOn = warnings.some(
-            (warning) => warning.key === 'device.warning.remoteCheck',
-          );
-          const ntpReason = why(row, DriverOperation.configureNtp);
-
-          return (
-            <Fragment key={row.id}>
-              <tr
-                className={cn(
-                  'border-b border-slate-100',
-                  expanded ? 'bg-slate-50' : 'hover:bg-slate-50/70',
-                  // Rose for a unit that is down, amber for one that answers but needs a look.
-                  !expanded && state === 'offline' && 'bg-rose-50/40',
-                  !expanded && state === 'degraded' && 'bg-amber-50/40',
-                  /*
-                    A deactivated row is dimmed rather than tinted. Tint means "look at this";
-                    this one has already been dealt with, and it is only still listed so it can
-                    be found and switched back on.
-                  */
-                  !expanded && state === 'inactive' && 'opacity-60',
-                )}
-              >
-                <td className="px-5 py-2.5">
-                  <span className="block font-medium text-slate-800">{row.name}</span>
-                  {/*
-                    The manufacturer sits with the model rather than in its own column. On a
-                    site running two brands it is the first thing needed to read the rest of
-                    the row — a drift figure and a serial number mean different things per
-                    vendor — but it does not earn a ninth column in a table this wide.
-                  */}
-                  <span className="block text-[11px] text-slate-400">
-                    <span className="font-semibold uppercase">
-                      <TEnum k={VENDOR_LABELS[row.vendor]} fallback={row.vendor} />
-                    </span>
-                    {' · '}
-                    {row.model ?? t('device.row.unknownModel')}
-                    {row.location !== null && ` · ${row.location.name}`}
-                  </span>
-                </td>
-                <td className="px-2 py-2.5 font-mono text-xs text-slate-600">
-                  {/*
-                    A scheme and a port only where they describe how the unit is reached. On a
-                    callback protocol the row used to read `https://192.168.0.22:443` from stored
-                    defaults nothing ever uses, which reads as an address somebody should be able
-                    to open. The serial is shown instead, because that is the identity there — and
-                    its absence is why such a terminal records nothing.
-                  */}
-                  {usesStoredCredentials(row.protocol) ? (
-                    <>
-                      {row.useHttps ? 'https' : 'http'}://{row.host}:{row.port}
-                    </>
-                  ) : (
-                    <>
-                      {row.host}
-                      {/*
-                        The missing serial is only a problem for a terminal that is supposed to be
-                        recording. On a deactivated one it is a warning about a consequence that
-                        cannot happen, which is noise competing with the warnings that matter.
-                      */}
-                      {row.serialNumber === null && row.active ? (
-                        <span className="mt-0.5 flex items-center gap-1 font-sans text-[11px] font-medium text-amber-700">
-                          <TriangleAlert className="size-3 shrink-0" aria-hidden />
-                          <T k="device.row.noSerial" />
-                        </span>
-                      ) : row.serialNumber === null ? (
-                        <span className="mt-0.5 block text-[11px] text-slate-300">—</span>
-                      ) : (
-                        <span className="mt-0.5 block text-[11px] text-slate-400">
-                          {row.serialNumber}
-                        </span>
-                      )}
-                    </>
-                  )}
-                  {/*
-                    On a callback protocol this address is where the unit was last seen, not
-                    how it is reached — the terminal dials out to us. Saying so here is what
-                    stops somebody at a remote site trying to open a firewall inwards to fix a
-                    terminal that never needed it.
-                  */}
-                  {reachabilityOf(row.protocol) === 'outbound' && (
-                    <span className="mt-0.5 block font-sans text-[10px] font-semibold tracking-wide text-slate-400 uppercase">
-                      <TEnum
-                        k={REACHABILITY_LABELS[reachabilityOf(row.protocol)]}
-                        fallback={row.protocol}
-                      />
-                    </span>
-                  )}
-                  {/*
-                    Who reaches it, when it is not this server. The address above is then the one
-                    the connector dials on its own LAN, and a connector that has not enrolled is why
-                    such a terminal reads as offline — not anything wrong with the unit.
-                  */}
-                  {row.agent !== null && (
-                    <span
-                      className={cn(
-                        'mt-0.5 flex items-center gap-1 font-sans text-[11px]',
-                        row.agent.status === 'active' ? 'text-slate-500' : 'text-amber-700',
-                      )}
-                    >
-                      <Satellite className="size-3 shrink-0" aria-hidden />
-                      <T k="device.row.viaAgent" vars={{ agent: row.agent.name }} />
-                      {row.agent.status !== 'active' && (
-                        <>
-                          {' · '}
-                          <TEnum k={AGENT_STATUS_LABELS[row.agent.status]} fallback={row.agent.status} />
-                        </>
-                      )}
-                    </span>
-                  )}
-                </td>
-                <td className="px-2 py-2.5 text-right font-mono text-xs tabular-nums">
-                  {drift === null ? (
-                    <span className="text-slate-300">—</span>
-                  ) : (
-                    <span className={drifting ? 'font-semibold text-amber-700' : 'text-slate-600'}>
-                      {drift > 0 ? '+' : ''}
-                      {drift}s
-                    </span>
-                  )}
-                </td>
-                {/*
-                  Two numbers of different kinds, and the first is certainly not from the terminal.
-
-                  It counts `device_enrolments` rows — people this system has on record for this
-                  unit. The second is `Device.faceCapacity`, which is the ceiling this system
-                  enforces and whose provenance is mixed: `health.ts` writes it from
-                  `driver.identity.capacity()`, so ISAPI fills it from the unit's own
-                  `FDRecordDataMaxNum` while the ZKTeco driver answers from its datasheet constant,
-                  and a row nothing has probed still holds the schema default. A probed row and a
-                  never-probed row look identical here, so this cell cannot claim either way.
-
-                  Under one word, `3/1500` and `0/3000` read as one measurement of a terminal, and
-                  the zero read as an empty unit rather than as nobody being assigned to it.
-
-                  The figures stay, because this pair is exactly what `assertCapacity` in
-                  `staff/sync.ts` compares to refuse the next enrolment. The header names the
-                  second one as a limit, the limit is dimmed so the eye reads the count first, and
-                  the expanded row below says what each one is.
-                */}
-                <td className="px-2 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600">
-                  {row.enrolled}
-                  <span className="text-slate-400">/{row.faceCapacity}</span>
-                </td>
-                <td className="px-2 py-2.5 font-mono text-xs tabular-nums text-slate-500">
-                  {row.syncState === null ? '—' : `#${row.syncState.lastSerialNo}`}
-                </td>
-                <td className="px-2 py-2.5 text-xs whitespace-nowrap text-slate-500">
-                  {row.lastSeenAt === null
-                    ? t('device.row.neverSeen')
-                    : formatDateTime(row.lastSeenAt)}
-                </td>
-                <td className="px-2 py-2.5">
-                  <Badge tone={STATUS_TONES[state] ?? 'neutral'} className="uppercase">
-                    <TEnum k={STATUS_LABELS[state]} fallback={state} />
-                  </Badge>
-                  {/* Only after a check: a count of warnings nobody has measured would be a guess. */}
-                  {warnings.length > 0 && (
-                    <span className="mt-1 block text-[11px] font-medium text-amber-700">
-                      <T k="device.health.warningCount" vars={{ count: warnings.length }} />
-                    </span>
-                  )}
-                </td>
-                <td className="px-2 py-2.5 pr-4">
-                  <RowActions>
-                    <RowAction
-                      icon={<Pencil className="size-4" aria-hidden />}
-                      label={t('device.row.edit')}
-                      tone="edit"
-                      disabled={busy}
-                      // To the editor page, not a dialog. Seven tabs of terminal settings
-                      // need the viewport, and a dialog would hide the group whose
-                      // control is being changed. Open to a viewer too: each tab there
-                      // gates its own writes, and the live readings are worth seeing.
-                      onClick={() => void navigate(`/tetapan/peranti/${String(row.id)}`)}
-                    />
-                    {/*
-                      Offered only where the driver can do it. Both were drawn for every row and
-                      answered with an error, or silently did nothing, on a terminal that pushes
-                      its own scans or sits behind a connector.
-                    */}
-                    {maySync && canDo(row, DriverOperation.pullEvents) && (
-                      <RowAction
-                        icon={<RefreshCw className="size-4" aria-hidden />}
-                        label={t('device.row.sync')}
-                        tone="edit"
-                        disabled={busy}
-                        onClick={() => void syncNow(row)}
-                      />
-                    )}
-                    {mayImport && canDo(row, DriverOperation.listPeople) && (
-                      <RowAction
-                        icon={<Download className="size-4" aria-hidden />}
-                        label={t('device.row.importUsers')}
-                        tone="view"
-                        disabled={busy}
-                        onClick={() => void importUsers(row)}
-                      />
-                    )}
-                    {mayRemove && (
-                      <RowAction
-                        icon={<Trash2 className="size-4" aria-hidden />}
-                        label={
-                          removeBlocker === undefined
-                            ? t('device.row.remove')
-                            : t(removeBlocker.key, removeBlocker.vars)
-                        }
-                        tone="danger"
-                        disabled={busy || removeBlocker !== undefined}
-                        onClick={() => setRemoving(row)}
-                      />
-                    )}
-                    <ExpandButton
-                      expanded={expanded}
-                      onClick={() => setOpen(expanded ? null : row.id)}
-                      label={t('device.row.expand')}
-                    />
-                  </RowActions>
-                </td>
-              </tr>
-
-              {expanded && (
-                <tr className="border-b border-slate-200 bg-slate-50">
-                  <td colSpan={8} className="px-5 py-3">
-                    <DetailGrid>
-                      <Detail label={<T k="device.detail.model" />} value={row.model ?? '—'} />
-                      <Detail
-                        label={<T k="device.detail.firmware" />}
-                        value={row.firmware ?? '—'}
-                        mono
-                      />
-                      <Detail
-                        label={<T k="device.detail.serial" />}
-                        value={row.serialNumber ?? '—'}
-                        mono
-                      />
-                      <Detail
-                        label={<T k="device.detail.mac" />}
-                        value={row.macAddress ?? '—'}
-                        mono
-                      />
-                      <Detail
-                        label={<T k="device.detail.location" />}
-                        value={row.location?.name ?? '—'}
-                      />
-                      {/* The terminal's own `timeMode` value, shown as it stores it. */}
-                      <Detail
-                        label={<T k="device.detail.clockMode" />}
-                        value={row.clockMode ?? '—'}
-                        mono
-                      />
-                      <Detail
-                        label={<T k="device.detail.lastSync" />}
-                        value={
-                          row.syncState?.lastSyncAt === null ||
-                          row.syncState?.lastSyncAt === undefined
-                            ? t('device.row.neverSeen')
-                            : formatDateTime(row.syncState.lastSyncAt)
-                        }
-                      />
-                      <Detail
-                        label={<T k="device.detail.lastPush" />}
-                        value={
-                          row.syncState?.lastPushAt === null ||
-                          row.syncState?.lastPushAt === undefined
-                            ? t('device.row.neverSeen')
-                            : formatDateTime(row.syncState.lastPushAt)
-                        }
-                      />
-                      <Detail
-                        label={<T k="device.detail.recovered" />}
-                        value={String(row.syncState?.recoveredByPull ?? 0)}
-                      />
-                      {/*
-                        Where the column's two figures come from, in the one place somebody opens
-                        to ask about this terminal.
-
-                        In the expanded row rather than a tooltip on the cell: this is what decides
-                        whether `0/3000` is read as an empty terminal, and a caveat that appears
-                        only on hover is one that gets acted on without being read.
-                      */}
-                      <Detail
-                        label={<T k="device.detail.enrolled" />}
-                        value={
-                          <T
-                            k="device.detail.enrolled.source"
-                            vars={{ enrolled: row.enrolled, capacity: row.faceCapacity }}
-                          />
-                        }
-                      />
-                    </DetailGrid>
-
-                    {row.lastError !== null && (
-                      <PanelNote tone="danger" className="mt-3">
-                        <ProblemText message={row.lastError} />
-                      </PanelNote>
-                    )}
-
-                    {/*
-                      What the last "check now" read from the unit itself, kept apart from the
-                      stored figures above so a live reading is never mistaken for a record.
-                    */}
-                    <div className="mt-3 rounded-md border border-slate-200 bg-white px-3 py-2.5">
-                      <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                        <T k="device.live.title" />
-                      </p>
-
-                      {check === undefined ? (
-                        <p className="mt-1 text-xs text-slate-500">
-                          <T k="device.live.hint" />
-                        </p>
-                      ) : check.error !== undefined ? (
-                        <p className="mt-1 text-xs text-rose-700">
-                          <ProblemText message={check.error} />
-                        </p>
-                      ) : (
-                        <>
-                          <p className="mt-1 text-xs text-slate-600">
-                            <T
-                              k="device.live.reading"
-                              vars={{
-                                drift:
-                                  check.clockDriftSeconds === null
-                                    ? '—'
-                                    : `${String(check.clockDriftSeconds)}s`,
-                                mode: check.clockMode ?? '—',
-                                enrolled: check.enrolled ?? '—',
-                              }}
-                            />
-                          </p>
-                          {warnings.length === 0 ? (
-                            <p className="mt-1 text-xs text-emerald-700">
-                              <T k="device.health.noWarnings" />
-                            </p>
-                          ) : (
-                            <ul className="mt-1.5 space-y-1.5">
-                              {warnings.map((warning) => (
-                                <li
-                                  key={warning.key}
-                                  className="flex items-start gap-1.5 text-xs text-amber-800"
-                                >
-                                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                                  <T k={warning.key} vars={warning.vars} />
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </>
-                      )}
-
-                      {/*
-                        The two fixes this screen can apply, with their names written out. They
-                        were icons in a second table; here they sit beside what they fix.
-                      */}
-                      {((mayFixClock && !undeclared(row, DriverOperation.configureNtp)) ||
-                        (mayEdit && remoteCheckOn)) && (
-                        <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
-                          {mayFixClock && !undeclared(row, DriverOperation.configureNtp) && (
-                            <>
-                              <div className="w-56">
-                                <Field
-                                  label={<T k="device.health.ntp" />}
-                                  value={ntpHost}
-                                  onChange={(event) => setNtpHost(event.target.value)}
-                                />
-                              </div>
-                              <Button
-                                variant="ghost"
-                                disabled={busy || ntpHost.trim() === '' || ntpReason !== null}
-                                onClick={() => void fixClock(row)}
-                              >
-                                <Clock className="size-4" aria-hidden />
-                                <T k="device.health.row.fixClock" />
-                              </Button>
-                            </>
-                          )}
-                          {mayEdit && remoteCheckOn && (
-                            <Button
-                              variant="ghost"
-                              disabled={busy}
-                              onClick={() => void disableRemoteCheck(row)}
-                            >
-                              <ShieldOff className="size-4" aria-hidden />
-                              <T k="device.health.row.disableRemote" />
-                            </Button>
-                          )}
-                          {ntpReason !== null && (
-                            <p className="basis-full text-[11px] text-slate-500">
-                              <T k={ntpReason.key} vars={ntpReason.vars} />
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/*
-                      A climbing recovery count is the visible symptom of push being
-                      dropped. Nothing else reports it: events still arrive, just late.
-                    */}
-                    {(row.syncState?.recoveredByPull ?? 0) > 0 && (
-                      <PanelNote className="mt-3">
-                        <T
-                          k="device.detail.recoveredNote"
-                          vars={{ count: row.syncState?.recoveredByPull ?? 0 }}
-                        />
-                      </PanelNote>
-                    )}
-
-                    {drifting && (
-                      <PanelNote
-                        tone="warn"
-                        className="mt-3"
-                        icon={<TriangleAlert className="size-3.5" aria-hidden />}
-                      >
-                        {/* The sign is part of the reading, so it travels with the number. */}
-                        <T
-                          k="device.detail.driftWarning"
-                          vars={{ drift: `${drift > 0 ? '+' : ''}${String(drift)}s` }}
-                        />
-                      </PanelNote>
-                    )}
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          );
-        })}
-      </RecordTable>
-
-      <PanelFooter
-        shown={filtered.length}
-        total={rows.length}
-        page={1}
-        pageSize={Math.max(1, rows.length)}
-        pageSizes={[Math.max(1, rows.length)]}
-        generatedAt={loadedAt}
-        loading={loading}
-        onPage={() => undefined}
-        onPageSize={() => undefined}
+        refreshing={loading}
         onRefresh={() => {
           void load();
           onChanged();
         }}
-      />
+      >
+        <div className="-ml-2.5 flex flex-wrap gap-1">
+          {STATUS_CHIPS.map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={statusFilter === status}
+              onClick={() => setStatusFilter(statusFilter === status ? undefined : status)}
+              className={cn(
+                'inline-flex h-9 items-center gap-2 rounded-[1px] px-2.5 text-[13px] whitespace-nowrap',
+                statusFilter === status
+                  ? 'bg-slate-200/70 font-medium text-slate-900'
+                  : 'text-slate-600 hover:bg-slate-100',
+              )}
+            >
+              <Dot state={STATUS_STATES[status] ?? 'off'} />
+              <StateWord>
+                <TEnum k={STATUS_LABELS[status]} fallback={status} />
+              </StateWord>
+              <span className="text-slate-500 tabular-nums">{counts[status] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+      </Toolbar>
+
+      <div className="px-4 pb-4 md:px-6">
+        {filtered.length === 0 ? (
+          loading ? (
+            <Spinner />
+          ) : (
+            <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">
+              <T k="device.list.empty" />
+            </p>
+          )
+        ) : (
+          <SheetTable
+            columns={[
+              { label: 'device.column.name' },
+              { label: 'device.column.address' },
+              { label: 'device.column.clock', className: 'w-20' },
+              { label: 'device.column.enrolled', className: 'w-32' },
+              { label: 'device.column.seen', className: 'w-44' },
+              { label: 'panel.column.status', className: 'w-36' },
+              { label: 'panel.column.actions', className: 'w-36 text-right' },
+            ]}
+          >
+            {filtered.map((row) => {
+              const expanded = open === row.id;
+              const drift = row.clockDriftS;
+              const state = effectiveStatus(row);
+              /*
+                The first reason removal is refused, which is both the tooltip and the disabled
+                test. Reading the absence of a blocker rather than the `removable` flag beside it
+                keeps one rule on this side too.
+              */
+              const removeBlocker = row.removal.blockers[0];
+              const warnings = health.get(row.id)?.warnings ?? [];
+
+              return (
+                <Fragment key={row.id}>
+                  <tr
+                    className={cn(
+                      'align-top',
+                      /*
+                        A deactivated row is dimmed: it has already been dealt with, and is only
+                        still listed so it can be found and switched back on.
+                      */
+                      state === 'inactive' && 'opacity-60',
+                    )}
+                  >
+                    <td className="min-w-48">
+                      <span className="block text-sm font-medium">{row.name}</span>
+                      {/*
+                        The manufacturer sits with the model rather than in its own column. On a
+                        site running two brands it is the first thing needed to read the rest of
+                        the row, but it does not earn a column of its own.
+                      */}
+                      <span className="block text-slate-500">
+                        <TEnum k={VENDOR_LABELS[row.vendor]} fallback={row.vendor} />
+                        {row.model !== null && ` · ${row.model}`}
+                        {row.location !== null && ` · ${row.location.name}`}
+                      </span>
+                    </td>
+                    <td className="min-w-44">
+                      <AddressCell row={row} />
+                    </td>
+                    <td
+                      className={cn(
+                        'whitespace-nowrap tabular-nums',
+                        isDrifting(drift) && 'font-medium text-rose-700',
+                      )}
+                    >
+                      {drift === null ? '—' : signed(drift)}
+                    </td>
+                    {/*
+                      Two numbers of different kinds: people this system has on record for the unit,
+                      and the ceiling it enforces. They are shown together because this pair is what
+                      `assertCapacity` in `staff/sync.ts` compares to refuse the next enrolment. The
+                      row's details say where each one comes from.
+                    */}
+                    <td className="whitespace-nowrap tabular-nums">
+                      {row.enrolled} <span className="text-slate-500">/ {row.faceCapacity}</span>
+                    </td>
+                    <td className="whitespace-nowrap tabular-nums">
+                      {row.lastSeenAt === null
+                        ? t('device.row.neverSeen')
+                        : formatDateTime(row.lastSeenAt)}
+                    </td>
+                    <td>
+                      <StateText state={STATUS_STATES[state] ?? 'off'}>
+                        <TEnum k={STATUS_LABELS[state]} fallback={state} />
+                      </StateText>
+                      {/* Only after a check: a count nobody has measured would be a guess. */}
+                      {warnings.length > 0 && (
+                        <span className="block text-rose-700">
+                          <T k="device.health.warnings" vars={{ count: warnings.length }} />
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <span className="flex justify-end">
+                        <IconAction
+                          label={t('device.row.edit')}
+                          disabled={busy}
+                          // To the editor page, not a dialog: its tabs of terminal settings need the
+                          // viewport. Open to a viewer too; each tab there gates its own writes.
+                          onClick={() => void navigate(`/tetapan/peranti/${String(row.id)}`)}
+                        >
+                          <Pencil className="size-4" aria-hidden />
+                        </IconAction>
+                        {/* Offered only where the driver can do it. */}
+                        {maySync && canDo(row, DriverOperation.pullEvents) && (
+                          <IconAction
+                            label={t('device.row.sync')}
+                            disabled={busy}
+                            onClick={() => void syncNow(row)}
+                          >
+                            <RefreshCw className="size-4" aria-hidden />
+                          </IconAction>
+                        )}
+                        {mayImport && canDo(row, DriverOperation.listPeople) && (
+                          <IconAction
+                            label={t('device.row.importUsers')}
+                            disabled={busy}
+                            onClick={() => void importUsers(row)}
+                          >
+                            <Download className="size-4" aria-hidden />
+                          </IconAction>
+                        )}
+                        {mayRemove && (
+                          <IconAction
+                            danger
+                            label={
+                              removeBlocker === undefined
+                                ? t('device.row.remove')
+                                : t(removeBlocker.key, removeBlocker.vars)
+                            }
+                            disabled={busy || removeBlocker !== undefined}
+                            onClick={() => setRemoving(row)}
+                          >
+                            <Trash2 className="size-4" aria-hidden />
+                          </IconAction>
+                        )}
+                        <IconAction
+                          label={t(expanded ? 'panel.expand.close' : 'panel.expand.open', {
+                            label: t('device.row.expand'),
+                          })}
+                          expanded={expanded}
+                          onClick={() => setOpen(expanded ? null : row.id)}
+                        >
+                          <ChevronDown
+                            className={cn('size-4', expanded && 'rotate-180')}
+                            aria-hidden
+                          />
+                        </IconAction>
+                      </span>
+                    </td>
+                  </tr>
+
+                  {expanded && (
+                    <tr className="bg-slate-50">
+                      <td colSpan={7} className="px-4!">
+                        <TerminalDetails
+                          row={row}
+                          check={health.get(row.id)}
+                          busy={busy}
+                          ntpHost={ntpHost}
+                          onNtpHost={setNtpHost}
+                          onFixClock={mayFixClock ? () => void fixClock(row) : null}
+                          onDisableRemote={mayEdit ? () => void disableRemoteCheck(row) : null}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </SheetTable>
+        )}
+      </div>
+
+      <ConnectionSummary />
 
       {adding && (
         <DeviceDialog
@@ -1282,6 +953,225 @@ function ListPanel({ onChanged }: { onChanged: () => void }): ReactNode {
         />
       )}
     </>
+  );
+}
+
+/** Past this a scan is filed at a time somebody would dispute. */
+function isDrifting(drift: number | null): drift is number {
+  return drift !== null && Math.abs(drift) > 30;
+}
+
+/** The sign is part of the reading, so it travels with the number. */
+function signed(seconds: number): string {
+  return `${seconds > 0 ? '+' : ''}${String(seconds)}s`;
+}
+
+/**
+ * How a terminal is reached, or how it is known.
+ *
+ * A scheme and a port only where they describe how the unit is reached. On a callback protocol
+ * the terminal dials out, so its address is only where it was last seen; the serial is shown
+ * beside it, because that is its identity there — and its absence is why such a terminal records
+ * nothing.
+ */
+function AddressCell({ row }: { row: DeviceRow }): ReactNode {
+  const viaAgent = row.agent;
+  return (
+    <>
+      <span className="block whitespace-nowrap">
+        {usesStoredCredentials(row.protocol)
+          ? `${row.useHttps ? 'https' : 'http'}://${row.host}:${String(row.port)}`
+          : row.host}
+      </span>
+      {!usesStoredCredentials(row.protocol) &&
+        (row.serialNumber !== null ? (
+          <span className="block text-slate-500">{row.serialNumber}</span>
+        ) : (
+          // On a deactivated terminal this would warn of a consequence that cannot happen.
+          row.active && (
+            <span className="block text-rose-700">
+              <T k="device.row.noSerial" />
+            </span>
+          )
+        ))}
+      {/* Said so that nobody opens a firewall inwards for a terminal that never needed it. */}
+      {reachabilityOf(row.protocol) === 'outbound' && (
+        <span className="block text-slate-500">
+          <TEnum k={REACHABILITY_LABELS[reachabilityOf(row.protocol)]} fallback={row.protocol} />
+        </span>
+      )}
+      {/*
+        Who reaches it, when it is not this server. A connector that has not enrolled is why such a
+        terminal reads as offline — not anything wrong with the unit.
+      */}
+      {viaAgent !== null && (
+        <span
+          className={cn('block', viaAgent.status === 'active' ? 'text-slate-500' : 'text-rose-700')}
+        >
+          <T k="device.row.viaAgent" vars={{ agent: viaAgent.name }} />
+          {viaAgent.status !== 'active' && (
+            <>
+              {' · '}
+              <span className="lowercase">
+                <TEnum k={AGENT_STATUS_LABELS[viaAgent.status]} fallback={viaAgent.status} />
+              </span>
+            </>
+          )}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * Everything known about one terminal, what the last "check now" read from it, and the two
+ * faults this screen can put right itself.
+ */
+function TerminalDetails({
+  row,
+  check,
+  busy,
+  ntpHost,
+  onNtpHost,
+  onFixClock,
+  onDisableRemote,
+}: {
+  row: DeviceRow;
+  check: DeviceHealth | undefined;
+  busy: boolean;
+  ntpHost: string;
+  onNtpHost: (value: string) => void;
+  /** Null where the account may not do it. */
+  onFixClock: (() => void) | null;
+  onDisableRemote: (() => void) | null;
+}): ReactNode {
+  const { t } = useLabels();
+  const sync = row.syncState;
+  const at = (value: string | null | undefined): string =>
+    value === null || value === undefined ? t('device.row.neverSeen') : formatDateTime(value);
+  const warnings = check?.warnings ?? [];
+  const remoteCheckOn = warnings.some((warning) => warning.key === 'device.warning.remoteCheck');
+  const ntpReason = why(row, DriverOperation.configureNtp);
+  const fixClock = undeclared(row, DriverOperation.configureNtp) ? null : onFixClock;
+  const disableRemote = remoteCheckOn ? onDisableRemote : null;
+
+  return (
+    <div className="space-y-4 py-2">
+      {row.lastError !== null && (
+        <div role="alert" className="border-l-2 border-rose-600 pl-2.5 text-rose-700">
+          <ProblemText message={row.lastError} />
+        </div>
+      )}
+      {isDrifting(row.clockDriftS) && (
+        <p className="border-l-2 border-rose-600 pl-2.5 text-rose-700">
+          <T k="device.detail.drifted" vars={{ drift: signed(row.clockDriftS) }} />
+        </p>
+      )}
+
+      <div className={COLUMNS}>
+        <Fact label="device.detail.model" value={row.model ?? '—'} />
+        <Fact label="device.detail.serial" value={row.serialNumber ?? '—'} />
+        <Fact label="device.detail.location" value={row.location?.name ?? '—'} />
+        <Fact label="device.detail.firmware" value={row.firmware ?? '—'} />
+        <Fact label="device.detail.mac" value={row.macAddress ?? '—'} />
+        {/* The terminal's own `timeMode` value, shown as it stores it. */}
+        <Fact label="device.detail.clockMode" value={row.clockMode ?? '—'} />
+        <Fact label="device.detail.lastSync" value={at(sync?.lastSyncAt)} />
+        <Fact label="device.detail.lastPush" value={at(sync?.lastPushAt)} />
+        {/*
+          A climbing recovery count is the visible symptom of push being dropped. Nothing else
+          reports it: events still arrive, just late.
+        */}
+        <Fact
+          label="device.detail.recovered"
+          help={
+            (sync?.recoveredByPull ?? 0) > 0
+              ? t('device.detail.recoveredNote', { count: sync?.recoveredByPull ?? 0 })
+              : undefined
+          }
+          value={String(sync?.recoveredByPull ?? 0)}
+        />
+        <Fact
+          label="device.detail.enrolled"
+          help={t('device.detail.enrolled.source', {
+            enrolled: row.enrolled,
+            capacity: row.faceCapacity,
+          })}
+          value={`${String(row.enrolled)} / ${String(row.faceCapacity)}`}
+        />
+        <Fact
+          label="device.column.serial"
+          value={sync === null ? '—' : `#${sync.lastSerialNo}`}
+        />
+        {/* Kept apart from the stored figures, so a live reading is never taken for a record. */}
+        <Fact
+          label="device.live.title"
+          help={t('device.live.hint')}
+          value={
+            check === undefined || check.error !== undefined
+              ? '—'
+              : t('device.live.reading', {
+                  drift:
+                    check.clockDriftSeconds === null ? '—' : `${String(check.clockDriftSeconds)}s`,
+                  mode: check.clockMode ?? '—',
+                  enrolled: check.enrolled ?? '—',
+                })
+          }
+        />
+      </div>
+
+      {check?.error !== undefined && check.error !== row.lastError && (
+        <div role="alert" className="border-l-2 border-rose-600 pl-2.5 text-rose-700">
+          <ProblemText message={check.error} />
+        </div>
+      )}
+      {warnings.length > 0 && (
+        <ul className="space-y-1 border-l-2 border-rose-600 pl-2.5 text-rose-700">
+          {warnings.map((warning) => (
+            <li key={warning.key}>
+              <T k={warning.key} vars={warning.vars} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {(fixClock !== null || disableRemote !== null) && (
+        <div className={cn(COLUMNS, 'items-end border-t border-slate-200 pt-4')}>
+          {fixClock !== null && (
+            <>
+              <SheetField
+                id={`ntp-${String(row.id)}`}
+                label="device.health.ntp"
+                {...(ntpReason === null ? {} : { help: t(ntpReason.key, ntpReason.vars) })}
+              >
+                <input
+                  id={`ntp-${String(row.id)}`}
+                  value={ntpHost}
+                  onChange={(event) => onNtpHost(event.target.value)}
+                  disabled={ntpReason !== null}
+                  className={FIELD}
+                />
+              </SheetField>
+              <div>
+                <SheetButton
+                  disabled={busy || ntpHost.trim() === '' || ntpReason !== null}
+                  onClick={fixClock}
+                >
+                  <T k="device.health.row.fixClock" />
+                </SheetButton>
+              </div>
+            </>
+          )}
+          {disableRemote !== null && (
+            <div>
+              <SheetButton disabled={busy} onClick={disableRemote}>
+                <T k="device.health.row.disableRemote" />
+              </SheetButton>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1431,198 +1321,198 @@ function DeviceDialog({
       <div className="space-y-4">
         <Feedback error={error} />
 
-        <Field
-          label={<T k="device.dialog.name" />}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          autoFocus
-          placeholder={t('device.dialog.name.placeholder')}
-        />
-
         {/*
-          Asked first, and fixed afterwards. Every raw event and every ID mapping on the
-          record that follows belongs to this protocol's semantics, so the editor refuses to
-          change it later — which makes this the one field on the form worth getting right
-          before anything else is typed.
-
-          Which way the connection runs is the protocol's hint: it is the consequence of that
-          one choice, and it is read while the choice is being made.
+          Make and protocol are fixed afterwards: every raw event and every ID mapping on the
+          record belongs to this protocol's semantics, so the editor refuses to change it later.
+          Each explanation sits behind its field's "i".
         */}
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          <SelectField
-            label={<T k="device.dialog.vendor" />}
-            value={vendor}
-            onChange={(event) => {
-              const next = event.target.value as DeviceVendor;
-              setVendor(next);
-              // Reset rather than preserved: the previous protocol belongs to the previous
-              // vendor, and the server refuses a mismatched pair.
-              setProtocol(defaultProtocolFor(next));
-            }}
-          >
-            {/*
-              Only makes that can be driven. A make with no driver was listed here, accepted,
-              and produced a terminal that sat offline with nothing to manage. The current
-              value is kept in the list whatever it is, so an existing row still reads right.
-            */}
-            {Object.keys(VENDOR_PROTOCOLS)
-              .filter(
-                (value) => value === vendor || OFFERED_VENDORS.includes(value as DeviceVendor),
-              )
-              .map((value) => (
-              <option key={value} value={value}>
-                {t(VENDOR_LABELS[value] ?? 'device.vendor.hikvision')}
-              </option>
-            ))}
-          </SelectField>
-
-          <SelectField
-            label={<T k="device.dialog.protocol" />}
-            value={protocol}
-            onChange={(event) => setProtocol(event.target.value)}
-            disabled={VENDOR_PROTOCOLS[vendor].length < 2}
-            hint={
-              <T
-                k={needsCredentials ? 'device.dialog.reach.inbound' : 'device.dialog.reach.outbound'}
-              />
-            }
-          >
-            {VENDOR_PROTOCOLS[vendor].map((value) => (
-              <option key={value} value={value}>
-                {t(PROTOCOL_LABELS[value] ?? 'device.protocol.isapi')}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-
-        {/*
-          The serial, first of the identity fields on a callback protocol because it IS the
-          identity there. Required in that case and the hint says why; optional on a protocol the
-          probe can read it from.
-        */}
-        <Field
-          label={<T k="device.dialog.serial" />}
-          value={serialNumber}
-          onChange={(event) => setSerialNumber(event.target.value)}
-          hint={
-            <T
-              k={
-                needsCredentials
-                  ? 'device.dialog.serial.hint.optional'
-                  : 'device.dialog.serial.hint.required'
-              }
+        <div className="grid items-end gap-x-6 gap-y-4 pb-2 sm:grid-cols-2">
+          <SheetField id="terminal-name" label="device.dialog.name">
+            <input
+              id="terminal-name"
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t('device.dialog.name.placeholder')}
+              className={FIELD}
             />
-          }
-        />
+          </SheetField>
+          {/* Not a `FacetSelect`: no location is a real choice here, not the absence of a filter. */}
+          <SheetField id="terminal-location" label="device.dialog.location">
+            <select
+              id="terminal-location"
+              value={locationId}
+              onChange={(event) => setLocationId(event.target.value)}
+              className={FIELD}
+            >
+              <option value="">{t('device.dialog.location.none')}</option>
+              {locations.map((row) => (
+                <option key={row.id} value={String(row.id)}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+          </SheetField>
 
-        {/*
-          Port and the HTTPS toggle are asked only where the server dials the unit.
+          <SheetField id="terminal-vendor" label="device.dialog.vendor">
+            <select
+              id="terminal-vendor"
+              value={vendor}
+              onChange={(event) => {
+                const next = event.target.value as DeviceVendor;
+                setVendor(next);
+                // Reset rather than preserved: the previous protocol belongs to the previous
+                // vendor, and the server refuses a mismatched pair.
+                setProtocol(defaultProtocolFor(next));
+              }}
+              className={FIELD}
+            >
+              {/* Only makes that can be driven. One with no driver would only ever sit offline. */}
+              {Object.keys(VENDOR_PROTOCOLS)
+                .filter(
+                  (value) => value === vendor || OFFERED_VENDORS.includes(value as DeviceVendor),
+                )
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {t(VENDOR_LABELS[value] ?? 'device.vendor.hikvision')}
+                  </option>
+                ))}
+            </select>
+          </SheetField>
+          {/* Which way the connection runs is the consequence of this one choice. */}
+          <SheetField
+            id="terminal-protocol"
+            label="device.dialog.protocol"
+            help={t(
+              needsCredentials ? 'device.dialog.reach.inbound' : 'device.dialog.reach.outbound',
+            )}
+          >
+            <select
+              id="terminal-protocol"
+              value={protocol}
+              onChange={(event) => setProtocol(event.target.value)}
+              disabled={VENDOR_PROTOCOLS[vendor].length < 2}
+              className={FIELD}
+            >
+              {VENDOR_PROTOCOLS[vendor].map((value) => (
+                <option key={value} value={value}>
+                  {t(PROTOCOL_LABELS[value] ?? 'device.protocol.isapi')}
+                </option>
+              ))}
+            </select>
+          </SheetField>
 
-          On a callback protocol nothing here ever opens a connection to the terminal, so these
-          two described a transport that does not exist — and the list then rendered the stored
-          defaults as `https://192.168.0.22:443`, which reads as the address somebody should be
-          able to reach. The host stays: it is the last known address and it is worth having when
-          diagnosing, which is what the column says it is.
-        */}
-        {needsCredentials ? (
-          <div className="grid items-start gap-4 sm:grid-cols-3">
-            <Field
-              label={<T k="device.dialog.host" />}
-              wrapperClassName="sm:col-span-2"
+          {/*
+            Port and HTTPS are asked only where the server dials the unit. On a callback protocol
+            nothing here opens a connection to the terminal, so the address is only where it was
+            last known to be.
+          */}
+          <SheetField
+            id="terminal-host"
+            label={needsCredentials ? 'device.dialog.host' : 'device.dialog.host.lastKnown'}
+            {...(needsCredentials ? {} : { help: t('device.dialog.host.lastKnown.hint') })}
+          >
+            <input
+              id="terminal-host"
               value={host}
               onChange={(event) => setHost(event.target.value)}
               placeholder="192.168.1.250"
+              className={FIELD}
             />
-            <Field
-              label={<T k="device.dialog.port" />}
-              inputMode="numeric"
-              value={port}
-              onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
-            />
-          </div>
-        ) : (
-          <Field
-            label={<T k="device.dialog.host.lastKnown" />}
-            value={host}
-            onChange={(event) => setHost(event.target.value)}
-            placeholder="192.168.1.250"
-            hint={<T k="device.dialog.host.lastKnown.hint" />}
-          />
-        )}
+          </SheetField>
+          {needsCredentials && (
+            <div className="flex items-end gap-6">
+              <SheetField id="terminal-port" label="device.dialog.port">
+                <input
+                  id="terminal-port"
+                  inputMode="numeric"
+                  value={port}
+                  onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
+                  className={cn(FIELD, 'max-w-24')}
+                />
+              </SheetField>
+              <label className="flex h-9 items-center gap-2 text-sm whitespace-nowrap text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={useHttps}
+                  onChange={(event) => {
+                    setUseHttps(event.target.checked);
+                    setPort(event.target.checked ? '443' : '80');
+                  }}
+                  className="size-4 accent-brand-700"
+                />
+                <T k="device.dialog.https" />
+              </label>
+            </div>
+          )}
 
-        {needsCredentials && (
-          <CheckCard
-            checked={useHttps}
-            onChange={(checked) => {
-              setUseHttps(checked);
-              setPort(checked ? '443' : '80');
-            }}
-            icon={<Lock className="size-4" aria-hidden />}
-            title={<T k="device.dialog.https" />}
-          />
-        )}
-
-        {needsCredentials && (
-          <FormGrid>
-            <Field
-              label={<T k="device.dialog.username" />}
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-            />
-            <Field
-              label={<T k="device.dialog.password" />}
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="new-password"
-            />
-          </FormGrid>
-        )}
-
-        {/* The last block when no credential note follows, so it takes the footer clearance. */}
-        <div className={cn('grid items-start gap-4 sm:grid-cols-2', !needsCredentials && 'pb-2')}>
-          {/* Not a `FacetSelect`: no location is a real choice here, not the absence of a filter. */}
-          <SelectField
-            label={<T k="device.dialog.location" />}
-            value={locationId}
-            onChange={(event) => setLocationId(event.target.value)}
+          {/* On a callback protocol the serial IS the identity; the probe can read it elsewhere. */}
+          <SheetField
+            id="terminal-serial"
+            label="device.dialog.serial"
+            help={t(
+              needsCredentials
+                ? 'device.dialog.serial.hint.optional'
+                : 'device.dialog.serial.hint.required',
+            )}
           >
-            <option value="">{t('device.dialog.location.none')}</option>
-            {locations.map((row) => (
-              <option key={row.id} value={String(row.id)}>
-                {row.name}
-              </option>
-            ))}
-          </SelectField>
-
-          {/*
-            Who reaches this terminal. Offered for every protocol — see the note above `submit`
-            for why there is no longer a gate here.
-          */}
-          <SelectField
-            label={<T k="device.editor.field.agent" />}
-            value={agentId}
-            onChange={(event) => setAgentId(event.target.value)}
-            hint={<T k="device.editor.field.agent.hint" />}
+            <input
+              id="terminal-serial"
+              value={serialNumber}
+              onChange={(event) => setSerialNumber(event.target.value)}
+              className={FIELD}
+            />
+          </SheetField>
+          {/* Who reaches this terminal. Offered for every protocol; see the note above `submit`. */}
+          <SheetField
+            id="terminal-agent"
+            label="device.editor.field.agent"
+            help={t('device.editor.field.agent.hint')}
           >
-            <option value="">{t('device.editor.field.agent.direct')}</option>
-            {agents.map((row) => (
-              <option key={row.id} value={String(row.id)}>
-                {row.status === 'active'
-                  ? row.name
-                  : `${row.name} — ${t(AGENT_STATUS_LABELS[row.status] ?? 'agent.status.pending')}`}
-              </option>
-            ))}
-          </SelectField>
+            <select
+              id="terminal-agent"
+              value={agentId}
+              onChange={(event) => setAgentId(event.target.value)}
+              className={FIELD}
+            >
+              <option value="">{t('device.editor.field.agent.direct')}</option>
+              {agents.map((row) => (
+                <option key={row.id} value={String(row.id)}>
+                  {row.status === 'active'
+                    ? row.name
+                    : `${row.name} — ${t(AGENT_STATUS_LABELS[row.status] ?? 'agent.status.pending')}`}
+                </option>
+              ))}
+            </select>
+          </SheetField>
+
+          {needsCredentials && (
+            <>
+              <SheetField id="terminal-username" label="device.dialog.username">
+                <input
+                  id="terminal-username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  className={FIELD}
+                />
+              </SheetField>
+              <SheetField
+                id="terminal-password"
+                label="device.dialog.password"
+                help={t('device.dialog.credentialNote')}
+              >
+                <input
+                  id="terminal-password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="new-password"
+                  className={FIELD}
+                />
+              </SheetField>
+            </>
+          )}
         </div>
-
-        {needsCredentials && (
-          <div className="pb-2">
-            <PanelNote>
-              <T k="device.dialog.credentialNote" />
-            </PanelNote>
-          </div>
-        )}
 
         {/*
           The missing serial, where the editor already says it.
@@ -1633,7 +1523,7 @@ function DeviceDialog({
         */}
         {!needsCredentials && serialNumber.trim() === '' && (
           <div className="pb-2">
-            <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+            <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
               <T k="device.editor.field.serialIdentity.missing" />
             </PanelNote>
           </div>
@@ -1669,7 +1559,7 @@ function DeviceDialog({
 // Connection mode
 // ---------------------------------------------------------------------------
 
-function ConnectionPanel(): ReactNode {
+function ConnectionPanel({ actions }: SheetProps): ReactNode {
   const { t } = useLabels();
   const { can } = useAuth();
   const [devices, setDevices] = useState<DeviceRow[]>([]);
@@ -1797,417 +1687,280 @@ function ConnectionPanel(): ReactNode {
   */
   const origin = window.location.origin;
 
+  if (stats === null) return error !== null ? <Outcome error={error} /> : <Spinner />;
+
+  const callback = stats.callback;
+  const count = (value: number): 'bad' | undefined => (value > 0 ? 'bad' : undefined);
+  /* Loopback here means the proxy in front hides every caller, so the list refuses nothing. */
+  const proxyBlind =
+    callback.lastSourceAddress !== null && isLoopbackAddress(callback.lastSourceAddress)
+      ? callback.lastSourceAddress
+      : null;
+
   return (
     <>
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
+      {allowEditable && callbackTerminals.length > 0 && (
+        <SaveBar
+          slot={actions}
+          dirty={allowIps.trim() !== storedAllowIps.trim()}
+          busy={busy}
+          onDiscard={() => setAllowIps(storedAllowIps)}
+          onSave={() => void saveAllowList()}
+        />
       )}
 
-      <PanelSection
-        title={<T k="device.ingest.title" />}
-        subtitle={<T k="device.ingest.subtitle" />}
-      />
+      <Outcome error={error} notice={notice} />
 
-      <PanelBody className="space-y-4">
-        {/*
-          Two kinds of counter in one grid, and each now says which it is.
-
-          The event totals are `raw_events` counts: durable, and the total since the database was
-          created. The heartbeat and undecodable counters live in a module-level object in
-          `ingest/routes.ts` and start again at zero on every restart — as does the last contact
-          below. Unlabelled, the two read as one measurement, and the panel contradicted itself:
-          1127 events via push beside "last contact: never", on a server restarted three times
-          that day. A panel that disagrees with itself teaches the operator to distrust all of it.
-        */}
-        <div className="grid gap-4 sm:grid-cols-4">
-          <StatTile
-            label={<T k="device.ingest.pushed" />}
-            value={String(stats?.pushedEvents ?? 0)}
-            hint={<T k="device.ingest.scope.allTime" />}
+      {/*
+        Two kinds of counter in one grid, and each says which it is behind its "i". The event totals
+        are rows in the database; the rest live in the server's memory and start again at zero on
+        every restart.
+      */}
+      <Row
+        title="device.ingest.title"
+        help={t('device.ingest.subtitle')}
+        refresh={{ busy, run: () => void load() }}
+      >
+        <div className={COLUMNS}>
+          <Fact
+            label="device.ingest.pushed"
+            help={t('device.ingest.scope.allTime')}
+            value={String(stats.pushedEvents)}
           />
-          <StatTile
-            label={<T k="device.ingest.pulled" />}
-            value={String(stats?.pulledEvents ?? 0)}
-            hint={<T k="device.ingest.scope.allTime" />}
+          <Fact
+            label="device.ingest.pulled"
+            help={t('device.ingest.scope.allTime')}
+            value={String(stats.pulledEvents)}
           />
-          <StatTile
-            label={<T k="device.ingest.heartbeats" />}
-            value={String(stats?.heartbeats ?? 0)}
-            hint={<T k="device.ingest.scope.sinceRestart" />}
-          />
-          {/*
-            A non-zero count means the terminal is reaching us and we are discarding the
-            payload, which is worse than it being unreachable.
-          */}
-          <StatTile
-            label={<T k="device.ingest.undecodable" />}
-            value={String(stats?.undecodable ?? 0)}
-            tone={(stats?.undecodable ?? 0) > 0 ? 'danger' : 'neutral'}
-            hint={<T k="device.ingest.scope.sinceRestart" />}
-          />
-        </div>
-
-        <KeyValueList>
-          <KeyValue
-            label={<T k="device.ingest.path" />}
-            value={stats?.ingestPath ?? '/hik/events'}
-          />
-          <KeyValue
-            label={<T k="device.ingest.auth" />}
-            value={stats?.authMethod ?? 'MD5digest'}
-          />
-          {/*
-            "Never" is only true when the log is empty too. This value is in memory, so after a
-            restart it is absent while the durable totals above are not — and reading "never"
-            beside 1127 events is what made the panel contradict itself.
-          */}
-          <KeyValue
-            label={<T k="device.ingest.lastContact" />}
+          {/* "Never" is only true when the log is empty too. */}
+          <Fact
+            label="device.ingest.lastContact"
             value={
-              stats?.lastContactAt === null || stats?.lastContactAt === undefined
+              stats.lastContactAt === null
                 ? t(
-                    (stats?.pushedEvents ?? 0) + (stats?.pulledEvents ?? 0) > 0
+                    stats.pushedEvents + stats.pulledEvents > 0
                       ? 'device.ingest.lastContact.sinceRestart'
                       : 'device.row.neverSeen',
                   )
                 : formatDateTime(stats.lastContactAt)
             }
           />
-          <KeyValue
-            label={<T k="device.ingest.rejected" />}
-            value={String(stats?.rejected ?? 0)}
+          <Fact
+            label="device.ingest.heartbeats"
+            help={t('device.ingest.scope.sinceRestart')}
+            value={String(stats.heartbeats)}
+          />
+          <Fact
+            label="device.ingest.rejected"
+            help={t('device.ingest.scope.sinceRestart')}
+            value={String(stats.rejected)}
           />
           {/*
-            Payloads that authenticated and parsed but carried no event.
-            
-            This case used to answer 200 and drop the body with nothing recorded anywhere, so
-            a firmware that renamed a field presented on every screen as an ordinary quiet
-            morning. Surfaced here because it is the first number worth reading when a
-            terminal appears to be connected and yet no scans arrive.
+            Above zero, a terminal is reaching us and its payload is being discarded, which is worse
+            than it being unreachable: everything looks as if it works. So the sentence is printed.
           */}
-          <KeyValue
-            label={<T k="device.ingest.ignored" />}
-            value={String(stats?.ignored ?? 0)}
+          <Fact
+            label="device.ingest.undecodable"
+            help={t('device.ingest.scope.sinceRestart')}
+            value={String(stats.undecodable)}
+            state={count(stats.undecodable)}
           />
-        </KeyValueList>
-
-        {(stats?.undecodable ?? 0) > 0 && (
-          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-            <T k="device.ingest.undecodable.note" vars={{ count: stats?.undecodable ?? 0 }} />
-          </PanelNote>
+          <Fact
+            label="device.ingest.ignored"
+            help={t('device.ingest.scope.sinceRestart')}
+            value={String(stats.ignored)}
+            state={count(stats.ignored)}
+          />
+          <Fact label="device.ingest.path" value={stats.ingestPath} />
+          <Fact label="device.ingest.auth" value={stats.authMethod} />
+        </div>
+        {stats.undecodable > 0 && (
+          <Outcome error={t('device.ingest.undecodable.note', { count: stats.undecodable })} flush />
         )}
-
-        {(stats?.ignored ?? 0) > 0 && (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-            <T k="device.ingest.ignored.note" vars={{ count: stats?.ignored ?? 0 }} />
-          </PanelNote>
+        {stats.ignored > 0 && (
+          <Outcome error={t('device.ingest.ignored.note', { count: stats.ignored })} flush />
         )}
-      </PanelBody>
+      </Row>
 
       {/*
-        The second ingest path, shown only once a terminal is registered on it.
-
-        Terminals that dial out identify themselves by serial number and authenticate with nothing,
-        so this path fails in a way the Digest one cannot: a unit calling in with a serial nobody
-        registered is turned away, and until now that was counted where no screen could read it.
-        Hidden entirely on a site running only Hikvision, where it would be four permanent zeros.
+        The second ingest path, shown only once a terminal is registered on it. Terminals that dial
+        out identify themselves by serial number and authenticate with nothing, so this path fails
+        in a way the other cannot: a unit calling in with a serial nobody registered is turned away.
       */}
       {callbackTerminals.length > 0 && (
         <>
-          <PanelSection
-            title={<T k="device.ingest.callback.title" />}
+          <Row
+            title="device.ingest.callback.title"
             /*
-              "Point the terminal at the address below" is false when nothing dials this server:
-              every dial-out terminal here is pointed at its connector instead, and the address
-              below is not the one to configure. Two keys rather than a slot, because the two
-              sentences say different things rather than one with a hole in it.
+              "Point the terminal at the address below" is false when every dial-out terminal here
+              is pointed at its connector instead.
             */
-            subtitle={
-              <T
-                k={
-                  callbackDirect.length === 0
-                    ? 'device.ingest.callback.subtitle.viaAgent'
-                    : 'device.ingest.callback.subtitle'
+            help={t(
+              callbackDirect.length === 0
+                ? 'device.ingest.callback.subtitle.viaAgent'
+                : 'device.ingest.callback.subtitle',
+            )}
+          >
+            <div className={COLUMNS}>
+              <Fact label="device.ingest.callback.records" value={String(callback.records)} />
+              <Fact label="device.ingest.callback.handshakes" value={String(callback.handshakes)} />
+              <Fact
+                label="device.ingest.lastContact"
+                value={
+                  callback.lastContactAt === null
+                    ? t('device.row.neverSeen')
+                    : formatDateTime(callback.lastContactAt)
                 }
               />
-            }
-          />
-
-          <PanelBody className="space-y-4">
-            {/*
-              Above the counters, not below them.
-
-              The zeros are what somebody reads first, and this is the sentence that decides
-              whether they read them as a fault. Info rather than warn: a terminal reached through
-              a connector is the arrangement working as designed, and amber would send somebody to
-              fix it.
-            */}
-            {callbackViaAgent.length > 0 && (
-              <PanelNote tone="info" icon={<Server className="size-3.5" aria-hidden />}>
-                <T
-                  k="device.ingest.callback.viaAgent.note"
-                  vars={{
-                    names: callbackViaAgent
-                      .map((device) =>
-                        device.agent === null
-                          ? device.name
-                          : `${device.name} (${device.agent.name})`,
-                      )
-                      .join(', '),
-                  }}
-                />
-                {callbackDirect.length === 0 && (
-                  <>
-                    {' '}
-                    <T k="device.ingest.callback.viaAgent.only" />
-                  </>
-                )}
-              </PanelNote>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-4">
-              <StatTile
-                label={<T k="device.ingest.callback.records" />}
-                value={String(stats?.callback.records ?? 0)}
+              <Fact label="device.ingest.callback.commands" value={String(callback.commandsSent)} />
+              {/* Always a configuration mistake, never traffic. */}
+              <Fact
+                label="device.ingest.callback.unregistered"
+                value={String(callback.unregistered)}
+                state={count(callback.unregistered)}
               />
-              <StatTile
-                label={<T k="device.ingest.callback.handshakes" />}
-                value={String(stats?.callback.handshakes ?? 0)}
+              <Fact label="device.ingest.undecodable" value={String(callback.undecodable)} />
+              <Fact label="device.ingest.callback.duplicates" value={String(callback.duplicates)} />
+              <Fact label="device.ingest.callback.outOfRange" value={String(callback.outOfRange)} />
+              {/* What the server saw, which is what the allowed addresses are matched against. */}
+              <Fact
+                label="device.ingest.callback.lastSource"
+                value={callback.lastSourceAddress ?? t('device.row.neverSeen')}
               />
-              <StatTile
-                label={<T k="device.ingest.callback.commands" />}
-                value={String(stats?.callback.commandsSent ?? 0)}
-              />
-              {/*
-                The number that answers "the terminal is online and nothing is arriving". Toned
-                because a non-zero value here is always a configuration mistake, never traffic.
-              */}
-              <StatTile
-                label={<T k="device.ingest.callback.unregistered" />}
-                value={String(stats?.callback.unregistered ?? 0)}
-                tone={(stats?.callback.unregistered ?? 0) > 0 ? 'danger' : 'neutral'}
-              />
+              <Fact label="device.ingest.path" value={`${origin}${callback.path}`} />
+              <Fact label="device.ingest.auth" value={t('device.ingest.callback.auth.none')} />
             </div>
 
-            <KeyValueList>
-              <KeyValue
-                label={<T k="device.ingest.path" />}
-                value={`${origin}${stats?.callback.path ?? '/iclock/cdata'}`}
+            {callback.unregistered > 0 && (
+              <Outcome
+                error={t('device.ingest.callback.unregistered.note', {
+                  count: callback.unregistered,
+                })}
+                flush
               />
-              <KeyValue
-                label={<T k="device.ingest.auth" />}
-                value={<T k="device.ingest.callback.auth.none" />}
-                mono={false}
-              />
-              <KeyValue
-                label={<T k="device.ingest.lastContact" />}
-                value={
-                  stats?.callback.lastContactAt === null ||
-                  stats?.callback.lastContactAt === undefined
-                    ? t('device.row.neverSeen')
-                    : formatDateTime(stats.callback.lastContactAt)
-                }
-              />
-              <KeyValue
-                label={<T k="device.ingest.callback.duplicates" />}
-                value={String(stats?.callback.duplicates ?? 0)}
-              />
-              <KeyValue
-                label={<T k="device.ingest.callback.outOfRange" />}
-                value={String(stats?.callback.outOfRange ?? 0)}
-              />
-              <KeyValue
-                label={<T k="device.ingest.undecodable" />}
-                value={String(stats?.callback.undecodable ?? 0)}
-              />
-              {/* What the server actually saw, which is what the allowlist is matched against. */}
-              <KeyValue
-                label={<T k="device.ingest.callback.lastSource" />}
-                value={stats?.callback.lastSourceAddress ?? t('device.row.neverSeen')}
-              />
-            </KeyValueList>
-
-            {/*
-              The misconfiguration that would make the allowlist decorative, named where it can be
-              seen. Only shown once something has actually arrived, because before that loopback
-              would be a guess rather than an observation.
-            */}
-            {stats?.callback.lastSourceAddress !== null &&
-              stats?.callback.lastSourceAddress !== undefined &&
-              isLoopbackAddress(stats.callback.lastSourceAddress) && (
-                <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                  <T
-                    k="device.ingest.callback.proxyBlind"
-                    vars={{
-                      address: (
-                        <code className="font-mono font-semibold">
-                          {stats.callback.lastSourceAddress}
-                        </code>
-                      ),
-                      header: <code className="font-mono">X-Forwarded-For</code>,
-                    }}
-                  />
-                </PanelNote>
-              )}
-
-            {(stats?.callback.unregistered ?? 0) > 0 && (
-              <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                <T
-                  k="device.ingest.callback.unregistered.note"
-                  vars={{ count: stats?.callback.unregistered ?? 0 }}
-                />
-              </PanelNote>
             )}
-
-            {/* Named where they are, because this is the screen somebody is on when they ask. */}
             {missingSerial.length > 0 && (
-              <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                <T
-                  k="device.ingest.callback.missingSerial"
-                  vars={{ names: missingSerial.map((device) => device.name).join(', ') }}
-                />
-              </PanelNote>
+              <Outcome
+                error={t('device.ingest.callback.missingSerial', {
+                  names: missingSerial.map((device) => device.name).join(', '),
+                })}
+                flush
+              />
             )}
-          </PanelBody>
+            {/*
+              Printed: it decides whether the zeros above are read as a fault. Not in red, because a
+              terminal reached through a connector is the arrangement working as designed.
+            */}
+            {callbackViaAgent.length > 0 && (
+              <Outcome
+                notice={[
+                  t('device.ingest.callback.viaAgent.note', {
+                    names: callbackViaAgent
+                      .map((device) =>
+                        device.agent === null ? device.name : `${device.name} (${device.agent.name})`,
+                      )
+                      .join(', '),
+                  }),
+                  callbackDirect.length === 0 ? t('device.ingest.callback.viaAgent.only') : null,
+                ]
+                  .filter((part): part is string => part !== null)
+                  .join(' ')}
+                flush
+              />
+            )}
+          </Row>
 
           {/*
-            The allowlist, and it is the only gate this path has.
-
-            TA Push carries no credential — the identity is a serial number printed on the unit —
-            so on a public address anybody who has read that sticker can file attendance, and a
-            forged row cannot be removed: the raw log has no delete path anywhere in this
-            application, deliberately, because it is the evidence.
-
-            Private sources are trusted without a list, which is the standalone shape and needs no
-            configuration. Public sources are refused until named here.
+            The only gate this path has. TA Push carries no credential — the identity is a serial
+            number printed on the unit — so on a public address anybody who has read that sticker
+            could file attendance. Private sources are trusted without a list; public ones are
+            refused until named here.
           */}
-          <SettingsStack>
-            <SettingsGroup
-              title={<T k="device.ingest.callback.allow.group" />}
-              icon={<ShieldCheck className="size-3.5" aria-hidden />}
-              action={
-                <Badge tone={storedAllowIps.trim() === '' ? 'warning' : 'success'} className="uppercase">
-                  <T
-                    k={
-                      storedAllowIps.trim() === ''
-                        ? 'device.ingest.callback.allow.state.empty'
-                        : 'device.ingest.callback.allow.state.set'
-                    }
-                  />
-                </Badge>
-              }
-            >
-              <SettingRow
-                label={<T k="device.ingest.callback.allow.label" />}
-                hint={<T k="device.ingest.callback.allow.hint" />}
+          <Row
+            title="device.ingest.callback.allow.group"
+            help={t('device.ingest.callback.allow.empty.note')}
+          >
+            <div className={COLUMNS}>
+              <SheetField
+                id="allow-sources"
+                label="device.ingest.callback.allow.label"
+                help={`${t('device.ingest.callback.allow.hint')} ${t('device.ingest.callback.allow.actions.hint')}`}
+                span={2}
               >
-                <TextControl
-                  label={t('device.ingest.callback.allow.label')}
+                <input
+                  id="allow-sources"
                   value={allowIps}
                   disabled={!allowEditable}
                   onChange={(event) => setAllowIps(event.target.value)}
                   placeholder="203.0.113.7, 203.0.113.0/24"
+                  className={FIELD}
                 />
-              </SettingRow>
-
-              {/*
-                The address to paste, when one has been turned away. Shown rather than described,
-                because the site's public address is a fact only the server has seen.
-              */}
-              {stats?.callback.lastBlockedAddress !== null &&
-                stats?.callback.lastBlockedAddress !== undefined && (
-                  <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-                    <T
-                      k="device.ingest.callback.blocked.note"
-                      vars={{
-                        count: stats.callback.blocked,
-                        address: (
-                          <code className="font-mono font-semibold">
-                            {stats.callback.lastBlockedAddress}
-                          </code>
-                        ),
-                        when:
-                          stats.callback.lastBlockedAt === null
-                            ? ''
-                            : formatDateTime(stats.callback.lastBlockedAt),
-                      }}
-                    />
-                  </PanelNote>
-                )}
-
-              {/* Only while it is true, and only where there is a terminal it applies to. */}
-              {storedAllowIps.trim() === '' && (
-                <PanelNote tone="info">
-                  <T k="device.ingest.callback.allow.empty.note" />
-                </PanelNote>
-              )}
-            </SettingsGroup>
-          </SettingsStack>
-
-          {allowEditable && (
-            <PanelActions hint={<T k="device.ingest.callback.allow.actions.hint" />}>
-              <Button
-                onClick={() => void saveAllowList()}
-                disabled={busy || allowIps.trim() === storedAllowIps.trim()}
-              >
-                <Save className="size-4" aria-hidden />
-                <T k="device.ingest.callback.allow.save" />
-              </Button>
-            </PanelActions>
-          )}
+              </SheetField>
+            </div>
+            {proxyBlind !== null && (
+              <Outcome
+                error={t('device.ingest.callback.proxyBlind', {
+                  address: proxyBlind,
+                  header: 'X-Forwarded-For',
+                })}
+                flush
+              />
+            )}
+            {/* The address to paste: a site's public address is a fact only the server has seen. */}
+            {callback.lastBlockedAddress !== null && (
+              <Outcome
+                error={t('device.ingest.callback.blocked.note', {
+                  count: callback.blocked,
+                  address: callback.lastBlockedAddress,
+                  when:
+                    callback.lastBlockedAt === null ? '' : formatDateTime(callback.lastBlockedAt),
+                })}
+                flush
+              />
+            )}
+          </Row>
         </>
       )}
 
       {/* Writing the push target is the `sync` grant, so the section exists only for it. */}
       {can('settings.devices', 'sync') && pushTargets.length > 0 && (
-        <>
-          <PanelSection
-            title={<T k="device.push.title" />}
-            subtitle={<T k="device.push.subtitle" />}
-          />
-
-          <PanelBody className="space-y-3">
-            <div className="grid items-start gap-4 sm:grid-cols-3">
-              <Field
-                label={<T k="device.push.host" />}
-                wrapperClassName="sm:col-span-2"
+        <Row title="device.push.title" help={t('device.push.subtitle')}>
+          <div className={COLUMNS}>
+            <SheetField id="push-host" label="device.push.host" span={2}>
+              <input
+                id="push-host"
                 value={host}
                 onChange={(event) => setHost(event.target.value)}
                 placeholder="192.168.1.102"
+                className={FIELD}
               />
-              <Field
-                label={<T k="device.dialog.port" />}
+            </SheetField>
+            <SheetField id="push-port" label="device.dialog.port">
+              <input
+                id="push-port"
                 inputMode="numeric"
                 value={port}
                 onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
+                className={cn(FIELD, 'max-w-24')}
               />
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {pushTargets.map((device) => (
-                <Button
-                  key={device.id}
-                  variant="ghost"
-                  disabled={busy || host.trim() === ''}
-                  onClick={() => void configurePush(device)}
-                >
-                  <Satellite className="size-4" aria-hidden />
-                  {device.name}
-                </Button>
-              ))}
-            </div>
-          </PanelBody>
-        </>
+            </SheetField>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {pushTargets.map((device) => (
+              <SheetButton
+                key={device.id}
+                disabled={busy || host.trim() === ''}
+                onClick={() => void configurePush(device)}
+              >
+                {device.name}
+              </SheetButton>
+            ))}
+          </div>
+        </Row>
       )}
     </>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Health and clock
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Connector
@@ -2218,7 +1971,7 @@ function ConnectionPanel(): ReactNode {
 // which is a different set of people from whoever is allowed to add a terminal.
 // ---------------------------------------------------------------------------
 
-function ConnectorPanel(): ReactNode {
+function ConnectorPanel({ actions }: SheetProps): ReactNode {
   const { t } = useLabels();
   const [rows, setRows] = useState<AgentRow[]>([]);
   const [search, setSearch] = useState('');
@@ -2297,209 +2050,152 @@ function ConnectorPanel(): ReactNode {
 
   return (
     <>
-      <PanelSection
-        title={<T k="agent.count" vars={{ count: rows.length }} />}
-        subtitle={<T k="agent.subtitle" />}
-        action={
-          <Button onClick={() => setCreating(true)}>
-            <Plus className="size-4" aria-hidden />
-            <T k="agent.add" />
-          </Button>
-        }
-      />
+      <SheetActions slot={actions}>
+        <SheetButton tone="primary" onClick={() => setCreating(true)}>
+          <T k="agent.add" />
+        </SheetButton>
+      </SheetActions>
 
-      <FilterRow
+      <Outcome error={error} notice={notice} />
+      {pending > 0 && <Outcome notice={t('agent.pending.note')} />}
+
+      <Toolbar
         search={search}
         onSearch={setSearch}
         placeholder={t('agent.search')}
-        dirty={search.length > 0}
-        onReset={() => setSearch('')}
-      />
-
-      {(error !== null || notice !== null) && (
-        <PanelBody className="pb-0">
-          <Feedback error={error} notice={notice} />
-        </PanelBody>
-      )}
-
-      {pending > 0 && (
-        <PanelBody className="pb-0">
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
-            <T k="agent.pending.note" />
-          </PanelNote>
-        </PanelBody>
-      )}
-
-      {/* One flexing name column and six narrow ones: the shape `framed` exists for. */}
-      <RecordTable
-        framed
-        loading={loading}
-        rowCount={filtered.length}
-        empty={<T k="agent.empty" />}
-        columns={[
-          { header: <T k="agent.column.name" /> },
-          { header: <T k="agent.column.devices" />, width: 'w-24' },
-          { header: <T k="agent.column.queued" />, width: 'w-28' },
-          { header: <T k="agent.column.version" />, width: 'w-24' },
-          { header: <T k="agent.column.address" />, width: 'w-40' },
-          { header: <T k="agent.column.seen" />, width: 'w-32' },
-          { header: <T k="panel.column.status" />, width: 'w-32' },
-          { header: <T k="panel.column.actions" />, width: 'w-24', align: 'right' },
-        ]}
-      >
-        {filtered.map((row) => (
-          <tr
-            key={row.id}
-            className={cn(
-              'border-b border-slate-100 hover:bg-slate-50/70',
-              // Colour before the status column is read.
-              row.status === 'pending' && 'bg-amber-50/40',
-              (row.status === 'revoked' || row.silent) && 'bg-rose-50/40',
-              /*
-                An active connector holding a terminal it cannot drive is toned too, because
-                nothing in its own columns says so: status reads active, the terminal count reads
-                normal, and the unit it cannot serve is simply offline on the other tab.
-              */
-              row.status === 'active' && row.protocolMismatch.length > 0 && 'bg-amber-50/40',
-            )}
-          >
-            <td className="px-5 py-2.5">
-              <p className="font-medium text-slate-800">{row.name}</p>
-              {/* The public identifier, because it is what the connector's own log lines carry. */}
-              <p className="text-xs text-slate-500">{row.agentKey}</p>
-            </td>
-            <td className="px-2 py-2.5 text-slate-700">{row.devices}</td>
-            <td className="px-2 py-2.5">
-              {/*
-                Queue depth next to terminal count, because those two together are what say
-                whether a connector is doing anything. Terminals with a rising queue is a site
-                collecting nothing; a badge alone cannot tell that from healthy.
-              */}
-              <span className={cn(row.queued > 0 ? 'text-amber-700' : 'text-slate-400')}>
-                {row.queued}
-              </span>
-            </td>
-            <td className="px-2 py-2.5 text-slate-600">{row.version ?? '—'}</td>
-            <td className="px-2 py-2.5">
-              {row.lanHost === null ? (
-                <span className="text-xs text-slate-400">
-                  <T k="agent.row.noAddress" />
-                </span>
-              ) : (
-                <code className="text-xs text-slate-600">
-                  {row.lanHost}
-                  {row.lanPort === null ? '' : `:${String(row.lanPort)}`}
-                </code>
-              )}
-            </td>
-            <td className="px-2 py-2.5 text-xs text-slate-600">
-              {row.lastSeenAt === null ? (
-                <span className="text-slate-400">
-                  <T k="agent.row.neverSeen" />
-                </span>
-              ) : (
-                formatDateTime(row.lastSeenAt)
-              )}
-              {row.backlog !== null && row.backlog.spooled > 0 && (
-                <span className="mt-0.5 block text-amber-700">
-                  <T k="agent.row.backlog" vars={{ count: row.backlog.spooled }} />
-                </span>
-              )}
-            </td>
-            <td className="px-2 py-2.5">
-              {/*
-                A silent connector is not shown as active. The credential is, but the badge is read
-                as "this site is working", and a green one beside a three-week-old timestamp was
-                answering that question wrongly.
-              */}
-              <Badge
-                tone={
-                  row.silent
-                    ? 'danger'
-                    : row.status === 'active'
-                      ? 'success'
-                      : row.status === 'pending'
-                        ? 'warning'
-                        : 'danger'
-                }
-                className="uppercase"
-              >
-                <TEnum
-                  k={AGENT_STATUS_LABELS[row.silent ? 'silent' : row.status]}
-                  fallback={row.status}
-                />
-              </Badge>
-            </td>
-            <td className="px-2 py-2.5 pr-4">
-              <RowActions>
-                {/*
-                  Blue, because it reads rather than changes. The build comparison lives in here
-                  rather than as another column: it needs both version numbers and an explanation of
-                  what updating does, which is more than a cell can carry.
-                */}
-                <RowAction
-                  icon={<Eye className="size-4" aria-hidden />}
-                  label={t('agent.row.view')}
-                  tone="view"
-                  onClick={() => setViewing(row)}
-                />
-                <RowAction
-                  icon={<KeyRound className="size-4" aria-hidden />}
-                  label={t('agent.row.reissue')}
-                  tone="warn"
-                  onClick={() => void reissue(row)}
-                />
-                {/*
-                  Disabled with the reason in the tooltip rather than live and answering 409.
-                  Revoking with terminals still attached leaves them pointing at a connector that
-                  can no longer deliver, and the cloud will not dial them itself.
-                */}
-                <RowAction
-                  icon={<ShieldOff className="size-4" aria-hidden />}
-                  label={
-                    row.devices > 0
-                      ? t('agent.row.revokeBlocked', { count: row.devices })
-                      : t('agent.row.revoke')
-                  }
-                  tone="warn"
-                  disabled={row.devices > 0 || row.status === 'revoked'}
-                  onClick={() => setRevoking(row)}
-                />
-                {/*
-                  The cleanup after revoking, and the reason it is blocked is named rather than
-                  left to a 409. Two distinct reasons because they call for different actions:
-                  terminals attached means move them, still active means withdraw first.
-                */}
-                <RowAction
-                  icon={<Trash2 className="size-4" aria-hidden />}
-                  label={
-                    row.devices > 0
-                      ? t('agent.row.deleteBlocked.devices', { count: row.devices })
-                      : row.status === 'active'
-                        ? t('agent.row.deleteBlocked.active')
-                        : t('agent.row.delete')
-                  }
-                  tone="danger"
-                  disabled={row.devices > 0 || row.status === 'active'}
-                  onClick={() => setRemoving(row)}
-                />
-              </RowActions>
-            </td>
-          </tr>
-        ))}
-      </RecordTable>
-
-      <PanelFooter
-        shown={filtered.length}
-        total={rows.length}
-        page={1}
-        pageSize={Math.max(1, rows.length)}
-        pageSizes={[Math.max(1, rows.length)]}
-        loading={loading}
-        onPage={() => undefined}
-        onPageSize={() => undefined}
+        refreshing={loading}
         onRefresh={() => void load()}
-      />
+      >
+        <p className="flex items-center gap-0.5 text-[13px] text-slate-600">
+          <T k="agent.count" vars={{ count: rows.length }} />
+          <InfoTip label={t('agent.tab')} text={t('agent.subtitle')} />
+        </p>
+      </Toolbar>
+
+      <div className="px-4 pb-4 md:px-6">
+        {filtered.length === 0 ? (
+          loading ? (
+            <Spinner />
+          ) : (
+            <p className="border-t border-slate-200 py-10 text-center text-sm text-slate-500">
+              <T k="agent.empty" />
+            </p>
+          )
+        ) : (
+          <SheetTable
+            columns={[
+              { label: 'agent.column.name' },
+              { label: 'agent.column.devices', className: 'w-24' },
+              { label: 'agent.column.queued', className: 'w-24' },
+              { label: 'agent.column.version', className: 'w-24' },
+              { label: 'agent.column.address', className: 'w-44' },
+              { label: 'agent.column.seen', className: 'w-44' },
+              { label: 'panel.column.status', className: 'w-32' },
+              { label: 'panel.column.actions', className: 'w-36 text-right' },
+            ]}
+          >
+            {filtered.map((row) => {
+              /*
+                A silent connector is not shown as active. The credential is, but the word is read
+                as "this site is working". One holding a terminal its build cannot drive is marked
+                too, because nothing else in the row says so; its details name the terminal.
+              */
+              const state: SheetState = row.silent
+                ? 'bad'
+                : row.status === 'active'
+                  ? row.protocolMismatch.length > 0
+                    ? 'attention'
+                    : 'ok'
+                  : row.status === 'pending'
+                    ? 'attention'
+                    : 'off';
+              return (
+                <tr key={row.id} className="align-top">
+                  <td className="min-w-48">
+                    <span className="block text-sm font-medium">{row.name}</span>
+                    {/* What the connector's own log lines carry. */}
+                    <span className="block text-slate-500">{row.agentKey}</span>
+                  </td>
+                  <td className="tabular-nums">{row.devices}</td>
+                  {/* Beside the terminal count: terminals with a rising queue is a site collecting
+                      nothing. */}
+                  <td className={cn('tabular-nums', row.queued > 0 && 'font-medium text-rose-700')}>
+                    {row.queued}
+                  </td>
+                  <td className="whitespace-nowrap">{row.version ?? '—'}</td>
+                  <td className="whitespace-nowrap">
+                    {row.lanHost === null
+                      ? t('agent.row.noAddress')
+                      : `${row.lanHost}${row.lanPort === null ? '' : `:${String(row.lanPort)}`}`}
+                  </td>
+                  <td className="whitespace-nowrap tabular-nums">
+                    {row.lastSeenAt === null
+                      ? t('agent.row.neverSeen')
+                      : formatDateTime(row.lastSeenAt)}
+                    {row.backlog !== null && row.backlog.spooled > 0 && (
+                      <span className="block text-rose-700">
+                        <T k="agent.row.backlog" vars={{ count: row.backlog.spooled }} />
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <StateText state={state}>
+                      <TEnum
+                        k={AGENT_STATUS_LABELS[row.silent ? 'silent' : row.status]}
+                        fallback={row.status}
+                      />
+                    </StateText>
+                  </td>
+                  <td>
+                    <span className="flex justify-end">
+                      <IconAction label={t('agent.row.view')} onClick={() => setViewing(row)}>
+                        <Eye className="size-4" aria-hidden />
+                      </IconAction>
+                      <IconAction label={t('agent.row.reissue')} onClick={() => void reissue(row)}>
+                        <KeyRound className="size-4" aria-hidden />
+                      </IconAction>
+                      {/*
+                        Disabled with the reason in the tooltip rather than live and answering 409.
+                        Revoking with terminals still attached leaves them pointing at a connector
+                        that can no longer deliver.
+                      */}
+                      <IconAction
+                        label={
+                          row.devices > 0
+                            ? t('agent.row.revokeBlocked', { count: row.devices })
+                            : t('agent.row.revoke')
+                        }
+                        disabled={row.devices > 0 || row.status === 'revoked'}
+                        onClick={() => setRevoking(row)}
+                      >
+                        <ShieldOff className="size-4" aria-hidden />
+                      </IconAction>
+                      {/*
+                        Two distinct reasons because they call for different actions: terminals
+                        attached means move them, still active means withdraw first.
+                      */}
+                      <IconAction
+                        danger
+                        label={
+                          row.devices > 0
+                            ? t('agent.row.deleteBlocked.devices', { count: row.devices })
+                            : row.status === 'active'
+                              ? t('agent.row.deleteBlocked.active')
+                              : t('agent.row.delete')
+                        }
+                        disabled={row.devices > 0 || row.status === 'active'}
+                        onClick={() => setRemoving(row)}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </IconAction>
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </SheetTable>
+        )}
+      </div>
 
       {creating && (
         <CreateAgentDialog
@@ -2658,7 +2354,7 @@ function AgentDetailDialog({
                   row.buildStatus === 'current'
                     ? 'success'
                     : row.buildStatus === 'outdated'
-                      ? 'warning'
+                      ? 'danger'
                       : 'neutral'
                 }
                 className="uppercase"
@@ -2759,7 +2455,7 @@ function AgentDetailDialog({
           connector leaves such a terminal off its roster, so it delivers nothing and shows offline.
         */}
         {row.protocolMismatch.length > 0 && (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
             <T
               k="agent.mismatch.note"
               vars={{
@@ -2784,7 +2480,7 @@ function AgentDetailDialog({
           and "go and look at the machine".
         */}
         {row.updateError !== null && (
-          <PanelNote tone="warn" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
+          <PanelNote tone="danger" icon={<TriangleAlert className="size-3.5" aria-hidden />}>
             <T
               k="agent.update.failed"
               vars={{
